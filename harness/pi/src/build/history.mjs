@@ -23,23 +23,66 @@ export function admissionPrerequisite(row) {
 }
 export const reconcileStage = row => new Error(`Reconcile the ${row.role} SDK attempt at ${row.attempt} with its owning Pi session ${row.parent}. Verify whether it started and settle its effects before any replacement.`);
 
-export function refusedStage(entries, task) {
-  const attempts = entries.filter(entry => attemptEntry(entry) && entry.data.task === task && entry.data.workflow === 'build');
-  const index = attempts.length - 1;
-  const row = attempts[index]?.data;
+const buildAttempts = (entries, task) => entries.filter(entry => attemptEntry(entry) && entry.data.task === task && entry.data.workflow === 'build');
+
+function noStart(row, prior, previous) {
   const prerequisite = admissionPrerequisite(row);
   if (!prerequisite) return;
-  const prior = attempts.slice(0, index).filter(entry => entry.data.attempt === row.attempt);
-  const dispatched = row.id && row.state === 'error' && row.upstreamStatus === 'error' && prior.length === 1 &&
-    matchesDispatch(attempts[index - 1]?.data, row);
+  const dispatched = row.id && row.state === 'error' && row.upstreamStatus === 'error' && prior === 1 &&
+    matchesDispatch(previous, row);
   const preflight = prerequisite !== 'extensions' && row.id === null && row.state === 'not-started' &&
-    row.upstreamStatus === null && prior.length === 0;
+    row.upstreamStatus === null && prior === 0;
   if (row.route !== 'upstream-sdk-stage' || !(dispatched || preflight) || row.executionSettled !== true || row.admitted !== false ||
       row.acceptance !== false || row.session !== null || row.effective !== null || row.publication || row.publicationError ||
       row.publicationAdmissionError || row.settledCandidate || row.landHead || row.retiredHead || row.landReadiness ||
       row.reportObservation?.changed) throw reconcileStage(row);
   return row;
 }
+
+export function refusedStage(entries, task) {
+  const rows = buildAttempts(entries, task).map(entry => entry.data);
+  const row = rows.pop();
+  return noStart(row, rows.filter(other => other.attempt === row?.attempt).length, rows.at(-1));
+}
+
+// Project outstanding admission prerequisites from the existing attempt history. An unrelated
+// attempt cannot resolve them; the role must bind and settle on that subject before its hold ends.
+export function admissionRefusals(entries, task, reopening) {
+  const segment = reopening ? entries.slice(entries.findIndex(entry => entry.id === reopening.afterEntry) + 1) : entries;
+  const holds = new Map(), seen = new Map();
+  let previous;
+  for (const { data: row } of buildAttempts(segment, task)) {
+    const count = seen.get(row.attempt) ?? 0;
+    if (row.executionSettled === true) {
+      const refusal = noStart(row, count, previous), held = holds.get(row.role);
+      if (refusal) {
+        if (held && !sameRefusalSubject(held, row)) throw reconcileStage(held);
+        holds.set(row.role, row);
+      } else if (holds.size) {
+        const matched = matchesDispatch(previous, row);
+        const bound = matched && row.admitted === true && row.acceptance === false && row.session && row.session !== row.parent &&
+          row.reason !== 'stage-final-identity-mismatch' && sdkTerminalStatus(row.state) && sdkTerminalStatus(row.upstreamStatus) &&
+          ['provider', 'model', 'thinking'].every(key => row.effective?.[key] === row[key]);
+        if (bound && held && sameRefusalSubject(held, row)) holds.delete(row.role);
+        else if (!(bound && !held || matched && unadmittedPublication(row))) throw reconcileStage(row);
+      }
+      if ([...holds.values()].some(hold => !sameCandidate(hold, historyCandidate(row), row))) throw reconcileStage(row);
+    }
+    previous = row;
+    seen.set(row.attempt, count + 1);
+  }
+  return holds;
+}
+
+// Publication admission has its own retry and custody rules; it never clears an admission prerequisite.
+export const unadmittedPublication = row => row.executionSettled === true && row.admitted === false &&
+  row.session === null && row.effective === null && row.state === 'error' && row.reason === 'stage-publication-changed' &&
+  row.acceptance === false && row.publicationAdmissionError && !row.publicationError && !row.settledCandidate && row.repair === false;
+
+const sameCandidate = (hold, candidate, subject) => hold.head === candidate.head && hold.branch === candidate.branch &&
+  ['parent', 'task', 'checkout', 'context', 'base', 'repairLimit', 'repairsUsed'].every(key => hold[key] === subject[key]);
+const sameRefusalSubject = (hold, row) => sameCandidate(hold, row, row) && hold.repair === row.repair &&
+  ['provider', 'model', 'thinking'].every(key => hold[key] === row[key]);
 
 const allowanceType = 'fight-build-repair-allowance-v1';
 export const startingRepairMaximum = 10;
@@ -78,7 +121,8 @@ function repairOwner(ctx, task) {
 
 export function repairAllowance(ctx, task, limit) {
   const { entries, entry, previous, current } = repairOwner(ctx, task);
-  if (refusedStage(entries, task)) throw new Error('build-repair-admission-held');
+  const reopening = entries.findLast(entry => entry.type === 'custom' && entry.customType === 'fight-build-reopening-v1' && entry.data.task === task)?.data;
+  if (admissionRefusals(entries, task, reopening).size) throw new Error('build-repair-admission-held');
   if (previous.admitted === false) throw new Error('build-repair-review-retry');
   const candidate = settledLand(previous) && recoverPublication(previous, current) || historyCandidate(previous);
   const approval = approvalAfter(entries, task, entry);
@@ -94,7 +138,8 @@ export function repairAllowance(ctx, task, limit) {
 
 // Admission guards over Build's existing append-only session evidence. This is
 // not a workflow scheduler: Build still inspects reports and chooses every stage.
-export function stageHistory(entries, request, parentSession, publication = () => undefined, reopening, deliveryState = () => undefined) {
+export function stageHistory(entries, request, parentSession, publication = () => undefined, reopening,
+  deliveryState = () => undefined, verifyRefusals = () => {}) {
   const taskEntries = entries.filter(entry => attemptEntry(entry) && entry.data.task === request.task &&
     entry.data.workflow === request.workflow && (request.workflow !== 'sync' || entry.data.context === request.context));
   const pending = outstandingAttempt(entries.filter(entry => attemptEntry(entry) &&
@@ -114,17 +159,17 @@ export function stageHistory(entries, request, parentSession, publication = () =
       !Number.isSafeInteger(request.repairsUsed) || request.repairsUsed < 0 || request.repairsUsed > request.repairLimit ||
       typeof request.repair !== 'boolean' || request.repair && request.role !== 'engineer') throw new Error('stage-repair-accounting-invalid');
   if (!previous && (request.repair || request.repairsUsed !== 0)) throw new Error('stage-repair-accounting-invalid: no prior repair record');
-  let refusal = request.workflow === 'build' && refusedStage(entries, request.task);
-  const delivery = previous?.deliveryPublication && deliveryState();
-  const land = delivery?.landRefusal;
-  const freshFor = (row, keys) => keys.every(key => row[key] === request[key]) &&
-    row.attempt !== request.attempt && row.parent === parentSession;
+  const holds = request.workflow === 'build' ? admissionRefusals(entries, request.task, reopening) : new Map();
+  const refusal = holds.get(request.role), land = previous?.deliveryPublication && deliveryState()?.landRefusal;
   const hold = row => new Error(`Use only a fresh ${row.role} attempt for the original Build candidate ${row.head} and unchanged repair accounting, after Pi verifies the prerequisite.`);
-  const subject = ['head', 'branch', 'checkout', 'context', 'base', 'repair', 'repairLimit'];
-  const evidenceRole = ['land', 'reviewer', 'qa'].includes(request.role);
-  if (land && (!evidenceRole || !freshFor(land, [...subject, 'repairsUsed']))) throw hold(land);
-  if (evidenceRole && delivery?.refusals) refusal = delivery.refusals.get(request.role);
-  if (refusal && !freshFor(refusal, [...subject, 'role'])) throw hold(refusal);
+  const subject = { ...request, parent: parentSession };
+  for (const row of holds.values()) {
+    if (!sameCandidate(row, request, subject) || row.attempt === request.attempt || request.repair && row !== refusal) throw hold(row);
+  }
+  if (refusal && !sameRefusalSubject(refusal, subject)) throw hold(refusal);
+  // A Land refusal on a captured draft still holds publication and source work; it does not hold assessment.
+  if (land?.deliveryPublication && request.role === 'engineer') throw hold(land);
+  verifyRefusals(holds);
   if (previous && request.repairsUsed !== previous.repairsUsed + (request.repair && !refusal ? 1 : 0)) {
     throw new Error('stage-repair-accounting-changed');
   }

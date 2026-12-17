@@ -883,6 +883,7 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
       renameSync(collision, `${collision}.preserved`);
       await owner.reload();
       assert.deepEqual([(await recover()).previous.attempt, (await recover()).repairsUsed], [refusedReview.attempt, 1]);
+      let qaHeld, qaBackup, qaReceipt, qaPrior;
       const retry = prepare('reviewer', 'retry-review', 'Retry Review on the unchanged candidate after verifying the backup destination.', { head: firstHead, repairsUsed: 1 });
       const fifth = prepare('engineer', 'repair-fifth', 'Repair the fifth in-scope finding only.', { head: firstHead, repairsUsed: 2, repair: true });
       owner.setActiveToolsByName([...owner.getActiveToolNames(), 'fight_build_stage']);
@@ -906,8 +907,22 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
           assert.match(checkReport(reviewed), /verdict: accept/);
           assert.equal(reviewed.head, a);
           if (firstLand === 'no-pr') return ai.fauxAssistantMessage('Review complete. Use local QA; no draft prerequisite.');
+          qaHeld = prepare('qa', 'qa-held-before-draft', 'Check exact A under the authorized hosted QA request.');
+          qaBackup = join(qaHeld.attempt, 'prior-report.md');
+          writeFileSync(qaBackup, 'Preserve the private occupied QA backup.');
+          qaPrior = readFileSync(qaPath);
+          return dispatch(qaHeld);
+        }, model => {
+          const row = output(model);
+          assert.deepEqual([row.role, row.admitted, row.reason, row.head, row.repairsUsed],
+            ['qa', false, 'stage-report-retention-unverified', a, 2]);
+          qaReceipt = readFileSync(join(qaHeld.attempt, 'sdk-outcome.json'));
           return dispatch(prepare('engineer', 'push-only', 'Push exact accepted A for hosted QA; simulate interruption after push.'));
-        }, readSkill('work', child), () => shell(`${list} && git push origin HEAD:refs/heads/${branch}`), response,
+        }, context => {
+          assert.match(JSON.stringify(context.messages.findLast(message => message.role === 'user')), /Same-head prerequisite only.*no-push limits/);
+          assert.deepEqual([stageBinding(child().sessionManager).role, stageBinding(child().sessionManager).head], ['engineer', a]);
+          return readSkill('work', child)(context);
+        }, () => shell(`${list} && git push origin HEAD:refs/heads/${branch}`), response,
         model => {
           const pushed = output(model);
           assert.deepEqual([pushed.settledCandidate.head, pushed.repairsUsed, pushed.repair], [a, 2, false]);
@@ -955,6 +970,13 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
           `test "$(git --git-dir '${remote}' rev-parse refs/heads/${branch})" = ${a} && test "$(${list})" = '[]' && ${fixtureGh} pr create --draft --base ${baseBranch} --head ${branch}`);
         assert.equal(readFileSync(draft, 'utf8'), a);
         await owner.reload();
+        const recovered = await recover();
+        assert.deepEqual([recovered.refusals[0].attempt, recovered.previous.settledCandidate.head, recovered.repairsUsed], [qaHeld.attempt, a, 2]);
+        const retryQA = prepare('qa', 'qa-still-held', 'Do not check hosted QA until the original QA backup is reconciled.');
+        await refused(owner, retryQA, /backup.*occupied/, 'QA still checks its own original backup after Work and restart');
+        assert.deepEqual(readFileSync(join(qaHeld.attempt, 'sdk-outcome.json')), qaReceipt);
+        assert.deepEqual(readFileSync(qaPath), qaPrior);
+        renameSync(qaBackup, `${qaBackup}.preserved`);
         writeFileSync(tested, '0'.repeat(40));
         assert.throws(() => execFileSync(join(bin, 'gh'), ['run', 'watch', a], { stdio: 'pipe' }));
         assert.equal(existsSync(`${draft}-ready`), false);
@@ -1181,7 +1203,8 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
             writeFileSync(join(nextAttempt, 'request.md'), 'Verify and finish only the missing effects for this exact published head.');
             faux.setResponses([context => {
               const child = globalThis[Symbol.for('pi-subagents:manager')].getRecord(currentId).session;
-              const skill = child.resourceLoader.getSkills().skills.find(item => item.name === (role === 'reviewer' ? 'review' : role));
+              const skill = child.resourceLoader.getSkills().skills.find(item => item.name ===
+                ({ reviewer: 'review', engineer: 'work' }[role] ?? role));
               assert.ok(skill);
               const prompt = JSON.stringify(context.messages.findLast(message => message.role === 'user'));
               if (role === 'land' && !heldDraft) {
@@ -1190,6 +1213,9 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
               } else if ((lateFirst || heldDraft && existsSync(`${draft}-ready`)) && role === 'qa') {
                 assert.match(prompt, /Evidence only.*Hold delivery and cleanup.*Do not infer or certify delivery/);
                 assert.deepEqual(stageBinding(child.sessionManager).effects, ['inspect', 'checks', 'qa-report']);
+              } else if (role === 'engineer') {
+                assert.match(prompt, /Same-head prerequisite only.*Keep source, reports and repair usage unchanged/);
+                assert.deepEqual([stageBinding(child.sessionManager).role, stageBinding(child.sessionManager).head], ['engineer', b]);
               } else assert.match(prompt, /Unfinished delivery:.*do not repeat closeout/);
               return ai.fauxAssistantMessage([ai.fauxToolCall('read', { path: skill.filePath })], { stopReason: 'toolUse' });
             }, () => shell(command), context => {
@@ -1244,6 +1270,28 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
             console.log('PASS: bound QA verified the same head while readiness and cleanup stayed held across restart');
           }
           if (heldDraft) {
+            const qaHeld = join(run, 'captured-draft-qa-held'), capturedRetry = join(run, 'captured-draft-qa-retry');
+            for (const path of [qaHeld, capturedRetry]) {
+              mkdirSync(path); writeFileSync(join(path, 'request.md'), 'Check the exact current draft under the original limits.');
+            }
+            const backup = join(qaHeld, 'prior-report.md');
+            writeFileSync(backup, 'Preserve occupied QA backup');
+            const originalQA = { ...stage, role: 'qa', model: 'qa', head: b, attempt: qaHeld };
+            const refusedQA = await call(reopened, 'fight_build_stage', originalQA);
+            assert.equal(JSON.parse(text(refusedQA)).reason, 'stage-report-retention-unverified');
+            const preserved = readFileSync(join(qaHeld, 'sdk-outcome.json'));
+            const work = await next('engineer', 'captured-draft-work', `test "$(git rev-parse HEAD)" = ${b} && ${fixtureGh} pr list --state open --head ${branch} --limit 2 --repo github.com/fight-fixtures/publication`);
+            assert.deepEqual(work.settledCandidate, { head: b, branch });
+            await reopened.reload();
+            const stillQA = await recover(restarted);
+            assert.deepEqual([stillQA.refusals[0].attempt, stillQA.publication, stillQA.repairsUsed], [qaHeld, observedPR, 2]);
+            await refused(reopened, { ...originalQA, attempt: capturedRetry }, /backup.*occupied/, 'QA still owns the captured-draft refusal');
+            assert.deepEqual(readFileSync(join(qaHeld, 'sdk-outcome.json')), preserved);
+            assert.deepEqual(reports.map(([, path]) => readFileSync(path)), before.reports);
+            renameSync(backup, `${backup}.preserved`);
+            await next('qa', 'captured-draft-qa-resumed', `git rev-parse HEAD`);
+            assert.equal((await recover(restarted)).refusals, undefined);
+            console.log('PASS: same-head Work verified the captured draft, leaving backup recovery to QA');
             const unexpected = join(run, 'unexpected-ready');
             mkdirSync(unexpected);
             writeFileSync(join(unexpected, 'request.md'), 'Continue authorized delivery for the recorded draft.');

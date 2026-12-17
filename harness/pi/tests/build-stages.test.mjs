@@ -80,6 +80,37 @@ test('native first dispatch uses the prepared allowance, not another valid start
   assert.equal(prepareStage(f.ctx, f.request, f.options).role, 'engineer');
 });
 
+test('before a draft, a QA backup refusal holds QA but not independent same-head Work or Review', async t => {
+  const f = fixture(t, 'engineer', true), { request, ctx, entries, options } = f;
+  const entry = data => ({ type: 'custom', customType: 'fight-build-sdk-attempt-v1', data });
+  const fresh = (role, name) => {
+    const attempt = join(dirname(request.attempt), name);
+    mkdirSync(attempt);
+    writeFileSync(join(attempt, 'request.md'), 'Verify the same head under the original request limits.');
+    return { ...request, role, attempt };
+  };
+  const qa = fresh('qa', 'blocked-qa'), backup = join(qa.attempt, 'prior-report.md');
+  writeFileSync(backup, 'Keep the occupied QA backup');
+  const refused = await runStage({}, ctx, qa, options);
+  entries.push(entry(refused));
+  const receipt = join(qa.attempt, 'sdk-outcome.json'), bytes = readFileSync(receipt);
+  const retry = fresh('qa', 'retry-qa'), review = fresh('reviewer', 'fresh-review');
+  assert.equal(prepareStage(ctx, request, options).refusal, undefined);
+  assert.equal(prepareStage(ctx, review, options).refusal, undefined);
+  await assert.rejects(runStage({}, ctx, retry, options), /backup.*occupied/);
+  assert.throws(() => prepareStage(ctx, { ...request, repair: true, repairsUsed: 1 }, options), /fresh qa attempt/);
+  writeFileSync(receipt, JSON.stringify({ ...refused, state: 'uncertain' }));
+  assert.throws(() => prepareStage(ctx, request, options), /Reconcile the qa SDK attempt/);
+  writeFileSync(receipt, bytes);
+  const dispatch = { ...request, workflow: 'build', parent: refused.parent, executionSettled: false };
+  entries.push(entry(dispatch), entry({ ...dispatch, executionSettled: true, admitted: true, state: 'completed', upstreamStatus: 'completed',
+    acceptance: false, session: randomUUID(), effective: { provider: request.provider, model: request.model, thinking: request.thinking },
+    settledCandidate: { head: request.head, branch: request.branch } }));
+  assert.equal(prepareStage(ctx, retry, options).refusal, refused);
+  await assert.rejects(runStage({}, ctx, retry, options), /backup.*occupied/);
+  assert.deepEqual(readFileSync(receipt), bytes);
+});
+
 test('native first dispatch refuses a changed HEAD even when the proposed commit matches live Git', t => {
   const f = fixture(t, 'engineer', true);
   const { task, checkout, branch, head, repairsUsed, repairLimit, context } = f.request;

@@ -428,6 +428,26 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
       let repaired;
       try {
         await expectUnexpectedReadyHeld();
+        await t.test('a captured draft with a QA backup refusal admits same-head Engineer', async () => {
+          const before = readFileSync(file);
+          const engineer = { ...qa, role: 'engineer' };
+          const blocked = record(qa, { state: 'not-started', admitted: false, id: null, upstreamStatus: null,
+            session: null, effective: null, reason: 'stage-report-retention-unverified', reportRetentionCode: 'EEXIST',
+            priorReportExpected: { path: join(row.base, '.runs/qa', row.task, 'qa.md'), digest: null } });
+          writeFileSync(join(blocked.attempt, 'prior-report.md'), 'Keep original QA backup');
+          try {
+            const held = await resolve();
+            assert.deepEqual([held.deliveryHead, held.repairsUsed], [b, 1]);
+            admit(engineer).check();
+            record(engineer, { settledCandidate: { head: b, branch: row.branch } });
+            assert.deepEqual([(await resolve()).deliveryHead, (await resolve()).repairsUsed], [b, 1]);
+            assert.throws(() => admit(repair), /fresh qa attempt/);
+          } finally {
+            writeFileSync(file, before);
+            attempts.splice(1);
+            for (const path of created.splice(0)) rmSync(path, { recursive: true });
+          }
+        });
         await t.test('a verified Land no-start survives restart and same-head assessment', async t => {
           const before = readFileSync(file);
           const refused = record(deliver, { admitted: false, state: 'error', upstreamStatus: 'error',
@@ -527,8 +547,8 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
             assert.equal(prepare('qa').refusal, undefined);
             record(reviewer, { admitted: false, state: 'error', upstreamStatus: 'error', session: null, effective: null,
               reason: 'unexplained-sdk-result' });
-            await assert.rejects(resolve, /verify.*reviewer.*settled/i);
-            assert.throws(() => prepare('qa'), /verify.*reviewer.*settled/i);
+            await assert.rejects(resolve, /reconcile the reviewer SDK attempt/i);
+            assert.throws(() => prepare('qa'), /reconcile the reviewer SDK attempt/i);
           } finally {
             setPR({ isDraft: true });
             writeFileSync(file, before);
@@ -587,6 +607,10 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
         record(review);
         const prerequisite = { ...review, role: 'engineer' };
         const hostedQA = { ...review, role: 'qa' };
+        const blockedHostedQA = record(hostedQA, { state: 'not-started', admitted: false, id: null, upstreamStatus: null,
+          session: null, effective: null, reason: 'stage-report-retention-unverified', reportRetentionCode: 'EEXIST',
+          priorReportExpected: { path: join(row.base, '.runs/qa', row.task, 'qa.md'), digest: null } });
+        writeFileSync(join(blockedHostedQA.attempt, 'prior-report.md'), 'Keep the occupied QA backup');
         admit(prerequisite).check();
         const stopped = record(prerequisite, { state: 'error', upstreamStatus: 'error', reason: 'lost-acknowledgement' });
         setPR({ isDraft: true, headRefOid: repaired });
@@ -599,6 +623,17 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
         const qaBinding = admit(hostedQA);
         assert.deepEqual(qaBinding.publication, advanced);
         qaBinding.check();
+        const beforeReview = readFileSync(file);
+        try {
+          record(review, {}, advanced);
+          const held = await resolve();
+          assert.deepEqual([held.refusals, held.publication.head, held.repairsUsed], [[blockedHostedQA], repaired, 2]);
+          admit(hostedQA).check();
+        } finally {
+          writeFileSync(file, beforeReview);
+          attempts.splice(-2);
+          rmSync(created.pop(), { recursive: true });
+        }
         setPR({ isDraft: true, headRefOid: repaired, url: 'https://github.com/fixture/target/pull/50' });
         await assert.rejects(resolve, /competing open PR/);
         setPR({ isDraft: false, headRefOid: repaired });
@@ -619,6 +654,7 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
         writeFileSync(prerequisiteReceipt, JSON.stringify({ ...stopped, executionSettled: false }));
         await assert.rejects(resolve, /cannot verify.*engineer.*settled/i);
         writeFileSync(prerequisiteReceipt, JSON.stringify(stopped));
+        rmSync(join(blockedHostedQA.attempt, 'prior-report.md'));
         record(hostedQA, {}, advanced);
         const revisedDelivery = admit(revised);
         assert.deepEqual(revisedDelivery.publication, advanced);
@@ -1447,6 +1483,26 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
             const binding = admit();
             assert.equal(binding.cleanupOnly, false);
             assert.equal((await resolve()).publication.draft, true);
+            const beforeQA = readFileSync(file);
+            const blocked = settle('replacement-draft-qa-backup', { ...qa, head: closed, deliveryPublication: binding.publication,
+              publicationBase: 'develop', settledCandidate: undefined, state: 'not-started', admitted: false, id: null,
+              upstreamStatus: null, session: null, effective: null, reason: 'stage-report-retention-unverified',
+              reportRetentionCode: 'EEXIST', priorReportExpected: { path: join(row.base, '.runs/qa', row.task, 'qa.md'), digest: null } });
+            writeFileSync(join(blocked[0].data.attempt, 'prior-report.md'), 'Keep the occupied QA backup');
+            try {
+              const rows = [...history, ...captured, ...blocked];
+              const engineer = { ...request, head: closed };
+              const publication = () => checkPublicationStage(ctx, engineer, rows);
+              assert.equal(stageHistory(rows, engineer, row.parent, undefined, data, publication), undefined);
+              publication().check();
+              assert.deepEqual((await resolve()).refusals, [blocked[0].data]);
+              state = 'CLOSED';
+              try { assert.throws(publication, /original merged publication changed/i); }
+              finally { state = 'MERGED'; }
+            } finally {
+              writeFileSync(file, beforeQA);
+              rmSync(saved.pop(), { recursive: true });
+            }
             const refused = settle('replacement-draft-land-extensions', { ...atCloseout, landRecord: path,
               deliveryPublication: binding.publication, settledCandidate: undefined, state: 'error', admitted: false,
               id: 'fixture-land-refused', upstreamStatus: 'error', session: null, effective: null,

@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { Type } from 'typebox';
 import { SessionManager, type ExtensionAPI, type ExtensionContext } from '@earendil-works/pi-coding-agent';
 import { buildCheckpoint, buildResumeHandoffs, buildTaskDir, checkBuildOwner, claimBuild, intakeRun, intakeType, ownsBuild, pendingRevision, prepareReopening, recoveredPublications, releaseBuilds, resolveBuild, revisionEdits, workOwner } from './build/repair-owner.mjs';
-import { admissionPrerequisite, approvalAfter, attemptEntry, matchesRepairApproval, outstandingAttempt } from './build/history.mjs';
+import { approvalAfter, attemptEntry, matchesRepairApproval, outstandingAttempt } from './build/history.mjs';
 import { publicationDiff } from './build/publication.mjs';
 import { requireRegisteredCheckout } from './build/target.mjs';
 import { WorkflowAccess, skillEffects } from './workflow/access.mjs';
@@ -135,13 +135,10 @@ export default function installWorkflow(pi: ExtensionAPI) {
       return `Resume initial preparation of the original ${run.task} Build in ${run.run}. Read the Build skill and verify prerequisites. ${target} Preserve the original scope and starting allowance. Write the first ledger.md (including Prepared start), context.md and attempts there. No stage has started. Stop if prior preparation or conflicting evidence appears.`;
     }
     const landHold = run.landRefusal ? ` Land did not start at ${run.landRefusal.attempt}. Verify its original prerequisite before retrying Land. A fresh authorized Review or QA can work on the same clean retained head under its own report and admission rules. Do not revise source or change the PR while this admission is held.` : '';
-    const start = `Continue the original ${run.task} Build in ${run.run}, without expanding the original operator scope. Read the current Build skill, ${run.ledger}, ${run.context}, and the current canonical reports. ${taskEvidenceDetails(run)}${landHold}`;
+    const holds = run.refusals?.filter(row => row !== run.landRefusal).map(row =>
+      ` ${row.role} did not start at ${row.attempt}. Before retrying that role, verify its original prerequisite and use ${row.branch} at ${row.head}, repair: ${row.repair}, with unchanged usage.`).join('') ?? '';
+    const start = `Continue the original ${run.task} Build in ${run.run}, without expanding the original operator scope. Read the current Build skill, ${run.ledger}, ${run.context}, and the current canonical reports. ${taskEvidenceDetails(run)}${landHold}${holds}${holds ? ' Continue separately authorized work on the same head under its own admission rules; keep prior reports and acceptance unchanged by the refusal.' : ''}`;
     if (run.readinessHold) return `${start} ${run.readinessHold} The exact retained candidate is ${run.deliveryHead} in ${run.previous.checkout}. Continue authorized independent evidence work on it under the normal report rules. No source changes, PR writes, closeout or cleanup; do not infer delivery. Keep ${counts(run)} unchanged.`;
-    if (admissionPrerequisite(run.previous) && run.previous !== run.landRefusal) {
-      const row = run.previous;
-      const reopened = run.reopening && !run.publication ? ` The old PR ${run.reopening.merged.pr} and its acceptance are historical. Use the replacement checkout within any separate operator limits on checkout or publication.` : '';
-      return `${start} The ${row.role} attempt at ${row.attempt} settled without starting its assignment. Verify its failed prerequisite before retrying that stage on ${row.branch} at ${row.head}. Keep repair: ${row.repair} and ${counts(run)} unchanged for the retry. Prior reports and acceptance are unchanged by the refusal. Once the retry settles, inspect its result and continue authorized work without another prompt.${reopened}`;
-    }
     if (!revision && run.publication && !run.publication.draft && (run.revisionReady || run.delivery || run.previous.cleanupOnly)) {
       return `${start} Pi verified that ${run.publication.pr} into ${run.publication.baseBranch} is ready at ${run.publication.head}. Check the remaining cleanup. If needed, finish it directly or assign cleanup-only Land within the original authority. Do not repeat closeout, push, readiness or independent assessment for cleanup. Keep ${counts(run)} unchanged.`;
     }
