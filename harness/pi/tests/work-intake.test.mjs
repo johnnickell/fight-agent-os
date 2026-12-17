@@ -170,9 +170,12 @@ test('Ask and What inspect one turn without replacing the selected workflow or i
 
 test('TASK-only recovery continues an untouched reservation after shell inspection and a legacy What', async t => {
   const cwd = gitFixture(t, false), command = '/skill:build ' + task;
+  git(cwd, 'remote', 'set-url', 'origin', 'git@github.com:fixture/original.git');
   const initial = await adapter(cwd);
   await initial.input(command);
-  const { run } = initial.entries.at(-1).data;
+  const { run, publicationRepo } = initial.entries.at(-1).data;
+  assert.equal(publicationRepo, 'fixture/original');
+  git(cwd, 'remote', 'set-url', 'origin', 'git@github.com:fixture/replacement.git');
   initial.entries.push({ type: 'message', message: { role: 'assistant', content: [{ type: 'toolCall', name: 'bash' }] } });
   initial.append('fight-workflow-role-v3', { ...initial.entries[0].data, role: 'reviewer', skill: 'what', taskId: 'what' });
   await initial.close();
@@ -181,7 +184,8 @@ test('TASK-only recovery continues an untouched reservation after shell inspecti
   assert.equal(result.action, 'transform', pi.notices.at(-1));
   assert.ok(result.text.includes(run));
   assert.match(result.text, /initial preparation/i);
-  assert.equal(pi.entries.filter(e => e.customType === 'fight-build-intake-v1').length, 1);
+  assert.deepEqual(pi.entries.filter(e => e.customType === 'fight-build-intake-v1').map(e => e.data),
+    [{ task, run, publicationRepo }]);
   assert.equal(pi.entries.at(-1).data.skill, 'build');
   assert.equal(pi.entries.at(-1).data.checkout, null);
   assert.equal(existsSync(join(run, 'ledger.md')), false);
@@ -244,10 +248,17 @@ test('Published Build recovers across empty selections and confirms only unchang
   const cwd = gitFixture(t, false), command = '/skill:build ' + task;
   const pr = 'https://github.com/fixture/target/pull/1', head = git(cwd, 'rev-parse', 'HEAD');
   const publication = { pr, branch, baseBranch: 'develop', head };
+  const remote = join(dirname(cwd), 'remote.git');
+  git(cwd, 'init', '--bare', remote);
+  git(cwd, 'push', remote, `${head}:refs/heads/${branch}`, `${head}:refs/heads/develop`);
+  let isDraft = false;
   const execute = execFileSync;
-  const mock = t.mock.method(childProcess, 'execFileSync', (name, ...args) => name === 'gh'
-    ? JSON.stringify([{ url: pr, title: task, state: 'OPEN', isCrossRepository: false,
-      headRefName: branch, headRefOid: head, baseRefName: 'develop' }]) : execute(name, ...args));
+  const mock = t.mock.method(childProcess, 'execFileSync', (name, args, ...rest) => {
+    if (name === 'gh') return JSON.stringify([{ url: pr, title: task, state: 'OPEN', isCrossRepository: false,
+      headRefName: branch, headRefOid: head, baseRefName: 'develop', isDraft }]);
+    if (name === 'git' && args[2] === 'ls-remote') return execute(name, args.map(arg => arg === 'origin' ? remote : arg), ...rest);
+    return execute(name, args, ...rest);
+  });
   syncBuiltinESMExports();
   t.after(() => { mock.mock.restore(); syncBuiltinESMExports(); });
   git(cwd, 'remote', 'set-url', 'origin', 'git@github.com:fixture/target.git');
@@ -272,6 +283,18 @@ test('Published Build recovers across empty selections and confirms only unchang
     writeFileSync(join(attempt, 'sdk-outcome.json'), JSON.stringify(outcome));
     pi.append('fight-build-sdk-attempt-v1', { ...dispatch, executionSettled: false });
     pi.append('fight-build-sdk-attempt-v1', outcome);
+    if (role === 'land') {
+      isDraft = true;
+      const before = pi.entries.filter(entry => entry.customType === 'fight-build-sdk-attempt-v1');
+      assert.deepEqual(await pi.input(command + ' --revise Fix the title on this PR'), { action: 'handled' });
+      assert.match(pi.notices.at(-1), /needs verified ready delivery/);
+      const resume = await pi.input(command);
+      assert.equal(resume.action, 'transform', pi.notices.at(-1));
+      assert.match(resume.text, /make the same PR .* ready/);
+      assert.match(resume.text, /Do not commit, push, create a PR/);
+      assert.deepEqual(pi.entries.filter(entry => entry.customType === 'fight-build-sdk-attempt-v1'), before);
+      isDraft = false;
+    }
   }
   const syncRun = join(dirname(run), 'different-sync-run');
   const syncAttempt = join(syncRun, 'land');
@@ -338,9 +361,9 @@ test('Ordinary revision restores a retired open-PR checkout in the same Build', 
   const exec = execFileSync;
   const mock = t.mock.method(childProcess, 'execFileSync', (name, args, ...rest) => {
     if (name === 'gh') return JSON.stringify([{ url: pr, title: task, state: 'OPEN', isCrossRepository: false,
-      headRefName: branch, headRefOid: advertised, baseRefName: 'develop' }]);
+      headRefName: branch, headRefOid: advertised, baseRefName: 'develop', isDraft: false }]);
     // GitHub identity is controlled; the Git transport uses the disposable bare remote.
-    if (name === 'git' && args.slice(2).join(' ') === 'remote get-url origin') return url + '\n';
+    if (name === 'git' && args[2] === 'remote' && args[3] === 'get-url' && args.at(-1) === 'origin') return url + '\n';
     return exec(name, args, ...rest);
   });
   syncBuiltinESMExports();
@@ -381,7 +404,7 @@ test('Ordinary revision restores a retired open-PR checkout in the same Build', 
   const ref = `refs/heads/${branch}`;
   git(remote, 'update-ref', '-d', ref);
   assert.deepEqual(await pi.input(request), { action: 'handled' });
-  assert.match(pi.notices.at(-1), /origin branch does not match/);
+  assert.match(pi.notices.at(-1), /open PR head disagrees with the exact origin branch/);
   assert.deepEqual(pi.entries, before);
   assert.equal(existsSync(occupied), false);
   git(remote, 'update-ref', ref, head);

@@ -239,9 +239,9 @@ prevents this first selection. Never remove evidence to make a run look empty.
 A prepared run without SDK outcomes needs its saved intake, context and the original [prepared start facts](../../.pi/skills/build/SKILL.md#bound-one-delivery)
 in `ledger.md`. Pi checks those facts against Git on recovery and against the first stage request before
 launching a worker. For a run with outcomes, Pi checks that the receipts and session history agree and the
-recorded candidate matches the registered checkout, except for an adopted TASK scope commit or the legacy
-Review-only path above. Pi shows
-used, approved and available repairs. Recovery spends none and preserves the original history, findings,
+recorded candidate matches the registered checkout, except for a verified retained Land closeout, an adopted TASK
+scope commit or the legacy Review-only path above. Pi shows used, approved and available repairs independently
+of whether publication can be verified. Recovery spends none and preserves the original history, findings,
 role pins and approvals. Read the original ledger and current reports before choosing the next step. A TASK
 without Build evidence starts normally; a known run missing preparation facts does not.
 
@@ -321,6 +321,20 @@ survive. A retained local branch must still match and must not be registered to 
 If the original checkout is gone and the PR is still open, Build reports the verified publication without
 selecting a checkout or starting a stage. Partially removed source, a reattached branch or conflicting proof
 holds. Reconcile competing evidence before writes. A status request never recreates source or replays Land.
+
+When a bound Land attempt settled on a retained checkout without verified publication, resume the original Build
+by TASK ID. Its local output is separate from publishing or accepting it. Pi checks matched receipts and Git
+ancestry; for older `stage-publication-unverified` outcomes it uses the exact local closeout OID in the original
+canonical `land.md` and the repository in the original context. Do not amend SDK outcomes or reset the run. If an
+old handoff is unclear, trace its evidence and native Git history before recording the verified OID in that same
+handoff. Do not substitute the current HEAD or an open-PR lookup for that proof.
+
+Pi checks the exact origin refs and branch PR history, not just the current open list. An unavailable or conflicting
+observation holds publication, not edits or independent assessment that do not depend on it. Recheck any new local
+commits against the operator’s request and the original independent reports. Follow [Build’s retained closeout
+procedure](../../.pi/skills/build/SKILL.md#continue-a-retained-land-closeout) and pass only the outstanding effects
+to Land with the same checkout, branch, base and repair counts. Land preflight and worker admission recheck the
+candidate and publication; if they changed, reconcile the specific effect before dispatching again.
 
 To revise an open PR, locate the original run and verify the PR URL, branch, published head and pending edits.
 The TASK-only Build command displays verified status in the current session without reserving the Build or

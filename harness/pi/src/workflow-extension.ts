@@ -5,9 +5,9 @@ import { isDeepStrictEqual } from 'node:util';
 import { Type } from 'typebox';
 import { SessionManager, type ExtensionAPI, type ExtensionContext } from '@earendil-works/pi-coding-agent';
 import { adoptScope, buildCheckpoint, buildResumeHandoffs, buildTaskDir, checkBuildOwner, claimBuild, intakeRun, intakeType, ownsBuild, pendingRevision, prepareReopening, prepareRestoration, recoveredPublications, releaseBuilds, resolveBuild, revisionEdits, workOwner } from './build/repair-owner.mjs';
-import { admissionPrerequisite, approvalAfter, attemptEntry, matchesRepairApproval, outstandingAttempt } from './build/history.mjs';
-import { completedLand, publicationDiff } from './build/publication.mjs';
-import { requireRegisteredCheckout } from './build/target.mjs';
+import { admissionPrerequisite, approvalAfter, attemptEntry, recordedRepairCount, outstandingAttempt } from './build/history.mjs';
+import { completedLand, originRepo, publicationDiff } from './build/publication.mjs';
+import { requireRegisteredCheckout, worktreeRoots } from './build/target.mjs';
 import { WorkflowAccess, skillEffects } from './workflow/access.mjs';
 import { agentOsBase, requireCanonicalRunRoot, selectTaskCheckout } from './workflow/task-checkout.mjs';
 import { inChildSessionContext } from '../vendor/pi-subagents/src/child-context.ts';
@@ -53,10 +53,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
       entry.data?.task === buildTask && entry.data?.workflow === 'build');
     const latest = attempts.at(-1), pending = outstandingAttempt(attempts);
     const approval = latest && approvalAfter(ctx.sessionManager.getEntries(), buildTask, latest);
-    const count = latest?.data;
-    const repairs = count && !pending && Number.isSafeInteger(count.repairsUsed) && Number.isSafeInteger(count.repairLimit) &&
-      count.repairsUsed >= 0 && count.repairLimit >= count.repairsUsed && (!approval || matchesRepairApproval(approval, count))
-      ? { used: count.repairsUsed, limit: approval?.limit ?? count.repairLimit } : null;
+    const repairs = !pending ? recordedRepairCount(latest?.data, approval) : null;
     return { state: 'active', reason: failure ?? null, phase: workflow.role,
       ...(buildTask ? { recordedBuild: { task: buildTask, repairs, unsettledAttempt: pending?.attempt ?? null } } : {}),
       workflow: { skill: workflow.skill, effect: question ? 'inspect' : skillEffects[workflow.skill], taskId: workflow.taskId,
@@ -136,6 +133,19 @@ export default function installWorkflow(pi: ExtensionAPI) {
       return `Resume initial preparation of the original ${run.task} Build in ${run.run}. Read the Build skill and verify prerequisites. ${target} Preserve the original scope and starting allowance. Write the first ledger.md (including Prepared start), context.md and attempts there. No stage has started. Stop if prior preparation or conflicting evidence appears.`;
     }
     const start = `Continue the original ${run.task} Build in ${run.run}, without expanding the original operator scope. Read the current Build skill, ${run.ledger}, ${run.context}, and the current canonical reports. ${taskEvidenceDetails(run)}`;
+    if (run.closeout) {
+      const { localHead, head, attempt, issue, localIssue, state, remoteHead, pr, isDraft, readinessOnly } = run.closeout;
+      if (readinessOnly) {
+        const remaining = issue || localIssue ? `Hold Land: ${issue ?? localIssue}.` :
+          isDraft ? `Use Land to make the same PR ${pr} ready at ${remoteHead}, if authorized, then finish only eligible unfinished cleanup.` :
+            `The same PR ${pr} is now ready at ${remoteHead}. Finish only eligible unfinished cleanup.`;
+        return `${start} The saved Land result is historical. Original attempt: ${attempt}. Checkout: ${run.checkout}. Repair accounting: ${counts(run)}. ${remaining} Preserve the existing commits, branch, PR and independent reports. Do not commit, push, create a PR or repeat verified cleanup.`;
+      }
+      const delivery = issue ? `Publication is unverified: ${issue}. Hold only delivery effects that need this fact.` :
+        state === 'closed' || state === 'merged' ? `The exact PR ${pr} is ${state}. Do not push, reopen or replace it; use the applicable ended-delivery or cleanup guidance.` :
+        `Origin branch: ${remoteHead ?? 'absent'}; PR: ${pr ? `${pr} (${isDraft ? 'draft' : 'ready'})` : 'absent'}. Reuse verified effects; use Land for only the outstanding authorized ones.`;
+      return `${start} Original Land attempt: ${attempt}. Checkout: ${run.checkout}. ${localHead ? `Verified local closeout: ${localHead}; current HEAD: ${head}.` : 'Local closeout identity is unverified.'} Repair accounting: ${counts(run)}. ${delivery} ${localIssue ? `Checkout: ${localIssue}. Resolve it before changing that checkout. ` : ''}Continue independently authorized local work, including an operator-directed administrative collision resolution, without another approval or Engineer debit. Preserve prior independent reports and verify their applicability against the resulting candidate; route substantive changes through normal independent acceptance. Do not repeat completed commits, pushes, PR creation or cleanup.`;
+    }
     const scope = !run.scope || run.publication || run.reopening ? '' : ` Pi adopted the TASK scope commit ${run.scope.head} after ${run.scope.from}. Recorded operator decision: ${JSON.stringify(run.scope.decision)}. Reconcile the changed TASK and prior findings. Carry the exclusion and remaining obligations into each fresh assignment. Do not rerun the excluded check or count it as passed. Old verdicts do not accept the changed requirements.`;
     const prerequisite = admissionPrerequisite(run.previous);
     if (prerequisite) {
@@ -377,7 +387,9 @@ export default function installWorkflow(pi: ExtensionAPI) {
               return { action: 'handled' as const };
             }
             if ((revise || ordinaryRevision) && (!revision || !run.revisionReady)) {
-              throw new Error(`${task}: revision needs a description and a verified, settled open PR. No work started.`);
+              const closeout = run.closeout;
+              if (closeout?.readinessOnly) throw new Error(`${task}: ${closeout.issue ?? `the exact PR ${closeout.pr} needs verified ready delivery`}. Use ${command} to check the outstanding Land work. No revision started.`);
+              throw new Error(`${task}: revision needs a description and a verified, settled open ready PR. No work started.`);
             }
             if (ordinaryRevision && !namedTask && inspectedPublication && inspectedPublication.pr !== run.publication.pr) {
               throw new Error('The inspected PR is no longer the Build’s current publication. No work started.');
@@ -450,7 +462,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
               workflow.input(event.text, event.source, hasSkill, persistRole, target ? { checkout: target.checkout,
                 kind: requested.checkout ? 'explicit' : 'default' } : undefined);
               mkdirSync(preparedRun, { mode: 0o700 });
-              pi.appendEntry(intakeType, { task, run: preparedRun });
+              pi.appendEntry(intakeType, { task, run: preparedRun, publicationRepo: originRepo(worktreeRoots(ctx.cwd)[0]) ?? null });
               publishWorkflow(manager, workflow);
             } catch (error) { releaseBuilds(sessionId, run.taskDir); throw error; }
             return { action: 'transform' as const, text: `${event.text}\n\n${target ? `${selectedCheckout(task, target)}\n` : ''}Native Pi reserved this Build's run at ${preparedRun}. Use that exact directory for the ledger, context and attempts.` };
