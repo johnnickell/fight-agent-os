@@ -2244,7 +2244,7 @@ async function qualifyScopeBuild(task, increase, remainingEngineering = false) {
       await resume('engineer did not start', 'repair: true, with unchanged usage', 'Continue separately authorized work');
       await refused(owner, request('scope-wrong-flag', 'engineer'), /original Build candidate/, 'retry cannot drop the repair flag');
       await refused(owner, { ...request('scope-wrong-count', 'engineer', true), repairsUsed: repairsUsed - 1 },
-        /accounting-changed/, 'retry cannot alter usage');
+        /unchanged repair accounting/, 'retry cannot alter usage');
       faux.setResponses([engineerReply]);
       const retried = await call(owner, 'fight_build_stage', request('scope-engineer-retry', 'engineer', true));
       assert.equal(retried.isError, false, text(retried));
