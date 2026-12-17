@@ -81,7 +81,7 @@ final class Startup
                     $environment
                 )[0],
                 composeOptions: $buildProfile,
-                composeBuild: []
+                composeBuild: ['services' => []]
             );
         }
         if ($isolated || $shared) {
@@ -125,7 +125,7 @@ final class Startup
                 input: $input
             ),
             composeOptions: $buildOnly ? $buildProfile : [],
-            composeBuild: $buildOnly ? [] : null
+            composeBuild: $buildOnly ? ['services' => []] : null
         );
         $apply([...$buildProfile, 'build'], buildOnly: true);
         if ($prepareOutputs !== null) {

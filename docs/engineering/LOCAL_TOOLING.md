@@ -82,9 +82,11 @@ exact-path `bin/down` instead. If the interrupted Docker command is still runnin
 Recovery checks the same evidence after a successful command and after an interruption. A new or changed
 image tag needs both an exact destination saved before Docker ran and the pending build's label on the image.
 Direct builds use explicit `-t` or `--tag` destinations. Compose uses the local outputs in its read-only build
-plan for the selected services and checks the matching service's label. A separate tag on the same image does
-not qualify. Unsupported build syntax and older pending records without exact destinations cannot establish
-ownership of a changed tag. Keep the tag and the record for the original owner to resolve; do not retry by
+plan and checks the matching service's label. For `run` and `up`, Compose first resolves the selected runtime
+services, including their dependencies unless `--no-deps` is set. A service image used as a build context can
+still be built with `--no-deps`; that flag skips runtime dependencies, not build inputs. A separate tag on the
+same image does not qualify. Unsupported build syntax and older pending records without exact destinations
+cannot establish ownership of a changed tag. Keep the tag and the record for the original owner to resolve; do not retry by
 removing tags by prefix. A direct `bin/runtime docker run` can add a container only if it carries that run's
 one-use label. Compose startup can also build images and create containers, networks and volumes.
 Changed containers must carry the pending Compose input path in Compose's own labels. New Compose networks and

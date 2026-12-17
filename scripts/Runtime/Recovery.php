@@ -17,6 +17,7 @@ use RuntimeException;
  * @phpstan-type Inventory array<string,ObservedObject>
  * @phpstan-type Operation 'compose-build'|'compose-start'|'compose-remove'|'docker-build'|'docker-run'
  * @phpstan-type StorageLabels array<string,array<string,?string>>
+ * @phpstan-type ComposeBuildSelection array{services:list<string>,runtimeDependencies?:bool,withDependencies?:bool}
  * @phpstan-type CleanupResult array{project:string,complete:bool,removed:array<string,int>,
  *     failures:list<string>,recovery:string}
  */
@@ -103,7 +104,7 @@ final class Recovery
      * @phpstan-param callable(?string, list<string>): mixed $effect
      * @phpstan-param list<string> $tags Explicit direct-build destinations
      * @phpstan-param list<string> $composeOptions Global options of the actual Compose command
-     * @phpstan-param list<string>|null $composeBuild Arguments to the read-only Compose build plan, if supported
+     * @phpstan-param ComposeBuildSelection|null $composeBuild Selection for the read-only build plan, if supported
      */
     public static function change(
         Installation $installation,
@@ -669,7 +670,7 @@ final class Recovery
      *
      * @phpstan-param array<string,mixed> $fragment
      * @phpstan-param list<string> $options
-     * @phpstan-param list<string> $selection
+     * @phpstan-param ComposeBuildSelection $selection
      *
      * @return array<string,list<string>>
      */
@@ -694,10 +695,30 @@ final class Recovery
                 return [];
             }
         }
+        $compose = [...$installation->compose(), ...$options];
+        $environment = Installation::environment(true);
+        $services = $selection['services'];
+        if ($services !== [] && ($selection['runtimeDependencies'] ?? false)) {
+            // Compose selects runtime services first; build --print adds their build-context targets separately.
+            [$exit, $json] = Native::process(
+                [...$compose, 'config', '--no-env-resolution', '--format', 'json', ...$services],
+                $installation->checkout,
+                $environment,
+                capture: true,
+                input: ''
+            );
+            $active = $exit === 0 ? json_decode($json, true)['services'] ?? null : null;
+            if (!is_array($active) || array_diff($services, array_keys($active)) !== []) {
+                return [];
+            }
+            $services = array_keys($active);
+        }
+        $withDependencies = $services !== [] && ($selection['withDependencies'] ?? false);
+        $dependencyOption = $withDependencies ? ['--with-dependencies'] : [];
         [$exit, $json] = Native::process(
-            [...$installation->compose(), ...$options, 'build', '--print', ...$selection],
+            [...$compose, 'build', '--print', ...$dependencyOption, '--', ...$services],
             $installation->checkout,
-            Installation::environment(true),
+            $environment,
             capture: true,
             input: ''
         );

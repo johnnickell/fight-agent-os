@@ -347,7 +347,7 @@ final class RuntimeCommand
      *
      * @phpstan-param list<string> $arguments
      *
-     * @return list<string>|null
+     * @return array{services:list<string>,runtimeDependencies:bool,withDependencies:bool}|null
      */
     private static function composeBuildSelection(string $command, array $arguments): ?array
     {
@@ -384,7 +384,8 @@ final class RuntimeCommand
         if ($flags === []) {
             return null;
         }
-        $dependencies = in_array($command, ['up', 'create'], true);
+        $runtimeDependencies = in_array($command, ['run', 'up'], true);
+        $withDependencies = false;
         $services = [];
         $options = true;
         for ($i = 0; isset($arguments[$i]); ++$i) {
@@ -401,9 +402,16 @@ final class RuntimeCommand
                     // Includes --no-build and unknown syntax: do not predict image outputs.
                     return null;
                 } elseif ($option === '--with-dependencies') {
-                    $dependencies = $value === null || $value === 'true';
+                    $withDependencies = $value === null || $value === 'true';
                 } elseif ($option === '--no-deps') {
-                    $dependencies = false;
+                    $runtimeDependencies = match ($value) {
+                        null, '1', 't', 'T', 'true', 'TRUE', 'True' => false,
+                        '0', 'f', 'F', 'false', 'FALSE', 'False' => true,
+                        default => null
+                    };
+                    if ($runtimeDependencies === null) {
+                        return null;
+                    }
                 }
             } elseif (preg_match('/^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$/D', $argument) !== 1) {
                 return null;
@@ -416,7 +424,11 @@ final class RuntimeCommand
             }
         }
 
-        return [...($dependencies && $services !== [] ? ['--with-dependencies'] : []), ...$services];
+        return [
+            'services'            => $services,
+            'runtimeDependencies' => $runtimeDependencies,
+            'withDependencies'    => $withDependencies || ($command === 'up' && $runtimeDependencies)
+        ];
     }
 
     /**
