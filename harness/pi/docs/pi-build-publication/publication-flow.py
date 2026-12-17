@@ -13,13 +13,13 @@ with Diagram(
     edge_attr={"fontname": "DejaVu Sans", "fontsize": "10", "style": "dotted"},
 ):
     with Cluster("Fight provider | Coordinating Pi session"):
-        land = Node("stages.mjs + publication.mjs\n1. First Land: check original repository at preflight and admission\nAt settlement, check destinations and match the ready PR to the live origin ref.\nIf the checkout is retired, read origin from the canonical checkout.\nIf publication is uncertain, keep any verified local closeout.", nodeid="land")
+        land = Node("stages.mjs + publication.mjs\n1. First Land: check original repository at preflight and admission\nAt settlement, reconcile the PR with the committed TASK and live origin ref.\nIf the checkout is retired, read origin from the canonical checkout.\nIf publication is uncertain, keep any verified local closeout.", nodeid="land")
         intake = Node("workflow-extension.ts | Terminal input\nNew Build: record original GitHub repository\nRoute a plain revision or Build command", nodeid="intake")
         conversation = Node("Qualified, uncertain or read-only request\nContinue in conversation without claiming\nthe Build or allocating a checkout", nodeid="conversation")
         check = Node("workflow-extension.ts + repair-owner.mjs + publication.mjs\n2. Find original Build; resolve the PR from the receipt or committed TASK\nCheck PR identity before readiness; match its head to the live origin ref", nodeid="check")
         report = Node("Report status only\nNo Build lock or checkout allocation", nodeid="report")
-        closeout = Node("3a. Retained closeout | Keep commit and repair count\nCompare receipt with original intake or legacy context.\nCheck fetch and push destinations before refs and PR history.", nodeid="closeout")
-        pending = Node("4a. Land continuation | Recheck at worker binding\nUse only missing authorized effects. For a redrafted PR,\nkeep the exact PR and head; only readiness can change.\nQualify outstanding cleanup separately.", nodeid="pending")
+        closeout = Node("3a. Retained closeout | Keep commit and repair count\nCompare receipt with original intake or legacy context.\nCheck destinations, then compare PR history with the TASK\nat the exact retained Land commit and current head.", nodeid="closeout")
+        pending = Node("4a. Land continuation | Recheck at worker binding and settlement\nUse only missing authorized effects. For a redrafted PR,\nkeep the exact PR and head; only readiness can change.\nQualify outstanding cleanup separately.", nodeid="pending")
         local = Node("Hold the affected delivery step only\nContinue independently authorized local work", nodeid="local")
         retained = Node("3b. Retained checkout\nClaim original Build; verify latest published head\nor confirm matching pending edits\nA later Land can retain the restored checkout", nodeid="retained")
         restore = Node("3c. Open PR, restoration anchored to last Land\nConfirm permission to restore or reuse before claiming\nVerify retirement, exact PR and live origin ref\nSave path before allocating; reuse it on restart", nodeid="restore")

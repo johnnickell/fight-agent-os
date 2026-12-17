@@ -241,6 +241,33 @@ test('reconciles a legacy unpublished Land closeout without losing three of five
   writeFileSync(lock, '');
   assert.throws(() => checkPublicationStage(ctx, request, entries), /Git writer/);
   rmSync(lock);
+
+  // The legacy handoff names a checkpoint with a PR link that the current TASK no longer has.
+  writeFileSync(record, note(task, 'Accepted subject', 'done').replace('pr:\n', `pr: ${pr.url}\n`));
+  const linked = commit(work, 'Record the exact PR at the retained closeout');
+  writeFileSync(land, `# ${task} Land\n\n- Local closeout: \`${linked}\`\n`);
+  writeFileSync(record, note(task, 'Accepted subject', 'done'));
+  const descendant = commit(work, 'Later TASK edit drops the PR link');
+  const continuation = { ...request, head: descendant };
+  publishBranch();
+  for (const isDraft of [false, true]) {
+    history = [{ ...pr, headRefOid: descendant, isDraft }];
+    const match = await resolve();
+    assert.deepEqual([match.closeout.pr, match.closeout.localHead, match.closeout.isDraft], [pr.url, linked, isDraft]);
+    const prepared = checkPublicationStage(ctx, continuation, entries);
+    prepared.check();
+    history[0].url = 'https://github.com/fixture/target/pull/94';
+    const conflict = await resolve();
+    assert.deepEqual([conflict.closeout.state, conflict.closeout.localHead, conflict.repairsUsed, conflict.limit],
+      ['uncertain', linked, 3, 5]);
+    assert.match(conflict.closeout.issue, /recorded PR.*\/93/);
+    assert.throws(() => checkPublicationStage(ctx, continuation, entries), /recorded PR.*\/93/);
+    assert.throws(prepared.check, /recorded PR.*\/93/);
+    checkPublicationStage(ctx, { ...review, head: descendant }, entries).check();
+    const recorded = { ...row, head: descendant, closeoutLocal: { head: linked, repo: 'fixture/target' },
+      publication: { pr: history[0].url, head: descendant, branch: row.branch, baseBranch: 'develop' } };
+    assert.throws(() => recoverPublication(recorded, { head: descendant }, false), /conflicting original PR identities/);
+  }
   writeFileSync(land, '# No verifiable output identity\n');
   const missing = await resolve();
   assert.deepEqual([missing.closeout.state, missing.repairsUsed, missing.limit], ['uncertain', 3, 5]);

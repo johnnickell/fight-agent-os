@@ -672,7 +672,7 @@ function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, r
     const continuation = attempts.findLast(({ data }) => data.closeoutFrom === land.attempt &&
       data.executionSettled === true && data.role === 'land')?.data;
     if (continuation) checkReceipt(continuation);
-    return { ...result, ...observeCloseout({ ...land, closeoutRemoteHead: continuation?.closeoutRemoteHead },
+    return { ...result, ...observeCloseout({ ...land, closeoutLocal: local, closeoutRemoteHead: continuation?.closeoutRemoteHead },
       local.repo, head, { continuedPR: continuation?.publicationPR }) };
   } catch (error) { return { ...result, state: 'uncertain', issue: error.message }; }
 }

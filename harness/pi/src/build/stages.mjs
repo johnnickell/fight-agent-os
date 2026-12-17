@@ -422,8 +422,8 @@ export async function runStage(pi, ctx, request, options) {
             if (prepared.publication?.closeout?.readinessOnly && captured.head !== identity.head) {
               fail('The readiness-only continuation changed the exact PR head');
             }
-            const live = observeCloseout({ ...identity, head: prepared.publication?.closeout?.input ?? identity.head,
-              publicationPR: captured.pr }, prepared.expectedPublication.repo, captured.head, { settled: true });
+            const live = observeCloseout({ ...identity, head: prepared.publication?.closeout?.input ?? identity.head },
+              prepared.expectedPublication.repo, captured.head, { settled: true, continuedPR: captured.pr });
             if (live.state === 'open' && live.isDraft && live.pr === captured.pr && live.prHead === captured.head) {
               fail('Land has an exact draft PR that is not ready');
             }
