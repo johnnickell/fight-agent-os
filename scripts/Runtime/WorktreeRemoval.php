@@ -194,7 +194,10 @@ final class WorktreeRemoval
         ).'$~D', $branch) === 1
             && preg_match('/^[a-f0-9]{40}$/D', $oid) === 1), 'Exact QA-purpose ref/revision required');
         $ref = $branch === '' ? null : 'refs/heads/'.$branch;
-        Native::require($delivery === null || $ref !== null, 'Delivered branch removal requires an exact published ref');
+        Native::require(
+            $delivery === null || $ref !== null,
+            'Delivered branch removal requires an exact published ref'
+        );
         $refOid = static function () use ($main, $ref): string {
             if ($ref === null) {
                 return '';
