@@ -135,6 +135,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
       return `Resume initial preparation of the original ${run.task} Build in ${run.run}. Read the Build skill and verify prerequisites. ${target} Preserve the original scope and starting allowance. Write the first ledger.md (including Prepared start), context.md and attempts there. No stage has started. Stop if prior preparation or conflicting evidence appears.`;
     }
     const start = `Continue the original ${run.task} Build in ${run.run}, without expanding the original operator scope. Read the current Build skill, ${run.ledger}, ${run.context}, and the current canonical reports. ${taskEvidenceDetails(run)}`;
+    if (run.readinessHold) return `${start} ${run.readinessHold} The exact retained candidate is ${run.deliveryHead} in ${run.previous.checkout}. Continue authorized independent evidence work on it under the normal report rules. No source changes, PR writes, closeout or cleanup; do not infer delivery. Keep ${counts(run)} unchanged.`;
     if (admissionPrerequisite(run.previous)) {
       const row = run.previous;
       const reopened = run.reopening && !run.publication ? ` The old PR ${run.reopening.merged.pr} and its acceptance are historical. Use the replacement checkout within any separate operator limits on checkout or publication.` : '';
@@ -356,6 +357,10 @@ export default function installWorkflow(pi: ExtensionAPI) {
               const requestedCheckout = run.merged || run.initialCheckout ? explicit : undefined;
               if (scope !== null && !requestedCheckout) throw new Error(`Use ${command} without scope or checkout options to recover the original Build.`);
               if (run.publication?.removed) {
+                if (run.readinessHold) {
+                  ctx.ui.notify(`${task}: ${run.readinessHold}. The original checkout was retired; no checkout was selected.\nLedger: ${run.ledger}\n${taskEvidenceDetails(run)}`, 'warning');
+                  return { action: 'handled' as const };
+                }
                 ctx.ui.notify(`${task}: verified ${run.publication.pr} at ${run.publication.head}; ${counts(run)}. Land removed ${run.previous.checkout}. No checkout was selected.\nLedger: ${run.ledger}\n${taskEvidenceDetails(run)}\nReconcile the original checkout with its owner before requesting a revision.`, 'info');
                 return { action: 'handled' as const };
               }

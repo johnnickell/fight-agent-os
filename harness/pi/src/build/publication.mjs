@@ -235,7 +235,7 @@ export function readinessObservation(evidenceDir) {
 }
 
 // Land owns the policy and action evidence. A forge flag can confirm the result, not supply that evidence.
-export function verifyDraftReadiness(row, publication, evidenceDir) {
+export function draftReadinessHold(row, publication, evidenceDir) {
   const { attempt, pr, baseBranch, head, action, hosted } = row.landReadiness ?? {};
   const proof = hosted?.status === 'passed' && Array.isArray(hosted.runs) && hosted.runs.length > 0 &&
     hosted.runs.every(run => run?.head === head && /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/actions\/runs\/[1-9]\d*$/.test(run.url)) ||
@@ -243,8 +243,13 @@ export function verifyDraftReadiness(row, publication, evidenceDir) {
   if (!row.attempt || attempt !== row.attempt || action !== 'mark-ready-attempted' ||
       pr !== publication.pr || baseBranch !== publication.baseBranch || head !== publication.head || !proof) {
     const next = evidenceDir ? `. Read-only: check the original Land attempt, hosted proof and ${join(evidenceDir, 'land.md')}. If the exact original handoff was unavailable, restore it and rerun /skill:build ${row.task} to recheck. Do not replace recorded proof or dispatch a worker to replay the action` : '';
-    fail(`The original PR must stay in draft until Land verifies readiness for the exact head. Hold delivery and cleanup: authorized Land must reconcile the original readiness action and required proof for ${publication.pr} at ${publication.head} (attempt ${row.attempt}), without writing to the PR${next}`);
+    return `The original PR must stay in draft until Land verifies readiness for the exact head. Hold delivery and cleanup: authorized Land must reconcile the original readiness action and required proof for ${publication.pr} at ${publication.head} (attempt ${row.attempt}), without writing to the PR${next}`;
   }
+}
+
+function verifyDraftReadiness(row, publication) {
+  const hold = draftReadinessHold(row, publication);
+  if (hold) fail(hold);
 }
 
 export function capturePublication(row, expected, exactHead) {

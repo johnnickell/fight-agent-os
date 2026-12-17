@@ -1126,8 +1126,7 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
           if (lateFirst) {
             assert.equal(lost.landReadiness, undefined);
             assert.match(lost.publicationError, /required proof/);
-            await assert.rejects(() => recover(restarted), /Read-only:.*land\.md/);
-            renameSync(delayedHandoff, handoff);
+            assert.match((await recover(restarted)).readinessHold, /Read-only:.*land\.md/);
           }
           assert.equal(git('diff', '--name-only', a, b), `planning/tasks/${task.slice(-5)}-TASK.md`);
           if (loseRead) {
@@ -1177,6 +1176,9 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
               if (role === 'land' && !heldDraft) {
                 assert.match(prompt, /Cleanup only:.*Do not edit or close out the TASK, commit, push, change the PR/);
                 assert.deepEqual(stageBinding(child.sessionManager).effects, ['checks', 'owned-cleanup', 'task-handoff']);
+              } else if (lateFirst && role === 'qa') {
+                assert.match(prompt, /Evidence only.*Hold delivery and cleanup.*Do not infer or certify delivery/);
+                assert.deepEqual(stageBinding(child.sessionManager).effects, ['inspect', 'checks', 'qa-report']);
               } else assert.match(prompt, /Unfinished delivery:.*do not repeat closeout/);
               return ai.fauxAssistantMessage([ai.fauxToolCall('read', { path: skill.filePath })], { stopReason: 'toolUse' });
             }, () => shell(command), context => {
@@ -1192,6 +1194,44 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
           };
           faux.setResponses([() => ai.fauxAssistantMessage('Controlled continuation using the verified publication.')]);
           await reopened.prompt(`/skill:build ${task}`);
+          if (lateFirst) {
+            const land = join(run, 'land-while-readiness-held');
+            mkdirSync(land);
+            writeFileSync(join(land, 'request.md'), 'Verify and finish only missing authorized delivery effects.');
+            const checkHold = async () => {
+              for (const session of [reopened, restarted]) {
+                const observed = await recover(session);
+                assert.match(observed.readinessHold, /Read-only:.*land\.md/);
+                assert.deepEqual([observed.previous.checkout, observed.publication.removed, observed.deliveryHead, observed.repairsUsed], [checkout, false, b, 2]);
+              }
+              const refusal = await call(reopened, 'fight_build_stage', { ...stage, head: b, attempt: land });
+              assert.equal(refusal.isError, true, text(refusal));
+              assert.match(text(refusal), /Hold delivery and cleanup/);
+              assert.equal(existsSync(join(land, 'sdk-outcome.json')), false);
+            };
+            await checkHold();
+            const blocked = join(run, 'qa-retention-held');
+            mkdirSync(blocked);
+            writeFileSync(join(blocked, 'request.md'), 'Verify evidence for the exact candidate without delivery effects.');
+            const collision = join(blocked, 'prior-report.md');
+            writeFileSync(collision, 'Controlled report retention collision.');
+            const refused = await call(reopened, 'fight_build_stage', { ...stage, role: 'qa', model: 'qa', head: b, attempt: blocked });
+            assert.equal(refused.isError, true);
+            assert.equal(JSON.parse(text(refused)).reason, 'stage-report-retention-unverified', text(refused));
+            assert.equal(starts, count);
+            renameSync(collision, `${collision}.preserved`);
+            const qa = await next('qa', 'qa-during-readiness-hold', `${fixtureGh} run watch ${b}`);
+            assert.deepEqual([qa.admitted, qa.executionSettled, qa.reportObservation.changed, qa.reportObservation.candidate, qa.acceptance],
+              [true, true, false, b, false]);
+            assert.deepEqual(readFileSync(join(qa.attempt, 'prior-report.md')), before.reports[1]);
+            await reopened.reload();
+            await checkHold();
+            assert.equal(starts, count + 1);
+            assert.deepEqual(readFileSync(receipt), original);
+            renameSync(delayedHandoff, handoff);
+            assert.equal((await recover(restarted)).readinessHold, undefined);
+            console.log('PASS: bound QA verified the same head while readiness and cleanup stayed held across restart');
+          }
           if (heldDraft) {
             await next('qa', 'diagnose-retained-draft', `! ${fixtureGh} run watch ${b}`);
             await reopened.reload();
@@ -1206,7 +1246,7 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
             writeFileSync(`${draft}-ready`, b, { flag: 'wx' });
             try {
               for (const session of [reopened, restarted]) {
-                await assert.rejects(() => recover(session), /must stay in draft until Land verifies readiness/);
+                assert.match((await recover(session)).readinessHold, /must stay in draft until Land verifies readiness/);
               }
               const held = await call(reopened, 'fight_build_stage', { ...stage, head: b, attempt: unexpected });
               assert.equal(held.isError, true, text(held));
@@ -1215,7 +1255,7 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
               assert.equal(starts, beforeUnexpected);
               assert.equal(readFileSync(`${draft}-ready`, 'utf8'), b);
               assert.throws(() => execFileSync(join(bin, 'gh'), ['run', 'watch', b], { stdio: 'pipe' }));
-              console.log('PASS: an unexpected same-head ready flag neither recovers delivery nor admits cleanup');
+              console.log('PASS: an unexpected same-head ready flag reports a hold and does not admit cleanup');
             } finally { unlinkSync(`${draft}-ready`); }
             const pending = await next('land', 'pending-land-lost-read', `! ${fixtureGh} run watch ${b} && touch '${draft}-offline'`, true);
             assert.match(pending.publicationError, /could not be read/);
@@ -1224,7 +1264,7 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
             assert.equal((await recover(restarted)).publication.draft, true);
             writeFileSync(`${draft}-ready`, b, { flag: 'wx' });
             try {
-              await assert.rejects(() => recover(restarted), /reconcile the original readiness action and required proof/);
+              assert.match((await recover(restarted)).readinessHold, /reconcile the original readiness action and required proof/);
               const held = await call(reopened, 'fight_build_stage', { ...stage, head: b, attempt: unexpected });
               assert.equal(held.isError, true, text(held));
               assert.match(text(held), /reconcile the original readiness action and required proof/);
@@ -1236,7 +1276,7 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
                 `! ${fixtureGh} run watch ${b} && printf %s ${b} > '${draft}-ready'`, true);
               assert.match(failed.publicationError, /reconcile the original readiness action and required proof/);
               assert.equal(failed.publication, undefined);
-              await assert.rejects(() => recover(restarted), /required proof/);
+              assert.match((await recover(restarted)).readinessHold, /required proof/);
             } finally { unlinkSync(`${draft}-ready`); unlinkSync(`${draft}-failed`); }
             console.log('PASS: pending and failed hosted proof cannot promote a bound Land stop to ready after either forge read outcome');
             writeFileSync(tested, b);
@@ -1495,9 +1535,13 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
           unlinkSync(`${draft}-offline`);
           assert.equal(lost.landReadiness, undefined);
           for (const session of [reopened, restarted]) {
-            await assert.rejects(() => recover(session), /Read-only:.*land\.md/);
+            const held = await recover(session);
+            assert.match(held.readinessHold, /Read-only:.*land\.md/);
+            assert.equal(held.checkout, undefined);
             await session.prompt(`/skill:build ${task}`);
             assert.match(notices.at(-1), /Read-only:.*land\.md/);
+            assert.match(notices.at(-1), /No checkout|no checkout was selected/);
+            assert.doesNotMatch(notices.at(-1), /: verified https:/);
           }
           renameSync(delayedHandoff, handoff);
           for (const session of [reopened, restarted]) {

@@ -62,7 +62,10 @@ A ready flag alone does not establish delivery. If Build cannot match it to the
 [bound Land readiness evidence](../land/SKILL.md#record-the-build-readiness-attempt), hold publication and cleanup
 on that PR. Inspect the original attempt, exact hosted result and canonical `land.md` read-only; do not dispatch
 another Land to establish what the original worker did. Recheck the original Build once that evidence is restored.
-Keep independently authorized work moving where it does not need readiness.
+If the original Land settlement, exact PR and live ref still match and the clean checkout remains,
+continue authorized Review or QA on that same candidate under the normal independent report rules.
+Do not change source, close out the TASK, write to the PR or clean up while readiness is unverified.
+If the checkout was retired, report the hold without selecting or recreating source.
 The draft alone does not justify a revision. To revise a ready PR after completed Land, verify the exact PR,
 branch, published commit and pending edits.
 `/skill:build TASK-NNNNN --revise <request>` can start this from another Pi session: Pi reopens the original

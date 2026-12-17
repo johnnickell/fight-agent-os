@@ -403,10 +403,11 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
       const repair = { ...request, repair: true, repairsUsed: 2 };
       const product = join(checkout, 'product.mjs');
       const mustStayDraft = /must stay in draft until Land verifies readiness/;
-      const expectUnexpectedReadyHeld = async (delivery = admit(deliver)) => {
+      const expectUnexpectedReadyHeld = async (delivery = admit(deliver), settledLand = false) => {
         setPR({ isDraft: false });
         try {
-          await assert.rejects(resolve, mustStayDraft);
+          if (settledLand) assert.match((await resolve()).readinessHold, mustStayDraft);
+          else await assert.rejects(resolve, mustStayDraft);
           assert.throws(() => admit(deliver), mustStayDraft);
           assert.throws(delivery.check, mustStayDraft);
         } finally { setPR({ isDraft: true }); }
@@ -428,7 +429,7 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
           assert.equal((await resolve()).publication.draft, true);
           assert.equal(admit(deliver).cleanupOnly, false);
           // The flag changes externally. Land stopped without a readiness attempt.
-          await expectUnexpectedReadyHeld(delivery);
+          await expectUnexpectedReadyHeld(delivery, true);
           setPR({ isDraft: false });
           const { attempt } = attempts.at(-1).data;
           const valid = readiness(attempt, draft);
@@ -517,19 +518,31 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
           const valid = readiness(lost.attempt, advanced);
           const restore = (...proof) => writeFileSync(handoff, proof.map(row => `Readiness: ${JSON.stringify(row)}\n`).join(''));
           try {
-            // Evidence work and a refusal while the forge still reports a draft cannot erase the original anchor.
-            setReady({ isDraft: true });
+            // An exact Land anchor with missing readiness proof holds delivery, not same-head assessment.
+            setReady();
+            const qaBinding = admit(hostedQA);
+            qaBinding.check();
+            assert.match((await resolve()).readinessHold, mustStayDraft);
+            assert.throws(() => admit({ ...hostedQA, head: b }), /clean settled candidate/);
+            const dirty = join(checkout, 'evidence-untracked');
+            writeFileSync(dirty, 'Keep untracked changes');
+            try {
+              await assert.rejects(resolve, /checkout is not clean/);
+              assert.throws(qaBinding.check, /checkout is not clean/);
+            } finally { rmSync(dirty); }
             record(hostedQA, {}, advanced);
             record(revised, { state: 'error', admitted: false, upstreamStatus: 'error', id: 'fixture-refused',
               session: null, effective: null, reason: 'stage-publication-changed', publicationAdmissionError: 'Controlled lookup failure' }, advanced);
             const history = readFileSync(file);
-            setReady();
             for (const proof of [[], [valid, valid], [{ ...valid, attempt: attempts.at(-1).data.attempt }],
               [{ ...valid, hosted: { status: 'failed' } }], [{ ...valid, head: b }]]) {
               restore(...proof);
-              await assert.rejects(resolve, mustStayDraft);
+              const held = await resolve();
+              assert.match(held.readinessHold, mustStayDraft);
+              assert.deepEqual([held.previous.checkout, held.publication.removed, held.deliveryHead, held.repairsUsed], [checkout, false, repaired, 2]);
               assert.throws(() => admit(revised), mustStayDraft);
-              assert.throws(() => admit(hostedQA), mustStayDraft);
+              assert.throws(() => admit({ ...hostedQA, role: 'engineer' }), mustStayDraft);
+              for (const role of ['qa', 'reviewer']) admit({ ...hostedQA, role }).check();
             }
             restore(valid);
             const next = await resolve();
@@ -1329,8 +1342,8 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
           assert.throws(pending.check, /original merged publication changed/i);
           state = 'MERGED';
           replacementPR = { ...replacementPR, isDraft: false };
-          await assert.rejects(resolve, /must stay in draft until Land verifies readiness/);
-          assert.throws(pending.check, /must stay in draft until Land verifies readiness/);
+          assert.match((await resolve()).readinessHold, /must stay in draft until Land verifies readiness/);
+          assert.throws(pending.check, /changed since dispatch preflight/);
           // Compare a different settlement of this exact closeout: Land actually attempted readiness.
           history.splice(-2);
           writeFileSync(file, beforeLost);
@@ -1342,7 +1355,7 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
             const conflicting = lostLand('replacement-readiness-conflict', { deliveryPublication: followup.publication }, { hosted: { status: 'pending' } });
             const proof = readiness(conflicting.at(-1).data.attempt, { ...admission, head: closed });
             writeFileSync(handoff, `Readiness: ${JSON.stringify(proof)}\n`);
-            await assert.rejects(resolve, /required proof/);
+            assert.match((await resolve()).readinessHold, /required proof/);
             assert.throws(() => checkPublicationStage(ctx, atCloseout, [...history, ...conflicting]), /required proof/);
           } finally {
             writeFileSync(file, beforeLost);
@@ -1351,12 +1364,53 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
           }
           history.push(...lostLand('replacement-closeout-ready-lost', { deliveryPublication: followup.publication }));
           const late = history.at(-1).data;
-          await assert.rejects(resolve, /Read-only:.*land\.md/);
+          assert.match((await resolve()).readinessHold, /Read-only:.*land\.md/);
+          const evidenceQA = { ...atCloseout, role: 'qa' };
+          const evidenceBinding = checkPublicationStage(ctx, evidenceQA, history);
+          evidenceBinding.check();
+          state = 'CLOSED';
+          try {
+            await assert.rejects(resolve, /original merged publication changed/i);
+            assert.throws(evidenceBinding.check, /original merged publication changed/i);
+          } finally { state = 'MERGED'; }
           writeFileSync(handoff, `Readiness: ${JSON.stringify(readiness(late.attempt, { ...admission, head: closed }))}\n`);
           assert.equal((await resolve()).publication.draft, undefined);
           const recoveredBinding = checkPublicationStage(ctx, atCloseout, history);
           assert.equal(recoveredBinding.closeoutHead, closed);
           recoveredBinding.check();
+          await t.test('a refused cleanup cannot replace lost readiness proof', async () => {
+            const previousHistory = readFileSync(file);
+            const originalProof = readFileSync(handoff);
+            const deliveryPublication = { ...recoveredBinding.publication, draft: true };
+            const refusedCleanup = settle('replacement-cleanup-lost-proof', { ...atCloseout, landRecord: path,
+              cleanupOnly: true, landAdmission: recoveredBinding.publication, deliveryPublication,
+              settledCandidate: undefined, state: 'error', admitted: false, upstreamStatus: 'error',
+              reason: 'stage-publication-changed', publicationAdmissionError: 'Controlled loss at admission',
+              id: 'fixture-no-cleanup', session: null, effective: null });
+            const attempts = [...history, ...refusedCleanup];
+            const savedBeforeQA = saved.length;
+            const receipt = join(refusedCleanup.at(-1).data.attempt, 'sdk-outcome.json');
+            const original = readFileSync(receipt);
+            rmSync(handoff);
+            try {
+              assert.match((await resolve()).readinessHold, /Hold delivery and cleanup/);
+              assert.throws(() => checkPublicationStage(ctx, atCloseout, attempts), /Hold delivery and cleanup/);
+              checkPublicationStage(ctx, evidenceQA, attempts).check();
+              attempts.push(...settle('replacement-qa-after-cleanup-refusal', { ...evidenceQA, deliveryPublication,
+                settledCandidate: undefined, state: 'completed', id: 'fixture-qa', session: randomUUID(),
+                upstreamStatus: 'completed', effective: { provider: qa.provider, model: qa.model, thinking: qa.thinking } }));
+              assert.match((await resolve()).readinessHold, /Hold delivery and cleanup/);
+              assert.throws(() => checkPublicationStage(ctx, atCloseout, attempts), /Hold delivery and cleanup/);
+              writeFileSync(handoff, originalProof);
+              assert.equal((await resolve()).readinessHold, undefined);
+              assert.equal(checkPublicationStage(ctx, atCloseout, attempts).cleanupOnly, true);
+              assert.deepEqual(readFileSync(receipt), original);
+            } finally {
+              writeFileSync(handoff, originalProof);
+              writeFileSync(file, previousHistory);
+              for (const attempt of saved.splice(savedBeforeQA - 1)) rmSync(attempt, { recursive: true, force: true });
+            }
+          });
           await t.test('captured readiness allows authorized cleanup on the exact replacement', async () => {
             const beforeReady = readFileSync(file);
             const settledReady = settle('replacement-ready-captured', attempt => {
@@ -1476,6 +1530,19 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
             }
           });
           git('worktree', 'remove', data.checkout);
+          const exactHandoff = readFileSync(handoff);
+          rmSync(handoff);
+          try {
+            const held = await resolve();
+            assert.match(held.readinessHold, /Read-only:.*land\.md/);
+            assert.deepEqual([held.checkout, held.publication.removed, held.repairsUsed], [undefined, true, 1]);
+            assert.throws(() => checkPublicationStage(ctx, evidenceQA, history), /Hold delivery and cleanup/);
+            state = 'CLOSED';
+            await assert.rejects(resolve, /original merged publication changed/i);
+          } finally {
+            state = 'MERGED';
+            writeFileSync(handoff, exactHandoff);
+          }
           await t.test('retired follow-up with a lost read rechecks the original merged publication', async () => {
             const beforeCleanup = readFileSync(file);
             settle('replacement-cleanup-lost', { ...atCloseout, landRecord: path, settledCandidate: undefined,
