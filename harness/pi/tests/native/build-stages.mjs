@@ -820,7 +820,8 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
       unlinkSync(wrongBase);
     }
     const { ownsBuild, resolveBuild } = await load(join(harness, 'src/build/repair-owner.mjs'));
-    const recover = (session = owner) => resolveBuild({ cwd: session.sessionManager.getHeader().cwd, task, current: session.sessionId,
+    // Restart recovery runs from the surviving canonical checkout, even when the saved session had a retired cwd.
+    const recover = (session = owner) => resolveBuild({ cwd: root, task, current: session.sessionId,
       find: (cwd, id) => sdk.SessionManager.findById(cwd, id, settingsData.sessionDir) });
     const taskDir = dirname(run), ledger = join(run, 'ledger.md');
     const evidenceDir = join(root, '.runs/tasks', task, 'runs', `land-run-${retained}`);
