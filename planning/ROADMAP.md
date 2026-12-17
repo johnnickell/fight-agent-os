@@ -117,8 +117,6 @@ proof or granting a waiver.
   remains. For example, an Engineer can open a reviewed draft when QA needs a hosted run.
 - [Finish unpublished delivery](tasks/00763-TASK.md) when Land left local commits and an upstream planning
   change interrupted publication. Preserve completed work and continue only the steps that remain.
-- [Assign every outstanding test in existing TASKs to QA](tasks/00765-TASK.md). Keep product and rollout
-  decisions with the operator and preserve historical results.
 - [Allow a chosen starting repair total](tasks/00758-TASK.md) and [accept increases in ordinary language](tasks/00759-TASK.md).
   Keep five as the default and preserve repairs already spent.
 - [Continue an unstarted stage after its prerequisite is fixed](tasks/00760-TASK.md) without duplicating work.
