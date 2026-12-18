@@ -558,17 +558,19 @@ export default function installWorkflow(pi: ExtensionAPI) {
             if ((simplify || run.simplification && !run.cleanNoOp) && run.limits?.reviewOnly) {
               return { action: 'transform' as const, text: `/skill:audit-simplify ${task}\n\nThe recorded review-only limit permits findings, not checkout changes, cleanup stages or publication. Leave the current assignment and files alone.` };
             }
+            const retirement = run.cleanNoOp && run.retirementPending
+              ? `No cleanup commit for ${task}. Verify and finish only eligible guarded retirement of ${run.previous.checkout}, restored solely for that cleanup. Do not replay a stage or publish for the original cleanup.` : '';
             if (simplify && merged && !run.reopening) {
               if (run.limits?.noCheckout) throw Error('The recorded checkout limit holds follow-up preparation. Resolve the specific limit before allocating source.');
               const followUp = () => {
                 checkBuildOwner(run.taskDir, sessionId);
                 const limit = simplify.noPush || run.limits?.noPush ? ' Publication is excluded. Do not dispatch Land or push.' : '';
-                return `/skill:simplify ${task}\n\nOperator request: ${text}\nVerified original merge: ${JSON.stringify(merged)}. Read the simplify skill and use a linked follow-up, not a reopening of ${task}.${limit}`;
+                return `/skill:simplify ${task}\n\nOperator request: ${text}\nVerified original merge: ${JSON.stringify(merged)}. Read the simplify skill and use a linked follow-up, not a reopening of ${task}.${limit}${retirement ? `\n\nSeparate unfinished local effect: ${retirement} Preserve any checkout protections and report a hold without blocking the independent linked follow-up.` : ''}`;
               };
               return interpretable ? afterInterpretation(followUp) : { action: 'transform' as const, text: followUp() };
             }
-            if (run.cleanNoOp && run.retirementPending) {
-              return { action: 'transform' as const, text: `No cleanup commit for ${task}. Verify and finish only eligible guarded retirement of ${run.previous.checkout}, restored solely for that cleanup. Do not start another stage or publish. ${simplify ? `After retirement, reconsider this request without replaying the no-op: ${JSON.stringify(text)}.` : ''}` };
+            if (retirement) {
+              return { action: 'transform' as const, text: `${retirement}${simplify ? ` After retirement, reconsider this request without replaying the no-op: ${JSON.stringify(text)}.` : ''}` };
             }
             if (run.cleanNoOp && (!simplify || simplify.text === run.simplification?.scope.text)) {
               ctx.ui.notify(`${task}: No cleanup commit. The checkout outcome was verified; no stage or publication to replay.`, 'info');

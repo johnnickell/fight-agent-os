@@ -2093,18 +2093,13 @@ console.log(JSON.stringify(view ? row : mode === 'all' || row.state === 'OPEN' ?
           assert.equal(git(`--git-dir=${remote}`, 'show-ref'), refs);
           assert.deepEqual(reports.map(([, path]) => readFileSync(path)), before.reports);
           assert.equal(readFileSync(receipt, 'utf8'), original);
-          if (!retainNoOp) {
-            git('worktree', 'remove', restored);
-            git('update-ref', '-d', `refs/heads/${branch}`, head);
-            if (!readdirSync(dirname(restored)).length) rmdirSync(dirname(restored));
-          }
           console.log(`PASS: packaged Simplify used the ${retainNoOp ? 'retained' : 'restored'} checkout from one request and stopped at unchanged Engineer`);
           const reopenedManager = sdk.SessionManager.open(manager.getSessionFile(), settingsData.sessionDir);
           const cleanupNotices = [];
           await stop(cleanup); cleanupResume = (await create(reopenedManager, { mode: 'tui', notify: message => cleanupNotices.push(message) })).session;
           const open = await recover(cleanupResume, true);
           assert.deepEqual([open.cleanNoOp, open.publication.pr, open.publication.head], [true, pr, head]);
-          if (retainNoOp) assert.equal(open.retirementPending, false);
+          assert.equal(open.retirementPending, !retainNoOp);
           writeFileSync(mergeFile, '');
           await assert.rejects(recover(cleanupResume, true), /closed without a verified merge|no longer the open PR/);
           git(`--git-dir=${remote}`, 'update-ref', 'refs/heads/develop', head, a);
@@ -2125,18 +2120,34 @@ console.log(JSON.stringify(view ? row : mode === 'all' || row.state === 'OPEN' ?
           const merged = await recover(cleanupResume, true);
           assert.deepEqual([merged.merged, merged.cleanNoOp, merged.repairsUsed, merged.limit],
             [{ pr, branch, head, merge: head, baseBranch }, true, 0, 5]);
+          if (!retainNoOp) {
+            assert.equal(merged.retirementPending, true);
+            assert.equal((await recover(cleanupResume)).retirementPending, true);
+            let retirementPrompt;
+            faux.setResponses([ctx => {
+              retirementPrompt = ctx.messages.at(-1).content[0].text;
+              return ai.fauxAssistantMessage('Controlled retirement observation; no writes.');
+            }]);
+            await cleanupResume.prompt(`/skill:build ${task}`);
+            assert.ok(retirementPrompt?.includes(restored));
+            assert.match(retirementPrompt, /finish only eligible guarded retirement/);
+            assert.doesNotMatch(retirementPrompt, /use a linked follow-up/);
+          }
           let linkedOffers = 0;
-          faux.setResponses([ctx => {
+          const expectLinkedOffer = pending => ctx => {
             const input = ctx.messages.at(-1).content[0].text;
             assert.ok(input.includes(`Verified original merge: ${JSON.stringify(merged.merged)}`));
             assert.match(input, /use a linked follow-up, not a reopening.*Publication is excluded/);
+            assert.equal(input.includes('finish only eligible guarded retirement'), pending);
+            if (pending) assert.ok(input.includes(restored));
             linkedOffers += 1;
             return ai.fauxAssistantMessage('Controlled linked handoff; no writes.');
-          }]);
+          };
+          faux.setResponses([expectLinkedOffer(!retainNoOp)]);
           await cleanupResume.prompt(`Simplify this merged PR (${task}); no push.`);
           assert.equal(linkedOffers, 1);
           assert.equal(starts, startsAfterNoOp);
-          assert.equal(existsSync(restored), retainNoOp);
+          assert.equal(existsSync(restored), true);
           if (retainNoOp) {
             assert.ok(git('worktree', 'list', '--porcelain').includes('locked fixture source retention'));
             assert.equal(git('-C', checkout, 'status', '--porcelain'), '');
@@ -2147,8 +2158,23 @@ console.log(JSON.stringify(view ? row : mode === 'all' || row.state === 'OPEN' ?
           assert.deepEqual(readFileSync(noOpReceipt), noOpBytes);
           assert.deepEqual(reports.map(([, path]) => readFileSync(path)), before.reports);
           assert.equal(readFileSync(receipt, 'utf8'), original);
-          console.log(`PASS: after ${retainNoOp ? 'retained' : 'retired'} no-op, closed and mismatched PRs held; exact merge offered one linked follow-up without replay or writes`);
+          console.log(`PASS: after ${retainNoOp ? 'retained' : 'restored'} no-op, closed and mismatched PRs held; exact merge offered one linked follow-up without replay or writes`);
           if (retainNoOp) return;
+          // Observe a completed retirement in the disposable Git fixture. Real removal stays guarded by Build.
+          git('worktree', 'remove', restored);
+          git('update-ref', '-d', `refs/heads/${branch}`, head);
+          if (!readdirSync(dirname(restored)).length) rmdirSync(dirname(restored));
+          const settled = await recover(cleanupResume);
+          assert.equal(settled.cleanNoOp, true);
+          assert.equal(settled.retirementPending, false);
+          await cleanupResume.prompt(`/skill:build ${task}`);
+          assert.match(cleanupNotices.at(-1), /no stage or publication to replay/i);
+          faux.setResponses([expectLinkedOffer(false)]);
+          await cleanupResume.prompt(`Simplify this merged PR (${task}); no push.`);
+          assert.equal(linkedOffers, 2);
+          assert.equal(starts, startsAfterNoOp);
+          assert.equal(existsSync(restored), false);
+          console.log('PASS: after fixture retirement, both routes verified the no-op without offering retirement again');
           // Restore the disposable provider for the separate same-PR revision below.
           git(`--git-dir=${remote}`, 'update-ref', 'refs/heads/develop', a, head);
           unlinkSync(mergeFile);

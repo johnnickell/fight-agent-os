@@ -331,9 +331,10 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
   const restoration = activeRestoration(checkpoints, task);
   const retiredLand = restoration && related.find(entry => entry.id === restoration.afterEntry)?.data;
   const settledNoOp = simplification?.noOp && simplification.engineer === previous;
-  let publication, revisionReady, legacyInput, delivery, deliveryHead, closeoutHead, retryWarning, readinessHold, landRefusal, retiredNoOp;
+  let publication, revisionReady, legacyInput, delivery, deliveryHead, closeoutHead, retryWarning, readinessHold, landRefusal, retiredNoOp, retirementPending;
   try {
     retiredNoOp = !!(settledNoOp && restoration && checkoutRemoved({ base, checkout: restoration.checkout }));
+    retirementPending = !!(settledNoOp && restoration && !retiredNoOp && simplification.scope.restoredForCleanup);
     if (restoration) checkCompletedCloseout(related, retiredLand, saved.evidence);
     const restoredPublication = restoration && !settledNoOp && verifyRestoredPublication(retiredLand, restoration.checkout);
     const verifyRestoration = () => restoredPublication || restoration && verifyRestoredPublication(retiredLand, restoration.checkout);
@@ -345,9 +346,9 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
       retryWarning = retry.warning;
     } else {
       const checkpoint = publicationCheckpoint(related, saved.evidence, cwd, { allowMissing: true,
-        simplify, restoration, verifyRestoration, retiredNoOp, settledNoOp,
+        simplify, restoration, verifyRestoration, retiredNoOp, retirementPending, settledNoOp,
         ...(restoration || settledNoOp || firstLandAdmission(related, previous) ? { checkReceipt: checkOutcomeReceipt } : {}) });
-      if (checkpoint.merged) return { ...withStart, merged: checkpoint.merged, latest: latest.id, cleanNoOp: true };
+      if (checkpoint.merged) return { ...withStart, merged: checkpoint.merged, latest: latest.id, cleanNoOp: true, retirementPending };
       ({ publication, revisionReady, legacyInput, delivery, deliveryHead, closeoutHead, readinessHold, landRefusal, retryWarning } = checkpoint);
       if (active && publication) {
         verifyReplacementPublication(related, active.data, publication, old => checkPriorLand(run, old, saved.evidence, active.data.prepared));
@@ -401,7 +402,7 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
   const reviewHead = !adopting && !needsScopeCheckpoint && !refusals.length &&
     (legacyEngineer || approval && approvalRequiresReview(previous, candidate.head)) ? candidate.head : undefined;
   const cleanNoOp = settledNoOp && candidate.head === simplification.scope.head && !revisionEdits(previous.checkout);
-  return { ...recovery, ...(cleanNoOp && { cleanNoOp, retirementPending: !!restoration && simplification.scope.restoredForCleanup }),
+  return { ...recovery, ...(cleanNoOp && { cleanNoOp, retirementPending }),
     limit: refusals.length || reviewHead ? repairLimit : approval?.limit ?? repairLimit, ...(reviewHead && { reviewHead }),
     ...((prepared || publication) && { prepared }),
     ...(publication && { publication, revisionReady: revisionReady && (!restoration || cleanNoOp), legacyInput,
@@ -878,7 +879,7 @@ function checkCleanupRefusal(entries, outcome, dispatch) {
 }
 
 function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}, allowMissing = false, simplify = false,
-  restoration, verifyRestoration = () => {}, retiredNoOp = false, settledNoOp = false } = {}) {
+  restoration, verifyRestoration = () => {}, retiredNoOp = false, retirementPending = false, settledNoOp = false } = {}) {
   const previous = attempts.at(-1).data;
   if (cleanupAttempt(attempts)) {
     if (previous.executionSettled !== true) throw unsettledAttempt(previous);
@@ -1113,7 +1114,7 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
     const anchor = attempts.findIndex(entry => entry.id === restoration.afterEntry);
     const land = attempts[anchor]?.data;
     if (!validRestoration(land, restoration)) throw Error('The refusal has no matching restored publication');
-    const historicalNoOp = settledNoOp && (simplify || retiredNoOp);
+    const historicalNoOp = settledNoOp && (simplify || retiredNoOp || retirementPending);
     const publication = historicalNoOp ? land.publication : verifyRestoration();
     const mismatch = () => Error('The restored publication refusal or dispatch does not match the unchanged candidate');
     let index = attempts.length - 1;
@@ -1141,10 +1142,8 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
       checkReceipt(land);
       if (historicalNoOp) {
         if (!checkoutRemoved(land)) throw Error('The original checkout is not retired');
-        if (simplify) {
-          const merged = observeMerged(land, { exactCheckout: restoration.checkout });
-          if (merged) return { merged };
-        }
+        const merged = observeMerged(land, { exactCheckout: restoration.checkout });
+        if (merged) return { merged };
         const open = verifyRestoration();
         if (!isDeepStrictEqual(open, publication)) throw mismatch();
       }
