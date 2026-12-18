@@ -41,9 +41,11 @@ For example, Home keeps `https://local.nickell.app`, and the assigned Jobs repos
 
 Before the first assignment or reservation, arrange a compatible rollout with the supplier owner. Upgrade
 registry readers and gateway launchers, including the zone owner's, and adopt the matching ingress supplier
-for its existing front-door mode. The first apply upgrades the existing registry to version 2; old readers
-reject it. Refresh the zone owner's running gateways with compatible launchers before enabling shared-zone
-checks, so they offer their binding ID. Do not restart or reconfigure shared services as part of registration.
+for its existing front-door mode. The first apply upgrades a version 1 registry to version 2; readers
+that only support version 1 reject it. A compatible cross-repository assignment or reservation does not
+lower a version 3 registry. Refresh the zone owner's running gateways with compatible launchers before
+enabling shared-zone checks, so they offer their binding ID. Do not restart or reconfigure shared services
+as part of registration.
 For an external front door, qualify exact-name TLS passthrough for each intended name. In Herd mode, render
 and review the owned include using the [scoped ingress procedure](LOCAL_INGRESS.md#scoped-task-preparation-and-retirement).
 
@@ -124,20 +126,23 @@ follow [the same retirement procedure](#retire-a-worktree-binding), checking `pr
 
 Existing v1 and v2 registries are readable and remain unchanged until an explicit write. Before first use,
 coordinate a maintenance window, back up the registry privately, and upgrade **all** registry readers,
-writers, ingress renderers, and launchers sharing that registry. Prepare the matching renderer for the
-installed front door. Do not start this feature with the old renderer: it cannot interpret v3's shared
+writers, ingress renderers, and launchers sharing that registry. Put the matching renderer in service for
+the installed front door before the first v3 apply. The old renderer cannot interpret v3's shared
 zone ownership and can still render legacy claims. Refresh any owner gateways that do not present their
 native binding ID before enabling the new assignment. Stop if any required consumer cannot upgrade.
 
-The first same-checkout apply writes registry v3. Pre-feature PHP readers, writers, and preview launchers
-reject it rather than safely managing it; re-preview older plans after upgrade. Old front-door includes do
-not gain the new names automatically. No DNS, CA or leaf change is needed for an already enrolled zone.
+The first same-checkout apply upgrades the entire shared registry to v3. Older PHP readers, writers, and
+preview launchers that only support v1 and v2 reject it. Re-preview older plans after the upgrade. Old
+front-door includes do not gain the new names automatically. No DNS, CA or leaf change is needed for an
+already enrolled zone.
 
-Before assignment, roll back the compatible tooling selection without editing the registry. After apply,
-stop the affected named-app previews with their scoped down commands and **hold on compatible tooling**
-if rollback is needed. Do not reselect an old launcher or renderer against v3. Do not restore an older
-snapshot over later bindings or retirement results: that could resurrect a binding and discard its proof.
-Any registry restore needs a separately coordinated maintenance recovery with all dependents reconciled.
+Before reverting tooling, check the current version of the shared registry and the installed front door.
+Revert without editing the registry only if the earlier tooling supports both. Once any zone owner has
+written v3 to the shared registry, **hold on compatible tooling**, even if you have not applied the
+assignment you are preparing. If needed, stop the affected previews with their scoped down commands.
+Do not restore an older snapshot over later bindings or retirement results: that could resurrect a binding
+and discard its proof. Any registry restore needs a separately coordinated maintenance recovery with all
+dependents reconciled.
 
 ### Opt in to a Mailpit inbox
 
