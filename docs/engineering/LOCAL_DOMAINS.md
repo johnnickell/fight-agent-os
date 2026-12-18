@@ -195,6 +195,46 @@ Stop the selected gateway before applying a change. To disable just that tool, p
 supported gateway command. Stopping the gateway alone leaves the saved choice intact. See [gateway
 setup and diagnosis](LOCAL_INGRESS.md#named-browser-tools).
 
+### Look up one existing checkout binding
+
+Use the configured ingress supplier's `bin/local-domain --help` and look for the `lookup` usage line.
+Check the other operations you need in `bin/local-domain --help` and `bin/ingress --help`, including
+`--expect-binding` for enrolled preview and both retirement commands for cleanup. For a no-write probe
+against an older supplier too, set `FIGHT_RUNTIME_PHP_PREPARED_ONLY=1` for the help commands. If the
+pinned PHP CLI is not prepared, prepare it separately in that supplier with
+`sh scripts/runtime-php --version`; help and lookup on this supplier do not install it. No running app,
+Docker, DNS or gateway is needed for lookup. PHP tooling API 1 and registry format v3 are not command
+capability checks. Qualify the exact configured supplier on disposable state before adoption.
+
+```sh
+"$supplier/bin/local-domain" lookup --project-root /absolute/canonical/project
+"$supplier/bin/local-domain" lookup --project-root /absolute/canonical/project \
+  --worktree /absolute/registered/checkout --expect-registry "$registry_uuid"
+```
+
+Omit `--worktree` for main. Linked checkouts require their exact registered paths, not a branch name,
+a Git administrative directory, a symlink or a path alias. The command reads the registry without taking
+or creating a lock and does not create a checkout marker, binding, plan or runtime settings.
+
+Exit zero prints one JSON object:
+
+- `state` is `unenrolled` when the project has no registration, `unbound` when the selected checkout has
+  no binding in its enrolled project, or `bound` for a validated binding. `binding` is null unless bound.
+- `registry_id` is the registry UUID or null for a readable legacy registry with no identity. Pass a saved
+  UUID as `--expect-registry` to require that registry; an identity-less legacy one cannot satisfy it.
+- A bound result has `binding.id` (checkout binding UUID), `binding.host` (exact website host), `binding.task`
+  (TASK ID or null for main) and `binding.compose_project`. `binding.named_app` is null or `{slug, host}`;
+  `binding.mailpit` is null or an exact hostname; `binding.tools` is a list of `{name, host}` objects. Inbox
+  and tool names are returned only when granted to that checkout's Compose project. These are not certificates,
+  backend addresses or proof that any route is running. Do not infer a route from a missing grant.
+
+An unavailable, invalid or different registry, invalid checkout selection, or stale or conflicting native
+identity exits nonzero without a result on stdout. Do not fall back to inventory parsing, enrollment or
+another origin after failure. Use `id:host` unchanged with `ingress preview --expect-binding` on the same
+supplier and checkout when previewing an enrolled binding. Use `ensure` only when enrollment is intended.
+A lookup result is a snapshot, not a reservation or permission to remove source or saved state. For that,
+use the saved proof and guarded retirement commands below.
+
 ### Retire a worktree binding
 
 The [retirement flow](local-domains/README.md#worktree-binding-retirement) shows where the result commits and
