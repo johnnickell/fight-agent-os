@@ -31,12 +31,24 @@ Each key in `passes` (`php`, `frontend`, `pi_harness`, `planning`) has a `select
 `passes.frontend.browser_smoke` is one separate decision in the same format, even if both sides changed.
 PHP application inputs select PHP and Frontend with browser smoke; PHP test-only inputs select PHP alone.
 Frontend inputs that can affect the journeys select Frontend with browser smoke. Test/catalog-only changes
-select Frontend without smoke. Content edits to `ARCHITECTURE.md` and `docs/engineering/REVIEW.md`
-select Pi Harness: agents read the architecture at intake and the review skill uses the Review standards.
-Both files count toward the Pi Harness receipt. Planning checks whether other records' links to these
-files still resolve; deleting, renaming or changing the file type of either also selects Planning.
-For example, editing both documents along with a Pi worker, a skill and a TASK selects only Pi Harness
-and Planning. Shared verification inputs, including the selector itself, select all passes.
+select Frontend without smoke.
+
+| Guidance or control | Passes for a content edit | Why |
+|---|---|---|
+| `ARCHITECTURE.md` and Markdown under `docs/engineering/` and `docs/design/`, including nested guides, templates and indexes | Pi Harness, except for the shared controls below | Pi intake and skills use these as instructions or source references. For example, Simplify reads `QUALITY.md`, Work and Review use `STANDARDS.md`, and Design Review reads the design standards. The Harness receipt tracks these inputs; the check does not parse every guide or exercise the application it describes. |
+| `AGENTS.md`, `README.md`, `BUILD.md`, `EXECUTION.md`, `LOCAL_TOOLING.md`, `RESOURCE_LIFECYCLE.md` and the `docs/engineering/planning-validation/` walkthrough and its assets | All passes, including smoke | These are shared instructions for invoking, preparing or validating the gates across owners. Changing a shared control (including the selector itself) also invalidates every pass's receipt. |
+| Planning Markdown | Planning | The validator reads the records and checks their structure, generated views and link destinations. It does not read the contents of guides linked from a record. |
+
+For example, changing a Simplify worker, its skill, a TASK and the quality guide selects Pi Harness and
+Planning only. No web stack or browser fixture is needed. Adding application changes takes the union of
+owners and can add smoke, once.
+
+When adding or moving a guide, check who reads, packages or executes it. Keep ordinary agent guidance
+in an owned Markdown location. If a guide becomes a shared control or a tool starts consuming its contents,
+put the specific rule before the guidance rule in [the shared selector](../../scripts/VerificationScope.php).
+Use the selector to check the new path and, for a move, the old one too. Do not extend the prose rule to
+scripts, configuration or generated assets alongside a guide. Those keep their own rules or select all
+passes as unknown inputs. Local receipts use the same ownership rules; there is no separate CI list.
 
 Invalid invocation exits 2. A valid selection exits 0; this only means a decision was returned, not that
 any check passed. Missing or ambiguous history, an untrustworthy path list, or an unknown path yields a
