@@ -9,13 +9,20 @@ See the [runtime-flow diagram and source traces](browser-smoke/README.md) for th
 
 ## Explicit prerequisites and isolation
 
-Prepare the selected checkout normally using [local tooling](LOCAL_TOOLING.md). The CLI image includes
-the matching digest-pinned PHP FPM binary, OpenSSL and NSS `certutil`; rebuild/start it explicitly after this
-change. Locked client dependencies,
-checked production assets and validation exports must already exist. `./bin/build` produces the assets once
-through the client pass before smoke; for focused smoke, run `./bin/client check` first if the checked output
-is missing or stale. Smoke reads `var/client/check/production/`; it does not rebuild assets or run PHPUnit.
-No smoke command installs tools, updates locks, writes planning or starts Docker services.
+Use [local tooling](LOCAL_TOOLING.md) for prerequisites in the selected checkout. Smoke needs the CLI image
+with the matching digest-pinned PHP FPM binary, OpenSSL and NSS `certutil`, plus locked client dependencies,
+validation exports and a checked production bundle at `var/client/check/production/manifest.json`.
+
+- **Frontend is not excluded:** `./bin/build` produces the checked assets through its client pass before
+  smoke. For focused smoke, run `./bin/client check` first if the checked output is missing or stale.
+- **Frontend is excluded but smoke stays selected:** Use only an existing checked bundle that is current for
+  the selected checkout and other smoke prerequisites allowed by the operator's decision. If the bundle is
+  missing or stale, report HTTPS smoke blocked and name the needed checked production bundle at
+  `var/client/check/production/manifest.json`. Do not run `./bin/client check` or use `./bin/build` to prepare
+  it. `./bin/client build` writes ordinary development assets, not the checked bundle smoke uses.
+
+Smoke does not rebuild assets or run PHPUnit. No smoke command installs tools, updates locks, writes planning
+or starts Docker services.
 
 The existing Playwright **1.61.0** lock selects two exact browser suppliers. The digest-pinned local image
 supplies Chromium **149.0.7827.0**, revision **1228**, and the container runner still requires that exact version.
