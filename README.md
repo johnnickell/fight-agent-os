@@ -33,7 +33,8 @@ React/TypeScript.
   stage coordination. Complete managed execution, isolation, accounting and recovery remain under
   development; a worktree or workflow role is not a security sandbox.
 - **Local development:** Docker tooling, HTTPS, isolated worktree runtimes and optional local-domain
-  registration are available. DNS, certificate trust and shared ingress require explicit setup.
+  registration are available. Agent OS uses a [versioned PHP tooling provider](docs/engineering/LOCAL_TOOLING.md#shared-php-tooling-api-1)
+  for its local wrappers. DNS, certificate trust and shared ingress require explicit setup.
 - **Deployment:** production qualification and real email-provider integration remain unfinished.
   Local email testing uses a disposable catcher, not real inbox delivery.
 
@@ -133,7 +134,7 @@ chmod 600 .env
 ```
 
 The application images use PHP 8.5.14. For an existing checkout, rebuild and recreate its PHP services
-before verifying the update; see [refreshing PHP](docs/engineering/BUILD.md#refresh-php-in-an-existing-checkout).
+before verifying the update; see the [build and startup commands](docs/engineering/RESOURCE_LIFECYCLE.md#explicit-commands).
 
 The runtime wrappers automatically use your local user and group IDs. Set `FIGHT_AGENT_OS_USER`
 in the shell or `.env` only when the installation needs a different owner. The
