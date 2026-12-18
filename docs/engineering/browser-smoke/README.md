@@ -6,9 +6,14 @@ for PHP requests and serve checked client output.
 
 ![Native, private Docker and shared-preview browser smoke routes](runtime-flow.png)
 
+**Existing implementation** at `ee109aca8d7d072e702bc8208ad3d34b5b1eef07`.
+
 [Editable Python](runtime-flow.py) · [Browser smoke runbook](../BROWSER_SMOKE.md)
 
-| Arrow | Current source | Meaning |
+To retrieve a file in the source trace, use `git show ee109aca8d7d072e702bc8208ad3d34b5b1eef07:<path>`
+with its repository-relative path.
+
+| Arrow | Source at that revision | Meaning |
 |---|---|---|
 | N1 | [`scripts/browser_smoke_setup.php`](../../../scripts/browser_smoke_setup.php), native setup; [`client/scripts`](../../../client/scripts), browser journey runner | Native setup starts the loopback HTTPS gateway. Chromium uses a private trust store rather than workstation or runner-wide trust changes. |
 | N2, L2 | [`scripts/browser_smoke_setup.php`](../../../scripts/browser_smoke_setup.php), `$smokeGateway`; [`scripts/browser_smoke.php`](../../../scripts/browser_smoke.php), FPM configuration; [`etc/docker/https/default.conf`](../../../etc/docker/https/default.conf), FastCGI binding | Nginx passes dynamic requests to port 19087, on loopback natively or at `web` in Docker. The front controller is `public/index.php`. |
