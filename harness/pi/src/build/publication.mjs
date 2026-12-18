@@ -414,12 +414,20 @@ function publishedCandidate(row) {
   return candidate.head;
 }
 
-export function observeMerged(row) {
+export function observeMerged(row, { requireExact = false } = {}) {
   const { base, branch, task } = row, recorded = row.publication;
   const repo = repoFor(base), priorPR = recorded?.pr;
+  if (requireExact && (!repo || !priorPR || !checkoutRemoved(row))) {
+    throw Error('The retired Land and exact recorded PR could not be verified');
+  }
   if (!repo || recorded === null) return;
   if (recorded && (recorded.branch !== branch || recorded.baseBranch !== 'develop' || !oid.test(recorded.head) ||
       prUrl.exec(priorPR)?.[1] !== repo)) throw Error('Recorded Land publication does not match this repository, branch and develop');
+  if (requireExact) {
+    checkDestination(row, repo, base);
+    checkedBase(row, recorded);
+    verifyPublishedCommit(row, recorded);
+  }
   const options = ['--repo', `github.com/${repo}`, '--json', `${fields},mergeCommit`];
   let rows;
   try {
@@ -428,16 +436,26 @@ export function observeMerged(row) {
   } catch { throw Error(`Could not check the merged PR for ${branch} in ${repo}`); }
   if (!Array.isArray(rows) || rows.length > 1) throw Error('Ambiguous merged publication for the original branch');
   const pr = rows[0];
-  if (!pr || priorPR && pr.state !== 'MERGED') return;
-  if (prUrl.exec(pr.url)?.[1] !== repo || priorPR && pr.url !== priorPR || pr.state !== 'MERGED' ||
+  if (!requireExact && (!pr || priorPR && pr.state !== 'MERGED')) return;
+  if (!pr || prUrl.exec(pr.url)?.[1] !== repo || priorPR && pr.url !== priorPR ||
       pr.isCrossRepository !== false || pr.headRefName !== branch ||
-      !new RegExp(`\\b${task}\\b`).test(pr.title) || !oid.test(pr.headRefOid) || !oid.test(pr.mergeCommit?.oid)) {
-    throw Error('Merged PR does not match the original TASK, repository or branch');
+      !new RegExp(`\\b${task}\\b`).test(pr.title) || !oid.test(pr.headRefOid)) {
+    throw Error('The observed PR does not match the original TASK, repository or branch');
   }
+  if (requireExact && pr.state === 'OPEN' && pr.mergeCommit == null &&
+      pr.baseRefName === recorded.baseBranch && pr.headRefOid === recorded.head) return;
+  if (requireExact && pr.state === 'CLOSED' && pr.mergeCommit == null) {
+    throw Error('The original PR is closed without a verified merge');
+  }
+  if (pr.state !== 'MERGED' || !oid.test(pr.mergeCommit?.oid)) throw Error('The original PR state or merge commit could not be verified');
   if (row.publicationBase !== undefined && row.publicationBase !== pr.baseRefName) {
     throw Error(`Land recorded base ${JSON.stringify(row.publicationBase)}, but the merged PR targeted ${JSON.stringify(pr.baseRefName)}. Verify the original Land and PR before retrying.`);
   }
   if (pr.baseRefName !== 'develop') throw Error('Merged PR does not match the required develop base');
+  if (requireExact) {
+    try { ancestor(base, recorded.head, pr.headRefOid); }
+    catch { throw Error('The merged PR head does not retain the verified Land publication'); }
+  }
   // A historical merge does not rule out another delivery on the same branch.
   const open = observeOpen(row, { repo });
   if (open) competingOpen(open.pr);

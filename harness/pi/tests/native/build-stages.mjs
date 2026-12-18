@@ -747,7 +747,10 @@ if (list('${linkedBranch}')) {
   const head = fs.existsSync(pinned) ? fs.readFileSync(pinned, 'utf8') : execFileSync('git', ['rev-parse', 'refs/heads/${branch}'], { encoding:'utf8' }).trim();
   const base = fs.existsSync(${JSON.stringify(join(bin, 'wrong-base'))}) ? 'other-base' : '${baseBranch}';
   const result = info('${pr}', '${task}', '${branch}', head, base);
-  if (fs.existsSync(mergeFile)) Object.assign(result, { state: 'MERGED', mergeCommit: { oid: fs.readFileSync(mergeFile, 'utf8') } });
+  if (fs.existsSync(mergeFile)) {
+    const merge = fs.readFileSync(mergeFile, 'utf8');
+    Object.assign(result, merge ? { state: 'MERGED', mergeCommit: { oid: merge } } : { state: 'CLOSED', mergeCommit: null });
+  }
   console.log(JSON.stringify(args[1] === 'view' ? result : result.state === 'OPEN' ? [result] : []));
 } else process.exit(70);
 `, { mode: 0o700 });
@@ -836,7 +839,7 @@ if (list('${linkedBranch}')) {
     assert.deepEqual(outcome.publication, { pr, baseBranch, branch, head });
     const receipt = join(attempt, 'sdk-outcome.json'), original = readFileSync(receipt, 'utf8');
     assert.deepEqual(JSON.parse(original), outcome);
-    const recover = (session = owner) => resolveBuild({ cwd: session.sessionManager.getHeader().cwd, task, current: session.sessionId,
+    const recover = (session = owner, simplify = false) => resolveBuild({ cwd: session.sessionManager.getHeader().cwd, task, current: session.sessionId, simplify,
       find: (cwd, id) => sdk.SessionManager.findById(cwd, id, session.sessionManager.getSessionDir()) });
     if (!candidateScope) {
       const ref = `refs/heads/${branch}`;
@@ -949,6 +952,43 @@ if (list('${linkedBranch}')) {
           console.log('PASS: packaged simplify restored a retired open PR from one request, preserved history and stopped at unchanged Engineer');
           const reopenedManager = sdk.SessionManager.open(manager.getSessionFile(), settingsData.sessionDir);
           await stop(cleanup); cleanupResume = (await create(reopenedManager, { mode: 'tui' })).session;
+          const open = await recover(cleanupResume, true);
+          assert.deepEqual([open.cleanNoOp, open.publication.pr, open.publication.head], [true, pr, head]);
+          writeFileSync(mergeFile, '');
+          await assert.rejects(recover(cleanupResume, true), /closed without a verified merge|no longer the open PR/);
+          git(`--git-dir=${remote}`, 'update-ref', 'refs/heads/develop', head, a);
+          writeFileSync(mergeFile, head);
+          const ledgerBeforeMerge = readFileSync(ledger), localRefs = git('show-ref');
+          const mergedRefs = git(`--git-dir=${remote}`, 'show-ref'), startsAfterNoOp = starts;
+          const noOpReceipt = join(cleanupAttempt, 'sdk-outcome.json'), noOpBytes = readFileSync(noOpReceipt);
+          const wrongBase = join(bin, 'wrong-base'); writeFileSync(wrongBase, 'scripted retarget');
+          await assert.rejects(recover(cleanupResume, true), /merged PR.*base/i);
+          unlinkSync(wrongBase);
+          const merged = await recover(cleanupResume, true);
+          assert.deepEqual([merged.merged, merged.cleanNoOp, merged.repairsUsed, merged.limit],
+            [{ pr, branch, head, merge: head, baseBranch }, true, 0, 5]);
+          let linkedOffers = 0;
+          faux.setResponses([ctx => {
+            const input = ctx.messages.at(-1).content[0].text;
+            assert.ok(input.includes(`Verified original merge: ${JSON.stringify(merged.merged)}`));
+            assert.match(input, /use a linked follow-up, not a reopening.*Publication is excluded/);
+            linkedOffers += 1;
+            return ai.fauxAssistantMessage('Controlled linked handoff; no writes.');
+          }]);
+          await cleanupResume.prompt(`Simplify this merged PR (${task}); no push.`);
+          assert.equal(linkedOffers, 1);
+          assert.equal(starts, startsAfterNoOp);
+          assert.equal(existsSync(restored), false);
+          assert.equal(git('show-ref'), localRefs);
+          assert.equal(git(`--git-dir=${remote}`, 'show-ref'), mergedRefs);
+          assert.deepEqual(readFileSync(ledger), ledgerBeforeMerge);
+          assert.deepEqual(readFileSync(noOpReceipt), noOpBytes);
+          assert.deepEqual(reports.map(([, path]) => readFileSync(path)), before.reports);
+          assert.equal(readFileSync(receipt, 'utf8'), original);
+          console.log('PASS: after retired no-op, closed and mismatched PRs held; exact merge offered one linked follow-up without replay or writes');
+          // Restore the disposable provider for the separate same-PR revision below.
+          git(`--git-dir=${remote}`, 'update-ref', 'refs/heads/develop', a, head);
+          unlinkSync(mergeFile);
           const requestFor = (role, candidate, name = role) => {
             const attempt = join(run, `simplify-${name}`); mkdirSync(attempt);
             writeFileSync(join(attempt, 'request.md'), `Controlled ${role} for cleanup of ${pr}.`);

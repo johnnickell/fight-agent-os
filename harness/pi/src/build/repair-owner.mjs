@@ -317,6 +317,11 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
   let publication, revisionReady, legacyInput, retryWarning, publicationRetry;
   try {
     if (restoration) checkCompletedCloseout(related, retiredLand, saved.evidence);
+    // A new Simplify request can outlive the open PR that the settled no-op restored.
+    if (simplify && retiredNoOp) {
+      const merged = observeMerged(retiredLand, { requireExact: true });
+      if (merged) return { ...withStart, merged, latest: latest.id, cleanNoOp: true };
+    }
     const restoredPublication = restoration && verifyRestoredPublication(retiredLand, retiredNoOp ? undefined : restoration.checkout);
     if (active && previous.checkout === active.data.checkout && previous.publicationAdmissionError && !previous.revisionPublication) {
       const retry = checkReplacementRefusals(related, saved.evidence, active.data);
