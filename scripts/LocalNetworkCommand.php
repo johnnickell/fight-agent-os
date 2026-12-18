@@ -97,7 +97,7 @@ function dispatch(string $tool, string $action, array $arguments, Closure $showH
             [$parsedOptions, $rest] = options(
                 $arguments,
                 $showHelp,
-                $action === 'plan' ? ['--primary', '--remove'] : [],
+                $action === 'plan' ? ['--primary', '--remove', '--same-checkout'] : [],
                 [
                     '--project-root', '--worktree', '--task',
                     ...($action === 'plan' ? [
@@ -112,7 +112,7 @@ function dispatch(string $tool, string $action, array $arguments, Closure $showH
                 bindingRemoval: isset($parsedOptions['--remove'])
             );
             if (isset($parsedOptions['--app-slug'])) {
-                $allowed = ['--app-slug', '--app-project-root', '--project-root'];
+                $allowed = ['--app-slug', '--app-project-root', '--project-root', '--same-checkout'];
                 Native::require(
                     array_diff(array_keys($parsedOptions), $allowed) === [],
                     'Preview the app separately from any checkout binding or namespace change'
@@ -121,10 +121,14 @@ function dispatch(string $tool, string $action, array $arguments, Closure $showH
                     $supplier,
                     $target,
                     $parsedOptions['--app-slug'],
-                    $parsedOptions['--app-project-root'] ?? null
+                    $parsedOptions['--app-project-root'] ?? null,
+                    isset($parsedOptions['--same-checkout'])
                 );
             } elseif ($action === 'plan') {
-                Native::require(!isset($parsedOptions['--app-project-root']), 'An app repository requires --app-slug');
+                Native::require(
+                    !isset($parsedOptions['--app-project-root']) && !isset($parsedOptions['--same-checkout']),
+                    'An app assignment requires --app-slug'
+                );
                 DomainCommand::plan(
                     $supplier,
                     $target,
