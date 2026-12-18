@@ -30,12 +30,15 @@ No new independent report, proof framework, requirement changes, unrelated repai
    report. A conflict alone is not a reason to request Review/QA. Stop for concrete incompatible intent (human
    decision), discovered defect (repair owner), new behavior (normal implementation/independent acceptance), or
    failed/unavailable required checks (check/evidence owner). Do not silently repair any of these within Sync.
-4. Commit only the owned integration, then run useful focused checks and normal target `./bin/build` on that
-   committed candidate. No forced application rerun merely for a HEAD change. If a check requires repair, stop;
-   never publish a failing candidate. Preserve actual fresh planning versus executed/reused application evidence,
-   original receipt identity/subject, warnings and incomplete prerequisites. Run planning validation and
-   `git diff --check`; verify clean status and accepted/published ancestry after commit. A no-op integration needs
-   no artificial commit but still requires candidate/gate validation.
+4. Commit only the owned integration. Run useful focused checks and the target's
+   [selected verification](../../../../docs/engineering/EXECUTION.md#run-and-report-the-checks) on that candidate.
+   For Agent OS, use `./bin/verify --base origin/develop` after confirming that ref is the bound fetched base.
+   Apply only exclusions that still cover the integration diff, using the
+   [operator-exclusion rules](../../../../docs/engineering/EXECUTION.md#operator-directed-local-verification-exclusions).
+   If an independent requirement needs an excluded pass, name its source and hold the verified handoff, not the
+   unrelated checks. Do not run the prohibited pass. Do not force a rerun just for a HEAD change or rerun Planning
+   when the selected gate already validated it. Run `git diff --check`; verify clean status and accepted/published
+   ancestry after commit. A no-op integration still needs candidate/gate validation but not an artificial commit.
 
 ## Return to Sync
 
@@ -44,7 +47,8 @@ Write to `fight_workflow_status.stage.sync.handoff`, the absolute path for `sync
 Record repository/checkout/branch,
 accepted and old/new base/head, exact PR/published OID, original report identities and byte-preservation result,
 intervening-change applicability, incoming interactions, concise nontrivial resolutions, commands/results/counts,
-normal gate receipt and fresh/reused provenance/warnings, clean/merge state and native runtime/cleanup locators.
+fresh and reused evidence with original receipts, unaffected checks, warnings and failures, exclusions with untested
+behavior, and any unresolved independent requirement. Include clean/merge state and native runtime/cleanup locators.
 Use the target's existing runtime; main data and shared/foreign resources remain protected. Keep evidence needed
 by Land. Do not push, edit the PR, close your own unaccepted new work or dispatch another role.
 
