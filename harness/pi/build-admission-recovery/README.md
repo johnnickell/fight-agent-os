@@ -1,4 +1,24 @@
-# When Build can retry a refused stage
+# Build admission and recovery
+
+## Local evidence while a draft lookup is unavailable
+
+![Build checks the retained draft and Git subject, separates local evidence from hosted work, and rechecks before binding](draft-admission.png)
+
+Existing implementation at `b5dd64a9f76e96b81a62b21b0a2eed55d27ffcd5`.
+[Editable Python source](draft-admission.py) · [Build recovery instructions](../SUBAGENTS.md#outcomes-reports-and-recovery)
+
+| Step | Source at the named revision | What it checks |
+|---|---|---|
+| 1 | [`repair-owner.mjs`](../src/build/repair-owner.mjs), `resolveBuild`, `publicationCheckpoint`; [`history.mjs`](../src/build/history.mjs), `buildAdmissions` | Resume and dispatch use the existing checkpoint, settled candidate and attempt evidence. A Work preflight refusal leaves no SDK attempt to replay. |
+| 2–3 | `repair-owner.mjs`, `publicationCheckpoint` → `offlineDraft`; [`publication.mjs`](../src/build/publication.mjs), `initialPublication`, `reconcileDraft`, `verifyOriginHead` | A forge outage differs from an invalid or conflicting result. The recorded destination, exact live Git ref and clean candidate must match. An unresolved Land write prevents this fallback. |
+| 4 | `repair-owner.mjs`, `checkPublicationStage`; [`stages.mjs`](../src/build/stages.mjs), `prepareStage`; [`workflow-extension.ts`](../src/workflow-extension.ts), Build resume | An outage leaves hosted proof pending. Independent local Review or QA may proceed. If the forge returns and the exact draft matches, a non-repair Work assignment for unfinished draft delivery is limited to the same-head prerequisite. Existing scope, authority and report checks still apply. |
+| 5 | `stages.mjs`, `beforeSessionStart` and `checkRefusals`; `repair-owner.mjs`, `checkPublicationStage` recheck | Admission rechecks the relevant facts before binding; the preflight result is not a permission or a promise that the worker will start. |
+
+This is a static source trace of admission around a retained draft, not a runtime observation, acceptance verdict or proof of readiness. It omits other recovery paths, report writing, repair accounting and publication effects. Retrieve the exact represented code with `git show b5dd64a9f76e96b81a62b21b0a2eed55d27ffcd5:harness/pi/src/build/repair-owner.mjs`.
+
+To update the image, copy `draft-admission.py` to a temporary directory under `docs/` (the renderer's mount), run `./bin/diagrams render docs/<temporary-directory>/draft-admission.py`, inspect the PNG and copy it back beside the source. Remove the temporary copy.
+
+## Historical view: retrying a refused stage
 
 ![Flow from a saved refusal to a hold or fresh attempt](refused-stage.png)
 
