@@ -25,7 +25,7 @@ try {
     ...engineManifest.pi.extensions.map((path) => `${engine}/${path.replace(/^\.\//, '')}`),
     'README.md', 'SUBAGENTS.md', 'WORKFLOW.md', 'WORKFLOW_RULE.md',
     'docs/audit-runs/README.md', 'docs/audit-runs/audit-report-flow.png',
-    'docs/pi-build-publication/README.md', 'docs/pi-build-publication/publication-flow.png',
+    'docs/pi-build-publication/README.md', 'docs/pi-build-publication/publication-flow.png', 'docs/pi-build-publication/simplify-flow.png',
     'COMPACTION.md', 'TOOL_POLICY.md', 'bin/fight-theme', 'agnoster/fight-theme.zsh',
     `${engine}/src/ui/fleet-list.ts`, `${engine}/src/ui/conversation-viewer.ts`,
     `${engine}/README.md`, `${engine}/docs/packages.md`,

@@ -85,7 +85,8 @@ unchanged until deliberate safe-boundary adoption.
 The local Pi suite also provides [what](what/SKILL.md) to re-explain a confusing answer,
 [ask](ask/SKILL.md) for grounded project questions, [ci](ci/SKILL.md) for build diagnosis,
 [handoff](handoff/SKILL.md) for concise continuation, [learn](learn/SKILL.md) for lessons, and
-[simplify](simplify/SKILL.md) for scoped code, writing and test cleanup proposals. Plain-language output is
+[audit-simplify](audit-simplify/SKILL.md) for read-only code, writing and test cleanup proposals.
+Use [simplify](simplify/SKILL.md) to clean up and deliver a completed change through Build. Plain-language output is
 always expected; `what` helps when an answer misses that standard. A later request can ask for source changes
 in the same conversation; use the relevant implementation guidance. These skills live in this repository's `.pi/skills/`;
 consumer repositories receive guidance, not copied skills or new global installations. Reload skill discovery

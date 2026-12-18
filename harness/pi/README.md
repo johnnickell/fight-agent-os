@@ -76,7 +76,11 @@ package/project trust still applies. The package is private; no npm publication 
 The Harness routes loaded audit and retrospective skills to inspection. Use `/skill:audit-code` for source
 conformance and `/skill:audit-runs` to explain execution from [authorized run evidence](RUN_INVENTORY.md).
 Use `/skill:retro` to check whether work solved a problem, or revisit a TASK, release or date range.
-These skills do not change records or start a writer. The old `audit` route has no alias.
+Use [`/skill:audit-simplify`](https://github.com/johnnickell/fight-agent-os/blob/develop/.pi/skills/audit-simplify/SKILL.md) for read-only cleanup suggestions.
+These skills do not change records or start a writer. An old `simplify` inspection resumes as inspection.
+A new [`/skill:simplify`](https://github.com/johnnickell/fight-agent-os/blob/develop/.pi/skills/simplify/SKILL.md) request cleans up a completed change through
+Build, either updating the same open PR or delivering a linked follow-up after a merge. The old `audit`
+route has no alias.
 
 Remove only the intended declaration with `pi remove /absolute/path/to/harness/pi`. Preserve sessions, transcripts,
 account settings, shared OpenRouter configuration and all historical evaluator receipts/accounting liabilities.

@@ -236,6 +236,62 @@ reconcile partial effects. Do not defer all leaf/include work to a human or sile
 A verified full-config-test/graceful-reload privilege hold blocks browser readiness, not independent cleanup;
 retain referenced leaves and name the exact remaining action. Never substitute shared-service restart.
 
+### Simplify a completed change
+
+Only a new [simplify request](../simplify/SKILL.md) starts this optional work. It is not a repair or an extra
+ordinary Build stage. Carry the exact request, base/head, full change and delivery limits in the existing
+run evidence and stage assignments. Native recovery records the cleanup request in the owning session.
+Keep facts such as pins and report locations separate from operator decisions. For an ordinary Build, record
+`- Request: /skill:build TASK-NNNNN` with the actual ID. Record known restrictions in separate `- Operator limit:`
+rows: `no push`, `do not restore a checkout` or `review only`. Stage notes are evidence, not operator decisions;
+Pi verifies stage and target facts against native history. Do not record an operator restriction only in a stage note.
+
+If Pi flags a single `Request` or `Original request` row and offers `fight_continue_simplify`, compare the
+**whole row** with what the operator actually requested in the owning Build conversation. Call the tool in
+this turn only when the prose restates the original decision and adds no restriction. Pi rechecks the same
+Build, target and limits. The tool neither accepts a citation nor asks for repeat approval. If Pi switches
+sessions to resume unpublished or same-PR work, dispatch only from the owning session. For a verified merge,
+continue in the current session with the linked follow-up; the tool does not claim the original Build.
+
+If the operator excluded the effect or the evidence remains unclear, do not call the tool. Ask only about
+an effect that remains uncertain. Do not edit the old decision, create a replacement Build or use ordinary
+Build to bypass the hold. Preserve the prepared start, reports, pins, repair allowance and all separate limits.
+
+- **Unpublished candidate:** reuse its verified Build, clean checkout and exact settled commit. Start fresh
+  Engineer with `repair: false`. Keep the same branch and outstanding obligations. Authorize Land only if the
+  original and current publication limits allow it. A new request does not withdraw an earlier no-push limit.
+- **Open PR:** use the same-PR revision checks above, including verified restoration if Land retired source.
+  An explicit cleanup request supplies scope for ordinary isolated restoration; no repeated approval is needed.
+  A restriction on restoration or a different checkout still holds that effect. Verify exact PR and published
+  head, not Land's earlier input. Assign fresh Engineer with `repair: false`.
+- **Merged PR:** verify the exact repository/PR, original TASK, base, branch, published head and forge merge
+  commit. Fetch the intended base and verify it contains the merge; allow squash merges by checking the forge's
+  merge commit, not by assuming the PR head is its ancestor. Compare the original landed delta with current
+  develop and identify surviving opportunities before allocating source. Never reopen the completed TASK, change
+  its branch or replace the historical PR. Start one linked standalone follow-up under the target's planning
+  rules. In Agent OS, check live and archived TASK IDs and competing work; add a ready chore linked to the
+  original TASK and PR in the new isolated follow-up checkout based on verified `origin/develop`. Leave main
+  unchanged. Prepare this Build directly using the new record, checkout and ledger below (native fresh TASK
+  checkout selection expects a record already on the base). The operator's cleanup request approves the
+  bounded follow-up. Engineer commits the new record with actual cleanup, not as a separate planning PR.
+- **Branch, range or current change without a Build:** verify that it is the intended owned change and reconcile
+  any dirty or unowned work before writes. Match published subjects to the preceding cases. If confirmed local
+  work needs a record, prepare a linked follow-up in the target's isolated layout; never silently include
+  unrelated commits or publish to a different branch than the selected subject permits.
+
+Use native recovery when Pi supplies a saved Build. Otherwise resolve the same authority and evidence in
+conversation; a model message cannot grant a native session switch or transfer a live lock. If recoverable
+work is in another session that Pi cannot reopen, name the exact session and continue there rather than
+recreate it. Recheck already observed effects on interruption. Before writing a new follow-up, look for the
+same request's linked record, checkout and run; resume that work, not a second TASK. If the last verified
+Engineer result is unchanged and clean, stop without review, QA or publication. Retire eligible disposable
+source restored or allocated solely for this request through the existing guarded procedure, without a Land
+stage. Remove only an unused owned draft record; preserve the earlier checkout and any uncertain or unique work.
+If Engineer leaves edits or an uncertain outcome, reconcile them before retrying. No planning-only commit
+counts as a cleanup. On a changed candidate require fresh independent Review and applicable QA before Land;
+Land handles one ready PR and guarded cleanup. A local-only request stops before Land. Use normal repair
+accounting only for actual defects found in acceptance.
+
 ## Pin models, then launch fresh roles
 
 Explicit invocation choices override target bindings, then local defaults: retain configured provider; for
