@@ -8,12 +8,9 @@ A pass is not independent technical review, behavioral QA, merge, release or dep
 ## Select affected verification passes
 
 Run `./bin/verification-scope --base refs/heads/develop` from the local checkout. It first tries
-host PHP CLI (8.3 or newer) and Git, then a compatible running `web` container for that exact
-checkout. Either must be able to read the checkout's Git metadata. The selector skips PHP 8.5 patches
-older than 8.5.14. If neither runtime qualifies, it uses the one-off Planning tooling image.
-Run `./bin/planning-check --setup` if that image is missing. The command does
-not start the application stack. The separate local runner, `./bin/verify`, uses the same selector
-through the pinned host PHP bootstrap.
+host PHP CLI (8.3 or newer) and Git. If that cannot read the checkout's Git metadata, it uses the
+pinned host PHP CLI. Neither path starts the application stack. The separate local runner,
+`./bin/verify`, uses the same selector through the pinned host PHP bootstrap.
 For a committed candidate on a native runner, run `php scripts/verification_scope.php --base BASE --head CANDIDATE`
 from the repository. Use full commit IDs or fully qualified refs. There is no default base and no fetch.
 
@@ -66,11 +63,9 @@ Each selected pass runs its owning command: `./bin/planning-check`, `./bin/php-p
 or `./bin/harness-check`. Frontend also runs `./bin/browser-smoke all` when smoke is selected and its client
 checks succeeded or have verified evidence. Smoke has separate evidence so a client-only success never counts
 as an HTTPS result. Prepare only the selected owners' prerequisites explicitly; the runner never starts
-services or installs dependencies. The runner uses the existing host PHP bootstrap. The Planning owner
-uses compatible host PHP first, then the exact checkout’s compatible running `web` container, then the
-Planning image. Like the selector, it skips PHP 8.5 patches older than 8.5.14. Run
-`./bin/planning-check --setup` only if you need the image.
-The Planning receipt identifies the selected runtime, so a change of runtime forces a fresh check.
+services or installs application dependencies. The runner and Planning wrapper use the pinned
+host PHP CLI (`./bin/planning-check --setup`). The Planning receipt identifies both the interpreter
+and the loaded provider, so a change to either requires a fresh check.
 See [browser prerequisites](BROWSER_SMOKE.md#explicit-prerequisites-and-isolation) and
 [Harness checks](../../harness/pi/README.md#verification-and-packaging) for the other setup paths.
 
@@ -455,28 +450,11 @@ Sass/Bootstrap deprecations and browser-only Storybook warnings are not silently
 Report them with counts, actual coverage gaps and unavailable verification. Hosted evidence is optional unless
 an accepted requirement makes it mandatory; a local container pass is not native hosted proof.
 
-## Refresh PHP in an existing checkout
-
-The application CLI and FPM images and the Alpine Planning fallback pin PHP 8.5.14. Rebuild the selected
-images and recreate the services; restarting the old containers does not change the PHP they run. From the
-selected checkout, run the matching pair of commands for your existing TLS setup:
-
-- Main: `./bin/up --build-only`, then `./bin/up` (use `./bin/up --shared-ingress` if main already uses it).
-- Linked checkout: `./bin/up --worktree "$PWD" --build-only`, then `./bin/up --worktree "$PWD"`.
-
-Run `./bin/planning-check --setup` if you use the Docker fallback. The old Planning tag is not reused.
-Check the selected services with `./bin/exec php --version`, `./bin/exec php-fpm --version` (the browser
-smoke copy), and `./bin/runtime docker compose exec -T https_php php-fpm --version`. Confirm the startup
-URL and run `./bin/planning-check` and `./bin/verify --base refs/heads/develop` with the appropriate base ref.
-The separate [host bootstrap](RESOURCE_LIFECYCLE.md#host-php-bootstrap) selects its current pin on
-its next invocation. Run `sh scripts/runtime-php --version` to prepare it explicitly and check the
-host version. The interim host pin is not the patched Docker PHP.
-
 ## Runner-native CI setup
 
-The [PHP setup action](../../.github/actions/native-php/action.yml) prepares PHP 8.5.14 or a later 8.5 patch,
-Xdebug, locked Composer dependencies, and private OpenAPI and validation exports. Its native PostgreSQL
-fixture uses a non-superuser role and guarded test database on loopback. CI does not create a developer stack. The
+The [PHP setup action](../../.github/actions/native-php/action.yml) prepares PHP 8.5, Xdebug, locked Composer
+dependencies and private OpenAPI and validation exports. Its native PostgreSQL fixture uses a non-superuser
+role and guarded test database on loopback. CI does not create a developer stack. The
 [client setup action](../../.github/actions/native-client/action.yml) selects Node and npm from `client/package.json`,
 records the locked installation, and provisions Playwright's Chromium and Ubuntu dependencies. Browser smoke
 uses the production assets inspected by the same Frontend job; it does not build them again. The

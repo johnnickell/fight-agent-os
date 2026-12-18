@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Fight\Tooling\BuildPhases;
+use Fight\Tooling\Provider;
 use Symfony\Component\Process\Process;
 use Tooling\Build\PhpPass;
 use Tooling\Build\VerificationWorkspace;
@@ -16,6 +18,8 @@ if (!is_file($root.'/vendor/autoload.php')) {
     fwrite(STDERR, "Missing locked Composer dependencies. See docs/engineering/BUILD.md.\n");
     exit(1);
 }
+require_once __DIR__.'/tooling.php';
+Provider::require(1, ['build', 'build-workflow']);
 require $root.'/vendor/autoload.php';
 require __DIR__.'/PhpPass.php';
 require __DIR__.'/VerificationWorkspace.php';
@@ -27,7 +31,7 @@ try {
     try {
         $before = VerificationWorkspace::snapshot($root);
         try {
-            $exit = PhpPass::run($root, static function (
+            $exit = BuildPhases::sequence(PhpPass::phases($root), static function (
                 string $name,
                 array $command,
                 string $workingDirectory,

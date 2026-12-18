@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Fight\Runtime;
 
+use Fight\Tooling\DockerRetirement;
 use JsonException;
 use RuntimeException;
 use stdClass;
@@ -68,7 +69,7 @@ final class Teardown
         }
         Native::require(
             $installation->hasLocator(),
-            'Legacy resources require the original teardown locator; recover that locator without changing Docker'
+            'No recovery record or teardown locator; restore original evidence or contact the resource owner'
         );
         $state = $installation->state();
         if (!$installation->hasLegacyLocator()) {
@@ -178,8 +179,13 @@ final class Teardown
         $output = $state.'/output';
         if ($failures === [] && Native::exists($output)) {
             try {
-                SourceProtection::checkHostConsumers($main, $output);
-                SourceProtection::checkBindConsumers($main, $output);
+                $identity = WorktreeLayout::directoryIdentity($output, 'Runtime output');
+                $installation->verifyTeardownIdentity();
+                SourceProtection::checkRoots($main, [$output], static fn () => self::requireAbsent($installation));
+                Native::require(
+                    $identity !== null && WorktreeLayout::directoryIdentity($output, 'Runtime output') === $identity,
+                    'Runtime output changed before removal'
+                );
                 $installation->verifyTeardownIdentity();
                 Native::removeDirectory($output);
             } catch (RuntimeException $error) {
@@ -253,36 +259,14 @@ final class Teardown
      */
     private static function removeObserved(Installation $installation, array $resources, callable $verify): array
     {
-        $main = $installation->main;
-        $failures = [];
-        $removed = ['containers' => 0, 'volumes' => 0, 'networks' => 0, 'image_tags' => 0];
-        foreach ($resources as $key => $resource) {
+        return DockerRetirement::remove($installation->main, $resources, static function () use (
+            $installation,
+            $verify
+        ): array {
             $installation->verifyTeardownIdentity();
-            if (!isset($verify()[$key])) {
-                continue;
-            }
-            $id = $resource['id'];
-            $kind = $resource['kind'];
-            try {
-                if ($kind === 'containers') {
-                    Native::run(['docker', 'stop', '--timeout', '20', $id], $main);
-                    $verify();
-                    Native::run(['docker', 'rm', '--volumes', $id], $main);
-                } else {
-                    $noun = match ($kind) {
-                        'volumes' => 'volume',
-                        'networks' => 'network',
-                        'image_tags' => 'image'
-                    };
-                    Native::run(['docker', $noun, 'rm', $id], $main);
-                }
-                ++$removed[$kind];
-            } catch (RuntimeException $error) {
-                $failures[] = $error->getMessage();
-            }
-        }
 
-        return [$removed, $failures];
+            return $verify();
+        });
     }
 
     /**
@@ -347,10 +331,11 @@ final class Teardown
                     $current === $originalOutput,
                     'Output identity not established or changed; retain it and recover the original output'
                 );
-                SourceProtection::checkHostConsumers($main, $output);
-                SourceProtection::checkBindConsumers($main, $output);
                 $installation->verifyTeardownIdentity();
-                Native::require($verify() === [], 'Docker resources reappeared before output retirement');
+                SourceProtection::checkRoots($main, [$output], static function () use ($installation, $verify): void {
+                    Native::require($verify() === [], 'Docker resources reappeared before output retirement');
+                    self::requireAbsent($installation);
+                });
                 Native::require(
                     is_writable(dirname($output)),
                     'Runtime output parent is read-only; restore access and retry'
@@ -359,6 +344,7 @@ final class Teardown
                     WorktreeLayout::directoryIdentity($output, 'Recovery output') === $originalOutput,
                     'Output identity changed during cleanup; retain it and recover the original output'
                 );
+                $installation->verifyTeardownIdentity();
                 Native::removeDirectory($output);
             }
             if ($failures === []) {

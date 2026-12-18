@@ -3,11 +3,16 @@
 declare(strict_types=1);
 
 use Composer\InstalledVersions;
+use Fight\Tooling\BuildPhases;
+use Fight\Tooling\Provider;
+use Symfony\Component\Process\Exception\ProcessSignaledException;
 use Symfony\Component\Process\Process;
 use Tooling\Build\BuildCache;
 use Tooling\Build\PhpPass;
 use Tooling\Build\VerificationWorkspace;
 
+require_once __DIR__.'/tooling.php';
+Provider::require(1, ['build', 'build-workflow', 'planning']);
 require dirname(__DIR__).'/vendor/autoload.php';
 require __DIR__.'/BuildCache.php';
 require __DIR__.'/PhpPass.php';
@@ -161,42 +166,24 @@ $execute = static function (
     &$receipt,
     $run
 ): int {
-    fwrite(STDOUT, sprintf("\n==> %s\n", $name));
     $path = $run.'/'.sprintf('%02d', count($receipt['phases']) + 1).'.log';
-    $log = fopen($path, 'w');
-    if ($log === false) {
-        throw new RuntimeException('Cannot open phase evidence.');
-    }
-    if (!chmod($path, 0644)) {
-        fclose($log);
-        throw new RuntimeException('Cannot make phase evidence readable by its host consumer.');
-    }
     $environment += [
         'HOME'          => $run.'/home',
         'COMPOSER_HOME' => $run.'/home/composer'
     ];
     $process = new Process($command, $workingDirectory, $environment);
     $process->setTimeout(null);
-    $start = microtime(true);
-    try {
-        $exit = $process->run(static function (string $type, string $output) use ($log): void {
-            fwrite($type === Process::ERR ? STDERR : STDOUT, $output);
-            if (fwrite($log, $output) === false) {
-                throw new RuntimeException('Cannot retain complete phase evidence.');
-            }
-        });
-        $receipt['phases'][] = [
-            'name'    => $name,
-            'command' => $command,
-            'exit'    => $exit,
-            'seconds' => round(microtime(true) - $start, 3)
-        ];
-        fwrite(STDOUT, sprintf("Phase finished: %s in %.2fs (exit %d)\n", $name, microtime(true) - $start, $exit));
+    $runProcess = static function (callable $write) use ($process): int|array {
+        try {
+            return $process->run(static fn (string $type, string $output) => $write($type === Process::ERR, $output));
+        } catch (ProcessSignaledException $error) {
+            return ['signal' => $error->getSignal()];
+        }
+    };
+    $phase = BuildPhases::run($name, array_values($command), $path, $runProcess);
+    $receipt['phases'][] = $phase;
 
-        return $exit;
-    } finally {
-        fclose($log);
-    }
+    return $phase['exit'];
 };
 
 $exitCode = 1;
@@ -210,21 +197,15 @@ try {
         );
     }
 
-    $exitCode = PhpPass::run($root, $execute);
+    $phases = static function () use ($root, $cache, $run): iterable {
+        yield from PhpPass::phases($root);
+        // Frontend tools receive no application, database, provider or host credential environment.
+        yield ['Client checks', ['npm', 'run', 'check'], $root.'/client', $cache->frontendEnvironment($run.'/home')];
+        yield ['Critical browser smoke (HTTPS continuity)', ['php', 'scripts/browser_smoke.php'], $root, []];
+    };
+    $exitCode = BuildPhases::sequence($phases(), $execute);
     if ($exitCode !== 0) {
-        throw new RuntimeException('Build failed during the PHP pass.');
-    }
-
-    // Frontend tools receive no application, database, provider or host credential environment.
-    // Explicit runner setup may select tool/browser paths without inheriting its ambient PATH or HOME.
-    $frontendEnvironment = $cache->frontendEnvironment($run.'/home');
-    $exitCode = $execute('Client checks', ['npm', 'run', 'check'], $root.'/client', $frontendEnvironment);
-    if ($exitCode !== 0) {
-        throw new RuntimeException('Build failed during client checks.');
-    }
-    $exitCode = $execute('Critical browser smoke (HTTPS continuity)', ['php', 'scripts/browser_smoke.php'], $root);
-    if ($exitCode !== 0) {
-        throw new RuntimeException('Build failed during critical browser smoke.');
+        throw new RuntimeException('Required build phases did not complete.');
     }
     // Counts, coverage and explicit exclusions remain in the owning tools' reports.
     $reports = [

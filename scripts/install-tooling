@@ -1,0 +1,53 @@
+#!/usr/bin/env sh
+# Install a reviewed Git archive without touching project configuration or registration.
+set -eu
+umask 077
+if [ "$#" -ne 3 ]; then
+    echo 'Usage: sh scripts/install-tooling ARCHIVE SHA256 EXISTING-PRIVATE-STORE' >&2
+    exit 2
+fi
+archive=$1
+digest=$2
+store=$3
+case "$digest" in *[!0123456789abcdef]*) exit 2 ;; esac
+if [ "${#digest}" -ne 64 ]; then echo 'Expected the reviewed archive SHA-256.' >&2; exit 2; fi
+check=$(dirname -- "$0")/tooling-store
+sh "$check" store "$store"
+release="$store/$digest"
+if [ -e "$release" ] || [ -L "$release" ]; then
+    echo 'Pinned release already exists; retain it and select its exact path, or use another private store.' >&2
+    exit 1
+fi
+stage=$(mktemp -d "$store/install.XXXXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
+trap 'exit 1' HUP INT TERM
+cp -- "$archive" "$stage/archive"
+if command -v sha256sum >/dev/null 2>&1; then
+    observed=$(sha256sum < "$stage/archive")
+else
+    observed=$(shasum -a 256 < "$stage/archive")
+fi
+if [ "${observed%% *}" != "$digest" ]; then
+    echo 'Fight PHP tooling archive did not match the reviewed SHA-256.' >&2
+    exit 1
+fi
+mkdir "$stage/provider"
+tar -xf "$stage/archive" -C "$stage/provider"
+if [ ! -f "$stage/provider/bootstrap.php" ] || [ ! -f "$stage/provider/host-php" ]; then
+    echo 'Archive does not contain a Fight PHP tooling provider.' >&2
+    exit 1
+fi
+# Verify the extracted tree in private staging before reserving the digest name.
+mkdir "$stage/$digest"
+mv -- "$stage/provider" "$stage/$digest/provider"
+printf '%s\n' "$digest" > "$stage/$digest/archive.sha256"
+sh "$check" pin "$stage/$digest/provider"
+sh "$check" store "$store"
+# mkdir is the exclusive reservation; the receipt is moved last, after the verified files.
+mkdir "$release"
+if ! mv -- "$stage/$digest/provider" "$release/provider"; then
+    rmdir -- "$release"
+    exit 1
+fi
+mv -- "$stage/$digest/archive.sha256" "$release/archive.sha256"
+printf '%s\n' "$release/provider"

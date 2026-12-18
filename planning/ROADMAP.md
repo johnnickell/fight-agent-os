@@ -77,19 +77,15 @@ removing superseded tooling. Include Fight Common and Fight AccessControl in Doc
 from checkout selection and startup through verified teardown and recovery. Preserve each library's data
 and consumer protections. The other PHP command migrations apply to starters.
 
-Carry the verified isolated-worktree cleanup into the installed PHP provider before the starter pilot.
-Keep the existing order of the remaining work. The [Board](tasks/BOARD.md) shows which parts can start.
+Agent OS uses the [versioned PHP provider](../docs/engineering/LOCAL_TOOLING.md#shared-php-tooling-api-1)
+for its local tools and verified worktree cleanup. Verify selected Docker teardown before removing source.
+If the [configured mount checks](../docs/engineering/RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task)
+hold removal, keep the checkout, Git registration and recovery state while completing safe shutdown. On resume,
+recheck native ownership using the [interrupted cleanup procedure](../docs/engineering/LOCAL_TOOLING.md#resume-interrupted-agent-os-cleanup).
 
-Use the [interrupted cleanup procedure](../docs/engineering/LOCAL_TOOLING.md#resume-interrupted-agent-os-cleanup)
-to recover the selected allocation without writing generated configuration. In trusted local development, follow the
-[configured mount checks](../docs/engineering/RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task).
-
-1. [Ship the shared PHP tools and verified retirement](tasks/00771-TASK.md) in Agent OS. Verify selected Docker teardown
-   before removing source. When the configured mount checks hold removal, keep the checkout, Git registration
-   and recovery state while completing safe shutdown. Recheck native ownership on resume.
-2. [Pilot Symfony and Laravel](tasks/00772-TASK.md), then [adopt in the remaining five projects](tasks/00773-TASK.md).
-   Agent OS supplies versioned local tooling. Each repository owns its wrappers, storage policy, review and
-   rollout. Compare time, holds and interventions while protecting peer data.
+[Pilot Symfony and Laravel](tasks/00772-TASK.md), then [adopt in the remaining five projects](tasks/00773-TASK.md).
+Each repository owns its wrappers, storage policy, review and rollout. Compare time, holds and interventions while
+protecting peer data. The [Board](tasks/BOARD.md) shows which parts can start.
 
 Keep host binds as the default. The [mount pilot](research/00774-mount-pilot.md) isolated one cleanup
 benefit for generated assets but left other binds in place, hid assets from ordinary host tools and did
@@ -112,12 +108,12 @@ proof or granting a waiver.
   remains. For example, an Engineer can open a reviewed draft when QA needs a hosted run.
 - [Finish unpublished delivery](tasks/00763-TASK.md) when Land left local commits and an upstream planning
   change interrupted publication. Preserve completed work and continue only the steps that remain.
-- [Allow a chosen starting repair total](tasks/00758-TASK.md) and [accept increases in ordinary language](tasks/00759-TASK.md).
-  Keep five as the default and preserve repairs already spent.
+- [Accept repair increases in ordinary language](tasks/00759-TASK.md). Keep five as the default
+  starting total and preserve repairs already spent. The [chosen starting total](tasks/00758-TASK.md)
+  is a separate, completed change.
 - [Continue an unstarted stage after its prerequisite is fixed](tasks/00760-TASK.md) without duplicating work.
 
-These are independent selections on the [Board](tasks/BOARD.md). Run the two repair changes in sequence
-to reduce conflicts in shared files.
+Use the [Board](tasks/BOARD.md) to select the remaining work.
 
 **High priority after [flexible sequencing](tasks/00766-TASK.md).** Give the coordinator
 [one consistent set of facts for choosing work](tasks/00776-TASK.md), then

@@ -184,13 +184,14 @@ Call `fight_build_stage` with:
   neither pass can remove the other's findings or override its verdict;
 - exact original per-role `provider`, `model`, `thinking`; finite `timeout` seconds, at most 21600;
 - `repairLimit` and `repairsUsed` from Pi's verified Build counts when shown, otherwise from the existing ledger
-  and verified recovery evidence. Only an Engineer repair sets `repair: true` and increments usage. Initial Work,
+  and verified recovery evidence. The first dispatch uses the operator's prepared starting total, or five if
+  none was set. It must be a positive safe integer (1 through 9,007,199,254,740,991); do not round or
+  substitute an invalid total. Only an Engineer repair sets `repair: true` and increments usage. Initial Work,
   assessors and Land carry unchanged usage and `repair: false`.
 
 Once the worker has settled, the operator can enter `/fight-repair-limit TASK-NNNNN TOTAL` in the owning
 Pi Build session. If it is closed, open Pi in the same repository and enter `/skill:build TASK-NNNNN` first.
-Enter a whole number larger than the current approved total
-that Pi can store exactly. The starting maximum of ten does not cap operator-approved extensions. The command
+Enter a whole number larger than the current approved total that Pi can store exactly. The command
 checks the registered checkout against the latest settled attempt before recording approval. The commit and any
 recorded branch must match. Older entries without a branch can still qualify on the recorded commit; the approval
 then pins the current branch. The command shows the used, approved and available counts and starts no worker.

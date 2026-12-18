@@ -9,6 +9,95 @@ For this repository use [resource lifecycle](RESOURCE_LIFECYCLE.md), [build](BUI
 Laravel, Yii and CodeIgniter implementations expose the same explicit main/worktree command boundary through
 their local `docs/engineering/LOCAL_TOOLING.md`; their actual service sets and gates remain project-owned.
 
+## Shared PHP tooling API 1
+
+Agent OS ships the provider under [`scripts/Tooling`](../../scripts/Tooling). The provider runs in CLI PHP
+8.4 or 8.5 with JSON, hash and `proc_open`; native runtime commands additionally need POSIX and ctype.
+Agent OS uses its [pinned standalone CLI](RESOURCE_LIFECYCLE.md#host-php-bootstrap).
+Other projects do not need that binary: prefer compatible system PHP, then a qualified PHP service for the
+exact checkout, then a one-off container from the project's approved image if needed. Keep native checkout
+and Docker lifecycle decisions independent of a running PHP service. Git, Docker, Worktrunk and `lsof` are required
+only where the operation uses them. Planning uses Git; it needs no application dependencies, Python,
+Docker or network after the bootstrap is prepared. `./bin/planning-check --setup` reports the API,
+capabilities and PHP version as JSON. Missing requirements stop the affected command without a fallback.
+
+### Install and select an exact provider
+
+Agent OS defaults to the provider in its checked-out revision. For a separate consumer installation, take
+the provider tree from the existing Agent OS Git distribution. Generate reproducible bytes by using the
+reviewed commit's timestamp (archiving a bare tree otherwise uses the current time):
+
+```sh
+mtime=$(git show -s --format=%cI "$reviewed_commit")
+git archive --format=tar --mtime="$mtime" "$reviewed_commit:scripts/Tooling" > provider.tar
+```
+
+Obtain the full commit and SHA-256 of the exact archive from the reviewed distribution;
+do not trust an unreviewed digest supplied with unknown bytes. Install the archive into an existing private,
+canonical directory owned by the invoking account, with no group or other permissions (for example, `0700`).
+Its ancestors must be owned by that account or root and must not be group- or world-writable. On macOS,
+only the standard home-directory deny-delete rule is allowed on an ancestor; other ACLs are refused.
+
+```sh
+provider=$(sh scripts/install-tooling provider.tar "$reviewed_sha256" "$private_store")
+sh "$provider/host-php" "$consumer_checkout" --version
+export FIGHT_PHP_TOOLING="$provider"
+./bin/planning-check --setup
+```
+
+`install-tooling` operates only on the supplied private store. It verifies the archive before extraction and
+writes the flat provider tree and an installation receipt under a new digest directory. It does not activate a
+global version, edit Git registrations, or start Docker. The entrypoints check the store, private digest and
+provider directories, receipt and owned regular files again before loading an explicit pin. The archive checksum
+establishes the installed bytes; the private store protects them afterward. This does not protect against the
+store owner or root rewriting the installation. Consumers must qualify their pin before loading `bootstrap.php`
+and calling `Fight\Tooling\Provider::require(1, $capabilities)`.
+
+For `./bin/build`, the project must make that installation visible to `web`. If the project mount gives it a
+different absolute path inside `web`, set `FIGHT_PHP_TOOLING_WEB` to that path alongside the host pin in
+`FIGHT_PHP_TOOLING`. Both must select the same digest and independently pass the store checks. The provider
+does not mount paths from the host.
+
+To upgrade, install a new reviewed archive and set the consumer's pin to the returned exact path. To roll
+back, select the previous retained installation and check its capabilities. Do not move or rewrite a locator,
+registration, ingress proof or saved cleanup intent. An explicit bad pin fails; it does not select the bundled
+copy. Only the provider checkout defaults to bundled code. Distributing a published archive and adopting it
+in starters are separate actions. An older pin may still support offline Planning or checkout selection; commands
+that need `runtime-workflow`, `ingress-workflow`, `build-workflow`, `consumer-recheck` or `configured-mounts`
+stop when the pin does not advertise the required capability. Before protected removal, Agent OS requires
+both `consumer-recheck` and `configured-mounts`.
+
+### Command and effects boundary
+
+| Project entrypoints | Provider interface | Keep in the project |
+|---|---|---|
+| `runtime`, `up`, `down`, `exec` | `CheckoutSelection`, `RuntimeWorkflow`, `MountGuard` and `DockerRetirement`: select, prepare, inspect and retire | Compose services, locators, resource admission, readiness, storage and checkout policy |
+| `ingress` | `IngressSupplier` finds the original checkout, orders readiness, leaf, deployment and live checks, and retires an unused leaf | Supplier registry, proof, approved hosts and routes, release of the route, certificates and enrollment |
+| `build` | `BuildPhases` runs the project phase list in order, stops on the first failure or signaled child, and qualifies stable success receipts | Gate inputs, evidence schema selection, required phases, tests, artifacts and coverage |
+| `planning-check`, `archive-planning` | `PlanningCommand` dispatches offline validation, explicit `--write` and exact archive selections | Planning metadata, generated views, archive eligibility, link repairs and write policy |
+
+Do not use a capability check as authority. A project passes exact protected paths to `MountGuard` and
+only supplies already-admitted resources to `DockerRetirement`, with a fresh identity callback. Keep
+intent and recovery in the original store and use the existing guarded Worktrunk path for source and refs.
+The common retirement code does not grant storage disposal, publication, Git hook or ingress permission.
+After publication and other preparation checks, the final consumer check reads two Docker mount inventories
+with host checks between them. Agent OS then checks selected Docker absence, including resources not attached
+to a container. A returned resource holds removal; it does not authorize another teardown. Agent OS still
+rechecks the source, ref, locator and finish proof before deleting a human QA cache or invoking Worktrunk. It
+rechecks the expected Git and filesystem outcomes and both proofs before deleting saved state. Before removing
+each dependency install, it also rechecks that tree's inventory and native protections. These are snapshots,
+not an atomic check and delete. See the
+[runtime ownership trace](resource-lifecycle/README.md#shared-tooling-at-the-removal-boundary).
+
+The existing wrapper arguments still apply. Runtime usage is in `./bin/runtime --help`; an invalid or
+ambiguous checkout returns nonzero without switching to main. Planning and archive return `2` for invalid
+arguments, `1` for validation or execution failure, and `0` for a successful validation, preview or explicit
+write. Build returns nonzero on a failed phase and cannot reuse stale or altered evidence. Native tooling
+prints diagnostics to stderr; an isolated down or finish can also report structured JSON on stdout. A held
+finish reports Docker, source, Git registration and locator-directory status independently. `unknown` means
+absence was not verified, not that a removal should be retried against a different target. For interrupted,
+held or partly completed effects, follow [the exact-path recovery procedure](#resume-interrupted-agent-os-cleanup).
+
 ## Worktree layout support
 
 Resolve the target's canonical main checkout through Git common-directory and registration metadata, even from
@@ -70,6 +159,12 @@ Setup saves one versioned allocation record in the native account's private `~/.
 not under `.runs/`, source, generated configuration or their configured Docker bind parents. It records physical
 Git and runtime identities, the Docker daemon, Compose project, and observed resource identities and mount
 paths. It contains no settings or credentials and grants no authority on its own. Main does not use it.
+Standalone `bin/harness-check setup` creates the same record and a teardown locator before the first
+isolated image build, without writing application settings or starting services. Later `bin/runtime setup`
+continues the same allocation. You can also run exact-path `bin/down` without preparing the application.
+If the recovery record is missing and output survives, standalone setup refuses to build. Down still
+holds registered output. Restore the original record rather than creating a new one. After verified down,
+if application settings remain, run `bin/runtime setup` before another Harness build.
 Other repositories can use the same [registration and inspection code](../../scripts/Runtime/Recovery.php) with
 their own installation and Compose configuration; this does not adopt runtime tooling on their behalf.
 
@@ -104,6 +199,11 @@ original directory only if you can do so without displacing any data. If the rec
 identity, leave surviving output for its owner. The first cleanup intent does not require writing generated
 configuration. An existing intent can be replayed while its private slot is read-only, but closing it needs
 write access. See [what down checks and when](resource-lifecycle/README.md#registered-cleanup-after-interruption).
+
+An older standalone build can leave an unlabelled tag even though setup never wrote a record or locator.
+Leave it in place and give the resource owner the exact checkout, project, tag and image ID. They must
+establish ownership independently; there is no locator to restore if one was never written. If a record
+or locator did exist, restore that original evidence. Do not create replacement evidence for a surviving tag.
 
 A missing path, a matching Docker name or an exit code is not proof. Restore access to the original private store
 or select the original daemon when reported; do not replace the record, change permissions on a peer, or trust
@@ -154,11 +254,10 @@ OrbStack 2.2.5 and Docker Engine 29.8.2 (Linux arm64), an independent observer d
 controlled live backings for both direct binds and `local` volumes bound to a host directory. This is
 fixture evidence, not a new cleanup check or permission to probe peers or remove source.
 
-At the time of the experiment, [SourceProtection](../../scripts/Runtime/SourceProtection.php) inventoried
-running and stopped containers but checked only direct binds. It compared existing configured paths by
-physical ancestry and checked parent mounts for process references. It did not identify live backings or
-check host-backed volumes. It walked resolved ancestors for missing binds and held unresolved running
-binds. The stopped-bind exception did not apply to an unreadable path.
+This experiment predates the [trusted-local configured mount contract](RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task).
+The production [mount guard](../../scripts/Tooling/MountGuard.php) checks configured direct binds and
+host-backed volumes against the current physical paths. It does not attempt the live-backing experiment
+below, start observers or execute code in peers. Stop affected containers before relocating a mount.
 
 #### Repeat the fixture qualification
 
