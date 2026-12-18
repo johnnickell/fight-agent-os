@@ -44,19 +44,19 @@ function syncAttempts(request) {
 
 function integrationHandoff(request, evidenceDir, engineers) {
   let path = join(evidenceDir, 'sync-integration.md');
-  try { return { path, text: readEvidence(path) }; }
+  try { return { path, text: readEvidence(path), engineers }; }
   catch (error) { if (error.code !== 'ENOENT') throw new Error('sync-integration-handoff-unreadable'); }
-  // Old hosts could go straight from integrate to Land. Retained-integration checks still
-  // have to tie the task-wide handoff to this run's settled inputs and the exact Git commits.
-  if (request.head !== request.sync.publishedHead && engineers.every(row => !Object.hasOwn(row.sync, 'handoff')) &&
-      engineers.some(row => row.sync.action === 'integrate')) {
+  // A newer receipt can name a destination without writing it. The task-wide handoff
+  // can still prove retained work, but only against assignments that used that handoff.
+  const legacyEngineers = engineers.filter(row => !Object.hasOwn(row.sync, 'handoff'));
+  if (request.head !== request.sync.publishedHead && legacyEngineers.some(row => row.sync.action === 'integrate')) {
     const legacy = join(request.base, '.runs/tasks', request.task, 'runs/sync-integration.md');
     try {
       const text = readEvidence(legacy);
-      return { path: request.role === 'land' ? legacy : path, text };
+      return { path: request.role === 'land' ? legacy : path, text, engineers: legacyEngineers };
     } catch (error) { if (error.code !== 'ENOENT') throw new Error('sync-integration-handoff-unreadable'); }
   }
-  return { path, text: '' };
+  return { path, text: '', engineers };
 }
 
 function retainedIntegration(request, attempts, engineers, text, git, ancestor) {
@@ -130,9 +130,9 @@ export function syncScope(request, evidenceDir) {
   if (!attempts.every(row => !row.admitted || ancestor(row.sync.baseHead, sync.baseHead))) {
     throw new Error('sync-base-not-forward: the live base does not descend from an admitted Sync base');
   }
-  const engineers = attempts.filter(row => row.role === 'engineer' && boundSettlement(row) &&
+  const settledEngineers = attempts.filter(row => row.role === 'engineer' && boundSettlement(row) &&
     sdkTerminalStatus(row.state) && sdkTerminalStatus(row.upstreamStatus));
-  const { path: handoff, text } = integrationHandoff(request, evidenceDir, engineers);
+  const { path: handoff, text, engineers } = integrationHandoff(request, evidenceDir, settledEngineers);
   const published = pr.headRefOid === head;
   if (attempts.some(row => row.role === 'land' && row.admitted && row.sync.action === 'verify-published' && row.head !== pr.headRefOid)) {
     throw new Error('sync-pr-subject-changed');

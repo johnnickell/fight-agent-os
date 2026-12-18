@@ -5,7 +5,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
-export async function exerciseSync({ fixture, root, git, start, buildHistory, stop, dispatch, refuse, refuseBinding, respond, shell, done, interrupted, candidateScope, legacyUnpublished, observeSync }) {
+export async function exerciseSync({ fixture, root, git, start, buildHistory, stop, dispatch, refuse, refuseBinding, respond, shell, done, interrupted, candidateScope, candidateHarness, legacyUnpublished, observeSync }) {
   const task = 'TASK-00562', branch = 'topic/controlled-consumer', repo = 'https://github.com/fight-fixtures/target';
   const remote = join(fixture, 'remote.git'), bin = join(fixture, 'bin');
   const actualGit = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
@@ -78,7 +78,7 @@ console.log(JSON.stringify({url:'${repo}/pull/'+number,state:'OPEN',title:'${tas
           provider: 'faux', model: role, thinking: 'high', timeout: 20, repair: false, repairsUsed, repairLimit };
       };
       const originalEvidence = [];
-      if (!candidateScope) {
+      if (!candidateScope || legacyUnpublished) {
         // Store a known historical Build and approval with the real Pi session format.
         // Seed only the history; the Sync workers, merges and pushes below are actual effects.
         const history = buildHistory(), parent = history.getSessionId();
@@ -177,6 +177,41 @@ console.log(JSON.stringify({url:'${repo}/pull/'+number,state:'OPEN',title:'${tas
         assert.equal(readFileSync(legacy, 'utf8'), held);
         assert.equal(existsSync(dir), false);
         console.log(`PASS: old initial Engineer ${candidate} (${publishedHead}, ${baseHead}) can integrate ${nextBase} after restart without modifying its receipt or handoff`);
+        await stop(session); session = undefined;
+        session = await start(task, candidateHarness);
+        const scopedHandoff = join(dir, 'sync-integration.md');
+        respond([interrupted()]);
+        const failed = await dispatch(session, resumed, true);
+        carried(failed);
+        assert.deepEqual([failed.admitted, failed.executionSettled, failed.sync.action, failed.sync.handoff],
+          [true, true, 'integrate', scopedHandoff]);
+        const failedReceipt = join(resumed.attempt, 'sdk-outcome.json'), failedDigest = digest(failedReceipt);
+        assert.equal(git('rev-parse', 'HEAD'), candidate);
+        assert.equal(existsSync(scopedHandoff), false);
+        console.log('Upgraded Engineer bound and settled after a response error without changing Git or the handoff');
+
+        await stop(session); session = await start(task, candidateHarness);
+        respond([shell('git merge --no-edit develop'), done()]);
+        const retried = await dispatch(session, request('sync-after-response-loss', 'engineer'));
+        carried(retried);
+        assert.deepEqual([retried.admitted, retried.executionSettled, retried.sync.action, retried.sync.handoff],
+          [true, true, 'integrate', scopedHandoff]);
+        const next = git('rev-parse', 'HEAD');
+        assert.equal(git('rev-list', '--parents', '-n1', next), `${next} ${candidate} ${nextBase}`);
+        assert.equal(existsSync(scopedHandoff), false);
+        assert.equal(readFileSync(legacy, 'utf8'), held);
+        // Even an exact match to the new receipt and Git parents would be foreign evidence here.
+        appendFileSync(legacy, `- New base: ${nextBase}\n- Integration commit: ${next}\n`);
+        await refuse(session, request('sync-new-merge-legacy-only', 'engineer'), /sync-integration-unverified/,
+          'a task-wide handoff cannot explain work assigned a run-scoped handoff');
+        writeFileSync(legacy, held);
+        assert.equal(digest(receipt), before);
+        assert.equal(digest(failedReceipt), failedDigest);
+        assert.deepEqual(reports.map(digest), reportDigests);
+        assert.deepEqual(originalEvidence.map(digest), originalDigests);
+        assert.equal(remoteHead(branch), publishedHead);
+        assert.equal(remoteHead('develop'), nextBase);
+        console.log(`PASS: repeat Sync integrated ${next} (${candidate}, ${nextBase}) in the same run; new work still requires the run-scoped handoff, with no publication`);
         return;
       }
       if (!repairsUsed && !candidateScope) {

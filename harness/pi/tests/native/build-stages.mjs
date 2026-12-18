@@ -2576,10 +2576,13 @@ await syncProbe();
 
 async function syncProbe() {
   await exerciseSync({
-    fixture, root, git, refuse: refused, candidateScope, legacyUnpublished: process.argv[7] === '--legacy-unpublished',
+    fixture, root, git, refuse: refused, candidateScope, candidateHarness,
+    legacyUnpublished: process.argv[7] === '--legacy-unpublished',
     observeSync: candidateScope ?? (await load(join(harness, 'src/build/sync.mjs'))).syncScope,
     buildHistory: () => sdk.SessionManager.create(root, settingsData.sessionDir),
-    async start(task) {
+    async start(task, packagePath = harness) {
+      settingsData.packages = [packagePath];
+      writeFileSync(join(agentDir, 'settings.json'), JSON.stringify(settingsData));
       const { session } = await create();
       publishWorkflow(session.sessionManager, new WorkflowAccess('sync', { taskId: task, checkout: root }));
       return session;
