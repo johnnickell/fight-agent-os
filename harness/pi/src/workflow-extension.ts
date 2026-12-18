@@ -165,7 +165,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
         ? 'Pi rechecked the replacement and the previous Engineer never bound. Start a fresh Engineer attempt on this same replacement checkout with repair: false.'
         : run.scope?.afterEntry && run.scope.afterEntry === run.latest ? 'Dispatch fresh independent Review on the adopted commit now if no implementation remains. If implementation is still needed, dispatch Engineer; debit only an actual repair.'
           : 'Choose the next unfinished step from current evidence. Reconcile the ledger with the saved approval; do not seek it again.';
-    return `${start} ${settled} Repair accounting for continuation: ${counts(run)}. Recovery does not debit a repair.${scope}${published} ${next} Never replay a settled stage or infer acceptance.${revision ? `\n\nOperator's requested revision:\n${revision}` : ''}`;
+    return `${start} ${settled} Repair accounting for continuation: ${counts(run)}. Recovery does not debit a repair.${scope}${published} ${next} Never replay a settled stage or infer acceptance.${revision ? ` Carry every operator limit into the assignment and later stages. Confirmation of local work does not authorize publication.\n\nOperator's requested revision:\n${revision}` : ''}`;
   };
   const locateBuild = (ctx: ExtensionContext, task: string, initialCheckout?: string) => {
     const directory = ctx.sessionManager.getSessionDir();
@@ -346,9 +346,14 @@ export default function installWorkflow(pi: ExtensionAPI) {
       if (ctx.mode === 'tui' && event.source === 'interactive' && (/^\/skill:build( |$)/.test(event.text) || ordinaryRevision)) {
         const revise = /^\/skill:build (TASK-\d{5}) --revise(?:\s+([\s\S]*))?$/.exec(text);
         const revision = ordinaryRevision ? text : revise?.[2]?.trim();
-        if (revise && revision && /\b(?:do not|don't|never|without)\s+(?:create|allocate|restore|add|recreate)\b[^.!?;\n]*\b(?:worktree|checkout)\b|\b(?:just|only)\s+(?:tell|explain|describe)\b/i.test(revision)) {
-          ctx.ui.notify('Your request limits checkout changes or asks for an explanation only. No Build work started.', 'info');
-          return { action: 'handled' as const };
+        if (revise && revision) {
+          const checkoutLimit = /\b(?:do not|don['’]t|never|without)\s+(?:create|allocate|restore|add|recreate)\b[^.!?;\n]*\b(?:worktree|checkout)\b|\b(?:leave|keep)\b[^.!?;\n]*\b(?:worktree|checkout)\s+retired\b|\bif (?:an? |the )?(?:checkout|worktree) already exists\b/i;
+          const readOnly = /\?$|\b(?:just|only)\s+(?:tell|explain|describe)\b|\b(?:as a proposal|no changes yet)\b/i;
+          const restoreOnly = /^(?:please\s+)?restore (?:the )?(?:retired )?(?:worktree|checkout)(?: only)?[.!]?$|\b(?:just|only)\s+restore (?:the )?(?:retired )?(?:worktree|checkout)\b/i;
+          if (checkoutLimit.test(revision) || readOnly.test(revision) || restoreOnly.test(revision)) {
+            ctx.ui.notify('No Build work started. Discuss status, proposals or checkout limits separately from a --revise change request.', 'info');
+            return { action: 'handled' as const };
+          }
         }
         const published = ordinaryRevision ? [...new Set(ctx.sessionManager.getEntries().filter(entry => attemptEntry(entry) &&
           completedLand(entry.data) && entry.data.publication?.pr).map(entry => entry.data.task))] : [];
@@ -412,13 +417,12 @@ export default function installWorkflow(pi: ExtensionAPI) {
                 return { action: 'handled' as const };
               }
               const restoring = restorationPath(run);
-              if (revise && revision && (restoring || run.restorationTransition) && !plainRevision.test(revision)) return;
               if (revision && (ordinaryRevision || restoring) && !await ctx.ui.confirm(
                 run.publication.removed ? 'Authorize local worktree restoration?' : 'Start this PR revision?',
                 `Request: ${revision}\n\nPi will claim the original Build for ${run.publication.pr}. ` +
                 (run.publication.removed ? 'This can restore a local worktree on the original branch. If you previously asked to keep it retired, confirm only if you now authorize restoring it for this revision. ' :
                   restoring ? `Pi will reuse the restored checkout at ${run.checkout}. Confirm only if you authorize working there for this revision. ` : '') +
-                'Your other limits still apply; this does not authorize publication.')) {
+                'Confirm only if you want Pi to make these changes now. Your other limits still apply; this does not authorize publication.')) {
                 ctx.ui.notify('Revision paused. No Build work started.', 'info');
                 return { action: 'handled' as const };
               }

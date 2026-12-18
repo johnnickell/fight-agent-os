@@ -341,7 +341,7 @@ test('Published Build recovers across empty selections and confirms only unchang
   await resumed.close();
 });
 
-test('Ordinary revision restores a retired open-PR checkout in the same Build', async t => {
+test('A full explicit revision restores a retired open-PR checkout in the same Build', async t => {
   const cwd = gitFixture(t, false), command = '/skill:build ' + task;
   const remote = join(dirname(cwd), 'remote.git'), url = 'git@github.com:fixture/target.git';
   git(cwd, 'init', '--bare', '-b', 'develop', remote);
@@ -392,6 +392,9 @@ test('Ordinary revision restores a retired open-PR checkout in the same Build', 
   assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), registrations);
   assert.equal(git(cwd, 'branch', '--list', branch), '');
   const request = 'Revise the validation message on this PR';
+  const change = 'Replace the public properties with accessors';
+  const fullRevision = `${change} and update the callers. Keep the serialized fields unchanged.`;
+  const revise = text => `${command} --revise ${text}`;
   pi.ui.confirm = async () => true;
   const occupied = join(dirname(cwd), '.worktrees/target/source', `${task.toLowerCase()}-pr-${head.slice(0, 12)}`);
   mkdirSync(occupied, { recursive: true });
@@ -414,9 +417,14 @@ test('Ordinary revision restores a retired open-PR checkout in the same Build', 
   const selection = (await pi.status()).workflow;
   const remoteRefs = git(remote, 'show-ref');
   const readOnlyShortcuts = [
-    command + ' --revise Just give me the proposed validation wording. No changes yet.',
-    command + ' --revise ' + request + ' but only as a proposal for now',
+    revise('Just give me the proposed validation wording. No changes yet.'),
+    revise(`${request} but only as a proposal for now`),
+    revise('What is the status of this PR?'),
+    revise(`${fullRevision} Leave the checkout retired.`),
+    revise(`${change} only if a checkout already exists.`),
+    revise('Restore the checkout.'),
   ];
+  const mainState = state(cwd);
   for (const input of [
     `${request}; do not create a worktree. Just tell me what would change.`,
     `${request}; leave the worktree retired.`,
@@ -430,7 +438,8 @@ test('Ordinary revision restores a retired open-PR checkout in the same Build', 
     ...readOnlyShortcuts,
     'yes',
   ]) {
-    assert.equal(await pi.input(input), undefined, input);
+    assert.deepEqual(await pi.input(input), input.startsWith(command) ? { action: 'handled' } : undefined, input);
+    if (input.startsWith(command)) assert.match(pi.notices.at(-1), /No Build work started/);
     assert.equal(confirmations, 0, input);
     assert.deepEqual((await pi.status()).workflow, selection, input);
     assert.deepEqual(pi.entries, before, input);
@@ -446,25 +455,43 @@ test('Ordinary revision restores a retired open-PR checkout in the same Build', 
     return false;
   };
   assert.deepEqual(await pi.input(`Please change the error wording on this pull request (${task}).`), { action: 'handled' });
-  assert.deepEqual(pi.entries, before);
-  assert.equal(existsSync(occupied), false);
-  pi.ui.confirm = async (title, message) => {
+  const checkConfirmation = (title, message, revision) => {
     assert.equal(title, 'Authorize local worktree restoration?');
-    assert.ok(message.includes(request));
+    assert.ok(message.includes(`Request: ${revision}\n`));
     assert.ok(message.includes(pr));
     assert.equal(existsSync(join(run, '../active')), false);
+  };
+  for (const revision of [fullRevision, change]) {
+    pi.ui.confirm = async (title, message) => {
+      checkConfirmation(title, message, revision);
+      return false;
+    };
+    assert.deepEqual(await pi.input(revise(revision)), { action: 'handled' });
+    assert.match(pi.notices.at(-1), /Revision paused/);
+    assert.deepEqual((await pi.status()).workflow, selection);
+    assert.deepEqual(pi.entries, before);
+    assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), registrations);
+    assert.equal(git(cwd, 'show-ref'), refs);
+    assert.equal(git(remote, 'show-ref'), remoteRefs);
+    assert.equal(existsSync(join(run, '../active')), false);
+    assert.equal(existsSync(occupied), false);
+  }
+  pi.ui.confirm = async (title, message) => {
+    checkConfirmation(title, message, fullRevision);
     return true;
   };
-  const selected = await pi.input(request);
+  const selected = await pi.input(revise(fullRevision));
   assert.equal(selected?.action, 'transform', pi.notices.at(-1));
   assert.match(selected.text, /fresh Engineer/);
+  assert.match(selected.text, /0 used, 5 approved/);
   assert.ok(selected.text.includes(pr));
+  assert.ok(selected.text.endsWith(`Operator's requested revision:\n${fullRevision}`));
   const restored = (await pi.status()).workflow.checkout;
   assert.equal(restored, occupied);
   assert.deepEqual(state(restored), [head, branch, '']);
   assert.equal(existsSync(checkout), false);
   assert.deepEqual(pi.entries.slice(0, before.length), before);
-  assert.equal(git(cwd, 'branch', '--show-current'), 'develop');
+  assert.deepEqual(state(cwd), mainState);
   const { prepareStage, runStage } = await import('../src/build/stages.mjs');
   const model = { provider: 'fixture', id: 'fixture' };
   const dispatch = { ...facts, checkout: restored, task, base: cwd, context, workflow: 'build', role: 'engineer', repair: false,
@@ -502,7 +529,8 @@ test('Ordinary revision restores a retired open-PR checkout in the same Build', 
     for (const input of readOnlyShortcuts) {
       const result = await pi.input(input);
       assert.equal(existsSync(active), false, `A read-only shortcut must not claim the Build (result: ${result?.action})`);
-      assert.equal(result, undefined, 'A read-only shortcut must stay in conversation, without an Engineer instruction');
+      assert.deepEqual(result, { action: 'handled' }, 'A read-only shortcut must not expand the Build skill');
+      assert.match(pi.notices.at(-1), /No Build work started/);
       assert.deepEqual(pi.entries, entries);
       assert.deepEqual((await pi.status()).workflow, selection);
       assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), registrations);
@@ -518,7 +546,8 @@ test('Ordinary revision restores a retired open-PR checkout in the same Build', 
     assert.equal(existsSync(active), false);
     return false;
   };
-  const shortcut = command + ' --revise ' + request;
+  const localRevision = `${fullRevision} Make the change locally, but do not push.`;
+  const shortcut = revise(localRevision);
   assert.deepEqual(await resumed.input(shortcut), { action: 'handled' });
   assert.match(resumed.notices.at(-1), /Revision paused/);
   assert.equal(existsSync(active), false);
@@ -527,6 +556,8 @@ test('Ordinary revision restores a retired open-PR checkout in the same Build', 
   resumed.ui.confirm = async (title, message) => {
     assert.equal(title, 'Start this PR revision?');
     assert.ok(message.includes(restored));
+    assert.ok(message.includes(`Request: ${localRevision}\n`));
+    assert.ok(message.includes('this does not authorize publication'));
     assert.equal(existsSync(active), false);
     confirmed = true;
     return true;
@@ -534,6 +565,8 @@ test('Ordinary revision restores a retired open-PR checkout in the same Build', 
   const continued = await resumed.input(shortcut);
   assert.equal(continued?.action, 'transform', resumed.notices.at(-1));
   assert.match(continued.text, /fresh Engineer/);
+  assert.match(continued.text, /0 used, 5 approved/);
+  assert.ok(continued.text.endsWith(`Operator's requested revision:\n${localRevision}`));
   assert.equal(confirmed, true);
   assert.equal((await resumed.status()).workflow.checkout, restored);
   assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), after);
