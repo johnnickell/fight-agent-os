@@ -483,8 +483,10 @@ final class SourceProtection
         if ($options === null || $options === []) {
             return false;
         }
+        // These local-driver types leave the device unchanged. The bind operation comes from the flags.
         Native::require(
-            is_array($options) && count($options) === 3 && ($options['type'] ?? null) === 'none'
+            is_array($options) && count($options) === 3
+            && in_array($options['type'] ?? null, ['none', 'bind'], true)
             && is_string($options['device'] ?? null) && is_string($options['o'] ?? null),
             $uncertain
         );
