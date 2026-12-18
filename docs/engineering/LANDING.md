@@ -41,7 +41,8 @@ an accepted TASK `done`, refresh its planning views and publish its PR
 ready for human review. If the exact existing PR is a draft, mark it ready in the same session.
 Verify publication and retire eligible task resources and the worktree using the guarded procedure below.
 Report the observed hosted check state and run links when available. GitHub enforces required checks at merge.
-Pending CI alone requires no draft, wait, retry or second Land session.
+Pending merge-only CI requires no draft, wait, retry or second Land session. When the target requires hosted proof
+before readiness, preserve the draft until the required proof matches the final head and passes.
 
 ## Bind the publication target
 
@@ -389,7 +390,9 @@ Run `./bin/planning-check` and `git diff --check` for owned metadata changes. St
 Land owns final delivery verification after independent acceptance. Verify the A → B diff contains only
 permitted administrative closeout and preserve any mechanical-reconciliation bridge. Record the accepted A checkpoint, B, any integration bridge and the observed CI state in the receipt and PR.
 Never report a queued, unavailable or failed check as passed. A confirmed product defect routes to Work for
-repair and independent verification. A pending run alone leaves the task done and the PR ready.
+repair and independent verification. A pending merge-only run leaves the TASK done and the PR ready.
+If the target explicitly requires hosted proof before readiness, keep the exact PR in draft until the required
+run passes on B. On resume, inspect the existing remote ref, PR, and run before repeating any effect.
 
 After the final push, verify the open PR, intended base and head, matching remote OID, ready status and required
 published artifacts. If publication or identity cannot be verified, retain the affected source and report the

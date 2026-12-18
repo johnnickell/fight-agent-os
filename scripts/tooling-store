@@ -1,0 +1,67 @@
+#!/usr/bin/env sh
+# Qualify an installation without loading code from it or requiring PHP.
+set -eu
+fail() { echo 'Fight PHP tooling unavailable: use a canonical owner-only tooling store and an installed digest pin.' >&2; exit 1; }
+uid=$(id -u)
+platform=$(uname -s)
+newline='
+'
+metadata() {
+    if [ "$platform" = Darwin ]; then
+        # Only the stock home-directory deny-delete rule cannot widen access.
+        listing=$(/bin/ls -blde "$1") || fail
+        case "$listing" in
+            *"$newline"*)
+                [ "$2" = ancestor ] && [ "${listing#*"$newline"}" = ' 0: group:everyone deny delete' ] || fail ;;
+        esac
+        stat -f '%u %Lp' "$1"
+    else
+        stat -c '%u %a' -- "$1"
+    fi
+}
+entry() {
+    [ ! -L "$1" ] || fail
+    info=$(metadata "$1" "$2") || fail
+    owner=${info%% *}
+    mode=${info#* }
+    case "$mode" in ''|*[!0-7]*) fail ;; esac
+    case "$2" in
+        ancestor) [ "$owner" = "$uid" ] || [ "$owner" = 0 ] || fail ;;
+        *) [ "$owner" = "$uid" ] || fail ;;
+    esac
+    [ "$((0$mode & $3))" = 0 ] || fail
+}
+store() {
+    [ "$(CDPATH='' cd -P -- "$1" && pwd -P)" = "$1" ] || fail
+    entry "$1" private 0077
+    ancestor=${1%/*}
+    while [ -n "$ancestor" ]; do
+        entry "$ancestor" ancestor 0022
+        ancestor=${ancestor%/*}
+    done
+    entry / ancestor 0022
+}
+case "$1" in
+    store) store "$2" ;;
+    pin)
+        provider=$2
+        release=${provider%/*}
+        digest=${release##*/}
+        case "$digest" in *[!0123456789abcdef]*) fail ;; esac
+        [ "${#digest}" = 64 ] && [ "$provider" = "$release/provider" ] || fail
+        store "${release%/*}"
+        [ -d "$release" ] && [ -d "$provider" ] || fail
+        entry "$release" private 0077
+        entry "$provider" private 0077
+        [ -f "$release/archive.sha256" ] || fail
+        entry "$release/archive.sha256" private 0077
+        [ "$(IFS= read -r recorded < "$release/archive.sha256" && printf '%s' "$recorded")" = "$digest" ] || fail
+        [ -f "$provider/bootstrap.php" ] && [ -f "$provider/host-php" ] || fail
+        for file in "$provider/"* "$provider/".[!.]* "$provider/"..?*; do
+            if [ ! -e "$file" ] && [ ! -L "$file" ]; then continue; fi
+            [ -f "$file" ] || fail
+            entry "$file" private 0022
+        done
+        ;;
+    *) fail ;;
+esac

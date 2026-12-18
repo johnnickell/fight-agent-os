@@ -16,33 +16,37 @@ import { WorkflowAccess } from '../src/workflow/access.mjs';
 import { SubagentObserver } from '../src/observation/subagents.mjs';
 
 // Controlled owning Harness contracts, not real independent stage acceptance.
-function fixture(t, role = 'engineer', linked = false) {
+function fixture(t, role = 'engineer', linked = false, nativeStart = false) {
+  const parentId = nativeStart ? randomUUID() : 'actual-parent';
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'fight-stages-')));
   t.after(() => {
-    releaseBuilds('actual-parent', join(root, '.runs/build/TASK-00561'));
+    releaseBuilds(parentId, join(root, '.runs/build/TASK-00561'));
     rmSync(root, { recursive: true, force: true });
   });
   const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   git('init', '--initial-branch=topic/consumer');
+  writeFileSync(join(root, '.gitignore'), '/.runs/\n/isolated/\n');
   mkdirSync(join(root, 'work-items')); writeFileSync(join(root, 'CLAUDE.md'), 'Controlled governing instructions');
   writeFileSync(join(root, 'work-items/task.md'), '# TASK-00561\nState: approved-to-code (fixture only).\n');
   git('add', '.'); git('-c', 'user.name=Harness fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'Controlled fixture');
   const checkout = linked ? join(root, 'isolated') : root;
   const branch = linked ? 'feature/isolated' : 'topic/consumer';
   if (linked) git('worktree', 'add', '-b', branch, checkout);
-  const attempt = join(root, '.runs/build/TASK-00561/run', role);
+  const run = join(root, '.runs/build/TASK-00561', nativeStart ? `${parentId}-build` : 'run');
+  const attempt = join(run, role);
   mkdirSync(attempt, { recursive: true }); writeFileSync(join(attempt, 'request.md'), 'Fresh bounded request, no inherited dialogue.');
-  const entries = [], parent = { getSessionId: () => 'actual-parent', getEntries: () => entries };
+  const entries = [], parent = { getSessionId: () => parentId, getEntries: () => entries };
   const ctx = { cwd: checkout, sessionManager: parent,
     getSystemPrompt: () => '<project_context>\nControlled governing instructions\n</project_context>',
     modelRegistry: { find: (provider, id) => ({ provider, id, reasoning: true }) } };
   const model = { provider: 'qualified', id: 'exact-model', reasoning: true };
-  const context = join(root, '.runs/build/TASK-00561/run/context.md'); writeFileSync(context, 'Resolved fixture context for TASK-00561.');
+  const context = join(run, 'context.md'); writeFileSync(context, 'Resolved fixture context for TASK-00561.');
   const request = { task: 'TASK-00561', role, checkout, base: root, branch, context,
     record: join(checkout, 'work-items/task.md'), attempt, head: git('rev-parse', 'HEAD'),
+    ...(role === 'reviewer' && { reviewBase: git('rev-parse', 'HEAD') }),
     provider: model.provider, model: model.id, thinking: 'high', timeout: 10, repair: false, repairsUsed: 0, repairLimit: 5 };
   preparedLedger(request);
-  const registry = { capabilities: { beforeSessionStart: true, boundRootSession: true }, hasRunning: () => false,
+  const registry = { capabilities: { beforeSessionStart: true, boundRootSession: true }, hasRunning: () => false, backgroundCapacity: () => 4,
     spawn() { throw new Error('possibly-started'); }, getRecord() {} };
   const options = { registry };
   publishWorkflow(parent, new WorkflowAccess('build', { taskId: request.task, checkout }));
@@ -55,7 +59,7 @@ function fixture(t, role = 'engineer', linked = false) {
       sessionManager: { getSessionId: () => id, getCwd: () => checkout, getSessionDir: () => sessionDir,
         getSessionFile: () => join(sessionDir, id + '.jsonl'), getEntries: () => [] } };
   };
-  const assignment = { parent: 'actual-parent', task: request.task, role, skill: stageDefinitions[role].skill,
+  const assignment = { parent: parentId, task: request.task, role, skill: stageDefinitions[role].skill,
     effects: stageDefinitions[role].effects, checkout, attempt, provider: model.provider, model: model.id,
     thinking: 'high', requiredExtensions: [], instructions: ['Controlled governing instructions'], sessionDir: join(attempt, 'sessions') };
   return { root, ctx, request, options, child, assignment, registry, entries };
@@ -66,19 +70,205 @@ function preparedLedger({ context, checkout, branch, head, repairsUsed, repairLi
 }
 
 test('native first dispatch uses the prepared allowance, not another valid starting total', t => {
-  const f = fixture(t, 'engineer', true);
-  const { task, checkout, branch, head, repairsUsed, repairLimit, context } = f.request;
-  const run = dirname(context);
+  const f = fixture(t, 'engineer', true, true);
+  const { task, context } = f.request, run = dirname(context);
+  const request = { ...f.request, repairLimit: 15 };
   f.entries.push({ type: 'custom', customType: 'fight-build-intake-v1', data: { task, run } });
-  const ledger = join(run, 'ledger.md');
-  const prepared = `- Prepared start: ${JSON.stringify({ checkout, branch, head, repairsUsed, repairLimit })}\n`;
-  writeFileSync(ledger, prepared);
-  assert.throws(() => prepareStage(f.ctx, { ...f.request, repairLimit: 7 }, f.options), /prepared repair accounting differs/);
-  assert.throws(() => prepareStage(f.ctx, { ...f.request, repairsUsed: 1, repair: true }, f.options), /accounting-invalid/);
-  writeFileSync(ledger, 'Original Build scope, but missing preparation facts.');
-  assert.throws(() => prepareStage(f.ctx, f.request, f.options), /prepared start facts.*missing/);
-  writeFileSync(ledger, prepared);
-  assert.equal(prepareStage(f.ctx, f.request, f.options).role, 'engineer');
+  preparedLedger(request);
+  assert.equal(prepareStage(f.ctx, request, f.options).role, 'engineer');
+  for (const entries of [[], f.entries]) {
+    const sessionManager = { getSessionId: () => randomUUID(), getEntries: () => entries };
+    assert.throws(() => prepareStage({ ...f.ctx, sessionManager }, request, f.options), /original native Build run/);
+  }
+  assert.throws(() => prepareStage(f.ctx, { ...request, repairLimit: 16 }, f.options), /prepared repair accounting differs/);
+  assert.throws(() => prepareStage(f.ctx, { ...request, repairsUsed: 1, repair: true }, f.options), /accounting-invalid/);
+  for (const repairLimit of [0, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+    preparedLedger({ ...request, repairLimit });
+    assert.throws(() => prepareStage(f.ctx, request, f.options), /prepared start facts.*invalid/);
+  }
+  writeFileSync(join(run, 'ledger.md'), 'Original Build scope, but missing preparation facts.');
+  assert.throws(() => prepareStage(f.ctx, request, f.options), /prepared start facts.*missing/);
+});
+
+test('before a draft, a QA backup refusal holds QA but not independent same-head Work or Review', async t => {
+  const f = fixture(t, 'engineer', true), { request, ctx, entries, options } = f;
+  const entry = data => ({ type: 'custom', customType: 'fight-build-sdk-attempt-v1', data });
+  const fresh = (role, name) => {
+    const attempt = join(dirname(request.attempt), name);
+    mkdirSync(attempt);
+    writeFileSync(join(attempt, 'request.md'), 'Verify the same head under the original request limits.');
+    return { ...request, role, attempt };
+  };
+  const qa = fresh('qa', 'blocked-qa'), backup = join(qa.attempt, 'prior-report.md');
+  writeFileSync(backup, 'Keep the occupied QA backup');
+  const refused = await runStage({}, ctx, qa, options);
+  entries.push(entry(refused));
+  const receipt = join(qa.attempt, 'sdk-outcome.json'), bytes = readFileSync(receipt);
+  const retry = fresh('qa', 'retry-qa'), review = { ...fresh('reviewer', 'fresh-review'), reviewBase: request.head };
+  assert.equal(prepareStage(ctx, request, options).refusal, undefined);
+  assert.equal(prepareStage(ctx, review, options).refusal, undefined);
+  await assert.rejects(runStage({}, ctx, retry, options), /backup.*occupied/);
+  assert.throws(() => prepareStage(ctx, { ...request, repair: true, repairsUsed: 1 }, options), /fresh qa attempt/);
+  writeFileSync(receipt, JSON.stringify({ ...refused, state: 'uncertain' }));
+  assert.throws(() => prepareStage(ctx, request, options), /Reconcile the qa SDK attempt/);
+  writeFileSync(receipt, bytes);
+  const dispatch = { ...request, workflow: 'build', parent: refused.parent, executionSettled: false,
+    route: 'upstream-sdk-stage', requestDigest: 'd'.repeat(64) };
+  entries.push(entry(dispatch), entry({ ...dispatch, executionSettled: true, admitted: true, state: 'completed', upstreamStatus: 'completed',
+    acceptance: false, session: randomUUID(), effective: { provider: request.provider, model: request.model, thinking: request.thinking },
+    settledCandidate: { head: request.head, branch: request.branch } }));
+  assert.equal(prepareStage(ctx, retry, options).refusal, refused);
+  await assert.rejects(runStage({}, ctx, retry, options), /backup.*occupied/);
+  assert.deepEqual(readFileSync(receipt), bytes);
+  rmSync(backup);
+  const qaDispatch = { ...dispatch, role: 'qa', attempt: retry.attempt };
+  const settled = { ...qaDispatch, executionSettled: true, admitted: true, state: 'completed', upstreamStatus: 'completed',
+    acceptance: false, session: randomUUID(), effective: { provider: request.provider, model: request.model, thinking: request.thinking } };
+  entries.push(entry(qaDispatch), entry(settled));
+  const settlementReceipt = join(retry.attempt, 'sdk-outcome.json');
+  assert.throws(() => prepareStage(ctx, review, options), /Reconcile the qa SDK attempt/);
+  writeFileSync(settlementReceipt, JSON.stringify(settled));
+  assert.equal(prepareStage(ctx, review, options).refusal, undefined);
+});
+
+test('QA extension refusal does not block same-head work, including an older verified backup', async t => {
+  const f = fixture(t, 'engineer', true), { request, ctx, entries, options, registry } = f;
+  const append = data => entries.push({ type: 'custom', customType: 'fight-build-sdk-attempt-v1', data });
+  const fresh = name => {
+    const attempt = join(dirname(request.attempt), name);
+    mkdirSync(attempt); writeFileSync(join(attempt, 'request.md'), 'Assess the same candidate.');
+    return { ...request, role: 'qa', attempt };
+  };
+  const qa = fresh('blocked-qa'), occupied = join(qa.attempt, 'prior-report.md');
+  const report = join(request.base, '.runs/qa', request.task, 'qa.md');
+  mkdirSync(dirname(report), { recursive: true });
+  const bytes = 'Original canonical QA bytes.';
+  writeFileSync(report, bytes);
+  writeFileSync(occupied, 'Unrelated retained evidence.');
+  append(await runStage({}, ctx, qa, options));
+  rmSync(occupied);
+  const retry = fresh('qa-extension-refusal');
+  let record;
+  registry.getRecord = () => record;
+  registry.spawn = (_pi, _ctx, _profile, _prompt, { beforeSessionStart, signal }) => {
+    record = { id: 'refused-by-extensions', rootSessionId: 'actual-parent', status: 'running', startedAt: 1,
+      abortController: new AbortController() };
+    record.promise = Promise.resolve().then(() => {
+      const child = f.child(retry.attempt);
+      child.resourceLoader.getExtensions = () => ({ errors: [new Error('controlled loader error')], extensions: [] });
+      assert.throws(() => beforeSessionStart(child, signal), /stage-fight-extensions-unavailable/);
+      record.status = 'error';
+    });
+    return record.id;
+  };
+  const stopped = await runStage({ events: { on: () => () => {}, emit() {} } }, ctx, retry,
+    { ...options, dispatched: identity => append({ ...identity, executionSettled: false }) });
+  append(stopped);
+  assert.deepEqual([stopped.reason, stopped.executionSettled, stopped.admitted, stopped.session, stopped.repairsUsed],
+    ['stage-fight-extensions-unavailable', true, false, null, 0]);
+  const next = fresh('qa-after-extension'), backup = join(retry.attempt, 'prior-report.md');
+  assert.equal(prepareStage(ctx, request, options).refusal, undefined);
+  assert.equal(existsSync(backup), false);
+  assert.equal(prepareStage(ctx, next, options).refusal, stopped);
+  const legacy = { ...stopped, priorReport: { path: backup, canonical: report,
+    digest: createHash('sha256').update(bytes).digest('hex') } };
+  writeFileSync(backup, bytes);
+  writeFileSync(join(retry.attempt, 'sdk-outcome.json'), JSON.stringify(legacy));
+  entries.at(-1).data = legacy;
+  assert.equal(prepareStage(ctx, next, options).refusal, legacy);
+  assert.equal(prepareStage(ctx, request, options).refusal, undefined);
+  for (const path of [backup, report]) {
+    writeFileSync(path, 'Conflicting bytes.');
+    assert.throws(() => prepareStage(ctx, request, options), /Reconcile the qa SDK attempt/);
+    writeFileSync(path, bytes);
+  }
+  assert.equal(readFileSync(report, 'utf8'), bytes);
+
+  // Invalid successors alone are synthetic; the positive SDK replay uses untouched historical emission.
+  const requestDigest = createHash('sha256').update(readFileSync(join(next.attempt, 'request.md'))).digest('hex');
+  const dispatch = { ...entries.at(-2).data, attempt: next.attempt, requestDigest };
+  const replacement = 'Replacement QA bytes.', session = randomUUID();
+  const digest = createHash('sha256').update(replacement).digest('hex');
+  const successor = { ...dispatch, id: 'successor', executionSettled: true, admitted: true, state: 'completed',
+    upstreamStatus: 'completed', acceptance: false, session,
+    effective: { provider: dispatch.provider, model: dispatch.model, thinking: dispatch.thinking },
+    reportObservation: { path: report, candidate: request.head, ownerSession: session, digest, changed: true } };
+  const candidate = fresh('subsequent-work');
+  candidate.role = 'engineer';
+  writeFileSync(report, replacement);
+  for (const [start, outcome] of [
+    [null, successor],
+    [dispatch, { ...successor, admitted: false, session: null, effective: null }],
+    [dispatch, { ...successor, reportObservation: { ...successor.reportObservation, ownerSession: randomUUID() } }],
+    [{ ...dispatch, parent: 'foreign-parent' }, { ...successor, parent: 'foreign-parent' }],
+  ]) {
+    if (start) append(start);
+    append(outcome);
+    writeFileSync(join(next.attempt, 'sdk-outcome.json'), JSON.stringify(outcome));
+    assert.throws(() => prepareStage(ctx, candidate, options), /Reconcile the qa SDK attempt/);
+    entries.splice(start ? -2 : -1);
+  }
+});
+
+test('a pre-bind dirty checkout refusal preserves QA’s hold and allows fresh same-head work after restoration', async t => {
+  const { request, ctx, entries, options, registry } = fixture(t, 'engineer', true);
+  const append = data => entries.push({ type: 'custom', customType: 'fight-build-sdk-attempt-v1', data });
+  const fresh = (role, name) => {
+    const attempt = join(dirname(request.attempt), name);
+    mkdirSync(attempt);
+    writeFileSync(join(attempt, 'request.md'), 'Check the exact subject without changing source or publication.');
+    return { ...request, role, attempt };
+  };
+  const qa = fresh('qa', 'blocked-qa'), backup = join(qa.attempt, 'prior-report.md');
+  writeFileSync(backup, 'Existing QA backup');
+  const refusedQA = await runStage({}, ctx, qa, options);
+  append(refusedQA);
+  const qaReceipt = readFileSync(join(qa.attempt, 'sdk-outcome.json'));
+  const dirty = join(request.checkout, 'transient-edit');
+  let sdkRecord;
+  registry.getRecord = () => sdkRecord;
+  registry.spawn = (_pi, _ctx, _profile, _prompt, { beforeSessionStart, signal }) => {
+    sdkRecord = { id: 'refused-before-binding', rootSessionId: refusedQA.parent, status: 'running',
+      startedAt: 1, abortController: new AbortController() };
+    sdkRecord.promise = Promise.resolve().then(() => {
+      writeFileSync(dirty, 'Appeared after preflight');
+      try { beforeSessionStart({}, signal); }
+      catch (error) { sdkRecord.status = 'error'; sdkRecord.error = error.message; }
+      finally { rmSync(dirty); }
+    });
+    return sdkRecord.id;
+  };
+  const shape = { ...options, dispatched: identity => append({ ...identity, executionSettled: false }) };
+  const stopped = await runStage({ events: { on: () => () => {}, emit() {} } }, ctx, request, shape);
+  append(stopped);
+  assert.deepEqual([stopped.reason, stopped.state, stopped.upstreamStatus, stopped.executionSettled, stopped.admitted,
+    stopped.session, stopped.effective, stopped.head, stopped.repairsUsed],
+  ['stage-hosted-prerequisite-needs-clean-checkout', 'error', 'error', true, false, null, null, request.head, 0]);
+  const work = fresh('engineer', 'fresh-work'), retryQA = fresh('qa', 'qa-retry');
+  const review = { ...fresh('reviewer', 'fresh-review'), reviewBase: request.head };
+  assert.equal(prepareStage(ctx, work, options).sameHeadPrerequisite, true);
+  assert.equal(prepareStage(ctx, review, options).refusal, undefined);
+  await assert.rejects(runStage({}, ctx, retryQA, options), /backup.*occupied/);
+  writeFileSync(dirty, 'Do not proceed while subject is dirty');
+  try {
+    for (const stage of [work, review, retryQA]) assert.throws(() => prepareStage(ctx, stage, options), /needs-clean-checkout/);
+  } finally { rmSync(dirty); }
+  assert.throws(() => prepareStage(ctx, { ...work, head: 'f'.repeat(40) }, options), /original Build candidate/);
+  const saved = join(request.attempt, 'sdk-outcome.json'), bytes = readFileSync(saved);
+  for (const patch of [{ executionSettled: false }, { upstreamStatus: 'aborted' }, { session: randomUUID() },
+    { reason: 'stage-candidate-changed' }, { reportObservation: { changed: true } }, { requestDigest: '0'.repeat(64) }]) {
+    const altered = { ...stopped, ...patch };
+    entries.at(-1).data = altered;
+    writeFileSync(saved, JSON.stringify(altered));
+    assert.throws(() => prepareStage(ctx, work, options), /Reconcile the engineer SDK attempt/);
+  }
+  entries.at(-1).data = stopped;
+  assert.throws(() => prepareStage(ctx, work, options), /Reconcile the engineer SDK attempt/);
+  writeFileSync(saved, bytes);
+  rmSync(backup);
+  assert.equal(prepareStage(ctx, retryQA, options).refusal, refusedQA);
+  assert.deepEqual(readFileSync(join(qa.attempt, 'sdk-outcome.json')), qaReceipt);
+  assert.deepEqual(readFileSync(saved), bytes);
 });
 
 test('native first dispatch refuses a changed HEAD even when the proposed commit matches live Git', t => {
@@ -254,7 +444,7 @@ test('only a native allowance for the last settled Build attempt extends the sha
   const later = { ...entry, id: 'eleventh', data: request };
   f.entries.push(later);
   validate({ role: 'reviewer', repair: false });
-  assert.throws(() => validate({ role: 'reviewer', repair: false, context: '/other-run' }), /accounting-changed/);
+  assert.throws(() => validate({ role: 'reviewer', repair: false, context: '/other-run' }), /stage-build-run-changed/);
   assert.throws(() => validate({ repairsUsed: 12, repairLimit: 16 }), /accounting-changed/);
   assert.equal(entry.data.repairsUsed, 10);
   later.data = { ...request, executionSettled: false };
@@ -276,27 +466,32 @@ test('an approval already recorded against an unbound attempt cannot be used, bu
 });
 
 function engine(f, behavior = 'completed', deferPromise = false) {
-  let record, calls = 0, signal;
-  const registry = { ...f.registry, getRecord: () => record, spawn(_pi, _ctx, type, prompt, options) {
+  const records = new Map();
+  let calls = 0, signal;
+  const registry = { ...f.registry, getRecord: id => records.get(id), spawn(_pi, _ctx, type, prompt, options) {
     calls++; assert.equal(type, stageDefinitions[f.request.role].agent); assert.equal(options.inheritContext, false);
     assert.equal(options.cwd, f.request.checkout); assert.ok(!prompt.includes('Parent transcript'));
-    const session = f.child(f.request.attempt); signal = options.signal;
-    session.resourceLoader.getExtensions = () => ({ errors: [], extensions: ['workflow-extension.ts', 'build-stages-extension.ts']
+    const session = f.child(dirname(options.sessionDir)); signal = options.signal;
+    session.resourceLoader.getExtensions = () => ({ errors: [], extensions: (f.failExtensions ? [] : ['workflow-extension.ts', 'build-stages-extension.ts'])
       .map(path => ({ path: fileURLToPath(new URL('../src/' + path, import.meta.url)) })) });
     let settle, reject;
     const promise = new Promise((resolve, fail) => { settle = resolve; reject = fail; });
-    record = { id: 'record', rootSessionId: 'actual-parent', startedAt: 1, status: 'running',
+    const record = { id: `record-${calls}`, rootSessionId: 'actual-parent', startedAt: 1, status: 'running',
       abortController: new AbortController(), promise: deferPromise ? undefined : promise };
+    records.set(record.id, record);
     if (deferPromise) record.status = 'queued';
     queueMicrotask(async () => {
       try {
         if (deferPromise) { record.status = 'running'; record.startedAt++; }
         await options.beforeSessionStart(session, options.signal);
         publishWorkflow(session.sessionManager, new WorkflowAccess(f.assignment.skill, { taskId: f.request.task, checkout: f.request.checkout }));
-        stageBinding(session.sessionManager).admitted = true; record.session = session;
+        const binding = stageBinding(session.sessionManager);
+        binding.admitted = true; record.session = session;
+        if (binding.reviewPass) writeFileSync(join(binding.attempt, 'assessment.md'),
+          `pass: ${binding.reviewPass}\nhead_commit: ${binding.head}\nverdict: accept\n\nControlled assessment.\n`);
         if (typeof behavior === 'function') behavior({ record, session, settle, reject, signal, promise });
         else if (['completed', 'error', 'steered', 'aborted'].includes(behavior)) { record.status = behavior; settle(); }
-        else if (behavior === 'record-loss') record = undefined;
+        else if (behavior === 'record-loss') records.delete(record.id);
         else options.signal.addEventListener('abort', () => { record.status = 'stopped'; settle(); }, { once: true });
       } catch { record.status = 'error'; settle(); }
     });
@@ -319,8 +514,8 @@ test('a registered linked worktree cannot be the Build report base', async t => 
   assert.equal(existsSync(join(attempt, 'dispatch.lock')), false);
 });
 
-for (const [role, reportDir, name] of [['reviewer', 'reviews', 'review.md'], ['qa', 'qa', 'qa.md']])
-  test(`${role} in a linked worktree observes canonical report bytes without accepting them`, async t => {
+test('QA in a linked worktree observes canonical report bytes without accepting them', async t => {
+    const role = 'qa', reportDir = 'qa', name = 'qa.md';
     const f = fixture(t, role, true);
     const report = join(f.root, '.runs', reportDir, f.request.task, name);
     const linkedReport = join(f.request.checkout, relative(f.root, report));
@@ -344,7 +539,7 @@ for (const [role, reportDir, name] of [['reviewer', 'reviews', 'review.md'], ['q
 
 for (const behavior of ['completed', 'error', 'steered', 'aborted', 'timeout', 'abort', 'shutdown', 'record-loss'])
   test(`SDK ${behavior} is execution evidence only, never acceptance or an executor retry`, async t => {
-    const f = fixture(t, 'reviewer'), e = engine(f, behavior), caller = new AbortController(); let shutdown;
+    const f = fixture(t, 'qa'), e = engine(f, behavior), caller = new AbortController(); let shutdown;
     if (behavior === 'timeout') f.request.timeout = 1;
     if (behavior === 'abort') setTimeout(() => caller.abort(), 100);
     if (behavior === 'shutdown') setTimeout(() => shutdown?.(), 100);
@@ -362,7 +557,7 @@ for (const behavior of ['completed', 'error', 'steered', 'aborted', 'timeout', '
 for (const transition of ['settled-before-replacement', 'late-resolution', 'late-rejection', 'promise-only',
   'foreground-resume', 'same-clock-resume', 'queued-resume', 'replacement-already-settled'])
   test(`same-record ${transition} holds the admitted stage instead of proving quiescence`, async t => {
-    const f = fixture(t, 'reviewer'), timers = []; let releaseReplacement;
+    const f = fixture(t, 'qa'), timers = []; let releaseReplacement;
     t.after(() => { timers.forEach(clearTimeout); releaseReplacement?.(); });
     let replaceRun;
     const e = engine(f, ({ record, session, settle, reject }) => {
@@ -386,8 +581,8 @@ for (const transition of ['settled-before-replacement', 'late-resolution', 'late
       };
     });
     const getRecord = e.registry.getRecord;
-    e.registry.getRecord = () => {
-      const record = getRecord();
+    e.registry.getRecord = id => {
+      const record = getRecord(id);
       if (record?.status === 'completed' && replaceRun) {
         // Reuse the record after the dispatcher observes the terminal run.
         queueMicrotask(replaceRun);
@@ -445,7 +640,7 @@ test('Land settles after retiring its own linked checkout', async t => {
 
 for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'changed worktree push URL',
   'missing ready ref', 'mismatched ready ref', 'unavailable ready refs', 'ready after retirement',
-  'conflicting committed PR', 'interrupted PR checkpoint']) test(`Land settlement records local output: ${scenario}`, async t => {
+  'conflicting committed PR', 'interrupted PR checkpoint', 'first draft refusal', 'reserved repair refusal']) test(`Land settlement and admission: ${scenario}`, async t => {
   const firstDraft = scenario === 'draft', sharedDrift = scenario === 'changed shared origin';
   const pushDrift = scenario === 'changed worktree push URL';
   const uncertainReady = scenario.endsWith('ready ref') || scenario === 'unavailable ready refs';
@@ -509,7 +704,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     assert.throws(() => prepareStage(ctx, request, f.options), /original (?:Build|publication) repository.*(?:changed|disagrees)/i);
     git(root, 'remote', 'set-url', 'origin', original);
     writeFileSync(request.context, `- Target: \`fixture/target\`; origin \`${original}\`.\n`);
-    assert.equal(prepareStage(ctx, { ...request, role: 'reviewer' }, f.options).role, 'reviewer');
+    assert.equal(prepareStage(ctx, { ...request, role: 'reviewer', reviewBase: request.head }, f.options).role, 'reviewer');
     const attempt = request.attempt;
     request.attempt = join(dirname(request.context), 'first-admission-drift');
     mkdirSync(request.attempt);
@@ -525,6 +720,136 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     if (pushDrift) git(request.checkout, 'config', '--worktree', '--unset', 'remote.origin.pushurl');
     else git(root, 'remote', 'set-url', 'origin', original);
     request.attempt = attempt;
+  }
+  if (scenario.endsWith('refusal')) {
+    push(); create(true);
+    const repair = scenario === 'reserved repair refusal';
+    const fresh = (role, name, repairsUsed = request.repairsUsed, repair = false) => {
+      const attempt = join(dirname(request.context), name);
+      mkdirSync(attempt);
+      writeFileSync(join(attempt, 'request.md'), 'Continue only the original assignment.');
+      return { ...request, role, attempt, repair, repairsUsed, ...(role === 'reviewer' && { reviewBase: request.head }) };
+    };
+    if (repair) {
+      request.repairLimit = 1;
+      preparedLedger(request);
+      const land = await run(({ record, settle }) => { record.status = 'completed'; settle(); });
+      assert.equal(land.publication?.pr, pr);
+      Object.assign(request, fresh('engineer', 'reserve-repair', 1, true));
+    }
+    const tryBinding = async (spec, beforeBinding, complete, omitExtensions = false) => {
+      const e = engine({ ...f, request: spec, ...(omitExtensions && { failExtensions: true }) }, complete);
+      const outcome = await runStage(e.pi, ctx, spec, { registry: e.registry, dispatched(identity) {
+        append({ ...identity, executionSettled: false }); beforeBinding();
+      } });
+      append(outcome);
+      return outcome;
+    };
+    const refused = await tryBinding(request, () => { remoteUnavailable = true; }, () => assert.fail('Worker bound with unknown live ref'));
+    assert.deepEqual([refused.reason, refused.executionSettled, refused.admitted, refused.session, refused.repairsUsed],
+      ['stage-publication-changed', true, false, null, repair ? 1 : 0]);
+    remoteUnavailable = false;
+    const receipt = join(refused.attempt, 'sdk-outcome.json'), bytes = readFileSync(receipt);
+    const next = fresh(request.role, 'retry-same-assignment', request.repairsUsed, repair);
+    if (!repair) {
+      assert.equal(refused.landAdmission?.pr, pr);
+      prs[0].url = pr.replace('/71', '/72');
+      assert.throws(() => prepareStage(ctx, next, f.options), /competing open PR.*\/72/);
+      prs[0].url = pr;
+      assert.equal(prepareStage(ctx, next, f.options).publication.landRefusal, undefined);
+    }
+    const completed = ({ record, settle }) => { record.status = 'completed'; settle(); };
+    let otherRefusal;
+    if (repair) {
+      const prerequisite = fresh('engineer', 'same-head-prerequisite');
+      otherRefusal = await tryBinding(prerequisite, () => {}, () => assert.fail('Work bound without extensions'), true);
+      assert.deepEqual([otherRefusal.reason, otherRefusal.session, otherRefusal.repair, otherRefusal.repairsUsed],
+        ['stage-fight-extensions-unavailable', null, false, 1]);
+    }
+    const review = fresh('reviewer', 'independent-review');
+    const assessed = await tryBinding(review, () => {}, ({ record, settle }) => { record.status = 'completed'; settle(); });
+    assert.equal(assessed.admitted, true);
+    if (repair) {
+      writeFileSync(receipt, JSON.stringify({ ...refused, session: randomUUID() }));
+      assert.throws(() => prepareStage(ctx, next, f.options), /Reconcile the engineer SDK attempt/);
+      writeFileSync(receipt, bytes);
+      const prerequisiteReceipt = join(otherRefusal.attempt, 'sdk-outcome.json'), prerequisiteBytes = readFileSync(prerequisiteReceipt);
+      writeFileSync(prerequisiteReceipt, JSON.stringify({ ...otherRefusal, repairsUsed: 0 }));
+      assert.throws(() => prepareStage(ctx, next, f.options), /Reconcile the engineer SDK attempt/);
+      writeFileSync(prerequisiteReceipt, prerequisiteBytes);
+      assert.throws(() => prepareStage(ctx, { ...next, repairsUsed: 2 }, f.options), /accounting|unchanged repair/);
+      const other = fresh('engineer', 'changed-assignment', 1, true);
+      writeFileSync(join(other.attempt, 'request.md'), 'Replace the original assignment.');
+      assert.throws(() => prepareStage(ctx, other, f.options), /original.*repair|repair.*assignment/i);
+    } else {
+      prs[0].url = pr.replace('/71', '/72');
+      assert.throws(() => prepareStage(ctx, next, f.options), /competing open PR.*\/72/);
+      prs[0].url = pr;
+      const stopped = await tryBinding(next, () => { prs[0].url = pr.replace('/71', '/72'); },
+        () => assert.fail('Land bound on a substitute PR'));
+      assert.equal(stopped.reason, 'stage-publication-changed');
+      prs[0].url = pr;
+      const change = await tryBinding(fresh('engineer', 'draft-repair', 1, true), () => {}, sdk => {
+        git(request.checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+          'commit', '--allow-empty', '-m', 'Repair pinned draft');
+        completed(sdk);
+      });
+      const head = change.settledCandidate.head;
+      const atRepair = (role, name) => ({ ...fresh(role, name, 1), head });
+      const reviewed = await tryBinding(atRepair('reviewer', 'review-draft-repair'), () => {}, completed);
+      assert.equal(reviewed.admitted, true);
+      const readyLand = atRepair('land', 'land-pinned-draft');
+      const publish = atRepair('engineer', 'supply-draft-repair');
+      const initialHead = request.head, ref = `refs/heads/${request.branch}`;
+      git(remote, 'fetch', '--no-write-fetch-head', request.checkout, head);
+      git(remote, 'update-ref', ref, head, initialHead);
+      assert.throws(() => prepareStage(ctx, readyLand, f.options), /PR head disagrees with the exact origin branch/);
+      prs[0].headRefOid = head;
+      assert.throws(() => prepareStage(ctx, readyLand, f.options), /exact open PR head changed/);
+      git(remote, 'update-ref', ref, initialHead, head);
+      prs[0].headRefOid = initialHead;
+      const supplied = await tryBinding(publish, () => {}, sdk => {
+        push(); prs[0].headRefOid = head;
+        completed(sdk);
+      });
+      assert.deepEqual([supplied.admitted, supplied.settledCandidate.head, supplied.repairsUsed], [true, head, 1]);
+      const qa = await tryBinding(atRepair('qa', 'check-draft-repair'), () => {}, completed);
+      assert.equal(qa.admitted, true);
+      const advanced = prepareStage(ctx, readyLand, f.options);
+      assert.equal(advanced.expectedPublication.pr, pr);
+      assert.equal(advanced.expectedPublication.head, head);
+      advanced.publication.check();
+      prs[0].url = pr.replace('/71', '/72');
+      assert.throws(() => advanced.publication.check(), /competing open PR.*\/72/);
+      prs[0].url = pr;
+      prs[0].isDraft = false;
+      assert.throws(() => prepareStage(ctx, readyLand, f.options), /without a matching Land outcome/);
+      assert.match(prepareStage(ctx, atRepair('qa', 'readiness-evidence-only'), f.options).prompt, /Evidence only/);
+      prs[0].isDraft = true;
+      assert.throws(() => prepareStage(ctx, { ...readyLand, publicationBase: request.branch }, f.options), /original publication base/);
+      const workFile = join(supplied.attempt, 'sdk-outcome.json'), workBytes = readFileSync(workFile);
+      writeFileSync(workFile, JSON.stringify({ ...supplied, head: initialHead }));
+      assert.throws(() => advanced.publication.check(), /outcome disagrees/);
+      writeFileSync(workFile, workBytes);
+      assert.deepEqual(readFileSync(receipt), bytes);
+      assert.deepEqual([pushes, creates], [2, 1]);
+      return;
+    }
+    const admitted = await tryBinding(next, () => {}, sdk => {
+      git(request.checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+        'commit', '--allow-empty', '-m', 'Complete the reserved repair');
+      completed(sdk);
+    });
+    assert.equal(admitted.admitted, true);
+    assert.equal(admitted.repairsUsed, refused.repairsUsed);
+    assert.equal(admitted.deliveryPublication?.pr, pr);
+    const revised = { ...fresh('reviewer', 'review-repair'), head: admitted.settledCandidate.head };
+    assert.notEqual(revised.head, next.head);
+    assert.equal(prepareStage(ctx, revised, f.options).refusal, undefined);
+    assert.deepEqual(JSON.parse(readFileSync(join(otherRefusal.attempt, 'sdk-outcome.json'))), otherRefusal);
+    assert.deepEqual(readFileSync(receipt), bytes);
+    assert.deepEqual([pushes, creates], [1, 1]);
+    return;
   }
   const first = await run(({ record, settle }) => {
     writeFileSync(request.record, taskRecord('done', conflictingPR ? pr.replace('/71', '/72') : ''));
@@ -594,7 +919,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
       Object.assign(prs[0], { url: pr.replace('/71', '/72'), isDraft });
       assert.throws(() => prepareStage(ctx, request, f.options), /recorded PR.*\/71/);
       assert.throws(() => originalPR.publication.check(), /recorded PR.*\/71/);
-      const local = prepareStage(ctx, { ...request, role: 'reviewer' }, f.options).publication.closeout;
+      const local = prepareStage(ctx, { ...request, role: 'reviewer', reviewBase: request.head }, f.options).publication.closeout;
       assert.deepEqual([local.state, local.localHead, local.head], ['local', head, descendant]);
     }
     prs[0].url = pr;
@@ -611,7 +936,9 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     assert.equal(delivered.publication?.pr, pr);
     assert.equal(delivered.publication?.head, descendant);
     freshLand('recheck-completed-history', descendant);
-    assert.throws(() => prepareStage(ctx, request, f.options), /Only a fresh Engineer revision/);
+    const cleanup = prepareStage(ctx, request, f.options);
+    assert.equal(cleanup.publication.cleanupOnly, true);
+    assert.match(cleanup.prompt, /Do not edit or close out the TASK, commit, push, change the PR/);
     // A completed receipt generated before checkpoint reconciliation also cannot bless a substitute.
     const deliveredReceipt = join(delivered.attempt, 'sdk-outcome.json'), deliveredBytes = readFileSync(deliveredReceipt);
     for (const { data } of entries.filter(({ data }) => data.attempt === delivered.attempt)) data.publicationPR = prs[0].url = pr.replace('/71', '/72');
@@ -636,7 +963,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     assert.match(first.publicationError, /competing open PR.*\/71/);
     assert.equal(first.publicationPR, undefined);
     assert.throws(() => prepareStage(ctx, request, f.options), /recorded PR.*\/72/);
-    assert.equal(prepareStage(ctx, { ...request, role: 'reviewer' }, f.options).publication.closeout.localHead, head);
+    assert.equal(prepareStage(ctx, { ...request, role: 'reviewer', reviewBase: request.head }, f.options).publication.closeout.localHead, head);
     prs[0].url = pr.replace('/71', '/72');
     const delivered = await run(({ record, settle }) => { record.status = 'completed'; settle(); });
     assert.equal(delivered.publication?.pr, prs[0].url);
@@ -648,7 +975,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     assert.match(first.publicationError, issue);
     assert.equal(first.publicationPR, pr);
     assert.throws(() => prepareStage(ctx, request, f.options), issue);
-    assert.equal(prepareStage(ctx, { ...request, role: 'reviewer' }, f.options).publication.closeout.localHead, head);
+    assert.equal(prepareStage(ctx, { ...request, role: 'reviewer', reviewBase: request.head }, f.options).publication.closeout.localHead, head);
     remoteUnavailable = false;
     if (!pushes) push();
   }
@@ -656,7 +983,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     const mismatch = sharedDrift ? /publication repository.*changed/i : /push destination.*does not match/i;
     assert.match(first.publicationError, mismatch);
     assert.throws(() => prepareStage(ctx, request, f.options), mismatch);
-    const review = { ...request, role: 'reviewer' };
+    const review = { ...request, role: 'reviewer', reviewBase: request.head };
     const local = prepareStage(ctx, review, f.options).publication.closeout;
     assert.deepEqual([local.state, local.repo, local.localHead, local.head], ['local', 'fixture/target', head, head]);
     assert.throws(() => prepareStage(ctx, { ...review, repairsUsed: 1 }, f.options), /repair-accounting-changed/);
@@ -672,7 +999,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     writeFileSync(receipt, JSON.stringify(bad));
     git(root, 'remote', 'set-url', 'origin', replacement);
     assert.throws(() => prepareStage(ctx, request, f.options), /original Build repository.*disagrees/i);
-    const local = prepareStage(ctx, { ...request, role: 'reviewer' }, f.options).publication.closeout;
+    const local = prepareStage(ctx, { ...request, role: 'reviewer', reviewBase: request.head }, f.options).publication.closeout;
     assert.equal(local.localHead, head);
     assert.match(local.issue, /original Build repository.*disagrees/i);
     entries[index].data = first;
@@ -724,7 +1051,9 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     assert.deepEqual([pushes, creates, ready.repairsUsed, ready.repairLimit], [1, 1, 0, 5]);
   }
   freshLand('do-not-replay');
-  assert.throws(() => prepareStage(ctx, request, f.options), /Only a fresh Engineer revision/);
+  const cleanup = prepareStage(ctx, request, f.options);
+  assert.equal(cleanup.publication.cleanupOnly, true);
+  assert.match(cleanup.prompt, /Do not edit or close out the TASK, commit, push, change the PR/);
   assert.equal(git(request.checkout, 'rev-parse', 'HEAD'), head);
 });
 

@@ -3,7 +3,7 @@ import type { WorkflowAccess } from '../workflow/access.mjs';
 export type StageRole = 'engineer' | 'reviewer' | 'qa' | 'land';
 export declare const stageDefinitions: Readonly<Record<StageRole, { skill: string; agent: string; effects: readonly string[] }>>;
 export type StageAssignment = {
-  workflow?: 'build' | 'sync'; sync?: { pr: string; baseBranch: string; baseHead: string; publishedHead: string; action: string; handoff?: string };
+  workflow?: 'build' | 'sync' | 'review'; reviewPass?: 'standards' | 'spec'; sync?: { pr: string; baseBranch: string; baseHead: string; publishedHead: string; action: string; handoff?: string };
   parent: string; task: string; role: StageRole; skill: string; effects: readonly string[];
   checkout: string; attempt: string; provider: string; model: string; thinking: string;
   head: string; base: string; report: string | null; evidenceDir?: string;

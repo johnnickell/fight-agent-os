@@ -77,24 +77,15 @@ removing superseded tooling. Include Fight Common and Fight AccessControl in Doc
 from checkout selection and startup through verified teardown and recovery. Preserve each library's data
 and consumer protections. The other PHP command migrations apply to starters.
 
-The next priority is finishing an isolated worktree without interrupting another project or leaving a running
-stack behind. Keep the existing order of the remaining work. The [Board](tasks/BOARD.md) shows which parts can
-start.
+Agent OS uses the [versioned PHP provider](../docs/engineering/LOCAL_TOOLING.md#shared-php-tooling-api-1)
+for its local tools and verified worktree cleanup. Verify selected Docker teardown before removing source.
+If the [configured mount checks](../docs/engineering/RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task)
+hold removal, keep the checkout, Git registration and recovery state while completing safe shutdown. On resume,
+recheck native ownership using the [interrupted cleanup procedure](../docs/engineering/LOCAL_TOOLING.md#resume-interrupted-agent-os-cleanup).
 
-Use the [interrupted cleanup procedure](../docs/engineering/LOCAL_TOOLING.md#resume-interrupted-agent-os-cleanup)
-to recover the selected allocation without writing generated configuration. The [OrbStack runbook](../docs/engineering/LOCAL_TOOLING.md#qualify-a-live-docker-mount-on-orbstack)
-explains why a running container can still read the original files after its configured path is replaced.
-Keep source when the live backing or its relationship to a protected directory cannot be verified.
-
-1. [Finish beside running OrbStack projects](tasks/00779-TASK.md). Verify live separation on the shared
-   engine with ordinary host binds and preserve a reader of the original directory after path replacement.
-   Run alongside the [PHP security update](tasks/00778-TASK.md).
-2. [Ship the shared PHP tools and verified retirement](tasks/00771-TASK.md) in Agent OS. Verify selected Docker teardown
-   before removing source. When live separation is unknown, keep the checkout, Git registration and recovery
-   state while completing safe shutdown. Recheck native ownership on resume.
-3. [Pilot Symfony and Laravel](tasks/00772-TASK.md), then [adopt in the remaining five projects](tasks/00773-TASK.md).
-   Agent OS supplies versioned local tooling. Each repository owns its wrappers, storage policy, review and
-   rollout. Compare time, holds and interventions while protecting peer data.
+[Pilot Symfony and Laravel](tasks/00772-TASK.md), then [adopt in the remaining five projects](tasks/00773-TASK.md).
+Each repository owns its wrappers, storage policy, review and rollout. Compare time, holds and interventions while
+protecting peer data. The [Board](tasks/BOARD.md) shows which parts can start.
 
 Keep host binds as the default. The [mount pilot](research/00774-mount-pilot.md) isolated one cleanup
 benefit for generated assets but left other binds in place, hid assets from ordinary host tools and did
@@ -113,18 +104,16 @@ Apply that rule to the follow-ups below and reassess which changes the simpler h
 gaps. The operator can choose to preview a result. No task depends on the operator testing it, submitting
 proof or granting a waiver.
 
-- [Let the coordinator choose the next skill](tasks/00766-TASK.md) and keep going while authorized work
-  remains. For example, an Engineer can open a reviewed draft when QA needs a hosted run.
 - [Finish unpublished delivery](tasks/00763-TASK.md) when Land left local commits and an upstream planning
   change interrupted publication. Preserve completed work and continue only the steps that remain.
-- [Allow a chosen starting repair total](tasks/00758-TASK.md) and [accept increases in ordinary language](tasks/00759-TASK.md).
-  Keep five as the default and preserve repairs already spent.
+- [Accept repair increases in ordinary language](tasks/00759-TASK.md). Keep five as the default
+  starting total and preserve repairs already spent. The [chosen starting total](tasks/00758-TASK.md)
+  is a separate, completed change.
 - [Continue an unstarted stage after its prerequisite is fixed](tasks/00760-TASK.md) without duplicating work.
 
-These are independent selections on the [Board](tasks/BOARD.md). Run the two repair changes in sequence
-to reduce conflicts in shared files.
+Use the [Board](tasks/BOARD.md) to select the remaining work.
 
-**High priority after [flexible sequencing](tasks/00766-TASK.md).** Give the coordinator
+**High-priority follow-ups.** Give the coordinator
 [one consistent set of facts for choosing work](tasks/00776-TASK.md), then
 [resume only unfinished publication and cleanup](tasks/00777-TASK.md). A temporary failure should
 delay only the actions that depend on it. Preserve independent verification, protection of unique work

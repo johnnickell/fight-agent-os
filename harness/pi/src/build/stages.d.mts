@@ -4,6 +4,8 @@ export type StageRequest = {
   task: string; role: StageRole; checkout: string; head: string; attempt: string;
   base: string; branch: string; context: string; record: string; publicationBase?: string;
   provider: string; model: string; thinking: string; timeout: number;
+  reviewBase?: string; standaloneReview?: boolean;
+  reviewRetry?: { pass: 'standards' | 'spec'; findings: string };
   sync?: { pr: string; baseBranch: string; baseHead: string; publishedHead: string };
   repair: boolean; repairsUsed: number; repairLimit: number;
 };
@@ -16,6 +18,5 @@ export type StageOutcome = {
   route: string; id: string | null; parent: string; task: string; attempt: string;
   state: string; reason: string | null; acceptance: false; admitted?: boolean; executionSettled?: boolean;
 };
-export declare function checkAdmissionRecovery(ctx: ExtensionContext, task: string, registry: unknown): Promise<unknown>;
 export declare function prepareStage(ctx: ExtensionContext, request: StageRequest, options: StageOptions): unknown;
 export declare function runStage(pi: ExtensionAPI, ctx: ExtensionContext, request: StageRequest, options: StageOptions): Promise<StageOutcome>;

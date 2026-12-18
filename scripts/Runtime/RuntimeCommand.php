@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Fight\Runtime;
 
-use RuntimeException;
+use Fight\Tooling\Provider;
+use Fight\Tooling\RuntimeWorkflow;
 
 /**
  * Class RuntimeCommand
@@ -110,6 +111,9 @@ final class RuntimeCommand
             'image-name' => count($positionals) === 1,
             default => $positionals === [],
         }, 'Unexpected or missing runtime arguments; see bin/runtime --help');
+        if (in_array($action, ['setup', 'inspect', 'docker'], true)) {
+            Provider::require(1, ['runtime-workflow']);
+        }
         Native::require($root !== false, 'Invalid checkout path');
         $installation = Installation::resolve(
             $root,
@@ -150,27 +154,16 @@ final class RuntimeCommand
                 echo Native::json(['checkout' => $selector, 'consumers_absent' => true])."\n";
                 break;
             case 'inspect':
-                $resources = [];
-                foreach (['containers', 'volumes', 'networks'] as $kind) {
-                    $resources[$kind] = Native::ids($installation->main, $kind, $installation->project);
-                }
-                $recovery = null;
-                $hold = null;
-                try {
-                    $recovery = $installation->isolated ? Recovery::inspect($installation) : null;
-                } catch (RuntimeException $error) {
-                    $hold = $error->getMessage();
-                }
-                echo Native::json([
-                    'checkout'  => $installation->checkout,
-                    'project'   => $installation->project,
-                    'runtime'   => $installation->state(),
-                    'resources' => $resources,
-                    'recovery'  => $recovery,
-                    ...($hold === null ? [] : ['recovery_hold' => $hold])
-                ])."\n";
+                $report = RuntimeWorkflow::inspect(
+                    $installation->main,
+                    $installation->checkout,
+                    $installation->project,
+                    $installation->state(),
+                    static fn () => $installation->isolated ? Recovery::inspect($installation) : null
+                );
+                echo Native::json($report)."\n";
 
-                return $hold === null ? 0 : 1;
+                return isset($report['recovery_hold']) ? 1 : 0;
             case 'storage-admit':
                 $installation->admitStorage();
                 break;
@@ -212,8 +205,26 @@ final class RuntimeCommand
         if ($unregistered) {
             DomainBinding::ensure($installation, null, true);
         }
-        $installation->admitStorage();
         $environment = Installation::environment($installation->isolated);
+        RuntimeWorkflow::prepare(
+            $installation->admitStorage(...),
+            static fn () => self::configure($installation, $environment, $unregistered),
+            static fn () => Native::run(
+                [$installation->checkout.'/bin/pi-dependencies', 'setup'],
+                $installation->checkout,
+                $environment
+            )
+        );
+        echo "Installation configuration and Pi dependencies prepared; no application service or migration started.\n";
+    }
+
+    /**
+     * Applies Agent OS domain and secret policy to the selected runtime
+     *
+     * @phpstan-param array<string,string> $environment
+     */
+    private static function configure(Installation $installation, array $environment, bool $unregistered): void
+    {
         if ($installation->isolated) {
             $registration = $unregistered ? null : DomainBinding::ensure($installation, null, false);
             $installation->prepare($registration['host'] ?? $installation->project.'.localhost', initialize: true);
@@ -235,8 +246,6 @@ final class RuntimeCommand
             }
             Secrets::provision($installation->state().'/secrets', $values);
         }
-        Native::run([$installation->checkout.'/bin/pi-dependencies', 'setup'], $installation->checkout, $environment);
-        echo "Installation configuration and Pi dependencies prepared; no application service or migration started.\n";
     }
 
     /**
@@ -250,10 +259,16 @@ final class RuntimeCommand
         $checkout = $installation->checkout;
         $environment = Installation::environment($installation->isolated);
         if ($arguments[0] === 'compose') {
-            $state = $installation->isolated ? $installation->state() : '';
-            if ($installation->isolated && (!is_file($state.'/override.yaml') || !is_dir($state.'/output'))) {
-                $binding = DomainBinding::current($installation);
-                $installation->prepare($binding['host'] ?? $installation->project.'.localhost');
+            if ($installation->isolated) {
+                RuntimeWorkflow::prepareMissing(
+                    $installation->state(),
+                    'override.yaml',
+                    'output',
+                    static function () use ($installation): void {
+                        $binding = DomainBinding::current($installation);
+                        $installation->prepare($binding['host'] ?? $installation->project.'.localhost');
+                    }
+                );
             }
 
             $invoke = static fn (?string $allocation = null, array $proof = []): int => Native::process(
@@ -298,6 +313,8 @@ final class RuntimeCommand
         }
 
         if ($installation->isolated && in_array($arguments[0], ['run', 'build'], true)) {
+            $tags = $arguments[0] === 'build' ? self::directBuildTags($arguments) : [];
+
             return Recovery::change(
                 $installation,
                 $arguments[0] === 'build' ? 'docker-build' : 'docker-run',
@@ -308,7 +325,8 @@ final class RuntimeCommand
 
                     return Native::process(['docker', ...$arguments], $checkout, $environment, timeout: null)[0];
                 },
-                tags: $arguments[0] === 'build' ? self::directBuildTags($arguments) : []
+                tags: $tags,
+                registerBuild: $tags === [$installation->project.'-pi-harness']
             );
         }
 

@@ -101,11 +101,18 @@ only `PROJECT_BASE` from the invoking checkout or its environment; it does not s
 The first invocation on macOS or Linux (arm64 or x86-64) uses Git, curl, tar and a SHA-256 tool
 (`sha256sum` or `shasum`) to download and verify the pinned StaticPHP CLI archive. It caches the executable
 under the repository's Git common directory (`fight-runtime-php/`), shared by its registered checkouts.
-Later invocations use the cached executable without downloading it. Docker, Git, Worktrunk and other native
-tools remain prerequisites of the operations that call them. The CLI runs on the host so it sees native
-Git registration, filesystem ownership, ACLs and active source consumers.
+Later invocations use the executable for that archive's checksum without downloading it. A new pin
+uses a separate cache entry; no cache deletion is needed. Docker image updates do not change this cache.
+The interim host CLI is PHP 8.5.13 on Apple silicon and on Linux arm64 and x86-64. Intel Macs retain
+PHP 8.5.8 because no verified 8.5.13 archive is available. Neither host pin includes the 8.5.14 security
+fix. Do not substitute system PHP or treat the host launcher as evidence of the patched application
+runtime. Docker, Git, Worktrunk and other native tools remain prerequisites of the operations that call
+them. The CLI runs on the host so it sees native Git registration, filesystem ownership, ACLs and active
+source consumers.
 
-`bin/https`, `bin/local-domain`, `bin/local-dns`, `bin/ingress` and `bin/qa` use that same pinned PHP CLI.
+`bin/https`, `bin/local-domain`, `bin/local-dns`, `bin/ingress`, `bin/planning-check`,
+`bin/archive-planning` and `bin/qa` use that same pinned PHP CLI. See the
+[versioned provider contract](LOCAL_TOOLING.md#shared-php-tooling-api-1) for installation and rollback.
 [Human QA](HUMAN_QA.md) uses the shared installation, ingress, teardown and source removal code. Unlike the
 bootstrap-on-first-use wrappers, `bin/qa` requires the CLI to be prepared. Run `sh scripts/runtime-php --version`
 from the operator checkout to prepare it explicitly.
@@ -250,38 +257,33 @@ task-exclusive. Separate operator maintenance can inspect `docker system df -v` 
 an explicitly selected builder's `docker buildx prune --builder NAME` after reviewing shared consumers and cache
 policy. This is never invoked by task down/Land. Do not run machine-wide prune/reset or prune foreign projects.
 
-Docker inspection includes stopped containers. It compares each bind against the exact source, dependency
-install's checkout, runtime output or configuration before requesting process details. A stopped container's
-missing bind does not block deletion if lookup proves a component is absent under a readable, searchable
-resolved parent and the path stays outside the protected directory. For a running container, Docker's
-configured path and commands run inside the peer cannot prove the live mount root. Without qualified
-engine- or host-side evidence, retain the protected paths but still retire eligible scoped Docker resources. A direct or child bind, uncertain lookup (including a dangling
-alias or unreadable ancestor), or overlapping parent without a qualified live process view also holds the affected
-deletion. A different project label is not proof of separation. Host references are checked before retiring
-source or private runtime files.
+For trusted local development only, Docker's configured mount paths and their currently resolved physical
+filesystem relationships govern cleanup. Developers and agents must stop affected containers before relocating
+mounted directories. A running container can keep an old mount after a rename, replacement, hard-link change
+or other filesystem change that Docker cannot report. Local cleanup accepts that risk; this rule does not apply
+to hosted, production or multi-tenant environments.
+
+Inspect running and stopped containers. Check direct binds and host-backed local volumes against the exact
+protected directory, including detectable aliases. Ordinary Docker-managed local volumes do not need a host
+path check; unknown storage holds removal. A currently disjoint configured path needs no live mount identity.
+An unresolved running path, ambiguous lookup (such as a dangling alias or unreadable ancestor), an exact or
+child mount, or a parent mount without qualified process visibility holds the affected removal. Allow a stopped
+container's missing path only if lookup proves a component is absent under a readable, searchable resolved
+parent and the path stays outside the protected directory. Still retire independently eligible Docker resources.
+Project labels are not proof of separation. Check host references before retiring source or private runtime files.
 
 From a separate checkout, `./bin/runtime check-consumers --worktree "$checkout"` checks the selected
 registered source against Docker and host consumers. It is read-only and works with ignored output still
 present. A successful check permits inspection of that output. Guarded finish repeats consumer checks
 at removal and also qualifies publication, source, hooks and file protections.
 
-After the Docker sweep, task down removes reserved disposable output only when no remaining bind consumes it.
+After the Docker sweep, task down removes reserved disposable output only when no remaining mount consumes it.
 Registered cleanup also requires the same physical directory saved in its first cleanup intent; if output was
 absent then, a directory that appears during cleanup is not admitted.
-A bind at or below the removal path holds deletion. For a parent bind, the runtime checks the container's
-configuration and live process references to the directory or its descendants. It resolves observable paths
-inside the container, including relative paths from the relevant working directory and paths through symlinks.
-A reference that walks into the removal path and back out via `..` still uses that directory.
-If the projected path cannot be resolved, a Docker-declared read-only tmpfs can clear that route only when
-live mount evidence confirms the covering filesystem, without stacked mounts, aliases or deeper mounts.
-A separate read-only check as container root must confirm that the same mount in the same namespace is
-empty. A failed listing or any entry in the cover holds the route; the mount flag alone proves neither.
-The process check still runs as the configured user and checks roots, mount namespaces and live kernel references.
-It checks every other
-bind separately. Observed use or unavailable visibility holds deletion; parent visibility and references to
-an unrelated sibling that only shares the name prefix do not. This check does not execute shell text to infer
-paths built at runtime. The same check protects configuration retirement. Keep active
-role evidence only while consumed, then retire its exact execution cache after outcomes reach the existing
+The shared guard holds a parent mount without entering the container. The earlier parent-only exception
+needed process and namespace inspection inside the peer; configuration or a declared read-only tmpfs alone
+cannot establish that exception. The same check protects output, dependency installs, source and saved runtime
+state. Keep active role evidence only while consumed, then retire its exact execution cache after outcomes reach the existing
 TASK/PR. Legacy cache paths stay in `.runs/compose/<project>/`; the
 [sibling layout](LOCAL_TOOLING.md#worktree-layout-support) keeps its cache under the selected runtime. The small
 `locator.json` and secret-free `down.json` survive outside removable source while source remains registered or

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tooling\Planning;
 
 use Fight\Runtime\Native;
+use Fight\Tooling\PlanningCommand;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -46,52 +47,24 @@ final class PlanningArchive
             $kind === 'wayfinder'       => $this->archiveWayfinder($identifiers),
             default                    => throw new InvalidArgumentException('unknown archive kind: '.$kind)
         };
-        foreach ($moves as $destination) {
-            if (file_exists($destination)) {
-                throw new InvalidArgumentException('an archive destination already exists');
-            }
-        }
+        $refresh = [PHP_BINARY, '-n', $this->root.'/scripts/planning_portfolio.php'];
+        $git = ['git', '-c', 'safe.directory='.$this->root];
 
-        $action = $apply ? 'Archive' : 'Would archive';
-        foreach ($moves as $source => $destination) {
-            echo "$action: ".$this->relative($source).' -> '.$this->relative($destination)."\n";
-        }
-        if (!$apply) {
-            echo "Dry run only. Re-run with --apply after reviewing these moves.\n";
+        return PlanningCommand::moves($this->root, $moves, $apply, function () use ($refresh, $git): int {
+            [$status, , $error] = Native::process([...$refresh, '--help'], $this->root, capture: true);
+            fwrite(STDERR, $error);
+            if ($status !== 0) {
+                return $status;
+            }
+            $checkout = Native::text([...$git, 'rev-parse', '--show-toplevel'], $this->root);
+            Native::require($checkout === $this->root, 'Cannot read checkout Git metadata');
 
             return 0;
-        }
+        }, function () use ($moves, $git, $refresh): int {
+            $this->rewriteLinks($moves, $git);
 
-        // Preflight the same PHP entry point that will refresh the views, without requiring current views.
-        $refresh = [PHP_BINARY, '-n', $this->root.'/scripts/planning_portfolio.php'];
-        [$exitCode, , $error] = Native::process([...$refresh, '--help'], $this->root, capture: true);
-        fwrite(STDERR, $error);
-        if ($exitCode !== 0) {
-            return $exitCode;
-        }
-        $git = ['git', '-c', 'safe.directory='.$this->root];
-        [$exitCode, $checkout] = Native::process(
-            [...$git, 'rev-parse', '--show-toplevel'],
-            $this->root,
-            capture: true
-        );
-        Native::require($exitCode === 0 && rtrim($checkout, "\n") === $this->root, 'Cannot read checkout Git metadata');
-
-        foreach ($moves as $source => $destination) {
-            $directory = dirname($destination);
-            Native::require(
-                is_dir($directory) || @mkdir($directory, 0777, true),
-                'Cannot create '.$this->relative($directory)
-            );
-            Native::require(
-                @rename($source, $destination),
-                'Cannot move '.$this->relative($source).' to '.$this->relative($destination)
-            );
-        }
-        $this->rewriteLinks($moves, $git);
-        [$exitCode] = Native::process([...$refresh, '--write'], $this->root);
-
-        return $exitCode;
+            return Native::process([...$refresh, '--write'], $this->root)[0];
+        });
     }
 
     /**

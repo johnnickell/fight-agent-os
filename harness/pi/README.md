@@ -408,7 +408,13 @@ Run the standalone pass from the checkout you want to verify:
 ./bin/harness-check          # Verify offline; no image pull or dependency install
 ```
 
-This does not need `./bin/runtime setup`, `./bin/up`, an application image, or any application service.
+This does not need `./bin/runtime setup`, `./bin/up`, application settings, domain enrollment, or an
+application service. In a linked checkout, `setup` records ownership before building the Harness image.
+You can run `./bin/runtime setup` later to prepare the application in the same allocation, or run
+`./bin/down --worktree /absolute/registered/checkout` directly to remove the tooling image without
+removing the checkout. See [cleanup recovery](../../docs/engineering/LOCAL_TOOLING.md#resume-interrupted-agent-os-cleanup)
+if the build was interrupted or an older image has no ownership record.
+
 The check mounts the Harness and its dependencies read-only in a temporary network-none container. Its
 private scratch holds test fixtures, Git state, npm cache, and a disposable package archive. The packaged
 process monitor uses the PHP CLI described above. Linux session-file custody also needs FFI and libc `statx`.

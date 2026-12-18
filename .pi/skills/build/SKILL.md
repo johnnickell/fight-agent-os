@@ -14,7 +14,7 @@ Act as Team Lead, not implementer or independent acceptor. Resolve
 
 Accepted-work synchronization uses explicit [Sync](../sync/SKILL.md), not a shortened Build or an Engineer
 promoted by prompt. Sync owns its SDK integration and same-PR Land assignments, shares the model rules below and the subject lock;
-ordinary Build keeps Engineer → independent Review → applicable QA → Land for new implementation.
+for ordinary Build, Engineer → independent Review → applicable QA → Land is the usual route, not a fixed order.
 
 An operator request to implement or repair an approved TASK and open a PR delegates Build in the same
 conversation. `/skill:build TASK-NNNNN` is another way to request it. Coordinate Work, independent Review,
@@ -23,6 +23,8 @@ ordinary task-owned cleanup. Carry the [request and its limits](../../../docs/en
 from Fix or other intake into the run. Do not ask again for settled effects. Never approve, merge, force-push,
 release, deploy or continue to another TASK. Honor narrower or corrected instructions; local-only requests do
 not enter publication.
+If the target needs hosted evidence before readiness, publication authority includes an exact matching draft
+for that purpose. No push means no branch publication; other authorized work continues.
 
 Resolve the exact approved TASK before setting up or dispatching a stage. Clarify an ambiguous target instead
 of guessing or decomposing a TICKET. The current request sets the scope, not the saved workflow selection.
@@ -55,17 +57,24 @@ scope, checkout and run for its remaining effects. Read its ledger, latest outco
 choosing the next unfinished step. Recovery preserves the repair allowance and spends no repair. If Pi shows
 **Review only**, request fresh independent Review at the displayed total and unchanged usage; do not apply
 an earlier increase to that retry. If a writer is active, coordinate the affected operation with it. Resolve
-conflicting or missing evidence before retrying the operation; do not start a replacement Build. For a settled
-scope, extension, canonical report or report backup refusal before the worker bound, follow
-[recovery and ownership](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery). Hold until Pi verifies
-the correction; then request only the refused stage on the original candidate, with the original `repair` flag
-and unchanged usage. When binding checks the adopted scope, it treats a branch or HEAD mismatch as a scope
-refusal, not a new candidate. Retry only after Pi verifies the exact original branch and HEAD in the clean
-checkout. First Land keeps both scope checks across successive proven non-starts, even when the causes differ.
-If the history does not prove Land never bound,
-reconcile publication and cleanup separately. This retry does not replace Land’s acceptance or publication checks.
-Do not request a fresh approval or replay a possibly started attempt.
+conflicting or missing evidence before retrying the operation; do not start a replacement Build. Follow
+[recovery and ownership](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery). An exact SDK
+no-start preserves the candidate, model, `repair` flag and usage. Reverify the refused operation's own
+prerequisite before retrying it. A separate assignment neither inherits nor clears that hold, even when the
+same role owns both assignments. For example, while QA reconciles its report backup, Work can supply
+the exact hosted subject without source changes or a repair debit. The no-start record grants no publication
+or cleanup authority. Do not replay a possibly started assignment.
 
+If Land stopped with an exact draft, use the TASK-only Build command to continue the original run.
+A ready flag alone does not establish delivery, even if Land previously captured the PR as a draft. If Build
+cannot verify closeout and match the flag to the [bound Land readiness evidence](../land/SKILL.md#record-the-build-readiness-attempt),
+hold publication and cleanup on that PR. Inspect the recorded state read-only. If Land lost its final observation,
+inspect the original attempt, exact hosted result and canonical `land.md`; recheck Build once that evidence is
+restored. Do not replay Land or infer a readiness attempt from the flag.
+If the original Land settlement, exact PR and live ref still match and the clean checkout remains,
+continue authorized Review or QA on that same candidate under the normal independent report rules.
+Do not change source, close out the TASK, write to the PR or clean up while readiness is unverified.
+If the checkout was retired, report the hold without selecting or recreating source.
 ### Continue a retained Land closeout
 
 If Land settled after committing closeout but delivery did not finish, continue the original Build by TASK ID.
@@ -102,24 +111,36 @@ exclusion, still-untested behavior, remaining requirements, earlier findings and
 QA and Land. Do not run the excluded check again or count it as passed. Require current independent verdicts
 for the revised subject; retain earlier reports and approvals without applying old acceptance to the new scope.
 
-To revise an open PR after Land, say what to change, for example, “Revise the validation message on this PR.”
-Pi uses the open PR just inspected or the unambiguous Build in this session. To name the TASK in an
-ordinary request, add it in parentheses. `/skill:build TASK-NNNNN --revise <request>` is an optional shortcut.
-Automatic intake accepts a short, unqualified request about the copy on the PR. Status is read-only.
-Handle qualified, uncertain or read-only requests in conversation without claiming the Build or restoring source.
-If a limit conflicts with revision, resolve that specific limit before acting; a generic yes does not withdraw it.
-Before claiming the Build, Pi confirms the local effects of an ordinary request and asks for specific permission
-if restoration might be needed. Pi rechecks the PR, branch, published commit and pending edits after claiming the run.
-Follow the request's limits, including local-only work. If local edits overlap the proposed worker assignment, establish
+### Revise an open PR
+
+Interpret the operator’s request before choosing an operation. For example, “Explain what would change in
+the validation message on this PR. Do not make any changes.” calls for a read-only reply. A proposal or
+status request is also read-only: do not call `fight_build_revise`, claim the Build or change Git.
+“Update the warning so it appears only if a checkout already exists.” describes the code change, not a
+limit on using a checkout. “Revise the validation message on this PR” is also an edit; no special wording
+is required. Resolve the exact TASK and PR from current evidence; clarify only material uncertainty.
+
+Keep existing restrictions. If the operator says to leave the checkout retired, do not request restoration
+or reuse. Use `retainedOnly` if work is authorized only in a retained checkout. Do not treat a checkout
+choice as overriding a restriction. For an authorized edit, call `fight_build_revise` with the TASK, exact
+PR URL, verbatim request and any existing limits from earlier turns, including local-only or no-push limits.
+Operators may also select revision directly with `/skill:build TASK-NNNNN --revise <request>`; the command
+selects local revision work, not explanation or status. Pi does not classify the payload.
+
+When a revision needs restoration or reuse, Pi names that action and shows the full request and exact PR
+before claiming the Build. Decline leaves the run and Git unchanged. Confirmation does not withdraw a
+limit or authorize publication. Read the original ledger and carry the exact text and limits into the fresh
+Engineer assignment and later stages, including after interruption. Dispatch Land only if publication of
+this revision is separately within the operator’s request. Pi rechecks the PR, branch, published commit
+and checkout before resuming. If local edits overlap the proposed worker assignment, establish
 which changes belong to the revision and preserve the rest before dispatch. Preserve the original reports,
 role pins and repair ledger. Keep the original branch. If Land removed the checkout, Pi verifies retirement,
 the settled Land outcome and the exact live PR and `origin` branch before restoring the published head in an
 isolated checkout using the [target layout](../../../docs/engineering/LOCAL_TOOLING.md#worktree-layout-support).
 Preserve the original checkout record. Repeat the revision request after an interruption to reuse the same
 saved replacement. Pi rechecks the replacement and publication before dispatch and admission; changed refs,
-uncertain retirement or an occupied path hold work. If a revised Review, QA or Land was refused before a
-worker bound, resume the original Build. Only a fresh attempt for that same role and candidate can retry,
-after Pi verifies the original PR and the settled refusal. Never reset the branch or fall back to main.
+uncertain retirement or an occupied path hold work. If an assignment did not bind, resume the original Build
+on the verified PR and candidate, following the prerequisite rules above. Never reset the branch or fall back to main.
 Start with fresh Engineer on the published commit, not Land's input, without spending a repair. Obtain fresh independent Review,
 applicable QA and hosted proof at the exact revised PR head. Before each revised assessor can replace its
 canonical report, Build retains the prior bytes in the private attempt's `prior-report.md`. Keep that copy and
@@ -148,11 +169,11 @@ each replacement stage, Build rechecks the merged PR and the approved TASK on `o
 record implementation evidence and Land can close out the accepted TASK on the replacement branch; neither
 changes the upstream approval. If the upstream record is closed or superseded, preserve the candidate and
 resolve the scope with the maintainer before continuing. If the remote moved, refresh and reconcile the base
-before retrying. After interruption, continue after the last verified effect. If the first replacement Engineer,
-Review, QA or Land was refused before binding and the refusal settled, resolve the conflict and enter the
-TASK-only command again. Pi checks the saved attempt and current proof before retrying only the stage that
-never started. Preserve unexpected files in the replacement checkout and reconcile them before the first
-Engineer starts. Missing or conflicting proof holds; do not reconstruct the old checkout, replay a settled
+before retrying. After interruption, continue after the last verified effect. If a worker was refused before
+binding and the refusal settled, use the TASK-only command to recover the run. Pi rechecks the saved attempt
+and current proof. A refused prerequisite holds only the work that depends on it; other authorized work can
+continue on the verified candidate. Preserve unexpected files in the replacement checkout and reconcile them
+before the first Engineer starts. Missing or conflicting proof holds; do not reconstruct the old checkout, replay a settled
 stage or start a second run. See the
 [merged recovery checks](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery).
 
@@ -256,9 +277,9 @@ provider/model/thinking per role for repairs/resume; an explicit human change pr
 configured identity separately from unavailable provider attestation. Check installed `pi --version`, `--help`
 and `--list-models`; versions are evidence, not equality gates. No global install/settings/trust changes.
 
-Launch **one child at a time** through
+Launch **one logical stage at a time** through
 [`fight_build_stage` for every role](../../../harness/pi/SUBAGENTS.md#all-role-build-default), including repairs
-and cleanup-only Land. This is the default and sole fresh Build route; no execution-selector flag is required.
+and cleanup-only Land. Review runs concurrent Standards and Spec workers inside that stage. This is the default and sole fresh Build route; no execution-selector flag is required.
 Use the verified run and checkout for the requested TASK. SDK workers cannot coordinate nested stages.
 Actual worker custody comes from the fresh SDK binding, not the displayed workflow or pane label.
 Never inherit Engineer conversation into assessors, resume an old assessor as a fresh verdict, or dispatch an SDK
@@ -290,19 +311,23 @@ Write and read back the request under the shared [readability rules](../../../do
 before dispatch, including when adapting an earlier or compressed handoff.
 
 For SDK dispatch, pass the current target base/branch/record/context, exact checkout/head/attempt, canonical role,
-that role's original provider/model/thinking pin and finite timeout to `fight_build_stage`. For first
+that role's original provider/model/thinking pin and finite timeout to `fight_build_stage`. For Review, supply
+`reviewBase` (the exact comparison commit) and the shared subject/evidence packet. Keep findings and prior
+assessor reasoning out of the shared request. Pi gives the two passes separate assignments and evidence space.
+For first
 GitHub-backed Land, pass `publicationBase`: the target's intended PR base from its own delivery rules, with a
 verified local branch of that name. Do not select it from the PR being checked. Use the original ledger and
 verified stage outcomes for `repairLimit` and `repairsUsed`. Unknown accounting prevents guessing a debit,
 not unrelated work.
-Set `repair: true` only for Engineer repair and consume its cycle
-**before** dispatch; all other stages carry unchanged usage with `repair: false`. The host refuses reset/drift
-and unresolved execution across reloads; fresh host creation does not reset the original ledger. Runtime
+Set `repair: true` only for Engineer repair and reserve its cycle **before** dispatch. If Pi verifies that
+Engineer never bound, retry the original repair on the same candidate in a fresh attempt. Copy the original
+`request.md` unchanged and use the reserved count, even if no further repairs are available. Other stages
+carry unchanged usage with `repair: false`. A fresh host does not reset the ledger, and an uncertain attempt
+cannot reuse a reservation. Runtime
 `reportObservation` records canonical bytes changed during the bound owner, not verdict validity or OS-enforced
 writer provenance. Missing/unchanged/wrong-candidate reports, negative verdicts and SDK completed/steered/error
-states cannot substitute for the report inspection below. Do not dispatch Land without current independent
-acceptance and publication still within the operator's request for this subject. Cleanup-only scope remains
-narrower than Land's tools.
+states cannot substitute for the report inspection below. Do not assign ready publication to Land without current independent acceptance and the original invocation's
+publication scope. Separately authorized cleanup remains narrower than Land's tools.
 
 ## Advance by evidence
 
@@ -321,21 +346,53 @@ and repair accounting. If admission refuses or the provider flags the revised wo
 actual diagnostic. Name an administrator or provider clearance step only when a governing rule or the
 diagnostic requires one.
 
-When coordinating TASK-00561's replacement qualification, follow its
-[approved staged contract](../../../planning/tasks/00561-TASK.md#approved-staged-qualification--2026-11-07).
-Its bounded bootstrap Review/native QA does not accept the complete TASK or authorize Land. Carry later-stage
-obligations explicitly, then obtain fresh final Review/applicable QA after cutover before ordinary Land.
-Actual Land supplies delivery evidence, not a circular prerequisite for its own authorization. This TASK-specific
-ordering neither changes other TASKs nor permits advancement from a negative or missing in-scope verdict.
+At every settled handoff, read the actual report or handoff and live state. Identify what remains, what it depends
+on, and which next actions are authorized. Dispatch the appropriate fresh owner or satisfy a prerequisite directly
+when within your scope. A worker's `Next:` line, an SDK settlement, and a recovery instruction for one attempt
+are not stopping points for Build. Stop at an explicit operator boundary such as “Review only,” not at the end
+of the recovered Review in an otherwise authorized Build.
 
 - Engineer: committed implementation and truthful gate/resource handoff → fresh independent Review.
-- Review: current canonical ACCEPT with Standards/Spec passes → applicable independent QA. Findings → bounded
-  Engineer repair; evidence-only gaps → their owner, not speculative source edits.
+- Review: current canonical ACCEPT with both bound assessments → applicable independent QA. Incomplete pair →
+  recover the affected pass on the same subject. Demonstrated defects → bounded Engineer repair; evidence-only
+  gaps → their owner, not source edits. If both passes found one defect, retain both citations in one repair request.
 - QA: current canonical PASS or justified criterion-specific N/A → authorized Land. FAIL → Engineer;
   INCOMPLETE → exact prerequisite or independent QA scope reconciliation below. No UI does not mean no QA.
   For UI/TUI carry the owning capture procedure,
   terminal authority and bridge prerequisites; inspect comparable real captures, never fabricate missing images.
-- Land: verify the exact ready PR, applicable capture access and current closeout. Report pending merge checks and complete eligible cleanup in the same run.
+- Land: if required hosted checks are pending or failed, keep the same PR in draft. Send evidence gaps to
+  their owner without charging a repair. Route a confirmed in-scope defect through Work and obtain fresh
+  independent Review and applicable QA for the repair. Finish only missing effects on the same PR, after
+  verifying required checks at the final head. Do not repeat closeout for unchanged work or mark an already
+  ready PR ready again. Report merge-only checks and complete eligible cleanup in the same run.
+
+If QA or another required check needs hosted evidence, assign Work the exact authorized
+[publication prerequisite](../work/SKILL.md#supply-a-publication-prerequisite). Use the same Engineer role with
+`repair: false` and unchanged usage. After fresh independent Review of a repair on a verified draft, including
+one pinned by a first Land refusal, use this prerequisite to update that same draft if hosted QA needs it.
+Verify the live ref and PR after interruption;
+return the verified URL, base and head to the waiting owner. Do not repeat Review solely because the reviewed
+commit was pushed or put on a draft. Do not open a draft if local verification suffices. “No push” holds
+publication, not independently permitted local work.
+
+When evidence is missing, return to its owner without a repair debit. Monitor a pending external prerequisite
+where possible and continue independent work. Do not retry without changed evidence. If nothing can advance,
+name the precise obstacle and next action; ask only for a decision, authority or resource the operator can supply.
+
+Before sending a repair, check [the proof behind each finding](../../../docs/engineering/REVIEW.md#findings-and-verdict).
+For an unsupported blocker, dispatch focused Review on the same candidate with `reviewRetry: { pass, findings }`,
+`repair: false` and unchanged usage even at the limit. Name the finding IDs, disputed evidence and exact missing
+observation. The pass substantiates, downgrades or withdraws the claim; Build cannot change the verdict. Do not
+cycle on an unchanged theory. Carry the latest disposition, all unrelated confirmed findings and each separate
+gate failure into QA and resume. Do not combine partial or failed checks into a pass or make a withdrawn finding
+a QA prerequisite. If a current required check still fails, hold that check with its evidence owner.
+
+For a [Spec challenge to an acceptance criterion](../../../docs/engineering/REVIEW.md#challenge-acceptance-criteria),
+check the exact clause, problem, intended outcome, actual risk, concrete evidence and proposed wording. Resolve
+clarification within existing authority or refer the decision to the operator. Until approval, keep the requirement
+in force and continue work that does not depend on the decision. The challenge is not an Engineer repair, debit
+or speculative check. After approval, follow [the existing scope-change and reassessment process](#adopt-an-approved-task-scope-change).
+A demonstrated defect still follows the ordinary repair path.
 
 For a settled QA INCOMPLETE, distinguish an actual evidence gap from a prior demand for an operator test.
 Send the original report and underlying criterion to fresh independent QA for
@@ -355,13 +412,14 @@ one final full gate for changed implementation, independent focused probes, no r
 Run `./bin/build` normally for automatic receipt validation and reuse; use `--force` for deliberate fresh
 execution. Report the original receipt separately from fresh evidence.
 
-Start with **five shared repair cycles** across Review and QA unless the operator selects a positive starting
-allowance up to ten. Debit one cycle before an Engineer repair; initial implementation is not a repair.
+Start with **five shared repair cycles** across Review and QA unless the operator sets a different total at
+startup, for example, “Allow 15 repairs.” Use a positive safe integer (1 through 9,007,199,254,740,991).
+Reject an invalid choice rather than replacing or rounding it. Debit one cycle before an Engineer repair; initial
+implementation is not a repair.
 New processes, QA failures and resumes never reset usage. After the last cycle, allow Review, QA and Land if
 passing; if findings still require repair, wait for the operator. The operator can [raise the approved total](../../../harness/pi/SUBAGENTS.md#dispatch-one-stage)
 with `/fight-repair-limit TASK-NNNNN TOTAL` in the owning Pi Build session. If it is closed, open it by TASK ID
-before asking for a higher total. The starting
-maximum does not cap this increase. Preserve all approvals and usage in the existing ledger. Approval starts no
+before asking for a higher total. Preserve all approvals and usage in the existing ledger. Approval starts no
 worker and consumes no repair. Debit one cycle on the next Engineer repair, then obtain fresh independent Review
 and applicable QA. Evidence recovery consumes no repair, but unchanged holds are not unlimited retries.
 

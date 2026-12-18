@@ -112,7 +112,9 @@ independent acceptance.
   it does not limit later requests for other work. See [current Build preparation and dispatch](harness/pi/SUBAGENTS.md#all-role-build-default).
   The sole fresh Build default uses `fight_build_stage` for all four roles, binding real session-local
   worker identity and assignment before execution and reusing passive native observation. Dispatch checks the
-  requested run, checkout and engine capabilities, not the last displayed selection. SDK workers cannot coordinate nested stages, and no selector
+  requested run, checkout and engine capabilities, not the last displayed selection. TASK Review uses one stage
+  with fresh concurrent Standards and Spec workers; the designated Reviewer publishes their settled assessments
+  together without giving either worker the other's conversation. SDK workers cannot coordinate nested stages, and no selector
   flag or process fallback remains. TASK-00560's permitted Engineer/Herdr journey has independent Review and QA
   acceptance; delivery results remain in `.runs/tasks/TASK-00560/runs/land/receipt.md`. TASK-00561's staged contract
   separates bootstrap evidence, final source assessment and actual authorized same-TASK Land delivery; the source

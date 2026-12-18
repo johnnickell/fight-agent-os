@@ -358,16 +358,7 @@ final class Ingress
      */
     public static function dockerSocket(string $main): string
     {
-        $context = Native::query(['docker', 'context', 'inspect'], $main)[0]['Endpoints']['docker']['Host'] ?? '';
-        $effective = getenv('DOCKER_HOST') ?: $context;
-        Native::require(
-            str_starts_with($context, 'unix://') && $effective === $context,
-            'Only an explicit local Unix Docker socket is supported'
-        );
-        $socket = substr($context, strlen('unix://'));
-        Native::require(@filetype($socket) === 'socket', 'Local Docker socket unavailable');
-
-        return $socket;
+        return \Fight\Tooling\MountGuard::socket($main);
     }
 
     /**

@@ -8,11 +8,9 @@ A pass is not independent technical review, behavioral QA, merge, release or dep
 ## Select affected verification passes
 
 Run `./bin/verification-scope --base refs/heads/develop` from the local checkout. It first tries
-host PHP CLI (8.3 or newer) and Git, then a compatible running `web` container for that exact
-checkout. Either must be able to read the checkout's Git metadata. Otherwise it uses the one-off
-Planning tooling image; run `./bin/planning-check --setup` if that image is missing. The command does
-not start the application stack. The separate local runner, `./bin/verify`, uses the same selector
-through the pinned host PHP bootstrap.
+host PHP CLI (8.3 or newer) and Git. If that cannot read the checkout's Git metadata, it uses the
+pinned host PHP CLI. Neither path starts the application stack. The separate local runner,
+`./bin/verify`, uses the same selector through the pinned host PHP bootstrap.
 For a committed candidate on a native runner, run `php scripts/verification_scope.php --base BASE --head CANDIDATE`
 from the repository. Use full commit IDs or fully qualified refs. There is no default base and no fetch.
 
@@ -23,8 +21,10 @@ and untracked inputs. It also selects checks for Git-ignored Markdown found by P
 by the PHP owner, and ignored source in the mounted client and Harness trees. Those files have no Git
 baseline. The working-tree selection excludes installed dependencies and build outputs from these source
 scans. With `--head`, it ignores checkout changes. Both paths of a rename count.
-A deleted `.md` path (including the old path of a rename) or a `.md` path whose file type changes also
-selects Planning: a planning record may link to that file. Content-only edits keep their usual owners.
+A deleted `.md` path (including the old path of a rename), a `.md` path whose file type changes, or a
+committed retarget of a `.md` symlink also selects Planning: a planning record may link to that path.
+The committed comparison uses Git's file modes, not the checkout, to detect symlinks. Content-only
+edits to regular files keep their usual owners.
 Before marking Planning unaffected in a working tree, the selector uses the Planning owner's link rules.
 A missing local Markdown destination selects Planning even if Git cannot see the deletion. Unchanged valid
 links do not select it.
@@ -33,7 +33,24 @@ Each key in `passes` (`php`, `frontend`, `pi_harness`, `planning`) has a `select
 `passes.frontend.browser_smoke` is one separate decision in the same format, even if both sides changed.
 PHP application inputs select PHP and Frontend with browser smoke; PHP test-only inputs select PHP alone.
 Frontend inputs that can affect the journeys select Frontend with browser smoke. Test/catalog-only changes
-select Frontend without smoke. Shared verification inputs may select all passes.
+select Frontend without smoke.
+
+| Guidance or control | Passes for a content edit | Why |
+|---|---|---|
+| `ARCHITECTURE.md` and Markdown under `docs/engineering/` and `docs/design/`, including nested guides, templates and indexes | Pi Harness, except for the shared controls below | Pi intake and skills use these as instructions or source references. For example, Simplify reads `QUALITY.md`, Work and Review use `STANDARDS.md`, and Design Review reads the design standards. The Harness receipt tracks these inputs; the check does not parse every guide or exercise the application it describes. |
+| `AGENTS.md`, `README.md`, `BUILD.md`, `EXECUTION.md`, `LOCAL_TOOLING.md`, `RESOURCE_LIFECYCLE.md` and the `docs/engineering/planning-validation/` walkthrough and its assets | All passes, including smoke | These are shared instructions for invoking, preparing or validating the gates across owners. Changing a shared control (including the selector itself) also invalidates every pass's receipt. |
+| Planning Markdown | Planning | The validator reads the records and checks their structure, generated views and link destinations. It does not read the contents of guides linked from a record. |
+
+For example, changing a Simplify worker, its skill, a TASK and the quality guide selects Pi Harness and
+Planning only. No web stack or browser fixture is needed. Adding application changes takes the union of
+owners and can add smoke, once.
+
+When adding or moving a guide, check who reads, packages or executes it. Keep ordinary agent guidance
+in an owned Markdown location. If a guide becomes a shared control or a tool starts consuming its contents,
+put the specific rule before the guidance rule in [the shared selector](../../scripts/VerificationScope.php).
+Use the selector to check the new path and, for a move, the old one too. Do not extend the prose rule to
+scripts, configuration or generated assets alongside a guide. Those keep their own rules or select all
+passes as unknown inputs. Local receipts use the same ownership rules; there is no separate CI list.
 
 Invalid invocation exits 2. A valid selection exits 0; this only means a decision was returned, not that
 any check passed. Missing or ambiguous history, an untrustworthy path list, or an unknown path yields a
@@ -60,10 +77,9 @@ Each selected pass runs its owning command: `./bin/planning-check`, `./bin/php-p
 or `./bin/harness-check`. Frontend also runs `./bin/browser-smoke all` when smoke is selected and its client
 checks succeeded or have verified evidence. Smoke has separate evidence so a client-only success never counts
 as an HTTPS result. Prepare only the selected owners' prerequisites explicitly; the runner never starts
-services or installs dependencies. The runner uses the existing host PHP bootstrap. The Planning owner
-uses compatible host PHP first, then the exact checkout’s compatible running `web` container, then the
-prepared Planning image (`./bin/planning-check --setup`). Only the last choice needs that image.
-The Planning receipt identifies the selected runtime, so a change of runtime forces a fresh check.
+services or installs application dependencies. The runner and Planning wrapper use the pinned
+host PHP CLI (`./bin/planning-check --setup`). The Planning receipt identifies both the interpreter
+and the loaded provider, so a change to either requires a fresh check.
 See [browser prerequisites](BROWSER_SMOKE.md#explicit-prerequisites-and-isolation) and
 [Harness checks](../../harness/pi/README.md#verification-and-packaging) for the other setup paths.
 

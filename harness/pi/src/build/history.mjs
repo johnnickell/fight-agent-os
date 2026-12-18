@@ -1,8 +1,10 @@
-import { join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { lstatSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { isSdkSession } from './authority.mjs';
-import { legacyWorktreeRoot, readCandidate, requireRegisteredCheckout, siblingWorktreeRoot } from './target.mjs';
-import { completedLand, recoverableCloseout, recoverPublication } from './publication.mjs';
+import { canonical, legacyWorktreeRoot, readCandidate, requireRegisteredCheckout, siblingWorktreeRoot } from './target.mjs';
+import { completedLand, recoverableCloseout, recoverPublication, settledLand } from './publication.mjs';
 
 export const attemptEntry = entry => entry.type === 'custom' && entry.customType === 'fight-build-sdk-attempt-v1';
 export const scopeType = 'fight-build-task-scope-v1';
@@ -38,8 +40,21 @@ export const outstandingAttempt = entries => [...new Map(entries.filter(attemptE
 export const sdkTerminalStatus = status => ['completed', 'steered', 'aborted', 'stopped', 'error'].includes(status);
 export const matchesDispatch = (dispatch, outcome) => dispatch?.executionSettled === false && dispatch.attempt === outcome.attempt &&
   Object.keys(dispatch).every(key => key === 'executionSettled' || isDeepStrictEqual(dispatch[key], outcome[key]));
+const printable = value => typeof value === 'string' && value.length > 0 && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value);
+export const dispatchIdentity = row => !!row &&
+  ['workflow', 'context', 'route', 'parent', 'task', 'attempt', 'role', 'checkout', 'base', 'branch', 'head',
+    'provider', 'model', 'thinking', 'requestDigest'].every(key => printable(row[key])) &&
+  row.route === 'upstream-sdk-stage' && /^[0-9a-f]{40}$/.test(row.head) && /^[0-9a-f]{64}$/.test(row.requestDigest) &&
+  typeof row.repair === 'boolean' && Number.isSafeInteger(row.repairsUsed) && Number.isSafeInteger(row.repairLimit);
+
+export const boundSettlement = row => dispatchIdentity(row) && row.executionSettled === true && row.admitted === true &&
+  row.acceptance === false && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(row.session) && row.session !== row.parent &&
+  ['provider', 'model', 'thinking'].every(key => row.effective?.[key] === row[key]) &&
+  row.reason !== 'stage-final-identity-mismatch' && !row.publicationAdmissionError;
+
 export const priorReportReadError = 'Cannot read the prior canonical report; recover the original bytes before replacing it';
 export const priorReportChangedError = 'Prior canonical report disagrees with original Build evidence; reconcile it before replacement';
+export const dirtyPrerequisiteCheckout = 'stage-hosted-prerequisite-needs-clean-checkout';
 export function admissionPrerequisite(row) {
   if (row?.workflow !== 'build') return;
   if (row.reason === 'stage-fight-extensions-unavailable') return 'extensions';
@@ -53,27 +68,156 @@ export function admissionPrerequisite(row) {
 }
 export const reconcileStage = row => new Error(`Reconcile the ${row.role} SDK attempt at ${row.attempt} with its owning Pi session ${row.parent}. Verify whether it started and settle its effects before any replacement.`);
 
-export function refusedStage(entries, task) {
-  const attempts = entries.filter(entry => attemptEntry(entry) && entry.data.task === task && entry.data.workflow === 'build');
-  return admissionRefusal(attempts);
+const buildAttempts = (entries, task) => entries.filter(entry => attemptEntry(entry) && entry.data.task === task && entry.data.workflow === 'build');
+
+function retainedBeforeBinding(row) {
+  const copy = row.priorReport, observation = row.reportObservation;
+  const report = row.role === 'qa' ? join(row.base, '.runs/qa', row.task, 'qa.md') :
+    row.role === 'reviewer' ? join(row.base, '.runs/reviews', row.task, 'review.md') : undefined;
+  return !!report && /^TASK-\d{5}$/.test(row.task) && copy.path === join(row.attempt, 'prior-report.md') && copy.canonical === report &&
+    /^[a-f0-9]{64}$/.test(copy.digest) && observation?.path === report && observation.digest === copy.digest &&
+    observation.changed === false && observation.ownerSession === null && observation.candidate === row.head;
+}
+
+function evidenceBytes(file) {
+  const stat = lstatSync(file);
+  if (!stat.isFile() || stat.size < 1 || stat.size > 128 * 1024 || !canonical(file)) throw Error('Invalid SDK evidence file');
+  return readFileSync(file);
+}
+
+export function checkOutcomeReceipt(row) {
+  let receipt;
+  try { receipt = JSON.parse(evidenceBytes(join(row.attempt, 'sdk-outcome.json'))); }
+  catch { throw Error('The original SDK outcome is missing or unreadable'); }
+  if (!isDeepStrictEqual(receipt, row)) throw Error('The original SDK outcome disagrees with Pi history');
+}
+
+function reportReceipt(row) {
+  const run = dirname(row.context);
+  if (dirname(row.attempt) !== run || dirname(run) !== join(row.base, '.runs/build', row.task)) throw reconcileStage(row);
+  checkOutcomeReceipt(row);
+}
+
+function verifyReportBytes(row, file) {
+  try {
+    if (createHash('sha256').update(evidenceBytes(file)).digest('hex') !== row.priorReport.digest) throw reconcileStage(row);
+  } catch { throw reconcileStage(row); }
+}
+
+function verifyReportSuccessor(refusal, row) {
+  const observation = row.reportObservation;
+  try {
+    reportReceipt(row);
+    if (observation?.path !== refusal.priorReport.canonical || observation.ownerSession !== row.session ||
+        observation.candidate !== row.head || !/^[a-f0-9]{64}$/.test(observation.digest) ||
+        observation.changed !== (observation.digest !== refusal.priorReport.digest)) throw reconcileStage(row);
+  } catch { throw reconcileStage(refusal); }
+}
+
+function noStart(row, prior, previous) {
+  const prerequisite = admissionPrerequisite(row);
+  const checkout = row?.workflow === 'build' && row.reason === dirtyPrerequisiteCheckout;
+  const publication = row?.workflow === 'build' && row.reason === 'stage-publication-changed';
+  if (!prerequisite && !checkout && !publication) return;
+  const dispatched = printable(row.id) && row.state === 'error' && row.upstreamStatus === 'error' && prior === 1 &&
+    matchesDispatch(previous, row);
+  const preflight = ['report', 'retention'].includes(prerequisite) && row.id === null && row.state === 'not-started' &&
+    row.upstreamStatus === null && prior === 0;
+  if (row.route !== 'upstream-sdk-stage' || !(dispatched || preflight) || row.executionSettled !== true || row.admitted !== false ||
+      row.acceptance !== false || row.session !== null || row.effective !== null || row.publication || row.publicationError ||
+      row.settledCandidate || row.landHead || row.retiredHead || row.landReadiness || row.localLand || row.outputHead ||
+      row.priorReport && !(dispatched && prerequisite === 'extensions' && dispatchIdentity(row) && retainedBeforeBinding(row)) ||
+      row.reportObservation?.changed || (publication ? !printable(row.publicationAdmissionError) : row.publicationAdmissionError) ||
+      (prerequisite === 'scope' ? !row.scopeAdmissionError : row.scopeAdmissionError) ||
+      (checkout || publication) && (!dispatchIdentity(row) || row.priorReportError || row.reportRetentionError ||
+        row.repair && (!publication || row.role !== 'engineer' || row.repairsUsed < 1 || row.repairsUsed > row.repairLimit))) throw reconcileStage(row);
+  return row;
 }
 
 export function admissionRefusal(attempts, index = attempts.length - 1) {
   const row = attempts[index]?.data;
-  const prerequisite = admissionPrerequisite(row);
-  if (!prerequisite) return;
-  const dispatched = row.id && row.state === 'error' && row.upstreamStatus === 'error' && matchesDispatch(attempts[index - 1]?.data, row);
-  const preflight = ['report', 'retention'].includes(prerequisite) && row.id === null && row.state === 'not-started' &&
-    row.upstreamStatus === null && !attempts.slice(0, index).some(entry => entry.data.attempt === row.attempt);
-  if (row.route !== 'upstream-sdk-stage' || !(dispatched || preflight) || row.executionSettled !== true || row.admitted !== false ||
-      row.acceptance !== false || row.session !== null || row.effective !== null || row.publication || row.publicationError ||
-      row.publicationAdmissionError || row.settledCandidate ||
-      prerequisite === 'scope' && !row.scopeAdmissionError) throw reconcileStage(row);
-  return row;
+  return noStart(row, attempts.slice(0, index).filter(({ data }) => data.attempt === row?.attempt).length,
+    attempts[index - 1]?.data);
 }
 
+export function refusedStage(entries, task) {
+  return admissionRefusal(buildAttempts(entries, task));
+}
+
+// A reserved repair and a same-head Work prerequisite are different assignments.
+export const admissionAssignment = row => row.repair ? 'repair' : row.role;
+
+// Project outstanding admission prerequisites from the existing attempt history. An unrelated
+// attempt cannot resolve them; its owner must bind and settle on that subject before its hold ends.
+export function admissionRefusals(entries, task, reopening, verifyCheckoutRefusal = () => {}, verifyResolution = () => {}, beforeAttempt) {
+  const segment = reopening ? entries.slice(entries.findIndex(entry => entry.id === reopening.afterEntry) + 1) : entries;
+  const holds = new Map(), seen = new Map(), retained = new Map();
+  let previous, checkoutRefusal;
+  for (const { data: row } of buildAttempts(segment, task)) {
+    beforeAttempt?.(row, holds);
+    const count = seen.get(row.attempt) ?? 0;
+    if (row.executionSettled === true) {
+      const refusal = noStart(row, count, previous);
+      const assignment = admissionAssignment(row), held = holds.get(assignment);
+      if (refusal?.reason === dirtyPrerequisiteCheckout) {
+        // No worker bound, so this does not supersede any original refusal.
+        if (!holds.size || !(checkoutRefusal || row.role === 'engineer' && [...holds.keys()].some(key => key !== assignment))) {
+          throw reconcileStage(row);
+        }
+        checkoutRefusal = row;
+      } else if (refusal && (admissionPrerequisite(refusal) || refusal.repair)) {
+        if (held && !sameRefusalAssignment(held, row)) throw reconcileStage(held);
+        if (held) verifyResolution(held, row);
+        const oldReport = retained.get(assignment);
+        if (oldReport || row.priorReport) {
+          try { reportReceipt(row); } catch { throw reconcileStage(row); }
+          if (row.priorReport) {
+            verifyReportBytes(row, row.priorReport.path);
+            if (oldReport && oldReport.priorReport.digest !== row.priorReport.digest) throw reconcileStage(row);
+            retained.set(assignment, row);
+          }
+        }
+        holds.set(assignment, row);
+      } else if (!refusal && holds.size) {
+        if (count !== 1 || !matchesDispatch(previous, row) || !boundSettlement(row) ||
+            !sdkTerminalStatus(row.state) || !sdkTerminalStatus(row.upstreamStatus) ||
+            held && !sameRefusalAssignment(held, row)) throw reconcileStage(row);
+        if (held) {
+          verifyResolution(held, row);
+          if (retained.has(assignment)) {
+            verifyReportSuccessor(retained.get(assignment), row);
+            retained.delete(assignment);
+          }
+          holds.delete(assignment);
+          const prerequisite = held.repair && holds.get('engineer');
+          // Keep the other assignment on the unchanged head; a proven new commit makes that subject obsolete.
+          if (prerequisite && row.state === 'completed' && row.upstreamStatus === 'completed' && !row.reason &&
+              row.settledCandidate?.branch === row.branch && /^[a-f0-9]{40}$/.test(row.settledCandidate.head) &&
+              row.settledCandidate.head !== row.head) {
+            verifyResolution(prerequisite, row);
+            holds.delete('engineer');
+          }
+        }
+      }
+      if ([...holds.values()].some(hold => !sameCandidate(hold, historyCandidate(row), row))) throw reconcileStage(row);
+      if (!holds.size) checkoutRefusal = undefined;
+    }
+    previous = row;
+    seen.set(row.attempt, count + 1);
+  }
+  if (checkoutRefusal) verifyCheckoutRefusal(checkoutRefusal);
+  // The private backup is historical evidence; canonical bytes belong to the latest report owner.
+  for (const row of retained.values()) verifyReportBytes(row, row.priorReport.canonical);
+  return holds;
+}
+
+const sameCandidate = (hold, candidate, subject) => hold.head === candidate.head && hold.branch === candidate.branch &&
+  ['parent', 'task', 'checkout', 'context', 'base', 'repairLimit', 'repairsUsed'].every(key => hold[key] === subject[key]);
+const sameRefusalSubject = (hold, row) => sameCandidate(hold, row, row) && admissionAssignment(hold) === admissionAssignment(row) &&
+  ['provider', 'model', 'thinking'].every(key => hold[key] === row[key]);
+const sameRefusalAssignment = (hold, row) => sameRefusalSubject(hold, row) && (!hold.repair || hold.requestDigest === row.requestDigest);
+
 const allowanceType = 'fight-build-repair-allowance-v1';
-export const startingRepairMaximum = 10;
 export const approvalAfter = (entries, task, attempt) => entries.findLast(entry => entry.type === 'custom' &&
   entry.customType === allowanceType && entry.data.task === task && entry.data.afterEntry === attempt.id)?.data;
 const missingEngineerOutput = attempt => attempt?.role === 'engineer' && !attempt.settledCandidate;
@@ -114,9 +258,10 @@ function repairOwner(ctx, task) {
 
 export function repairAllowance(ctx, task, limit) {
   const { entries, entry, previous, current } = repairOwner(ctx, task);
-  if (refusedStage(entries, task)) throw new Error('build-repair-admission-held');
+  const reopening = entries.findLast(entry => entry.type === 'custom' && entry.customType === 'fight-build-reopening-v1' && entry.data.task === task)?.data;
+  if (admissionRefusals(entries, task, restorationTransition(entries, task, reopening) ?? reopening).size) throw new Error('build-repair-admission-held');
   if (previous.admitted === false) throw new Error('build-repair-review-retry');
-  const candidate = completedLand(previous) && recoverPublication(previous, current) || historyCandidate(previous);
+  const candidate = settledLand(previous) && recoverPublication(previous, current) || historyCandidate(previous);
   const approval = approvalAfter(entries, task, entry);
   const branch = candidate.branch ?? approval?.branch;
   if (!current.branch || (branch !== undefined && branch !== current.branch)) throw new Error('build-repair-candidate-changed');
@@ -130,7 +275,8 @@ export function repairAllowance(ctx, task, limit) {
 
 // Admission guards over Build's existing append-only session evidence. This is
 // not a workflow scheduler: Build still inspects reports and chooses every stage.
-export function stageHistory(entries, request, parentSession, publication = () => undefined, reopening) {
+export function stageHistory(entries, request, parentSession, publication = () => undefined, reopening,
+  verifyRefusals = () => {}, verifyResolution) {
   const taskEntries = entries.filter(entry => attemptEntry(entry) && entry.data.task === request.task &&
     entry.data.workflow === request.workflow && (request.workflow !== 'sync' || entry.data.context === request.context));
   const pending = outstandingAttempt(entries.filter(entry => attemptEntry(entry) &&
@@ -179,17 +325,20 @@ export function stageHistory(entries, request, parentSession, publication = () =
       !segment.some(completedLand) && !(segment.some(recoverableCloseout) && publication()?.localHead)) {
     throw new Error('The revised TASK needs fresh independent Review of this candidate');
   }
-  const refusal = request.workflow === 'build' && refusedStage(entries, request.task);
-  if (refusal && (['role', 'head', 'branch', 'checkout', 'context', 'base', 'repair', 'repairLimit'].some(key =>
-    refusal[key] !== request[key]) || refusal.attempt === request.attempt || refusal.parent !== parentSession)) {
-    throw new Error(`Use only a fresh ${refusal.role} attempt for the original Build candidate ${refusal.head} and unchanged repair accounting, after Pi verifies the prerequisite.`);
+  let checkoutRefusal;
+  const holds = request.workflow === 'build' ? admissionRefusals(entries, request.task, replacement,
+    row => { checkoutRefusal = row; }, verifyResolution) : new Map();
+  const refusal = holds.get(admissionAssignment(request));
+  const hold = row => new Error(`Use a fresh ${row.role} attempt for the original Build candidate ${row.head} and unchanged repair accounting after Pi verifies its prerequisite.`);
+  const subject = { ...request, parent: parentSession };
+  for (const row of holds.values()) {
+    const separatePrerequisite = refusal?.repair && row.role === 'engineer' && !row.repair;
+    if (!sameCandidate(row, request, subject) || row.attempt === request.attempt ||
+        request.repair && row !== refusal && !separatePrerequisite) throw hold(row);
   }
+  if (refusal && !sameRefusalSubject(refusal, subject)) throw hold(refusal);
+  verifyRefusals(holds, checkoutRefusal);
   if (previous && request.repairsUsed !== previous.repairsUsed + (request.repair && !refusal ? 1 : 0)) {
-    throw new Error('stage-repair-accounting-changed');
-  }
-  // An extended total belongs to the owning Build, not to a fresh or forked coordinator.
-  if (request.workflow !== 'sync' && request.repairLimit > startingRepairMaximum &&
-      (!previous || previous.parent !== parentSession || previous.context !== request.context)) {
     throw new Error('stage-repair-accounting-changed');
   }
   const approval = latest && approvalAfter(entries, request.task, latest);
@@ -220,4 +369,5 @@ export function stageHistory(entries, request, parentSession, publication = () =
   const pin = same.find(entry => entry.role === request.role);
   if (pin && ['provider', 'model', 'thinking'].some(key => pin[key] !== request[key])) throw new Error('stage-model-pin-changed');
   if (same.some(entry => entry.base !== request.base) || segment.some(entry => entry.checkout !== request.checkout)) throw new Error('stage-target-changed');
+  return refusal || undefined;
 }

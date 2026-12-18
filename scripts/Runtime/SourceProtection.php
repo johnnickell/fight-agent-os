@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Fight\Runtime;
 
+use Fight\Tooling\MountGuard;
+use Fight\Tooling\Provider;
 use FilesystemIterator;
 use Generator;
 use JsonException;
@@ -86,60 +88,32 @@ final class SourceProtection
     /**
      * Qualifies Docker and host consumers of the exact checkout
      */
-    public static function checkConsumers(Installation $installation): void
+    public static function checkConsumers(Installation $installation, ?callable $verify = null): void
     {
-        self::checkBindConsumers($installation->main, $installation->checkout);
-        self::checkHostConsumers($installation->main, $installation->checkout);
+        $roots = [$installation->checkout];
+        if (WorktreeLayout::directoryIdentity($installation->state(), 'Runtime configuration') !== null) {
+            $roots[] = $installation->state();
+        }
+        self::checkRoots($installation->main, $roots, $verify);
     }
 
     /**
-     * Qualifies binds of running and stopped containers against one protected directory
+     * Qualifies consumers before rechecking the selected Docker resources
+     *
+     * @phpstan-param non-empty-list<string> $roots
+     * @phpstan-param (callable(): void)|null $verify
      */
-    public static function checkBindConsumers(string $main, string $directory): void
+    public static function checkRoots(string $main, array $roots, ?callable $verify = null): void
     {
-        clearstatcache(true);
-        Native::require(realpath($directory) === $directory && is_dir($directory), 'Protected bind target changed');
-        $ancestors = self::bindAncestors($directory);
-        $directoryId = array_key_first($ancestors);
-        $ids = Native::lines(Native::text(['docker', 'ps', '-aq', '--no-trunc'], $main));
-        if ($ids === []) {
-            return;
-        }
-        $containers = Native::query(['docker', 'inspect', '--type', 'container', ...$ids], $main);
-        Native::require(
-            array_is_list($containers) && array_column($containers, 'Id') === $ids,
-            'Docker container inventory changed or is incomplete'
-        );
-        foreach ($containers as $container) {
-            Native::require(is_array($container['Mounts'] ?? null), 'Docker mount inventory unavailable');
-            foreach ($container['Mounts'] as $mount) {
-                Native::require(is_string($mount['Type'] ?? null), 'Docker mount type unavailable');
-                if ($mount['Type'] !== 'bind') {
-                    continue;
-                }
-                $source = self::bindSource($mount['Source'] ?? null, $directoryId);
-                if ($source === null) {
-                    Ingress::dockerSocket($main);
-                    $running = $container['State']['Running'] ?? null;
-                    Native::require(is_bool($running), 'Missing Docker bind has unknown container state');
-                    // Docker inspect shows the requested path, not the root of an existing live mount.
-                    Native::require(
-                        !$running,
-                        'Missing bind has no qualified engine/host live root: '.substr($container['Id'], 0, 12)
-                    );
-                    continue;
-                }
-                $sourceAncestors = self::bindAncestors($source);
-                Native::require(
-                    !isset($sourceAncestors[$directoryId]),
-                    'Docker bind consumes the protected directory: '.substr($container['Id'], 0, 12)
-                );
-                $parent = $ancestors[array_key_first($sourceAncestors)] ?? null;
-                if ($parent !== null) {
-                    Native::require(is_string($mount['Destination'] ?? null), 'Docker bind destination unavailable');
-                    self::checkParentMount($main, $container, $mount['Destination'], $parent, $directory);
-                }
+        Provider::require(1, ['consumer-recheck', 'configured-mounts']);
+        MountGuard::check($main, $roots, checkHost: static function () use ($main, $roots): void {
+            foreach ($roots as $root) {
+                self::checkHostConsumers($main, $root);
             }
+        });
+        // Empty networks, unattached volumes, builders and tags are not covered by MountGuard.
+        if ($verify !== null) {
+            $verify();
         }
     }
 
@@ -195,302 +169,6 @@ final class SourceProtection
                 $path
             ) === [], 'Runtime mount target ACL retirement incomplete: '.$path);
             echo 'Released owner delete rule on retired runtime mount target: '.$path."\n";
-        }
-    }
-
-    /**
-     * Checks parent-only bind exposure without stopping foreign services
-     *
-     * @phpstan-param array<string,mixed> $container
-     */
-    public static function checkParentMount(
-        string $main,
-        array $container,
-        string $destination,
-        string $source,
-        string $directory
-    ): void {
-        $target = rtrim($destination, '/').'/'.substr($directory, strlen(rtrim($source, '/')) + 1);
-        Native::require(
-            $container['State']['Running'] === true,
-            'Parent mount requires live consumer qualification'
-        );
-        // Only Docker-declared read-only tmpfs mounts can qualify for the fallback.
-        $coveringMount = '';
-        foreach (($container['HostConfig']['Tmpfs'] ?? []) as $path => $options) {
-            if (
-                is_string($path) && is_string($options) && preg_match('~^(?:/[A-Za-z0-9_.-]+)+$~D', $path) === 1
-                && in_array('ro', explode(',', $options), true) && !in_array('rw', explode(',', $options), true)
-                && str_starts_with($target, $path.'/') && strlen($path) > strlen($coveringMount)
-            ) {
-                $coveringMount = $path;
-            }
-        }
-        $configuration = [];
-        foreach (['WorkingDir', 'Entrypoint', 'Cmd'] as $key) {
-            foreach ((array) ($container['Config'][$key] ?? null) as $value) {
-                Native::require(is_string($value), 'Container configuration cannot be qualified');
-                Native::require(!str_contains($value, "\0"), 'Container configuration cannot be qualified');
-                $configuration[] = $value;
-            }
-        }
-        $mountCheck = <<<'SH'
-            export LC_ALL=C
-            coveringMount=$2
-            verify_mask() {
-                [ -n "$coveringMount" ] && [ "$(realpath -e "$coveringMount")" = "$coveringMount" ] || return 1
-                device=$(stat -c '%Hd:%Ld' -- "$coveringMount") || return 1
-                namespace=$(readlink "/proc/$$/ns/mnt") || return 1
-                # Read the probe's mount namespace, not the Docker configuration alone.
-                # Reject stacked mounts, aliases of the tmpfs and any deeper mount in its subtree.
-                awk -v cover="$coveringMount" -v device="$device" -v namespace="$namespace" '
-                    $5 == cover {
-                        at_cover++
-                        for (i = 7; i <= NF && $i != "-"; i++) {}
-                        if ($3 == device && $4 == "/" && $6 ~ /(^|,)ro(,|$)/ &&
-                            NF == i + 3 && $(i+1) == "tmpfs" && $(i+2) == "tmpfs") id = $1
-                    }
-                    $3 == device { on_device++ }
-                    index($5, cover "/") == 1 { deeper++ }
-                    END {
-                        if (!id || at_cover != 1 || on_device != 1 || deeper) exit 1
-                        print namespace ":" id ":" device
-                    }
-                ' "/proc/$$/mountinfo"
-            }
-            SH;
-        $script = <<<'SH'
-            mask=
-            if ! target=$(realpath -- "$1" 2>/dev/null); then
-                case "$1/" in *'/../'*|*'/./'*|*'//'*) exit 2 ;; esac
-                mask=$(verify_mask) || exit 2
-                # A process may still have a kernel reference below the mask from an older view.
-                target=$coveringMount
-            fi
-            within_target() {
-                case "$1" in "$target"|"$target"/*) exit 3 ;; esac
-            }
-            check_path() {
-                case "$1" in
-                    /*) path=$1 ;;
-                    */*|.|..) path=$2/$1 ;;
-                    *) [ -e "$2/$1" ] || [ -L "$2/$1" ] || return; path=$2/$1 ;;
-                esac
-                # Some realpath implementations preserve a leading double slash.
-                while [ "${path#//}" != "$path" ]; do path=${path#/}; done
-                # Walking out via .. still depends on the directory the path enters.
-                prefix=$path/
-                while [ "${prefix#*/../}" != "$prefix" ]; do
-                    prefix=${prefix%/../*}
-                    check_resolved "${prefix:-/}"
-                    prefix=$prefix/
-                done
-                check_resolved "$path"
-            }
-            check_resolved() {
-                # For a not-yet-created descendant, check its nearest existing parent.
-                entry=$1
-                while [ ! -e "$entry" ]; do
-                    [ ! -L "$entry" ] || exit 2
-                    entry=${entry%/*}
-                    [ -n "$entry" ] || entry=/
-                done
-                resolved=$(realpath "$entry") || exit 2
-                if [ -d "$resolved" ]; then [ -x "$resolved" ] || exit 2; fi
-                within_target "$resolved"
-            }
-            arguments_as_lines() {
-                # Preserve each NUL-delimited field, encoding multiline fields separately.
-                xargs -0 sh -c '
-                    newline="
-            "
-                    for argument do
-                        case "$argument" in
-                            *"$newline"*)
-                                bytes=$(printf "%s" "$argument" | od -An -v -to1) || exit 2
-                                printf "O" || exit 2
-                                for byte in $bytes; do printf "\\\\0%s" "$byte" || exit 2; done
-                                printf "\n" || exit 2
-                                ;;
-                            *) printf "L%s\n" "$argument" || exit 2 ;;
-                        esac
-                    done
-                ' arguments-as-lines
-            }
-            backtick='`'
-            check_text() {
-                # Qualify a literal argument before interpreting any shell text within it.
-                while IFS= read -r record; do
-                    case "$record" in
-                        L*) line=${record#L} ;;
-                        O*) line=$(printf '%b_' "${record#O}") || exit 2; line=${line%_} ;;
-                        *) exit 2 ;;
-                    esac
-                    case "$line" in
-                        /*|./*|../*) check_path "$line" "$1" ;;
-                        */*)
-                            first=$1/${line%%/*}
-                            if [ -e "$first" ] || [ -L "$first" ]; then check_path "$line" "$1"; fi
-                            ;;
-                    esac
-                    tokens=$(printf '%s\n' "$line" | grep -oE "\"[^\"]*\"|'[^']*'|[^[:space:]\"'$backtick=:;|&<>()]+")
-                    case $? in 0) ;; 1) continue ;; *) exit 2 ;; esac
-                    while IFS= read -r token; do
-                        case "$token" in
-                            \"*\") token=${token#\"}; token=${token%\"} ;;
-                            \'*\') token=${token#\'}; token=${token%\'} ;;
-                        esac
-                        case "$token" in -?*=*) token=${token#*=} ;; esac
-                        [ -z "$token" ] || check_path "$token" "$1"
-                    done <<EOF
-            $tokens
-            EOF
-                done
-            }
-            if [ -z "$mask" ]; then
-                working=$(pwd -P) || exit 2
-                arguments=$(arguments_as_lines) || exit 2
-                check_text "$working" <<EOF
-            $arguments
-            EOF
-            fi
-            for process in /proc/[0-9]*; do
-                [ "$process" = "/proc/$$" ] && continue
-                [ -d "$process" ] || continue
-                [ -r "$process/cmdline" ] && [ -r "$process/maps" ] && [ -r "$process/fd" ] || exit 2
-                [ "$process/root" -ef "/proc/$$/root" ] && [ "$process/ns/mnt" -ef "/proc/$$/ns/mnt" ] || exit 2
-                working=$(readlink "$process/cwd") || exit 2
-                case "$working" in /*' (deleted)') exit 2 ;; /*) ;; *) exit 2 ;; esac
-                if [ -z "$mask" ]; then
-                    arguments=$(arguments_as_lines < "$process/cmdline") || exit 2
-                    check_text "$working" <<EOF
-            $arguments
-            EOF
-                fi
-                # The kernel already reports resolved paths for mappings and handles.
-                mappings=$(cat "$process/maps") || exit 2
-                while read -r range perms offset device inode mapped; do
-                    within_target "${mapped% (deleted)}"
-                done <<EOF
-            $mappings
-            EOF
-                for descriptor in "$process/cwd" "$process/exe" "$process"/fd/*; do
-                    [ -L "$descriptor" ] || continue
-                    value=$(readlink "$descriptor") || { [ ! -L "$descriptor" ] && continue; exit 2; }
-                    within_target "${value% (deleted)}"
-                done
-            done
-            if [ -n "$mask" ]; then
-                [ "$(verify_mask)" = "$mask" ] || exit 2
-                printf '%s\n' "$mask"
-            fi
-            exit 0
-            SH;
-        [$status, $mask] = Native::process([
-            'docker',
-            'exec',
-            '-i',
-            $container['Id'],
-            'sh',
-            '-c',
-            $mountCheck."\n".$script,
-            'parent-bind-consumer-check',
-            $target,
-            $coveringMount
-        ], $main, capture: true, input: implode("\0", $configuration)."\0", timeout: 60);
-        $id = substr($container['Id'], 0, 12);
-        Native::require($status !== 3, 'Parent-mounted container consumes candidate directory: '.$id);
-        if ($status === 0 && $mask !== '') {
-            // Docker's tmpfs may be root-only. Keep the consumer scan under the configured identity;
-            // use root only to prove the matched cover has no entries through which lookup can continue.
-            $emptyCover = <<<'SH'
-                mask=$(verify_mask) || exit 2
-                entries=$(find "$coveringMount" -mindepth 1 -maxdepth 1 -print -quit) || exit 2
-                [ -z "$entries" ] && [ "$(verify_mask)" = "$mask" ] || exit 2
-                printf '%s\n' "$mask"
-                SH;
-            [$status, $verified, $error] = Native::process([
-                'docker',
-                'exec',
-                '--user',
-                '0:0',
-                $container['Id'],
-                'sh',
-                '-c',
-                $mountCheck."\n".$emptyCover,
-                'parent-bind-empty-cover-check',
-                $target,
-                $coveringMount
-            ], $main, capture: true, timeout: 60);
-            Native::require(
-                $status === 0 && $error === '' && $verified === $mask,
-                'Parent-mounted container mask emptiness unavailable: '.$id
-            );
-        }
-        Native::require(
-            $status === 0,
-            'Parent-mounted container process visibility unavailable with configured identity: '.$id
-        );
-    }
-
-    /**
-     * Resolves an existing bind or proves a missing component is outside the protected tree
-     */
-    private static function bindSource(mixed $source, string $directoryId): ?string
-    {
-        $uncertain = 'Docker bind source cannot be resolved; consumer visibility unavailable';
-        Native::require(
-            is_string($source) && str_starts_with($source, '/') && !str_contains($source, "\0"),
-            $uncertain
-        );
-        clearstatcache(true);
-        $resolved = realpath($source);
-        if ($resolved !== false) {
-            return $resolved;
-        }
-
-        $parent = '/';
-        $parts = explode('/', trim($source, '/'));
-        Native::require(array_intersect($parts, ['', '.', '..']) === [], $uncertain);
-        foreach ($parts as $part) {
-            Native::require(
-                !isset(self::bindAncestors($parent)[$directoryId]),
-                'Missing Docker bind overlaps the protected directory'
-            );
-            Native::require(is_dir($parent) && posix_access($parent, POSIX_R_OK | POSIX_X_OK), $uncertain);
-            $entry = rtrim($parent, '/').'/'.$part;
-            $resolved = realpath($entry);
-            if ($resolved === false) {
-                // PHP's file predicates alone cannot distinguish absent entries from failed lookup.
-                Native::require(
-                    @lstat($entry) === false && !posix_access($entry) && posix_get_last_error() === 2, // ENOENT
-                    $uncertain
-                );
-
-                return null;
-            }
-            $parent = $resolved;
-        }
-        throw new RuntimeException($uncertain);
-    }
-
-    /**
-     * Maps physical ancestors by identity, including case and Unicode aliases on macOS
-     *
-     * @return non-empty-array<string,string>
-     */
-    private static function bindAncestors(string $path): array
-    {
-        $ancestors = [];
-        while (true) {
-            clearstatcache(true, $path);
-            $entry = @stat($path);
-            Native::require(is_array($entry), 'Docker bind path identity unavailable');
-            $ancestors[$entry['dev'].':'.$entry['ino']] ??= $path;
-            if ($path === '/') {
-                return $ancestors;
-            }
-            $path = dirname($path);
         }
     }
 
