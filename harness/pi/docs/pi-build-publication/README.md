@@ -5,7 +5,7 @@ merge. See the [recovery procedure](../../SUBAGENTS.md#outcomes-reports-and-reco
 
 ![Pi Build publication and recovery](publication-flow.png)
 
-**Existing implementation:** source commit `d07c0e497488a99706b0b6f9d4a97ff10e8164cc`.
+**Existing implementation:** source commit `4eacd1df7615668b53af80b3d769a9bda6a99a7c`.
 See the [maintained Python source](publication-flow.py) and the trace below. The [dispatch-bound view](https://github.com/johnnickell/fight-agent-os/tree/2711340fffe16049c24d3494f11167367efbc68c/harness/pi/docs/pi-build-publication), [prior view](https://github.com/johnnickell/fight-agent-os/tree/7d84263ec53ad60ce1cbb3f1a07d41db54121bb6/harness/pi/docs/pi-build-publication)
 and the [original view](https://github.com/johnnickell/fight-agent-os/tree/a1efefc74da603b7e420334a9e0cd5d0685e6e5d/harness/pi/docs/pi-build-publication)
 remain in Git history.
@@ -22,11 +22,13 @@ development kit; `gh` is the GitHub CLI.
 | 4b. Revised child | [`repair-owner.mjs`](../../src/build/repair-owner.mjs) (`checkPublicationStage`); [`stages.mjs`](../../src/build/stages.mjs) (`beforeSessionStart`) | Build rechecks proof at preflight and admission. The retained and restored open-PR paths stay on the exact open PR. The merged-PR replacement path rechecks the exact Build's prepared start, lock, receipt, merged PR, absence of a competing open PR, current upstream TASK and live base and branch refs. Work evidence and Land closeout on the replacement branch do not change upstream approval. Conflicts stop admission. Preparation and first Engineer admission check for untracked files, even if Git normally hides them. For the merged-PR replacement path, after a settled refusal before binding, recovery checks the complete dispatch identity, matching receipt and current proof for the same candidate. On that path, refusals, settled Review or QA failures, and cancellations before dispatch can occur in the same retry sequence. Build checks each attempt’s receipt and repair history. After dispatch it requires a matching dispatch record. For an assessor failure, Build checks settlement and the session, model and prompt admission evidence. If the terminal labels differ but the retry is otherwise verified, Build warns and allows only the refused role to retry without a repair charge. A settled finalization error can omit SDK state and session details. A cancellation before dispatch must have no dispatch record. If settlement cannot be verified, check the named worker and its effects against the original run before retrying. No failed attempt stands in for acceptance. |
 | 5. Prior report | [`stages.mjs`](../../src/build/stages.mjs) (`priorReportBytes`, `preserveReport`) | Build writes a verified byte copy in the private attempt before a fresh Review or QA owner can replace the report. The copy is not a verdict for the revision. |
 
-Read the matching source with `git show d07c0e497488a99706b0b6f9d4a97ff10e8164cc:harness/pi/src/workflow-extension.ts`,
-substituting the relevant path at the same commit. The checkout check looks for a prohibition and a checkout
-action in the same clause, including common modifiers and coordinated actions. Quoted replacement text and
-separate no-push limits do not hold restoration. The checks do not resolve ambiguous wording. This trace omits setup, repair-allowance changes, Land's
-internal writes, cleanup guards and hosted checks. It does not establish independent acceptance or live publication.
+Read the matching source with `git show 4eacd1df7615668b53af80b3d769a9bda6a99a7c:harness/pi/src/workflow-extension.ts`,
+substituting the relevant path at the same commit. The checkout check looks for direct limits, including
+common modifiers and coordinated actions. A request to test that a checkout stays retired describes an
+edit; a separate instruction to keep it retired stops intake. Quoted replacement text and separate no-push
+limits do not hold restoration. The checks do not resolve ambiguous wording. This trace omits setup,
+repair-allowance changes, Land's internal writes, cleanup guards and hosted checks. It does not establish
+independent acceptance or live publication.
 
 From the selected registered checkout, prepare its settings with `./bin/runtime setup`, then run
 `./bin/diagrams setup` and `./bin/diagrams versions` as described in the [diagram guide](../../../../docs/engineering/DIAGRAMS.md#render-locally).
