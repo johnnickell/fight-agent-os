@@ -70,6 +70,12 @@ Setup saves one versioned allocation record in the native account's private `~/.
 not under `.runs/`, source, generated configuration or their configured Docker bind parents. It records physical
 Git and runtime identities, the Docker daemon, Compose project, and observed resource identities and mount
 paths. It contains no settings or credentials and grants no authority on its own. Main does not use it.
+Standalone `bin/harness-check setup` creates the same record and a teardown locator before the first
+isolated image build, without writing application settings or starting services. Later `bin/runtime setup`
+continues the same allocation. You can also run exact-path `bin/down` without preparing the application.
+If the recovery record is missing and output survives, standalone setup refuses to build. Down still
+holds registered output. Restore the original record rather than creating a new one. After verified down,
+if application settings remain, run `bin/runtime setup` before another Harness build.
 Other repositories can use the same [registration and inspection code](../../scripts/Runtime/Recovery.php) with
 their own installation and Compose configuration; this does not adopt runtime tooling on their behalf.
 
@@ -104,6 +110,11 @@ original directory only if you can do so without displacing any data. If the rec
 identity, leave surviving output for its owner. The first cleanup intent does not require writing generated
 configuration. An existing intent can be replayed while its private slot is read-only, but closing it needs
 write access. See [what down checks and when](resource-lifecycle/README.md#registered-cleanup-after-interruption).
+
+An older standalone build can leave an unlabelled tag even though setup never wrote a record or locator.
+Leave it in place and give the resource owner the exact checkout, project, tag and image ID. They must
+establish ownership independently; there is no locator to restore if one was never written. If a record
+or locator did exist, restore that original evidence. Do not create replacement evidence for a surviving tag.
 
 A missing path, a matching Docker name or an exit code is not proof. Restore access to the original private store
 or select the original daemon when reported; do not replace the record, change permissions on a peer, or trust

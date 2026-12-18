@@ -100,6 +100,8 @@ final class Recovery
     /**
      * Records intent and live observations around an authorized Docker effect
      *
+     * Standalone tooling builds require a recovery allocation even before application setup.
+     *
      * @phpstan-param Operation $operation
      * @phpstan-param callable(?string, list<string>): mixed $effect
      * @phpstan-param list<string> $tags Explicit direct-build destinations
@@ -112,7 +114,8 @@ final class Recovery
         callable $effect,
         array $tags = [],
         array $composeOptions = [],
-        ?array $composeBuild = null
+        ?array $composeBuild = null,
+        bool $registerBuild = false
     ): mixed {
         if (!$installation->isolated) {
             return $effect(null, []);
@@ -126,8 +129,25 @@ final class Recovery
             $operation,
             $tags,
             $composeOptions,
-            $composeBuild
+            $composeBuild,
+            $registerBuild
         ): mixed {
+            if ($record === null && $registerBuild) {
+                $state = $store->installation->state();
+                Native::require(
+                    !Native::exists($state.'/output'),
+                    'Restore the original recovery record before standalone setup with surviving output'
+                );
+                Native::require($store->canRegister(), 'Retire the original legacy allocation before standalone setup');
+                Native::require(
+                    !Native::exists($state.'/allocation.json') && !Native::exists($state.'/task.env'),
+                    'Run bin/runtime setup to register this retired application allocation before standalone setup'
+                );
+                $store->installation->verifyLinkedCheckout();
+                $store->installation->writeLocator(recovery: true);
+                $record = $store->initial();
+                $record['phase'] = 'ready';
+            }
             if ($record === null) {
                 $store->inventory(null);
                 Native::require(
@@ -183,7 +203,7 @@ final class Recovery
             return $result;
         };
 
-        return self::access($installation, true, $change);
+        return self::access($installation, true, $change, $registerBuild ? static fn (): bool => true : null);
     }
 
     /**
@@ -515,8 +535,8 @@ final class Recovery
     {
         if ($this->inventory(null) !== [] || $this->hasLegacyBuilder()) {
             Native::require(
-                $this->installation->hasLocator(),
-                'Legacy Docker resources have no original locator; retain them and recover the locator'
+                $this->installation->hasLegacyLocator(),
+                'No matching recovery record or legacy locator; restore original evidence or contact the resource owner'
             );
 
             return false;
@@ -842,7 +862,13 @@ final class Recovery
                 );
                 $labels = $item['labels'] ?? [];
                 $label = $labels[self::LABEL] ?? null;
-                $owned = $allocation === null ? !array_key_exists(self::LABEL, $labels) : $label === $allocation;
+                if ($allocation === null) {
+                    Native::require(
+                        !array_key_exists(self::LABEL, $labels),
+                        'Docker allocation label found but the recovery record is missing; restore the original record'
+                    );
+                }
+                $owned = $allocation === null || $label === $allocation;
                 Native::require(
                     $owned && ($noun === 'image' || ($labels['com.docker.compose.project'] ?? null) === $project),
                     'Docker '.$kind.' do not match the recovery allocation; restore original evidence'
