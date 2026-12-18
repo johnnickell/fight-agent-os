@@ -396,6 +396,11 @@ test('A full explicit revision restores a retired open-PR checkout in the same B
   const fullRevision = `${change} and update the callers. Keep the serialized fields unchanged.`;
   const quotedChange = 'Replace the warning text with "Do not restore the checkout."';
   const multilineChange = 'Replace the warning text with "\nDo not restore the checkout.\nContact support instead.\n"';
+  const checkoutBehaviorChanges = [
+    'Add a regression test that verifies the checkout stays retired.',
+    'Test that the handler must not restore the checkout.',
+    'Add coverage for commands that only restore the checkout.',
+  ];
   const revise = text => `${command} --revise ${text}`;
   pi.ui.confirm = async () => true;
   const occupied = join(dirname(cwd), '.worktrees/target/source', `${task.toLowerCase()}-pr-${head.slice(0, 12)}`);
@@ -431,6 +436,12 @@ test('A full explicit revision restores a retired open-PR checkout in the same B
     revise(`${change} without (even temporarily) using the checkout.`),
     revise(`${change}. Do not push or restore the checkout.`),
     revise(`${change}. The checkout must stay retired.`),
+    revise(`${change}. The checkout stays retired.`),
+    revise(`${change} but the checkout stays retired.`),
+    revise(`${change} and do not restore the checkout.`),
+    revise(`${change} and leave the checkout retired.`),
+    revise(`${change}. Make sure the checkout stays retired.`),
+    revise('Only restore the checkout.'),
     revise(`${quotedChange} The worktree should remain retired.`),
     revise(`${quotedChange} Don't restore the checkout.`),
     revise(`${change}. The checkout must not be restored.`),
@@ -486,7 +497,7 @@ test('A full explicit revision restores a retired open-PR checkout in the same B
   ];
   for (const revision of [
     fullRevision, change, 'Set the confirmation dialog title to: Are you sure?', quotedChange, multilineChange,
-    ...separateLimits,
+    ...separateLimits, ...checkoutBehaviorChanges,
     'Change the warning to “Do not, under any circumstances, restore or use the checkout.”',
     `Change the label to 'Don't restore the checkout.'`,
     'Change the banner to “No changes yet.” and the hint to `Keep the worktree retired.`',
@@ -582,7 +593,7 @@ test('A full explicit revision restores a retired open-PR checkout in the same B
   const localRevision = `${fullRevision} Make the change locally, but do not push.`;
   const shortcut = revise(localRevision);
   const reuseSelection = (await resumed.status()).workflow;
-  for (const revision of [multilineChange, localRevision, ...separateLimits]) {
+  for (const revision of [multilineChange, localRevision, ...separateLimits, ...checkoutBehaviorChanges]) {
     resumed.ui.confirm = async (title, message) => {
       checkReuse(title, message, revision);
       return false;

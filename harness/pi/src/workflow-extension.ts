@@ -40,9 +40,13 @@ function instruction(path: string | URL, optional = false) {
   } finally { if (fd !== undefined) closeSync(fd); }
 }
 
+// Look for direct instructions, not the same words inside a description of desired behavior.
+const directRevisionClause = String.raw`(?:^|[.!?;,\r\n]|""(?=\s)|\bbut\b)\s*["“'‘]?\s*(?:please\s+)?`;
+const directCheckoutLimit = String.raw`${directRevisionClause}(?:(?:ensure|make sure)(?:\s+that)?\s+)?`;
 const checkoutAction = String.raw`(?:(?:allocat|restor|(?:re)?(?:creat|us))(?:e|ing)|add(?:ing)?|bring(?:ing)?\s+back|work(?:ing)?\s+(?:in|from))`;
 const checkoutProhibition = new RegExp(
-  String.raw`\b(?:do\s+not|don['’]t|must\s+not|should\s+not|never|without)` +
+  String.raw`(?:${directCheckoutLimit}(?:(?:you|Pi|Build)\s+)?(?:do\s+not|don['’]t|must\s+not|should\s+not|never)|` +
+  String.raw`\band\s+(?:do\s+not|don['’]t|never)|\bwithout)` +
   String.raw`(?:\s+(?:[\w-]+ly|even|ever)\b|\s*(?:,[^,]+,|\([^()]+\)))*\s+` +
   String.raw`(?:(?:push|publish)\s+(?:or|nor)\s+)?` +
   String.raw`(?:${checkoutAction}(?:\s*,\s*(?:(?:and|or|nor)\s+)?|\s+(?:and|or|nor)\s+))*` +
@@ -363,10 +367,20 @@ export default function installWorkflow(pi: ExtensionAPI) {
         if (revise && revision) {
           // Check explicit holds outside complete quoted spans; keep the original request for consent and Work.
           const unquoted = revision.replace(/"(?:\\[\s\S]|[^"\\])*"|“[^”]*”|(?<![\w\\])'(?:\\.|[^'\\\r\n]|'(?=\w))*'(?!\w)|‘(?:[^’\r\n]|’(?=\w))*’|`[^`\r\n]+`/g, '""');
-          const retiredLimit = /\b(?:leave|keep)\b[^.!?;\n]*\b(?:worktree|checkout)\s+retired\b|\bif (?:an? |the )?(?:checkout|worktree) already exists\b|\b(?:checkout|worktree)\s+(?:(?:must|should|has to|needs to)\s+(?:stay|remain)\s+retired|(?:stays|remains)\s+retired|must not be (?:restored|recreated|used|reused))\b/i;
-          const readOnly = /^(?:please\s+)?(?:(?:just|only)\s+)?(?:propose|what|which|where|when|why|how|who|is|are|has|did|does)\b|\b(?:just|only)\s+(?:tell|explain|describe)\b|\b(?:as a proposal|no changes yet)\b/i;
-          const restoreOnly = /^(?:please\s+)?restore (?:the )?(?:retired )?(?:worktree|checkout)(?: only)?[.!]?$|\b(?:just|only)\s+restore (?:the )?(?:retired )?(?:worktree|checkout)\b/i;
-          if (forbidsCheckout(unquoted) || [retiredLimit, readOnly, restoreOnly].some(hold => hold.test(unquoted))) {
+          const retiredLimit = new RegExp(
+            String.raw`(?:${directCheckoutLimit}|\band\s+)(?:leave|keep)\s+(?:that\s+)?` +
+            String.raw`(?:(?!(?:if|when|that|where|which|so)\b)[\w'-]+\s+)*(?:worktree|checkout)\s+retired\b|` +
+            String.raw`${directCheckoutLimit}(?:(?:the|this|that|our|my|your)\s+)?` +
+            String.raw`(?:(?:old|local|task|original|replacement|retired|current|existing)\s+)*(?:worktree|checkout)\s+` +
+            String.raw`(?:(?:must|should|has to|needs to)\s+(?:stay|remain)\s+retired|(?:stays|remains)\s+retired|must not be (?:restored|recreated|used|reused))\b`, 'i');
+          const readOnly = new RegExp(
+            String.raw`^(?:please\s+)?(?:(?:just|only)\s+)?(?:propose|what|which|where|when|why|how|who|is|are|has|did|does)\b|` +
+            String.raw`${directRevisionClause}(?:(?:just|only)\s+(?:tell|explain|describe)|no changes yet)\b|\bas a proposal\b`, 'i');
+          const restoreOnly = new RegExp(
+            String.raw`^(?:please\s+)?restore (?:the )?(?:retired )?(?:worktree|checkout)(?: only)?[.!]?$|` +
+            String.raw`${directRevisionClause}(?:just|only)\s+restore (?:the )?(?:retired )?(?:worktree|checkout)\b`, 'i');
+          const existingOnly = /\bif (?:an? |the )?(?:checkout|worktree) already exists\b/i;
+          if (forbidsCheckout(unquoted) || [retiredLimit, readOnly, restoreOnly, existingOnly].some(hold => hold.test(unquoted))) {
             ctx.ui.notify('No Build work started. Discuss status, proposals or checkout limits separately from a --revise change request.', 'info');
             return { action: 'handled' as const };
           }
