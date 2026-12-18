@@ -92,7 +92,7 @@ export function prepareStage(ctx, request, { registry }) {
   }
   const definition = stageDefinition(workflow, role, sync?.action);
   if (!definition) fail('stage-assignment-invalid');
-  checkPreparedStage(entries, request);
+  checkPreparedStage(entries, request, ctx.sessionManager.getSessionId());
   const context = document(request.context), task = document(request.record);
   if (git(dirname(request.context), 'rev-parse', '--show-toplevel') !== base ||
       git(dirname(request.record), 'rev-parse', '--show-toplevel') !== request.checkout) fail('stage-target-context-mismatch');
