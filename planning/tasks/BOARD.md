@@ -517,7 +517,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 2 | [TASK-00786](00786-TASK.md) | Select verification by the consumers of all engineering guidance | — (standalone bug) | done | — | [PR #569](https://github.com/johnnickell/fight-agent-os/pull/569) |
 | 2 | [TASK-00787](00787-TASK.md) | Honor operator-directed local verification exclusions through delivery | — (standalone chore) | done | — | [PR #572](https://github.com/johnnickell/fight-agent-os/pull/572) |
 | 2 | [TASK-00788](00788-TASK.md) | Let fight-run-cleanup move evidence beside unrelated Docker bind aliases | — (standalone bug) | done | — | [PR #570](https://github.com/johnnickell/fight-agent-os/pull/570) |
-| 2 | [TASK-00793](00793-TASK.md) | Expose an exact-checkout ingress lookup and plan v3 adoption | — (standalone chore) | done | — | — |
+| 2 | [TASK-00793](00793-TASK.md) | Expose an exact-checkout ingress lookup and plan v3 adoption | — (standalone chore) | done | — | [PR #580](https://github.com/johnnickell/fight-agent-os/pull/580) |
 | 3 | [TASK-00003](00003-TASK.md) | Establish and prove independent implementation review | [TICKET-00003 — Establish independent implementation review](../tickets/00003-TICKET.md) | done | — | [PR #2](https://github.com/johnnickell/fight-agent-os/pull/2) |
 | 3 | [TASK-00131](00131-TASK.md) | Design the project-local audit skill | — (standalone chore) | done | — | — |
 | 3 | [TASK-00566](00566-TASK.md) | Reconcile Workspace and Planning plans | [TICKET-00132 — Reconcile every unfinished product plan](../tickets/00132-TICKET.md) | done | — | [PR #222](https://github.com/johnnickell/fight-agent-os/pull/222) |
