@@ -1,6 +1,6 @@
 // Real private copied engine/SDK initialization with controlled faux responses.
 // NOT genuine Build authority, independent acceptance, publication or Herdr evidence.
-// Usage: node build-stages.mjs PI_NODE_MODULES TASK_EVIDENCE INSTALLED_HARNESS [NEW_HARNESS_FOR_LEGACY_READ | --sync-only]
+// Usage: node build-stages.mjs PI_NODE_MODULES TASK_EVIDENCE INSTALLED_HARNESS [--sync-only [NEW_HARNESS_FOR_LEGACY_READ [--legacy-unpublished]]]
 import { exerciseSync } from './sync-stages.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -20,7 +20,8 @@ process.env.FIGHT_WORKFLOW_PHASE = 'build'; process.env.FIGHT_WORKFLOW_TASK = 'T
 for (const key of Object.keys(process.env).filter(key => /^(HERDR_|FIGHT_WORKSPACE)/.test(key))) delete process.env[key];
 const load = path => import(pathToFileURL(path));
 const syncOnly = process.argv[5] === '--sync-only';
-const candidateScope = !syncOnly && process.argv[5] && (await load(join(resolve(process.argv[5]), 'src/build/sync.mjs'))).syncScope;
+const candidateHarness = syncOnly ? process.argv[6] : process.argv[5];
+const candidateScope = candidateHarness && (await load(join(resolve(candidateHarness), 'src/build/sync.mjs'))).syncScope;
 const sdk = await load(join(modules, '@earendil-works/pi-coding-agent/dist/index.js'));
 const ai = await load(join(modules, '@earendil-works/pi-ai/dist/index.js'));
 const { runToolCall } = await load(join(modules, '@earendil-works/pi-agent-core/dist/index.js'));
@@ -2575,7 +2576,8 @@ await syncProbe();
 
 async function syncProbe() {
   await exerciseSync({
-    fixture, root, git, refuse: refused, candidateScope,
+    fixture, root, git, refuse: refused, candidateScope, legacyUnpublished: process.argv[7] === '--legacy-unpublished',
+    observeSync: candidateScope ?? (await load(join(harness, 'src/build/sync.mjs'))).syncScope,
     buildHistory: () => sdk.SessionManager.create(root, settingsData.sessionDir),
     async start(task) {
       const { session } = await create();

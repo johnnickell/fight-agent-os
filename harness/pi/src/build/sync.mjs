@@ -46,9 +46,10 @@ function integrationHandoff(request, evidenceDir, engineers) {
   let path = join(evidenceDir, 'sync-integration.md');
   try { return { path, text: readEvidence(path) }; }
   catch (error) { if (error.code !== 'ENOENT') throw new Error('sync-integration-handoff-unreadable'); }
-  // Do not borrow a task-wide handoff for a new run. Old hosts also verified the exact candidate as an input.
-  if (engineers.length && engineers.every(row => !Object.hasOwn(row.sync, 'handoff')) &&
-      engineers.some(row => row.head === request.head && row.sync.action === 'verify-integration')) {
+  // Old hosts could go straight from integrate to Land. Retained-integration checks still
+  // have to tie the task-wide handoff to this run's settled inputs and the exact Git commits.
+  if (request.head !== request.sync.publishedHead && engineers.every(row => !Object.hasOwn(row.sync, 'handoff')) &&
+      engineers.some(row => row.sync.action === 'integrate')) {
     const legacy = join(request.base, '.runs/tasks', request.task, 'runs/sync-integration.md');
     try {
       const text = readEvidence(legacy);
