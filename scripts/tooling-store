@@ -33,7 +33,7 @@ entry() {
 }
 store() {
     [ "$(CDPATH='' cd -P -- "$1" && pwd -P)" = "$1" ] || fail
-    entry "$1" private 0077
+    if [ "${2:-}" = parent ]; then entry "$1" ancestor 0022; else entry "$1" private 0077; fi
     ancestor=${1%/*}
     while [ -n "$ancestor" ]; do
         entry "$ancestor" ancestor 0022
@@ -41,27 +41,166 @@ store() {
     done
     entry / ancestor 0022
 }
-case "$1" in
+pin() {
+    provider=$1
+    release=${provider%/*}
+    digest=${release##*/}
+    case "$digest" in *[!0123456789abcdef]*) fail ;; esac
+    [ "${#digest}" = 64 ] && [ "$provider" = "$release/provider" ] || fail
+    store "${release%/*}"
+    [ -d "$release" ] && [ -d "$provider" ] || fail
+    entry "$release" private 0077
+    entry "$provider" private 0077
+    [ -f "$release/archive.sha256" ] || fail
+    entry "$release/archive.sha256" private 0077
+    [ "$(IFS= read -r recorded < "$release/archive.sha256" && printf '%s' "$recorded")" = "$digest" ] || fail
+    [ -f "$provider/bootstrap.php" ] && [ -f "$provider/host-php" ] || fail
+    for file in "$provider/"* "$provider/".[!.]* "$provider/"..?*; do
+        if [ ! -e "$file" ] && [ ! -L "$file" ]; then continue; fi
+        [ -f "$file" ] || fail
+        entry "$file" private 0022
+    done
+}
+sha256() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        hash=$(sha256sum < "$1") || return 1
+    else
+        hash=$(shasum -a 256 < "$1") || return 1
+    fi
+    printf '%s\n' "${hash%% *}"
+}
+provider_inventory() (
+    LC_ALL=C
+    export LC_ALL
+    for file in "$1/"* "$1/".[!.]* "$1/"..?*; do
+        [ -f "$file" ] || continue
+        sum=$(sha256 "$file") || exit 1
+        name=${file##*/}
+        case "$name" in *[!a-zA-Z0-9._-]*) fail ;; esac
+        printf '%s %s\n' "$sum" "$name"
+    done
+)
+active_file() {
+    [ -f "$root/active" ] || fail
+    entry "$root/active" private 0077
+}
+select_pair() {
+    pair=$1
+    store "$root"
+    if [ "$pair" = active ]; then
+        if [ ! -e "$root/active" ] && [ ! -L "$root/active" ]; then
+            echo 'No active Fight PHP tooling pair; run the verified managed setup command.' >&2
+            exit 1
+        fi
+        active_file
+        IFS= read -r pair < "$root/active" || fail
+    fi
+    case "$pair" in *[!0123456789abcdef]*) fail ;; esac
+    [ "${#pair}" -eq 64 ] || fail
+    pair_dir="$root/pairs/$pair"
+    if [ ! -d "$pair_dir" ]; then
+        echo "Fight PHP tooling pair $pair is missing; restore it with install-tooling --exact and its original verified archive. Do not retry affected effects on another pair." >&2
+        exit 1
+    fi
+    store "$root/pairs"
+    store "$pair_dir"
+    cli="$pair_dir/php"
+    receipt="$pair_dir/identity"
+    if [ ! -f "$receipt" ] || [ ! -f "$cli" ] || [ ! -x "$cli" ]; then
+        echo "Fight PHP tooling pair $pair is incomplete; use its original verified archive to restore it in a clean private store." >&2
+        exit 1
+    fi
+    entry "$receipt" private 0077
+    entry "$cli" private 0077
+    [ "$(sha256 "$receipt")" = "$pair" ] || fail
+    read -r provider_sha cli_platform cli_version archive_sha cli_sha tree_sha < "$receipt" || fail
+    case "$provider_sha" in *[!0123456789abcdef]*) fail ;; esac
+    [ "${#provider_sha}" -eq 64 ] || fail
+    case "$platform:$(uname -m):$cli_platform" in
+        Darwin:arm64:macos-aarch64|Darwin:x86_64:macos-x86_64|Linux:aarch64:linux-aarch64|Linux:x86_64:linux-x86_64) ;;
+        *) echo "Fight PHP tooling pair $pair requires $cli_platform." >&2; exit 1 ;;
+    esac
+    if [ "$(sha256 "$cli")" != "$cli_sha" ]; then
+        echo "Fight PHP tooling pair $pair failed the CLI integrity check; restore the exact pair." >&2
+        exit 1
+    fi
+    if [ ! -d "$root/$provider_sha/provider" ] || [ ! -f "$pair_dir/provider.inventory" ]; then
+        echo "Fight PHP tooling pair $pair is missing provider files; restore the exact pair from the original verified archive." >&2
+        exit 1
+    fi
+    pin "$root/$provider_sha/provider"
+    entry "$pair_dir/provider.inventory" private 0077
+    inventory=$(provider_inventory "$provider") || fail
+    if [ "$(sha256 "$pair_dir/provider.inventory")" != "$tree_sha" ] ||
+        [ "$inventory" != "$(/bin/cat "$pair_dir/provider.inventory")" ]; then
+        echo "Fight PHP tooling pair $pair failed the provider integrity check; restore the exact pair." >&2
+        exit 1
+    fi
+}
+probe() {
+    "$cli" -n -r '
+        [$script, $provider, $api, $caps, $pair, $providerSha, $platform, $version, $archiveSha, $cliSha] = $argv;
+        try {
+            require $provider."/bootstrap.php";
+            if (PHP_VERSION !== $version || !preg_match("/^[1-9][0-9]*$/D", $api)) {
+                throw new RuntimeException("Unexpected CLI version or invalid tooling API");
+            }
+            \Fight\Tooling\Provider::require((int) $api, $caps === "-" ? [] : explode(",", $caps));
+            echo json_encode([
+                "pair" => $pair, "api" => \Fight\Tooling\Provider::API,
+                "capabilities" => \Fight\Tooling\Provider::CAPABILITIES, "provider_sha256" => $providerSha,
+                "platform" => $platform, "php" => PHP_VERSION,
+                "cli_archive_sha256" => $archiveSha, "cli_sha256" => $cliSha,
+            ], JSON_THROW_ON_ERROR), PHP_EOL;
+        } catch (Throwable $error) {
+            fwrite(STDERR, "Fight PHP tooling pair ".$pair.": ".$error->getMessage().PHP_EOL);
+            exit(1);
+        }
+    ' -- "$provider" "$1" "$2" "$pair" "$provider_sha" "$cli_platform" "$cli_version" "$archive_sha" "$cli_sha"
+}
+usage() {
+    echo 'Usage: fight-tooling discover active|PAIR API CAP[,CAP...] | run PAIR API CAP[,CAP...] SCRIPT [ARG...] | activate PAIR' >&2
+    exit 2
+}
+case "${1:-}" in
     store) store "$2" ;;
-    pin)
-        provider=$2
-        release=${provider%/*}
-        digest=${release##*/}
-        case "$digest" in *[!0123456789abcdef]*) fail ;; esac
-        [ "${#digest}" = 64 ] && [ "$provider" = "$release/provider" ] || fail
-        store "${release%/*}"
-        [ -d "$release" ] && [ -d "$provider" ] || fail
-        entry "$release" private 0077
-        entry "$provider" private 0077
-        [ -f "$release/archive.sha256" ] || fail
-        entry "$release/archive.sha256" private 0077
-        [ "$(IFS= read -r recorded < "$release/archive.sha256" && printf '%s' "$recorded")" = "$digest" ] || fail
-        [ -f "$provider/bootstrap.php" ] && [ -f "$provider/host-php" ] || fail
-        for file in "$provider/"* "$provider/".[!.]* "$provider/"..?*; do
-            if [ ! -e "$file" ] && [ ! -L "$file" ]; then continue; fi
-            [ -f "$file" ] || fail
-            entry "$file" private 0022
-        done
+    parent) store "$2" parent ;;
+    executable) [ -f "$2" ] && [ -x "$2" ] && entry "$2" private 0077 || fail ;;
+    pin) pin "$2" ;;
+    sha256) sha256 "$2" ;;
+    inventory) provider_inventory "$2" ;;
+    discover|run|activate)
+        root=$(CDPATH='' cd -P -- "$(dirname -- "$0")" && pwd -P)
+        action=$1
+        shift
+        case "$action:$#" in
+            activate:1|discover:3|run:[4-9]|run:[1-9][0-9]*) ;;
+            *) usage ;;
+        esac
+        if [ "$action" != discover ] && [ "$1" = active ]; then usage; fi
+        select_pair "$1"
+        case "$action" in
+            discover) probe "$2" "$3" ;;
+            run)
+                probe "$2" "$3" >/dev/null
+                shift 3
+                # A saved operation never reads the workstation default again.
+                script=$1
+                shift
+                FIGHT_PHP_TOOLING="$provider" FIGHT_TOOLING_PAIR="$pair" exec "$cli" -n -f "$script" -- "$@"
+                ;;
+            activate)
+                # Do not replace an API 1 pilot default with a partial installation.
+                probe 1 runtime,retirement,ingress,build,planning,archive,runtime-workflow,consumer-recheck,ingress-workflow,build-workflow,configured-mounts >/dev/null
+                if [ -e "$root/active" ] || [ -L "$root/active" ]; then active_file; fi
+                temporary=$(mktemp "$root/active.XXXXXXXX")
+                trap 'rm -f -- "$temporary"' EXIT
+                trap 'exit 1' HUP INT TERM
+                printf '%s\n' "$pair" > "$temporary"
+                mv -f -- "$temporary" "$root/active"
+                printf '%s\n' "$pair"
+                ;;
+        esac
         ;;
-    *) fail ;;
+    *) usage ;;
 esac
