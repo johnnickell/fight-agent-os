@@ -18,9 +18,12 @@ No new independent report, proof framework, requirement changes, unrelated repai
 
 ## Merge and inspect
 
-1. Record old accepted/current base/head and published OID, then `git fetch origin`. Bind to the target's verified
-   policy base (Agent OS: `develop`), inspect the fetched changes and merge current `origin/develop`, never rebase.
-   Use ordinary Git merge, retaining published ancestry. Do not stage unrelated work or rewrite existing commits.
+1. Read the bound Sync action, candidate and `baseHead`. Fetch the policy base (Agent OS: `origin/develop`)
+   and compare its actual tip and the live PR/ref to the binding. If either changed, return the exact hold;
+   never substitute a different base or PR in this attempt. On resume, verify the run handoff, settled
+   Engineer inputs, exact retained commits and actual parents. For `integrate`, merge the bound base into
+   that candidate with ordinary Git merge; preserve earlier resolutions and published ancestry. For
+   `verify-integration`, keep HEAD unchanged. Never reset, rebase, stage unrelated work or rewrite commits.
 2. Resolve meaningful code/configuration overlap by retaining both intended behaviors. Inspect relevant
    non-conflicting interactions too. Blind whole-side selection is prohibited. For authored planning conflicts,
    preserve independently authored intent/records; reconcile authored sections before using the target's owning
@@ -30,12 +33,13 @@ No new independent report, proof framework, requirement changes, unrelated repai
    report. A conflict alone is not a reason to request Review/QA. Stop for concrete incompatible intent (human
    decision), discovered defect (repair owner), new behavior (normal implementation/independent acceptance), or
    failed/unavailable required checks (check/evidence owner). Do not silently repair any of these within Sync.
-4. Commit only the owned integration, then run useful focused checks and normal target `./bin/build` on that
-   committed candidate. No forced application rerun merely for a HEAD change. If a check requires repair, stop;
-   never publish a failing candidate. Preserve actual fresh planning versus executed/reused application evidence,
-   original receipt identity/subject, warnings and incomplete prerequisites. Run planning validation and
-   `git diff --check`; verify clean status and accepted/published ancestry after commit. A no-op integration needs
-   no artificial commit but still requires candidate/gate validation.
+4. Commit only the owned integration. Record the exact input, integrated commit, base and PR in this run's
+   handoff before starting checks, including when verification is still pending. Run useful focused checks,
+   `git diff --check` and the [target's normal verification gate](../../../../docs/engineering/EXECUTION.md#verification-and-evidence)
+   on the committed candidate, with eligible reuse. Verify clean status and accepted/published ancestry. A
+   no-op integration needs no artificial commit. Preserve fresh, reused and unaffected results, original
+   receipt identity, warnings and incomplete checks. Recheck the live base and PR/ref before reporting success;
+   if they moved or the gate did not pass, preserve the commit and end with the specific hold.
 
 ## Return to Sync
 

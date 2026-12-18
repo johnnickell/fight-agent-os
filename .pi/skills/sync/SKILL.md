@@ -81,7 +81,8 @@ that run, not a new run or task-wide handoff.
 1. Use `fight_build_stage` with `role: engineer` owning [Work](../work/SKILL.md), with the absolute
    [integration assignment](references/integration.md), resolved context and intake evidence. The assignment
    permits only accepted-work integration, not repairs/new behavior. Pass original acceptance/report locations,
-   PR identity/published OID, branch/old base/head, gate/runtime facts and expected integration handoff.
+   PR identity/published OID, current base/head, any retained merge and its original attempt/handoff, and
+   gate/runtime facts. Never reset to the published head to recover an integration.
    Do not copy private worker dialogue into another request.
 2. Observe the original SDK attempt through settlement. Inspect admission, execution status, actual model/thinking, clean
    committed candidate, original reports, integration decisions, focused results, normal gate's original receipt
@@ -92,8 +93,10 @@ that run, not a new run or task-wide handoff.
    [Land](../land/SKILL.md), with the same context, original reports, exact existing PR and integration handoff.
    No second manual invocation/approval prompt and no routine Review/QA child. Land validates the integration-only
    scope/evidence under its normal policy, not another full semantic review. It updates only that existing OPEN PR
-   by non-force push, verifies actual base/head/remote OID and ready state, reports pending merge checks, and applies relevant
-   current-record closeout and ordinary eligible cleanup. Missing or changed identity holds the affected effect.
+   by non-force push of the verified candidate. Recheck the live base and PR/ref immediately before the push;
+   if either changed, stop and return the observed state to Sync without merging or publishing a different
+   candidate. Verify actual publication and ready state, report pending merge checks, and apply eligible closeout
+   and cleanup. Missing or changed identity holds the affected effect.
 4. Inspect actual publication and cleanup postconditions. Reuse the target's
    [resource procedure](../../../docs/engineering/RESOURCE_LIFECYCLE.md), protecting main data, foreign/shared
    services, unique source and active consumers. If Land's own cwd holds source, observe its exit and continue
@@ -106,12 +109,17 @@ that run, not a new run or task-wide handoff.
 Pass the same TASK, registered checkout, canonical base, branch, current candidate, context, record, fresh
 attempt with `request.md`, original pinned model/thinking, repair counts and timeout as for Build.
 Include `sync: { pr, baseBranch, baseHead, publishedHead }` from intake. Keep the original published head
-through retries. Supply the exact PR URL, policy base name and fetched base commit. The engine checks the live
-open PR and branch heads. On any drift, reconcile the existing ledger and repeat intake before new effects.
+through retries. Supply the exact PR URL, policy base name and fetched **live** base commit. A forward advance
+changes `baseHead`, not the base branch, starting PR head or run. Check the saved attempt, existing handoff,
+actual merge parents and effective diff of each retained integration. For older receipts that record only the
+input, the handoff can identify the exact local merge and base even if verification had not finished. Do not
+edit old receipts to fill the gap. A rewritten base, unexplained commit, competing remote head or unsettled
+attempt holds dispatch; reconcile the concrete mismatch without replaying effects.
 
 Inspect `fight_workflow_status.stage.sync` in the worker. Its action binds the assignment:
 
-- `integrate` permits the Engineer to integrate the accepted subject. Stop on incompatible behavior.
+- `integrate` merges the new base into the assigned head. If a clean unpublished merge is retained, start
+  from that merge and preserve its resolutions.
 - `verify-integration` resumes verification of an existing unpublished integration. Verify its recorded provenance,
   actual diff and both parents before running the gate. Preserve its commit.
 - `update-pr` permits Land to update only the admitted PR after the Engineer's verified candidate handoff.
@@ -131,9 +139,11 @@ missing or unverified evidence needs Engineer verification before Land. Never po
 ## Reconcile and finish
 
 After interruption, timeout or partial publication inspect the original attempt's SDK outcome, worker lifetime and session,
-Git/merge/commit, exact remote/PR and native resource state BEFORE another launch. Uncertain liveness holds
-redispatch. Resume only missing effects: an already integrated verified candidate needs Land, not another merge;
-an updated PR with a cleanup hold needs cleanup-only, not another publication. A failed merge may remain
+Git/merge/commit, exact remote/PR and native resource state before another launch. Uncertain liveness holds
+redispatch. If the PR is unchanged and the base moved again, return to Engineer from the latest proven
+candidate in the same run. A handoff for an older base cannot authorize a push. If the PR already contains
+that exact verified candidate, finish only missing metadata or cleanup; do not push again, even if the base
+moved after publication. If no effects remain, stop without a new worker. A failed merge may remain
 uncommitted; record its exact state and owner, never discard source automatically. An ended PR routes to its
 existing Land recovery/maintainer decision, never replacement. Retain needed evidence until its consumers finish.
 

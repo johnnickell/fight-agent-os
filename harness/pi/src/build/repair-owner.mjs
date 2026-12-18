@@ -8,6 +8,8 @@ import { revisionSnapshot } from './revision-edits.mjs';
 import { boundLand, checkoutRemoved, cleanLandCheckout, completedLand, draftCloseoutHead, draftReadinessHold, githubOriginRepo, initialPublication, landCheckout, observeCloseout, observeMerged, originalPR, readinessObservation, reconcileDraft, recoverDraftDelivery, recoverPublication, recoverableCloseout, reopenedTask, requireReadyPublication, settledLand, verifyPublication, verifyReadyCleanup, verifyRestoredPublication } from './publication.mjs';
 import { activeRestoration, activeScope, admissionAssignment, admissionRefusal, admissionRefusals, approvalAfter, approvalRequiresReview, attemptEntry, boundSettlement, checkOutcomeReceipt, dirtyPrerequisiteCheckout, dispatchIdentity, historyCandidate, legacyReviewRequired, matchesDispatch, matchesRepairApproval, outstandingAttempt, reconcileStage, recordedRepairCount, refusedStage, restorationEntry, restorationSlug, restorationTransition, restorationType, scopeAnchor, scopeEntry, scopeType, sdkTerminalStatus, stageHistory, validRestoration } from './history.mjs';
 
+import { sameSyncSubject } from './sync.mjs';
+
 const sessionId = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const nativeRunOwner = name => {
   const session = name.endsWith('-build') ? name.slice(0, -6) : '';
@@ -297,8 +299,7 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
     catch (error) { hold(error.message); }
     const limit = approval?.limit ?? repairLimit;
     if (syncAttempts.some(row => row.repair !== false || row.repairsUsed !== repairsUsed || row.repairLimit !== limit ||
-        row.checkout !== sync.checkout || row.branch !== sync.branch ||
-        ['pr', 'baseBranch', 'baseHead', 'publishedHead'].some(key => row.sync?.[key] !== sync.sync[key]))) {
+        !sameSyncSubject(row, sync))) {
       hold('existing Sync attempts disagree with the verified Build accounting or Sync subject');
     }
     const pin = related.find(({ data }) => data.role === sync.role)?.data;
