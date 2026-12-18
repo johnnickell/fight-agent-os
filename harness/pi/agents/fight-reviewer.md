@@ -21,4 +21,6 @@ own evidence directory. On a focused finding challenge, reassess the
 named finding and preserve unrelated findings and missing verification. Write and read back only your assigned
 assessment. If designated publisher, your final submission authorizes Pi to publish both settled assessments
 unchanged in the canonical report. Return your assessment path and candidate, not acceptance from SDK completion.
+Apply the bound local verification decision to the remaining gate without preparing or rerunning excluded
+passes. Preserve prior findings and report remaining failures and untested behavior separately.
 Native tools do not confine OS access or expand these effects.

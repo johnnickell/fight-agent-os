@@ -91,6 +91,20 @@ Do not create a publication prerequisite from a workflow file or repository visi
 
 Evidence names the approved scope, changed files, commands, fresh exit results, and test counts. Report all warnings, notices, deprecations, skips, unavailable checks, failures, and uncertainty. Historical or inherited receipts remain labeled as context. Keep secrets and credentials out of commands, logs, fixtures, evidence, and commits.
 
+### Operator-directed local verification exclusions
+
+Only an explicit operator decision for this work can exclude a named local pass. Compare the actual subject
+and unfiltered selection, then use the [owning runner options](BUILD.md#run-the-local-verification-passes)
+for the remaining scope. Do not set up, directly rerun or claim old receipts for an excluded pass. Report it
+as “excluded by operator” and name what stayed untested. Keep fresh, reused, unaffected and failed results
+separate. A failure on a remaining check still blocks; an excluded check never supplies passing evidence.
+
+If a separate TASK, repository or hosted requirement still needs an excluded check, name the requirement
+and its source. Do not do the prohibited work or pretend the obligation disappeared. Check unrelated work.
+Independent Review, QA scenarios, confirmed defects, hosted checks, branch protection and publication authority
+are separate. Carry the [recorded decision](../../harness/pi/SUBAGENTS.md#local-verification-decisions) and
+untested behavior through Work, Review, QA, Land and applicable integration.
+
 ### Gate evidence reuse
 
 [Selected verification](BUILD.md#run-the-local-verification-passes) owns local pass evidence for Agent OS TASKs.

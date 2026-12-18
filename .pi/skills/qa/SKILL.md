@@ -39,7 +39,9 @@ Include required release scenarios and return to that coordinator; TASK routing 
    For stale or missing evidence, run fresh focused checks yourself or use an Engineering fixture you can verify. [Qualify gate reuse](../../../docs/engineering/EXECUTION.md#gate-evidence-reuse) while still
    running independent focused probes. Use the target's
    [verification command](../../../docs/engineering/EXECUTION.md#verification-and-evidence) and distinguish
-   fresh, reused and unaffected checks. Disposable probes, aliases,
+   fresh, reused, unaffected, failed and excluded checks. For an [operator-directed local pass exclusion](../../../docs/engineering/EXECUTION.md#operator-directed-local-verification-exclusions),
+   do not prepare or rerun that pass; report what it left untested. This does not exclude a QA scenario. Exercise
+   the remaining independently required behavior, and name any conflict rather than claiming a pass. Disposable probes, aliases,
    endpoints and sessions have finite `finally`
    teardown; keep necessary evidence outside disposable source only while roles need it. For visual work follow
    the standards and [terminal capture procedure](../../../docs/engineering/TERMINAL_CAPTURE.md), preflight the

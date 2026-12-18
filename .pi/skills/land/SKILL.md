@@ -47,7 +47,10 @@ subjects may continue.
    inspect exact administrative diff and whitespace. [Reuse qualified gate evidence](../../../docs/engineering/EXECUTION.md#gate-evidence-reuse)
    rather than repeating it for metadata. Use the target's
    [verification command](../../../docs/engineering/EXECUTION.md#verification-and-evidence) and distinguish
-   fresh, reused and unaffected checks. Genuinely new implementation
+   fresh, reused, unaffected, failed and excluded checks. Carry any [operator-directed local verification exclusion](../../../docs/engineering/EXECUTION.md#operator-directed-local-verification-exclusions)
+   over an applicable integration only after checking its diff. Do not rerun excluded passes. In the PR
+   verification section name each pass “excluded by operator” and state what remained untested. Keep QA
+   scenario exclusions and hosted checks separate. Genuinely new implementation
    needs renewed verification/independence; integration-only changes follow advancing-base policy. Commit only
    owned files, non-force push, create/update the exact PR using its template and `TASK-NNNNN — <title>`. Verify
    current base/head/remote OID and audience-accessible applicable captures. Once local verification, independent

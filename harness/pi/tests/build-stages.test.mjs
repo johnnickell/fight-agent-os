@@ -69,6 +69,31 @@ function preparedLedger({ context, checkout, branch, head, repairsUsed, repairLi
   writeFileSync(join(dirname(context), 'ledger.md'), `- Prepared start: ${JSON.stringify({ checkout, branch, head, repairsUsed, repairLimit })}\n`);
 }
 
+test('local verification decisions are bound to the exact run subject and both Review passes', t => {
+  const f = fixture(t, 'reviewer');
+  const { task, head, branch, context } = f.request;
+  const ledger = join(dirname(context), 'ledger.md'), intake = readFileSync(ledger, 'utf8');
+  const decision = { task, branch, head, decision: 'Skip PHP, Frontend and HTTPS browser smoke for this change.',
+    passes: ['php', 'frontend', 'browser_smoke'], untested: 'Backend, client and browser journeys.' };
+  const row = value => `- Local verification decision: ${JSON.stringify(value)}\n`;
+  const ready = () => prepareStage(f.ctx, f.request, f.options);
+  const original = ready().pair.subject;
+  writeFileSync(ledger, intake + row({ ...decision, task: 'TASK-99999' }) + row({ ...decision, head: '0'.repeat(40) }));
+  assert.deepEqual(ready().pair.subject, original);
+  writeFileSync(ledger, intake + row(decision));
+  assert.match(ready().prompt, /Skip PHP, Frontend and HTTPS browser smoke for this change/);
+  assert.match(ready().prompt, /Backend, client and browser journeys/);
+  assert.notDeepEqual(ready().pair.subject, original);
+  const inputs = ready().pair.subject.inputs;
+  writeFileSync(ledger, intake + row(decision) + row({ ...decision, decision: 'Restore normal verification.', passes: [], untested: '' }));
+  assert.match(ready().prompt, /Restore normal verification/);
+  assert.notEqual(ready().pair.subject.inputs, inputs);
+  for (const invalid of [row({ ...decision, passes: ['unknown'] }), row({ ...decision, head: [head] }), '- Local verification decision: \n']) {
+    writeFileSync(ledger, intake + invalid);
+    assert.throws(ready, /stage-local-verification-decision-invalid/);
+  }
+});
+
 test('native first dispatch uses the prepared allowance, not another valid starting total', t => {
   const f = fixture(t, 'engineer', true, true);
   const { task, context } = f.request, run = dirname(context);
