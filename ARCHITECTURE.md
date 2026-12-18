@@ -107,15 +107,17 @@ independent acceptance.
 - `.pi/skills/`: local planning, engineering, Graphify and instruction-writing guidance; managed runtime execution remains planned
 - `harness/pi/`: installable terminal identity, native session-local workflow binding, an opt-in
   [deterministic Pi tool policy](harness/pi/TOOL_POLICY.md), and a Fight-maintained MIT-licensed upstream SDK-agent
-  engine under `vendor/pi-subagents/`. The Harness packages one engine and owns policy/observation, not a second
-  scheduler. Native TASK intake records the checkout for that TASK and checks for a competing owner;
+  engine under `vendor/pi-subagents/`. The bundled engine owns child sessions and their in-window list and
+  conversation viewer. The Harness adds Bash stage rendering, not a separate observer or scheduler.
+  Native TASK intake records the checkout for that TASK and checks for a competing owner;
   it does not limit later requests for other work. See [current Build preparation and dispatch](harness/pi/SUBAGENTS.md#all-role-build-default).
   The sole fresh Build default uses `fight_build_stage` for all four roles, binding real session-local
-  worker identity and assignment before execution and reusing passive native observation. Dispatch checks the
-  requested run, checkout and engine capabilities, not the last displayed selection. TASK Review uses one stage
+  worker identity and assignment before execution. The [native viewer](docs/engineering/native-workflow/README.md)
+  displays the selected child independently of stage checks and evidence. Dispatch checks the requested run,
+  checkout and engine capabilities, not the last displayed selection. TASK Review uses one stage
   with fresh concurrent Standards and Spec workers; the designated Reviewer publishes their settled assessments
   together without giving either worker the other's conversation. SDK workers cannot coordinate nested stages, and no selector
-  flag or process fallback remains. TASK-00560's permitted Engineer/Herdr journey has independent Review and QA
+  flag or process fallback remains. The historical TASK-00560 Engineer/Herdr journey had independent Review and QA
   acceptance; delivery results remain in `.runs/tasks/TASK-00560/runs/land/receipt.md`. TASK-00561's staged contract
   separates bootstrap evidence, final source assessment and actual authorized same-TASK Land delivery; the source
   cutover alone is not final acceptance or rollout. Explicit Sync uses the same SDK engine for accepted-work Engineer and same-PR Land. Active installed hosts change only by deliberate safe-boundary adoption. Future typed Workflow clients, semantic tool screening and

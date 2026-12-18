@@ -276,7 +276,7 @@ implementation of either TASK or independent technical/behavioral acceptance.
 ### Local workspace candidate — 2026-10-17
 
 TASK-00447 now has a dedicated Pi RPC client (`./bin/terminal`), owned focus/layout/lifecycle behavior tests and
-honest side placeholders; see its current completion notes and [workspace runbook](../../harness/pi/WORKSPACE.md).
+honest side placeholders; see its current completion notes and [workspace runbook](https://github.com/johnnickell/fight-agent-os/blob/1039cb9b71be27378d9a020bb8a2799cfb6ce1d2/harness/pi/WORKSPACE.md).
 The coordinator recovered owned RPC transport and real PTY qualification (active Harness, wide/narrow,
 side-input isolation, harmless shell and terminal restoration), then completed a separate genuine provider turn
 with native status/read tools and fixture marker. Actual provider-reported model identity remains unavailable.

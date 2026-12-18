@@ -1,4 +1,4 @@
-// Direct owning qualification: actual native CLI and packaged process monitor for legacy custody.
+// Direct owning qualification: native CLI startup and preservation of retired evaluator state.
 // All operator/session/provider state is synthetic and isolated. No genuine Build authority.
 // Usage: node retirement.mjs PI_NODE_MODULES TASK_EVIDENCE COPIED_HARNESS
 import assert from 'node:assert/strict';
@@ -80,46 +80,31 @@ export default function(pi) {
   put(join(base, 'parent.stdout'), parent.stdout); put(join(base, 'parent.stderr'), parent.stderr);
   assert.equal(parent.status, 0, parent.stderr);
   const parentRegistration = JSON.parse(readFileSync(join(base, 'registration.json')));
-  const attempt = join(base, 'attempt'); mkdirSync(attempt);
-  put(join(attempt, 'request.md'), 'Synthetic native process-stage probe only. No real target Work or acceptance.');
-  const child = spawnSync('php', [join(harness, 'src/observation/run-stage.php'), '--harness-package', harness,
-    '--attempt', attempt, '--task', 'TASK-00586', '--role', 'engineer', '--provider', 'retirement-fixture', '--model', 'local', '--thinking', 'high', '--timeout', '60', '--heartbeat', '5'],
-    { cwd: root, env, encoding: 'utf8', timeout: 90000, maxBuffer: 8 * 1024 * 1024 });
-  put(join(base, 'child.stdout'), child.stdout); put(join(base, 'child.stderr'), child.stderr);
-  assert.equal(child.status, 0, child.stdout + child.stderr);
-  const childRegistration = JSON.parse(readFileSync(join(base, 'registration.json')));
-  assert.notEqual(parentRegistration.session, childRegistration.session);
-  for (const registration of [parentRegistration, childRegistration]) {
-    assert.equal(registration.cwd, root);
-    for (const name of ['read', 'write', 'edit', 'bash', 'fight_workflow_status']) assert.ok(registration.tools.includes(name));
-    for (const name of ['jev_read_file', 'file_locate', 'file_screening_status']) assert.ok(!registration.tools.includes(name));
-    assert.ok(!registration.commands.some(name => ['jev', 'file-screening'].includes(name)));
-  }
-  const messages = output => output.trim().split('\n').map(line => JSON.parse(line)).filter(event => event.type === 'message_end').map(event => event.message);
-  const parentMessages = messages(parent.stdout), childMessages = messages(readFileSync(join(attempt, 'events.jsonl'), 'utf8'));
-  for (const list of [parentMessages, childMessages]) {
-    const results = list.filter(message => message.role === 'toolResult');
-    assert.equal(results.length, 5); assert.ok(results.every(result => !result.isError));
-  }
-  const parentWorkflow = JSON.parse(parentMessages.find(message => message.toolName === 'fight_workflow_status').content[0].text).workflow;
-  const childWorkflow = JSON.parse(childMessages.find(message => message.toolName === 'fight_workflow_status').content[0].text).workflow;
+  assert.equal(parentRegistration.cwd, root);
+  for (const name of ['read', 'write', 'edit', 'bash', 'fight_workflow_status']) assert.ok(parentRegistration.tools.includes(name));
+  for (const name of ['jev_read_file', 'file_locate', 'file_screening_status']) assert.ok(!parentRegistration.tools.includes(name));
+  assert.ok(!parentRegistration.commands.some(name => ['jev', 'file-screening', 'fight-workspace'].includes(name)));
+  const messages = parent.stdout.trim().split('\n').map(line => JSON.parse(line))
+    .filter(event => event.type === 'message_end').map(event => event.message);
+  const results = messages.filter(message => message.role === 'toolResult');
+  assert.equal(results.length, 5); assert.ok(results.every(result => !result.isError));
+  const parentWorkflow = JSON.parse(results.find(message => message.toolName === 'fight_workflow_status').content[0].text).workflow;
   assert.equal(parentWorkflow.checkout, root); assert.equal(parentWorkflow.launcherRole, null);
-  assert.equal(childWorkflow.skill, 'work'); assert.equal(childWorkflow.taskId, 'TASK-00586'); assert.equal(childWorkflow.checkout, root);
   assert.equal(readFileSync(join(root, 'created.txt'), 'utf8'), 'after');
   assert.equal(readFileSync(join(root, 'shell-marker'), 'utf8'), 'native-shell');
   assert.deepEqual(snapshot(legacy), before);
   assert.deepEqual(readFileSync(join(agentDir, 'auth.json')), auth);
   assert.deepEqual(readFileSync(join(agentDir, 'settings.json')), settingsBytes);
   assert.equal(existsSync(join(base, 'unexpected-network')), false);
-  scenarios.push({ mode, root, legacy, retainedFiles: before.length, parent: parentRegistration, child: childRegistration,
-    parentWorkflow, childWorkflow, nativeToolEffects: 10, providerRequests: 0, evaluatorCredentials: 0,
-    scriptedModelResponses: 12, retainedStateUnchanged: true, processExit: child.status, independentAcceptance: false });
+  scenarios.push({ mode, root, legacy, retainedFiles: before.length, parent: parentRegistration,
+    parentWorkflow, nativeToolEffects: 5, providerRequests: 0, evaluatorCredentials: 0,
+    scriptedModelResponses: 6, retainedStateUnchanged: true, processExit: parent.status, independentAcceptance: false });
 }
 // Session restore/provenance through the actual SDK; this is host qualification, not operator authority.
 process.env.HOME = join(fixture, 'sdk-home'); mkdirSync(process.env.HOME);
 process.env.PI_CODING_AGENT_DIR = join(process.env.HOME, '.pi/agent');
 process.env.PI_OFFLINE = '1';
-for (const name of Object.keys(process.env).filter(name => /^(FIGHT_WORKFLOW_|FIGHT_SCREENING_|HERDR_)/.test(name))) delete process.env[name];
+for (const name of Object.keys(process.env).filter(name => /^(FIGHT_WORKFLOW_|FIGHT_SCREENING_)/.test(name))) delete process.env[name];
 const sdk = await import(pathToFileURL(join(modules, '@earendil-works/pi-coding-agent/dist/index.js')));
 const ai = await import(pathToFileURL(join(modules, '@earendil-works/pi-ai/dist/index.js')));
 const faux = ai.fauxProvider({ provider: 'compaction-fixture', tokensPerSecond: 10000,

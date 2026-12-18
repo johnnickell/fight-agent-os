@@ -1,5 +1,5 @@
 // Real private copied engine/SDK initialization with controlled faux responses.
-// NOT genuine Build authority, independent acceptance, publication or Herdr evidence.
+// Not genuine Build authority, independent acceptance, publication or interactive evidence.
 // Usage: node build-stages.mjs PI_NODE_MODULES TASK_EVIDENCE INSTALLED_HARNESS [--sync-only [NEW_HARNESS_FOR_LEGACY_READ [--legacy-unpublished]]]
 import { exerciseSync } from './sync-stages.mjs';
 import assert from 'node:assert/strict';
@@ -17,7 +17,6 @@ process.env.HOME = join(fixture, 'home'); process.env.PI_CODING_AGENT_DIR = agen
 delete process.env.PI_CODING_AGENT_SESSION_DIR;
 // Controlled trusted-launch fixture only. Never synthesize interactive input.
 process.env.FIGHT_WORKFLOW_PHASE = 'build'; process.env.FIGHT_WORKFLOW_TASK = 'TASK-00561'; process.env.FIGHT_WORKFLOW_CHECKOUT = root;
-for (const key of Object.keys(process.env).filter(key => /^(HERDR_|FIGHT_WORKSPACE)/.test(key))) delete process.env[key];
 const load = path => import(pathToFileURL(path));
 const syncOnly = process.argv[5] === '--sync-only';
 const candidateHarness = syncOnly ? process.argv[6] : process.argv[5];
@@ -27,7 +26,6 @@ const ai = await load(join(modules, '@earendil-works/pi-ai/dist/index.js'));
 const { runToolCall } = await load(join(modules, '@earendil-works/pi-agent-core/dist/index.js'));
 const { stageBinding, sessionWorkflow, publishWorkflow, rememberSdkSession } = await load(join(harness, 'src/build/authority.mjs'));
 const { WorkflowAccess } = await load(join(harness, 'src/workflow/access.mjs'));
-const { SubagentObserver } = await load(join(harness, 'src/observation/subagents.mjs'));
 const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 git('init', '--initial-branch=topic/controlled-consumer');
 writeFileSync(join(root, 'CLAUDE.md'), 'Controlled fixture. No genuine Work, acceptance, provider or publication effects.');
@@ -41,7 +39,7 @@ const faux = ai.fauxProvider({ provider: 'faux', tokensPerSecond: 1000,
   models: ['coordinator', ...roles].map(id => ({ id, contextWindow: 200000, reasoning: true })) });
 const runtime = await sdk.ModelRuntime.create({ authPath: join(agentDir, 'auth.json'), modelsPath: null, refreshOnCreate: false });
 runtime.registerNativeProvider(faux.provider);
-const cases = [], errors = [], frames = [], outcomes = [], sessions = new Set();
+const cases = [], errors = [], outcomes = [], sessions = new Set();
 let requests = 0, starts = 0, currentId;
 const context = join(root, '.runs/build/TASK-00561/run/context.md'); mkdirSync(join(root, '.runs/build/TASK-00561/run'), { recursive: true });
 writeFileSync(context, `Controlled target facts for ${root}, TASK-00561. No genuine operator selection.`);
@@ -67,7 +65,7 @@ async function loadSession({ sessionManager, sessionStartEvent }) {
   events.on('subagents:started', event => { starts++; currentId = event.id; });
   assert.equal(loader.getExtensions().extensions.filter(extension => extension.flags.has('fight-build-stages')).length, 0);
   assert.equal(loader.getExtensions().extensions.filter(extension => extension.path.endsWith('/src/subagents-extension.ts')).length, 1);
-  return { session, events, services: { cwd: root, agentDir, modelRuntime: runtime }, diagnostics: [] };
+  return { session, services: { cwd: root, agentDir, modelRuntime: runtime }, diagnostics: [] };
 }
 async function create(sessionManager = sdk.SessionManager.create(root, settingsData.sessionDir), { mode, notify } = {}) {
   const loaded = await loadSession({ sessionManager }), { session } = loaded;
@@ -93,7 +91,7 @@ if (syncOnly) {
   await syncProbe();
   process.exit(0);
 }
-let { session, events } = await create();
+let { session } = await create();
 try {
   const status = JSON.parse(text(await call(session, 'fight_workflow_status', {})));
   assert.equal(status.workflow.skill, 'build');
@@ -110,9 +108,6 @@ try {
     registry.capabilities = {};
     await refused(session, fresh('missing-capability'), /capability-unavailable/, 'missing supported hooks, no fallback');
   } finally { registry.capabilities = capabilities; }
-  const observer = new SubagentObserver(session.sessionManager.getSessionId(), frame => frames.push(frame));
-  const unstarted = events.on('subagents:started', event => observer.started(event));
-  const ticker = setInterval(() => observer.tick(), 10); ticker.unref();
   const skills = { engineer: 'work', reviewer: 'review', qa: 'qa', land: 'land' };
   // Every round is a fresh SDK session, including the bounded repair/assessors.
   // Reports deliberately remain negative/incomplete/wrong-subject fixtures.
@@ -157,7 +152,6 @@ try {
     assert.equal(outcome.acceptance, false); assert.equal(outcome.admitted, true); assert.equal(outcome.executionSettled, true);
     assert.equal(outcome.role, role); assert.equal(outcome.repairsUsed, used); assert.equal(session.thinkingLevel, 'medium');
     if (report) { assert.equal(outcome.reportObservation.changed, true); assert.equal(outcome.reportObservation.ownerSession, outcome.session); }
-    observer.tick(); assert.ok(frames.some(frame => frame.identity.attempt === request.attempt && frame.identity.role === role));
     outcomes.push(outcome);
     const before = starts; assert.equal((await call(session, 'fight_build_stage', request)).isError, true); assert.equal(starts, before);
   }
@@ -203,13 +197,12 @@ try {
   await session.reload();
   if (!shutdownOutcome.executionSettled) await refused(session, fresh('reload-uncertain', 'engineer', 1), /stage-execution-unreconciled/, 'reload uncertainty');
   else cases.push({ reconciled: 'shutdown settled; still requires external-effect inspection' });
-  clearInterval(ticker); unstarted(); observer.close();
   assert.deepEqual(errors, []);
   writeFileSync(join(evidence, 'summary.json'), JSON.stringify({ pass: true, sdk: sdk.VERSION, harness, fixture,
-    controlledOnly: true, realBuildJourney: false, independentAcceptance: false, nativeHerdrEvidence: false,
-    cases, outcomes, failureOutcome, timeoutOutcome, shutdownOutcome, distinctStageSessions: sessions.size, passiveFrames: frames.length,
+    controlledOnly: true, realBuildJourney: false, independentAcceptance: false,
+    cases, outcomes, failureOutcome, timeoutOutcome, shutdownOutcome, distinctStageSessions: sessions.size,
     engineStarts: starts, scriptedRequests: requests, externalRequests: 0 }, null, 2) + '\n');
-  console.log(`PASS: 7 fresh role/repair sessions; ${cases.length} boundary cases; ${frames.length} passive frames; controlled only`);
+  console.log(`PASS: 7 fresh role/repair sessions; ${cases.length} boundary cases; controlled only`);
 } finally {
   await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' });
   const { releaseBuilds } = await load(join(harness, 'src/build/repair-owner.mjs'));

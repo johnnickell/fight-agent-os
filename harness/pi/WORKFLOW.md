@@ -16,10 +16,9 @@ Decisions requests. No screening-specific command, tool, flag, diagnostic relay 
 | Fresh Build and Work checkout | For an approved Agent OS TASK, native Pi selects a registered isolated checkout before fresh Build or Work starts unless the operator passes `--checkout /absolute/registered/checkout`. The saved selection does not change the terminal's working directory. Resume and trusted stage intake retain their existing checkout. |
 | Build dispatch | `fight_build_stage` is the sole SDK route for Work/independent Review/applicable QA/authorized Land. Each dispatch checks the requested run, registered checkout and engine capabilities without consulting the displayed selection. SDK workers cannot coordinate nested stages. No selector flag or process fallback |
 | Explicit Sync stages | Use `fight_build_stage` for fresh accepted-work Engineer and same-PR Land under the [Sync protocol](../../.pi/skills/sync/SKILL.md#sdk-request-and-recovery). |
-| Native session custody/identity and passive observation | Existing observation/custodian and Herdr modules, unchanged authority; no evaluator gate, registry or scheduler replacement |
+| Native session and worker display | Pi owns the coordinator session. The bundled subagent list and viewer show its live SDK workers; display confers no authority. |
 | Grouped TUI usage/status footer | `src/status-footer.ts`, now installed by the workflow extension; historical transcript tool usage remains counted |
 | Opt-in deterministic shell policy | `src/tool-policy-extension.ts` and `src/tool-policy/`; no enrollment supplier or workflow filesystem adapter; native read/write/edit stay native |
-| Herdr executable startup | Exact `fight-workflow` resource-owner check replaces the retired command checks; native observer/opener ownership remains |
 | Shared OpenRouter provider settings | Pi owns them. Retirement neither reads nor mutates account/provider configuration |
 
 No live runtime caller of the evaluator event bus or file-discovery/admission services remains. Their source,
@@ -118,17 +117,17 @@ The owning probes use isolated HOME/agent directories, no evaluator credentials 
 node harness/pi/tests/native/module-loading.mjs "$PI_SDK_MODULES" "$task_evidence/loading"
 node harness/pi/tests/native/retirement.mjs "$PI_SDK_MODULES" "$task_evidence/retirement" "$candidate_harness"
 node harness/pi/tests/native/read-policy.mjs "$PI_SDK_MODULES" "$task_evidence/policy"
-node harness/pi/tests/native/native-session.mjs "$PI_SDK_MODULES" "$task_evidence/session"
+node harness/pi/tests/native/session-lifecycle.mjs "$PI_SDK_MODULES" "$task_evidence/session"
 node harness/pi/tests/native/native-executor.mjs "$PI_SDK_MODULES" "$task_evidence/executor"
 # Exercise historical single-reviewer production using a copied pre-pair package:
 node harness/pi/tests/native/build-stages.mjs "$PI_SDK_MODULES" "$task_evidence/older-stages" "$older_harness" "$candidate_harness"
 ```
 
-The retirement probe covers clean and previously enrolled fixtures through the actual Pi CLI and provider Build
-entry, byte-preserved retained state, selection restore and native tool effects. Controlled responses qualify
+The retirement probe covers clean and previously enrolled fixtures through the actual Pi CLI, byte-preserved
+retained state, selection restore and native tool effects. Controlled responses qualify
 only the observed local behavior, not live-provider behavior, production publication or independent acceptance. The SDK probes
 exercise fresh all-role binding, subordinate non-promotion, shared repair/pin preservation, replay/refusal,
-provider failure, timeout/reload uncertainty and passive observation. The installed runtime version/capabilities, exact counts, warnings, failures and retained locators
+provider failure and timeout/reload uncertainty. The installed runtime version/capabilities, exact counts, warnings, failures and retained locators
 belong in the owning TASK/handoff. `build-stages.mjs` scripts the older single-reviewer requests; it is not a
 qualification for the current pair. For changes to Review dispatch, exercise the current private package with
 disposable requests as in [TASK-00781](../../planning/tasks/00781-TASK.md#verification-and-evidence).
