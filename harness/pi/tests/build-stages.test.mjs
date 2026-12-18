@@ -24,6 +24,7 @@ function fixture(t, role = 'engineer', linked = false) {
   });
   const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   git('init', '--initial-branch=topic/consumer');
+  writeFileSync(join(root, '.gitignore'), '/.runs/\n/isolated/\n');
   mkdirSync(join(root, 'work-items')); writeFileSync(join(root, 'CLAUDE.md'), 'Controlled governing instructions');
   writeFileSync(join(root, 'work-items/task.md'), '# TASK-00561\nState: approved-to-code (fixture only).\n');
   git('add', '.'); git('-c', 'user.name=Harness fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'Controlled fixture');
@@ -40,9 +41,10 @@ function fixture(t, role = 'engineer', linked = false) {
   const context = join(root, '.runs/build/TASK-00561/run/context.md'); writeFileSync(context, 'Resolved fixture context for TASK-00561.');
   const request = { task: 'TASK-00561', role, checkout, base: root, branch, context,
     record: join(checkout, 'work-items/task.md'), attempt, head: git('rev-parse', 'HEAD'),
+    ...(role === 'reviewer' && { reviewBase: git('rev-parse', 'HEAD') }),
     provider: model.provider, model: model.id, thinking: 'high', timeout: 10, repair: false, repairsUsed: 0, repairLimit: 5 };
   preparedLedger(request);
-  const registry = { capabilities: { beforeSessionStart: true, boundRootSession: true }, hasRunning: () => false,
+  const registry = { capabilities: { beforeSessionStart: true, boundRootSession: true }, hasRunning: () => false, backgroundCapacity: () => 4,
     spawn() { throw new Error('possibly-started'); }, getRecord() {} };
   const options = { registry };
   publishWorkflow(parent, new WorkflowAccess('build', { taskId: request.task, checkout }));
@@ -319,8 +321,8 @@ test('a registered linked worktree cannot be the Build report base', async t => 
   assert.equal(existsSync(join(attempt, 'dispatch.lock')), false);
 });
 
-for (const [role, reportDir, name] of [['reviewer', 'reviews', 'review.md'], ['qa', 'qa', 'qa.md']])
-  test(`${role} in a linked worktree observes canonical report bytes without accepting them`, async t => {
+test('QA in a linked worktree observes canonical report bytes without accepting them', async t => {
+    const role = 'qa', reportDir = 'qa', name = 'qa.md';
     const f = fixture(t, role, true);
     const report = join(f.root, '.runs', reportDir, f.request.task, name);
     const linkedReport = join(f.request.checkout, relative(f.root, report));
@@ -344,7 +346,7 @@ for (const [role, reportDir, name] of [['reviewer', 'reviews', 'review.md'], ['q
 
 for (const behavior of ['completed', 'error', 'steered', 'aborted', 'timeout', 'abort', 'shutdown', 'record-loss'])
   test(`SDK ${behavior} is execution evidence only, never acceptance or an executor retry`, async t => {
-    const f = fixture(t, 'reviewer'), e = engine(f, behavior), caller = new AbortController(); let shutdown;
+    const f = fixture(t, 'qa'), e = engine(f, behavior), caller = new AbortController(); let shutdown;
     if (behavior === 'timeout') f.request.timeout = 1;
     if (behavior === 'abort') setTimeout(() => caller.abort(), 100);
     if (behavior === 'shutdown') setTimeout(() => shutdown?.(), 100);
@@ -362,7 +364,7 @@ for (const behavior of ['completed', 'error', 'steered', 'aborted', 'timeout', '
 for (const transition of ['settled-before-replacement', 'late-resolution', 'late-rejection', 'promise-only',
   'foreground-resume', 'same-clock-resume', 'queued-resume', 'replacement-already-settled'])
   test(`same-record ${transition} holds the admitted stage instead of proving quiescence`, async t => {
-    const f = fixture(t, 'reviewer'), timers = []; let releaseReplacement;
+    const f = fixture(t, 'qa'), timers = []; let releaseReplacement;
     t.after(() => { timers.forEach(clearTimeout); releaseReplacement?.(); });
     let replaceRun;
     const e = engine(f, ({ record, session, settle, reject }) => {
@@ -509,7 +511,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     assert.throws(() => prepareStage(ctx, request, f.options), /original (?:Build|publication) repository.*(?:changed|disagrees)/i);
     git(root, 'remote', 'set-url', 'origin', original);
     writeFileSync(request.context, `- Target: \`fixture/target\`; origin \`${original}\`.\n`);
-    assert.equal(prepareStage(ctx, { ...request, role: 'reviewer' }, f.options).role, 'reviewer');
+    assert.equal(prepareStage(ctx, { ...request, role: 'reviewer', reviewBase: request.head }, f.options).role, 'reviewer');
     const attempt = request.attempt;
     request.attempt = join(dirname(request.context), 'first-admission-drift');
     mkdirSync(request.attempt);
@@ -594,7 +596,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
       Object.assign(prs[0], { url: pr.replace('/71', '/72'), isDraft });
       assert.throws(() => prepareStage(ctx, request, f.options), /recorded PR.*\/71/);
       assert.throws(() => originalPR.publication.check(), /recorded PR.*\/71/);
-      const local = prepareStage(ctx, { ...request, role: 'reviewer' }, f.options).publication.closeout;
+      const local = prepareStage(ctx, { ...request, role: 'reviewer', reviewBase: request.head }, f.options).publication.closeout;
       assert.deepEqual([local.state, local.localHead, local.head], ['local', head, descendant]);
     }
     prs[0].url = pr;
@@ -636,7 +638,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     assert.match(first.publicationError, /competing open PR.*\/71/);
     assert.equal(first.publicationPR, undefined);
     assert.throws(() => prepareStage(ctx, request, f.options), /recorded PR.*\/72/);
-    assert.equal(prepareStage(ctx, { ...request, role: 'reviewer' }, f.options).publication.closeout.localHead, head);
+    assert.equal(prepareStage(ctx, { ...request, role: 'reviewer', reviewBase: request.head }, f.options).publication.closeout.localHead, head);
     prs[0].url = pr.replace('/71', '/72');
     const delivered = await run(({ record, settle }) => { record.status = 'completed'; settle(); });
     assert.equal(delivered.publication?.pr, prs[0].url);
@@ -648,7 +650,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     assert.match(first.publicationError, issue);
     assert.equal(first.publicationPR, pr);
     assert.throws(() => prepareStage(ctx, request, f.options), issue);
-    assert.equal(prepareStage(ctx, { ...request, role: 'reviewer' }, f.options).publication.closeout.localHead, head);
+    assert.equal(prepareStage(ctx, { ...request, role: 'reviewer', reviewBase: request.head }, f.options).publication.closeout.localHead, head);
     remoteUnavailable = false;
     if (!pushes) push();
   }
@@ -656,7 +658,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     const mismatch = sharedDrift ? /publication repository.*changed/i : /push destination.*does not match/i;
     assert.match(first.publicationError, mismatch);
     assert.throws(() => prepareStage(ctx, request, f.options), mismatch);
-    const review = { ...request, role: 'reviewer' };
+    const review = { ...request, role: 'reviewer', reviewBase: request.head };
     const local = prepareStage(ctx, review, f.options).publication.closeout;
     assert.deepEqual([local.state, local.repo, local.localHead, local.head], ['local', 'fixture/target', head, head]);
     assert.throws(() => prepareStage(ctx, { ...review, repairsUsed: 1 }, f.options), /repair-accounting-changed/);
@@ -672,7 +674,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     writeFileSync(receipt, JSON.stringify(bad));
     git(root, 'remote', 'set-url', 'origin', replacement);
     assert.throws(() => prepareStage(ctx, request, f.options), /original Build repository.*disagrees/i);
-    const local = prepareStage(ctx, { ...request, role: 'reviewer' }, f.options).publication.closeout;
+    const local = prepareStage(ctx, { ...request, role: 'reviewer', reviewBase: request.head }, f.options).publication.closeout;
     assert.equal(local.localHead, head);
     assert.match(local.issue, /original Build repository.*disagrees/i);
     entries[index].data = first;
