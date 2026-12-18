@@ -14,7 +14,8 @@ final class Provider
     public const int API = 1;
     public const array CAPABILITIES = [
         'runtime', 'retirement', 'ingress', 'build', 'planning', 'archive',
-        'runtime-workflow', 'consumer-recheck', 'ingress-workflow', 'build-workflow', 'configured-mounts', 'protected-files'
+        'runtime-workflow', 'consumer-recheck', 'ingress-workflow', 'build-workflow',
+        'configured-mounts', 'protected-files'
     ];
 
     /**

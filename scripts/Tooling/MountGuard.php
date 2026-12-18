@@ -42,7 +42,9 @@ final class MountGuard
     /**
      * Requires a stable native inventory and separation from every protected directory or exact regular file
      *
-     * @param non-empty-list<string> $directories Canonical directories and regular files; name kept for existing callers
+     * The $directories parameter also accepts canonical regular files; its name preserves existing named calls.
+     *
+     * @phpstan-param non-empty-list<string> $directories
      * @phpstan-param (callable(): void)|null $checkHost
      */
     public static function check(string $root, array $directories, ?callable $checkHost = null): void
@@ -218,7 +220,10 @@ final class MountGuard
             $type = $stat['mode'] & 0170000;
             Native::require(in_array($type, [0040000, 0100000], true), 'Protected bind target changed');
             $ancestors = self::ancestors($target);
-            Native::require(array_key_first($ancestors) === $stat['dev'].':'.$stat['ino'], 'Protected bind target changed');
+            Native::require(
+                array_key_first($ancestors) === $stat['dev'].':'.$stat['ino'],
+                'Protected bind target changed'
+            );
             $protected[] = compact('type', 'ancestors');
         }
 
