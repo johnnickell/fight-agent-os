@@ -384,15 +384,22 @@ export function verifyRestoredPublication(land, replacement) {
   }
   const publication = verifyPublication(land, checkedBase(land, land.publication));
   verifyPublishedCommit(land, publication);
-  const { base, branch } = land, ref = `refs/heads/${branch}`;
-  if (replacement && !checkoutRemoved({ base, checkout: replacement })) {
-    requireRegisteredCheckout(base, { base, checkout: replacement });
-    const checkouts = branchCheckouts(base, ref);
-    if (checkouts.length !== 1 || checkouts[0] !== replacement || readCandidate(replacement).branch !== branch) {
-      fail('The original publication branch is not exclusive to the replacement checkout');
-    }
-  } else verifyRetiredPublication(land, publication, true);
+  verifyPublicationCheckout(land, publication, replacement);
   return publication;
+}
+
+function verifyPublicationCheckout(row, publication, checkout) {
+  const { base, branch } = row;
+  if (!checkout || checkoutRemoved({ base, checkout })) {
+    verifyRetiredPublication(row, publication, true);
+    return base;
+  }
+  requireRegisteredCheckout(base, { base, checkout });
+  const checkouts = branchCheckouts(base, `refs/heads/${branch}`);
+  if (checkouts.length !== 1 || checkouts[0] !== checkout || readCandidate(checkout).branch !== branch) {
+    fail('The original publication branch is not exclusive to the verified checkout');
+  }
+  return checkout;
 }
 
 function verifyRetiredPublication(row, publication, recorded) {
@@ -414,19 +421,19 @@ function publishedCandidate(row) {
   return candidate.head;
 }
 
-export function observeMerged(row, { requireExact = false } = {}) {
+export function observeMerged(row, { exactCheckout } = {}) {
   const { base, branch, task } = row, recorded = row.publication;
-  const repo = repoFor(base), priorPR = recorded?.pr;
-  if (requireExact && (!repo || !priorPR || !checkoutRemoved(row))) {
-    throw Error('The retired Land and exact recorded PR could not be verified');
-  }
+  const repo = repoFor(base), priorPR = recorded?.pr, requireExact = exactCheckout !== undefined;
+  if (requireExact && (!repo || !priorPR)) throw Error('The settled Land and exact recorded PR could not be verified');
   if (!repo || recorded === null) return;
   if (recorded && (recorded.branch !== branch || recorded.baseBranch !== 'develop' || !oid.test(recorded.head) ||
       prUrl.exec(priorPR)?.[1] !== repo)) throw Error('Recorded Land publication does not match this repository, branch and develop');
   if (requireExact) {
-    checkDestination(row, repo, base);
+    const checkout = verifyPublicationCheckout(row, recorded, exactCheckout);
+    checkDestination(row, repo, checkout);
     checkedBase(row, recorded);
     verifyPublishedCommit(row, recorded);
+    originalPR(row, recorded.head);
   }
   const options = ['--repo', `github.com/${repo}`, '--json', `${fields},mergeCommit`];
   let rows;

@@ -312,23 +312,23 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
   if (closeout) return { ...withStart, checkout: previous.checkout, closeout };
   const restoration = activeRestoration(checkpoints, task);
   const retiredLand = restoration && related.find(entry => entry.id === restoration.afterEntry)?.data;
-  const retiredNoOp = !!(simplification?.noOp && simplification.engineer === previous && restoration &&
-    checkoutRemoved({ base, checkout: restoration.checkout }));
-  let publication, revisionReady, legacyInput, retryWarning, publicationRetry;
+  const settledNoOp = simplification?.noOp && simplification.engineer === previous;
+  let publication, revisionReady, legacyInput, retryWarning, publicationRetry, retiredNoOp;
   try {
+    retiredNoOp = !!(settledNoOp && restoration && checkoutRemoved({ base, checkout: restoration.checkout }));
     if (restoration) checkCompletedCloseout(related, retiredLand, saved.evidence);
-    // A new Simplify request can outlive the open PR that the settled no-op restored.
-    if (simplify && retiredNoOp) {
-      const merged = observeMerged(retiredLand, { requireExact: true });
-      if (merged) return { ...withStart, merged, latest: latest.id, cleanNoOp: true };
-    }
-    const restoredPublication = restoration && verifyRestoredPublication(retiredLand, retiredNoOp ? undefined : restoration.checkout);
+    const verifyRestoration = () => restoration && verifyRestoredPublication(retiredLand, restoration.checkout);
     if (active && previous.checkout === active.data.checkout && previous.publicationAdmissionError && !previous.revisionPublication) {
+      verifyRestoration();
       const retry = checkReplacementRefusals(related, saved.evidence, active.data);
       verifyReplacement(retry.land, active.data);
       retryWarning = retry.warning;
-    } else ({ publication, revisionReady, legacyInput, publicationRetry } = publicationCheckpoint(related, saved.evidence, cwd,
-      { allowMissing: true, simplify, restoration, restoredPublication, retiredNoOp }));
+    } else {
+      const checkpoint = publicationCheckpoint(related, saved.evidence, cwd,
+        { allowMissing: true, simplify, restoration, verifyRestoration, retiredNoOp, settledNoOp });
+      if (checkpoint.merged) return { ...withStart, merged: checkpoint.merged, latest: latest.id, cleanNoOp: true };
+      ({ publication, revisionReady, legacyInput, publicationRetry } = checkpoint);
+    }
   } catch (error) { hold(error.message); }
   if (publication?.removed || restoration?.afterEntry === latest.id) {
     return { ...withStart, publication, revisionReady, latest: latest.id, restoration,
@@ -777,14 +777,15 @@ function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, r
   } catch (error) { return { ...result, state: 'uncertain', issue: error.message }; }
 }
 
-function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}, allowMissing = false, simplify = false, restoration, restoredPublication, retiredNoOp = false } = {}) {
+function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}, allowMissing = false, simplify = false,
+  restoration, verifyRestoration = () => {}, retiredNoOp = false, settledNoOp = false } = {}) {
   const previous = attempts.at(-1).data;
   if (previous.publicationError) throw new Error('Land’s publication outcome is unknown. Verify the remote branch and PR before another publication.');
   if (restoration && previous.publicationAdmissionError && ['reviewer', 'qa', 'land'].includes(previous.role)) {
     const anchor = attempts.findIndex(entry => entry.id === restoration.afterEntry);
     const land = attempts[anchor]?.data;
     if (!validRestoration(land, restoration)) throw Error('The refusal has no matching restored publication');
-    const publication = restoredPublication;
+    const publication = verifyRestoration();
     const mismatch = () => Error('The restored publication refusal or dispatch does not match the unchanged candidate');
     let index = attempts.length - 1;
     while (index > anchor && attempts[index].data.publicationAdmissionError) {
@@ -811,7 +812,10 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
   let land = previous;
   const canRetry = row => row.role === 'engineer' && row.revisionPublication &&
     (unadmittedPublication(row) || unchangedRevision(row));
-  if (previous.publicationAdmissionError && !previous.revisionPublication && unadmittedPublication(previous)) return {};
+  if (previous.publicationAdmissionError && !previous.revisionPublication && unadmittedPublication(previous)) {
+    verifyRestoration();
+    return {};
+  }
   if (previous.publicationAdmissionError || canRetry(previous)) {
     let index = attempts.length - 1;
     while (index >= 0 && canRetry(attempts[index].data)) {
@@ -838,23 +842,35 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
   if (land.role === 'land' && land.admitted === true && !completedLand(land)) {
     throw new Error('Land did not complete; its publication or cleanup effects may need verification');
   }
-  if (!completedLand(land)) return {
-    publication: previous.revisionPublication && verifyPublication(previous, previous.revisionPublication),
-  };
+  if (!completedLand(land)) {
+    verifyRestoration();
+    return { publication: previous.revisionPublication && verifyPublication(previous, previous.revisionPublication) };
+  }
   checkCompletedCloseout(attempts, land, entries, checkReceipt);
   const target = restoration ? { ...land, checkout: restoration.checkout } : land;
   const removed = checkoutRemoved(target);
   let candidate;
-  if (removed) {
-    if (retries.length && !retiredNoOp) throw new Error('The original revision checkout is unavailable');
-    if (!land.publication) return {};
-  } else {
+  if (!removed) {
     requireRegisteredCheckout(cwd, target);
     candidate = readCandidate(target.checkout);
     if (candidate.branch !== land.branch) throw new Error(`the original checkout branch changed from ${land.branch}`);
   }
+  const matchesPublication = publication => !!publication && retries.every(row =>
+    row.head === publication.head && isDeepStrictEqual(row.revisionPublication, publication));
+  // A new request can outlive the PR, whether the no-op left source behind or not.
+  if (simplify && settledNoOp && retries.length && matchesPublication(land.publication) &&
+      (removed || candidate.head === land.publication.head && !revisionEdits(target.checkout))) {
+    if (restoration && !checkoutRemoved(land)) throw Error('The original checkout is not retired');
+    const merged = observeMerged(land, { exactCheckout: target.checkout });
+    if (merged) return { merged };
+  }
+  verifyRestoration();
+  if (removed) {
+    if (retries.length && !retiredNoOp) throw new Error('The original revision checkout is unavailable');
+    if (!land.publication) return {};
+  }
   const publication = requireReadyPublication(recoverPublication(land, candidate, removed, (removed || simplify) && allowMissing && !restoration));
-  if (retries.some(row => !publication || row.head !== publication.head || !isDeepStrictEqual(row.revisionPublication, publication))) {
+  if (retries.length && !matchesPublication(publication)) {
     throw new Error('The revision attempt disagrees with the original publication');
   }
   return { publication: publication && { ...publication, removed }, revisionReady: !!publication,
@@ -1149,7 +1165,7 @@ export function checkPublicationStage(ctx, request, entries) {
         if (current.branch !== restoredPublication.branch || current.head !== request.head) hold('The restored candidate changed');
       }
       ({ publication: observed, revisionReady, legacyInput, publicationRetry } = publicationCheckpoint(attempts, entries, ctx.cwd,
-        { checkReceipt, restoration, restoredPublication }));
+        { checkReceipt, restoration, verifyRestoration: () => restoredPublication }));
       if (transition && (!observed || ['pr', 'baseBranch', 'branch'].some(key => observed[key] !== retiredLand.publication[key]))) {
         throw Error('The revision no longer matches the restored open PR');
       }
