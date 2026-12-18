@@ -218,7 +218,6 @@ const sameRefusalSubject = (hold, row) => sameCandidate(hold, row, row) && admis
 const sameRefusalAssignment = (hold, row) => sameRefusalSubject(hold, row) && (!hold.repair || hold.requestDigest === row.requestDigest);
 
 const allowanceType = 'fight-build-repair-allowance-v1';
-export const startingRepairMaximum = 10;
 export const approvalAfter = (entries, task, attempt) => entries.findLast(entry => entry.type === 'custom' &&
   entry.customType === allowanceType && entry.data.task === task && entry.data.afterEntry === attempt.id)?.data;
 const missingEngineerOutput = attempt => attempt?.role === 'engineer' && !attempt.settledCandidate;
@@ -340,11 +339,6 @@ export function stageHistory(entries, request, parentSession, publication = () =
   if (refusal && !sameRefusalSubject(refusal, subject)) throw hold(refusal);
   verifyRefusals(holds, checkoutRefusal);
   if (previous && request.repairsUsed !== previous.repairsUsed + (request.repair && !refusal ? 1 : 0)) {
-    throw new Error('stage-repair-accounting-changed');
-  }
-  // An extended total belongs to the owning Build, not to a fresh or forked coordinator.
-  if (request.workflow !== 'sync' && request.repairLimit > startingRepairMaximum &&
-      (!previous || previous.parent !== parentSession || previous.context !== request.context)) {
     throw new Error('stage-repair-accounting-changed');
   }
   const approval = latest && approvalAfter(entries, request.task, latest);

@@ -16,10 +16,11 @@ import { WorkflowAccess } from '../src/workflow/access.mjs';
 import { SubagentObserver } from '../src/observation/subagents.mjs';
 
 // Controlled owning Harness contracts, not real independent stage acceptance.
-function fixture(t, role = 'engineer', linked = false) {
+function fixture(t, role = 'engineer', linked = false, nativeStart = false) {
+  const parentId = nativeStart ? randomUUID() : 'actual-parent';
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'fight-stages-')));
   t.after(() => {
-    releaseBuilds('actual-parent', join(root, '.runs/build/TASK-00561'));
+    releaseBuilds(parentId, join(root, '.runs/build/TASK-00561'));
     rmSync(root, { recursive: true, force: true });
   });
   const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -31,14 +32,15 @@ function fixture(t, role = 'engineer', linked = false) {
   const checkout = linked ? join(root, 'isolated') : root;
   const branch = linked ? 'feature/isolated' : 'topic/consumer';
   if (linked) git('worktree', 'add', '-b', branch, checkout);
-  const attempt = join(root, '.runs/build/TASK-00561/run', role);
+  const run = join(root, '.runs/build/TASK-00561', nativeStart ? `${parentId}-build` : 'run');
+  const attempt = join(run, role);
   mkdirSync(attempt, { recursive: true }); writeFileSync(join(attempt, 'request.md'), 'Fresh bounded request, no inherited dialogue.');
-  const entries = [], parent = { getSessionId: () => 'actual-parent', getEntries: () => entries };
+  const entries = [], parent = { getSessionId: () => parentId, getEntries: () => entries };
   const ctx = { cwd: checkout, sessionManager: parent,
     getSystemPrompt: () => '<project_context>\nControlled governing instructions\n</project_context>',
     modelRegistry: { find: (provider, id) => ({ provider, id, reasoning: true }) } };
   const model = { provider: 'qualified', id: 'exact-model', reasoning: true };
-  const context = join(root, '.runs/build/TASK-00561/run/context.md'); writeFileSync(context, 'Resolved fixture context for TASK-00561.');
+  const context = join(run, 'context.md'); writeFileSync(context, 'Resolved fixture context for TASK-00561.');
   const request = { task: 'TASK-00561', role, checkout, base: root, branch, context,
     record: join(checkout, 'work-items/task.md'), attempt, head: git('rev-parse', 'HEAD'),
     ...(role === 'reviewer' && { reviewBase: git('rev-parse', 'HEAD') }),
@@ -57,7 +59,7 @@ function fixture(t, role = 'engineer', linked = false) {
       sessionManager: { getSessionId: () => id, getCwd: () => checkout, getSessionDir: () => sessionDir,
         getSessionFile: () => join(sessionDir, id + '.jsonl'), getEntries: () => [] } };
   };
-  const assignment = { parent: 'actual-parent', task: request.task, role, skill: stageDefinitions[role].skill,
+  const assignment = { parent: parentId, task: request.task, role, skill: stageDefinitions[role].skill,
     effects: stageDefinitions[role].effects, checkout, attempt, provider: model.provider, model: model.id,
     thinking: 'high', requiredExtensions: [], instructions: ['Controlled governing instructions'], sessionDir: join(attempt, 'sessions') };
   return { root, ctx, request, options, child, assignment, registry, entries };
@@ -68,19 +70,24 @@ function preparedLedger({ context, checkout, branch, head, repairsUsed, repairLi
 }
 
 test('native first dispatch uses the prepared allowance, not another valid starting total', t => {
-  const f = fixture(t, 'engineer', true);
-  const { task, checkout, branch, head, repairsUsed, repairLimit, context } = f.request;
-  const run = dirname(context);
+  const f = fixture(t, 'engineer', true, true);
+  const { task, context } = f.request, run = dirname(context);
+  const request = { ...f.request, repairLimit: 15 };
   f.entries.push({ type: 'custom', customType: 'fight-build-intake-v1', data: { task, run } });
-  const ledger = join(run, 'ledger.md');
-  const prepared = `- Prepared start: ${JSON.stringify({ checkout, branch, head, repairsUsed, repairLimit })}\n`;
-  writeFileSync(ledger, prepared);
-  assert.throws(() => prepareStage(f.ctx, { ...f.request, repairLimit: 7 }, f.options), /prepared repair accounting differs/);
-  assert.throws(() => prepareStage(f.ctx, { ...f.request, repairsUsed: 1, repair: true }, f.options), /accounting-invalid/);
-  writeFileSync(ledger, 'Original Build scope, but missing preparation facts.');
-  assert.throws(() => prepareStage(f.ctx, f.request, f.options), /prepared start facts.*missing/);
-  writeFileSync(ledger, prepared);
-  assert.equal(prepareStage(f.ctx, f.request, f.options).role, 'engineer');
+  preparedLedger(request);
+  assert.equal(prepareStage(f.ctx, request, f.options).role, 'engineer');
+  for (const entries of [[], f.entries]) {
+    const sessionManager = { getSessionId: () => randomUUID(), getEntries: () => entries };
+    assert.throws(() => prepareStage({ ...f.ctx, sessionManager }, request, f.options), /original native Build run/);
+  }
+  assert.throws(() => prepareStage(f.ctx, { ...request, repairLimit: 16 }, f.options), /prepared repair accounting differs/);
+  assert.throws(() => prepareStage(f.ctx, { ...request, repairsUsed: 1, repair: true }, f.options), /accounting-invalid/);
+  for (const repairLimit of [0, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+    preparedLedger({ ...request, repairLimit });
+    assert.throws(() => prepareStage(f.ctx, request, f.options), /prepared start facts.*invalid/);
+  }
+  writeFileSync(join(run, 'ledger.md'), 'Original Build scope, but missing preparation facts.');
+  assert.throws(() => prepareStage(f.ctx, request, f.options), /prepared start facts.*missing/);
 });
 
 test('before a draft, a QA backup refusal holds QA but not independent same-head Work or Review', async t => {
@@ -437,7 +444,7 @@ test('only a native allowance for the last settled Build attempt extends the sha
   const later = { ...entry, id: 'eleventh', data: request };
   f.entries.push(later);
   validate({ role: 'reviewer', repair: false });
-  assert.throws(() => validate({ role: 'reviewer', repair: false, context: '/other-run' }), /accounting-changed/);
+  assert.throws(() => validate({ role: 'reviewer', repair: false, context: '/other-run' }), /stage-build-run-changed/);
   assert.throws(() => validate({ repairsUsed: 12, repairLimit: 16 }), /accounting-changed/);
   assert.equal(entry.data.repairsUsed, 10);
   later.data = { ...request, executionSettled: false };

@@ -108,12 +108,12 @@ proof or granting a waiver.
   remains. For example, an Engineer can open a reviewed draft when QA needs a hosted run.
 - [Finish unpublished delivery](tasks/00763-TASK.md) when Land left local commits and an upstream planning
   change interrupted publication. Preserve completed work and continue only the steps that remain.
-- [Allow a chosen starting repair total](tasks/00758-TASK.md) and [accept increases in ordinary language](tasks/00759-TASK.md).
-  Keep five as the default and preserve repairs already spent.
+- [Accept repair increases in ordinary language](tasks/00759-TASK.md). Keep five as the default
+  starting total and preserve repairs already spent. The [chosen starting total](tasks/00758-TASK.md)
+  is a separate, completed change.
 - [Continue an unstarted stage after its prerequisite is fixed](tasks/00760-TASK.md) without duplicating work.
 
-These are independent selections on the [Board](tasks/BOARD.md). Run the two repair changes in sequence
-to reduce conflicts in shared files.
+Use the [Board](tasks/BOARD.md) to select the remaining work.
 
 **High priority after [flexible sequencing](tasks/00766-TASK.md).** Give the coordinator
 [one consistent set of facts for choosing work](tasks/00776-TASK.md), then
