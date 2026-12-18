@@ -56,7 +56,7 @@ export default function installBuildStages(pi: ExtensionAPI) {
     for (const cancel of shutdown) cancel(); shutdown.clear();
   });
   pi.registerTool({ name: 'fight_build_stage', label: 'Build or Sync stage (SDK)', defaultActive: !inChildSessionContext(),
-    description: 'Run one requested Work, Review, QA or Land stage in a fresh worker. Supply the verified TASK run and checkout. Include sync only for accepted integration or updating the same PR. SDK workers cannot dispatch nested stages. Execution does not establish acceptance; read the canonical reports.',
+    description: 'Run one Work, Review, QA or Land stage on a verified TASK. Reviewer dispatch runs independent Standards and Spec workers concurrently; supply reviewBase (exact comparison commit). For standalone TASK Review set standaloneReview. Retry an incomplete pair on the same subject to reuse its intact pass; use reviewRetry only to challenge named findings in one pass. Include sync only for accepted integration or updating the same PR. SDK workers cannot dispatch nested stages. Read canonical reports; execution does not establish acceptance.',
     prepareArguments(args) {
       const input = args as { role?: unknown };
       return { ...input, role: stageRole(input?.role) ?? input?.role } as StageRequest;
@@ -67,6 +67,10 @@ export default function installBuildStages(pi: ExtensionAPI) {
       head: Type.String({ pattern: '^[a-f0-9]{40}$' }), attempt: Type.String(),
       publicationBase: Type.Optional(Type.String({ description: 'Target-policy base branch, independently resolved before first GitHub-backed Build Land' })),
       provider: Type.String(), model: Type.String(), thinking: Type.String(), timeout: Type.Integer({ minimum: 1, maximum: 21600 }),
+      reviewBase: Type.Optional(Type.String({ pattern: '^[a-f0-9]{40}$' })),
+      standaloneReview: Type.Optional(Type.Boolean()),
+      reviewRetry: Type.Optional(Type.Object({ pass: Type.Union([Type.Literal('standards'), Type.Literal('spec')]),
+        findings: Type.String({ minLength: 1, maxLength: 8192 }) }, { additionalProperties: false })),
       sync: Type.Optional(Type.Object({ pr: Type.String(), baseBranch: Type.String(), baseHead: Type.String(),
         publishedHead: Type.String() }, { additionalProperties: false })),
       repair: Type.Boolean(), repairsUsed: Type.Integer({ minimum: 0 }), repairLimit: Type.Integer({ minimum: 1 }),
@@ -87,7 +91,7 @@ export default function installBuildStages(pi: ExtensionAPI) {
           progress(value: unknown) { update?.({ content: [{ type: 'text', text: JSON.stringify(value) }], details: value }); },
         });
         pi.appendEntry('fight-build-sdk-attempt-v1', outcome);
-        if (!request.sync && ctx.hasUI) {
+        if (!request.sync && !request.standaloneReview && ctx.hasUI) {
           ctx.ui.setStatus('fight-build-resume', `${request.task}: ${request.repairsUsed} used, ${request.repairLimit} approved, ${request.repairLimit - request.repairsUsed} available`);
         }
         return { content: [{ type: 'text', text: JSON.stringify(outcome) }], details: outcome,

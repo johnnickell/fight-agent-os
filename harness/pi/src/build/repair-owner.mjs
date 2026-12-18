@@ -136,20 +136,35 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
     if (dir.name === 'active') continue;
     if (dir.isSymbolicLink()) throw new Error(`Non-canonical Build run: ${join(taskDir, dir.name)}. Verify the original run before retrying.`);
     if (!dir.isDirectory()) continue;
-    const run = join(taskDir, dir.name), receipts = [];
+    const run = join(taskDir, dir.name), receipts = [], standalone = [];
+    const session = dir.name.endsWith('-build') ? dir.name.slice(0, -6) : '';
+    const intake = sessionId.test(session) ? session : undefined;
+    const children = await list(run);
     let uncertain = false;
-    for (const child of await list(run)) {
+    for (const child of children) {
       if (!child.isDirectory()) continue;
       const attempt = join(run, child.name), file = join(attempt, 'sdk-outcome.json');
       try {
         const data = JSON.parse(readDocument(file));
-        if (data.task !== task || data.base !== base || data.attempt !== attempt || !sessionId.test(data.parent) ||
-            !['build', 'sync'].includes(data.workflow)) throw new Error('wrong receipt subject');
-        receipts.push(data);
+        if (data.task !== task || data.base !== base || data.attempt !== attempt || !sessionId.test(data.parent)) {
+          throw new Error('wrong receipt subject');
+        }
+        if (data.workflow === 'review' && data.role === 'reviewer' && data.context === join(run, 'context.md') &&
+            data.route === 'upstream-sdk-stage' && data.executionSettled === true) {
+          standalone.push(file);
+        } else if (['build', 'sync'].includes(data.workflow)) {
+          receipts.push(data);
+        } else throw new Error('wrong receipt subject');
       } catch (error) {
         if (!missing(error)) throw new Error(`Build receipt conflicts with ${task}: ${file}. Reconcile that attempt before retrying.`);
         if ((await list(attempt)).some(entry => entry.name === 'dispatch.lock' || sync && entry.name === 'sessions')) uncertain = true;
       }
+    }
+    // Settled standalone Review shares the evidence tree, not Build/Sync ownership.
+    if (standalone.length) {
+      if (!intake && !receipts.length && !uncertain && !children.some(entry => entry.name === 'ledger.md') &&
+          (!sync || run !== dirname(sync.context))) continue;
+      throw new Error(`Build receipt conflicts with ${task}: ${standalone[0]}. Reconcile that attempt before retrying.`);
     }
     if (sync) {
       if (uncertain || receipts.some(row => row.executionSettled !== true)) {
@@ -164,10 +179,8 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
       }
       if (!receipts.some(row => sameSyncPublication(row, sync))) continue;
     }
-    const session = dir.name.endsWith('-build') ? dir.name.slice(0, -6) : '';
-    const intake = sessionId.test(session) ? session : undefined;
     if (!intake && receipts.length && receipts.every(row => row.workflow === 'sync') && !uncertain) continue;
-    if (intake || receipts.length || uncertain || (await list(run)).some(entry => ['ledger.md', 'context.md'].includes(entry.name))) {
+    if (intake || receipts.length || uncertain || children.some(entry => ['ledger.md', 'context.md'].includes(entry.name))) {
       runs.push({ run, receipts, uncertain, intake, parent: intake ?? receipts[0]?.parent });
     }
   }
