@@ -175,6 +175,12 @@ if (accountingOnly) {
     const named = '- Repair findings: reviewer:SP-01, reviewer:SP-02\nFix both confirmed findings.';
     await refused(owner, assignment(fresh('free-repair'), named), /repair-evidence/, 'cannot call corrective work free');
     await refused(owner, assignment(fresh('missing-names'), 'Fix the findings.'), /repair-evidence/, 'must state distinct independent work');
+    await refused(owner, assignment(fresh('mixed-free-fix'),
+      '- Independent work: Collect missing QA evidence.\nAlso fix the confirmed Review defect SP-01 on this candidate.'),
+      /repair-evidence/, 'a free assignment cannot add instructions outside its independent scope');
+    await refused(owner, assignment(fresh('mixed-paid-fix', 'engineer', 1, true),
+      `${named}\n- Independent work: Collect missing QA evidence.`),
+      /repair-evidence/, 'a repair cannot declare a second independent scope');
     await dispatch(assignment(fresh('unrelated'), '- Independent work: Collect missing QA evidence.'));
     await refused(owner, assignment(fresh('foreign-finding', 'engineer', 1, true), '- Repair findings: qa:SP-01'),
       /repair-evidence/, 'an ID from a different report is not evidence');
@@ -236,11 +242,15 @@ if (accountingOnly) {
       await owner.prompt('Retain this disposable original Pi session.');
       await dispatch(make('initial', 0));
       const historical = [];
-      for (let i = 1; i <= 4; i++) historical.push(await dispatch(make(`implementation-${i}`, i, { repair: true })));
+      for (const i of [1, 2, 3, 4]) {
+        if (mixed && i === 4) await assess(null, null, { request: { ...make('advisory-only', 3, { role: 'reviewer' }), reviewBase } });
+        const request = make(`implementation-${i}`, i, { repair: true });
+        historical.push(await dispatch(mixed && i === 1 ? assignment(request, 'Continue as discussed.') : request));
+      }
       if (mixed) {
         await assess(null, null, { finding: true, request: { ...make('review-with-defects', 4, { role: 'reviewer' }), reviewBase } });
         await dispatch(assignment(make('actual-repair', 5, { repair: true }), '- Repair findings: reviewer:SP-01, reviewer:SP-02'));
-        writeFileSync(join(historical[3].attempt, 'request.md'), 'Original request bytes no longer available.');
+        writeFileSync(join(historical[0].attempt, 'request.md'), 'Different request from the one dispatched.');
       }
       const originalReceipts = historical.map(row => readFileSync(join(row.attempt, 'sdk-outcome.json'), 'utf8'));
       await close(); selectPackage(harness);
@@ -261,16 +271,20 @@ if (accountingOnly) {
           await owner.prompt(`/fight-repair-limit ${task} 7`);
           await counts(5, 7);
           await owner.prompt(`/fight-repair-correct ${task} actual-repair Confirmed defects were fixed.`);
-          assert.match(notices.at(-1), /not an uncorrected/);
-          await owner.prompt(`/fight-repair-correct ${task} implementation-4 Original implementation.`);
+          assert.match(notices.at(-1), /scope.*not.*explicit/i);
+          await owner.prompt(`/fight-repair-correct ${task} implementation-1 Original implementation.`);
           assert.match(notices.at(-1), /assignment changed/);
+          writeFileSync(join(historical[0].attempt, 'request.md'), 'Continue as discussed.');
+          await owner.prompt(`/fight-repair-correct ${task} implementation-1 Unable to establish what work this assignment was for.`);
+          assert.match(notices.at(-1), /scope.*not.*explicit/i);
+          await counts(5, 7);
           startsBefore = starts;
         }
-        for (let i = 1; i <= (mixed ? 3 : 4); i++) {
-          await owner.prompt(`/fight-repair-correct ${task} implementation-${i} Original request and outcome show remaining implementation before Review.`);
+        for (let i = mixed ? 2 : 1; i <= 4; i++) {
+          await owner.prompt(`/fight-repair-correct ${task} implementation-${i} Original request explicitly excludes independent defect correction; the original SDK outcome confirms it ran.`);
           assert.match(notices.at(-1), /No stage started/);
         }
-        await owner.prompt(`/fight-repair-correct ${task} implementation-1 Repeat correction.`);
+        await owner.prompt(`/fight-repair-correct ${task} implementation-4 Repeat correction.`);
         assert.match(notices.at(-1), /not an uncorrected/);
         await counts(mixed ? 2 : 0, mixed ? 7 : 5);
         assert.equal(starts, startsBefore);

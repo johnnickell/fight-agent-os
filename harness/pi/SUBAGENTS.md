@@ -192,7 +192,9 @@ Call `fight_build_stage` with:
   substitute an invalid total. Only an Engineer repair sets `repair: true`. Its first dispatch reserves one
   repair; a verified no-start can retry the same assignment without another debit under the
   [Build rules](../../.pi/skills/build/SKILL.md#pin-models-then-launch-fresh-roles). Other stages carry unchanged
-  usage and `repair: false`.
+  usage and `repair: false`. If a current report has confirmed defects, the entire free `request.md` must be
+  one `- Independent work: …` line. Do not include instructions to fix those defects; keep shared context in
+  the existing `context.md`.
 
 Once the worker has settled, the operator can enter `/fight-repair-limit TASK-NNNNN TOTAL` in the owning
 Pi Build session. If it is closed, open Pi in the same repository and enter `/skill:build TASK-NNNNN` first.
@@ -227,12 +229,15 @@ selection cache, before recording worker admission. An unbound child is not an i
 ### Correct a legacy repair debit
 
 In the original Pi session, compare the charged attempt's unchanged `request.md`, SDK outcome and earlier
-assessment history. If they prove the assignment was part of initial implementation, enter
+assessment history. If they prove the assignment was ordinary work, enter
 `/fight-repair-correct TASK-NNNNN ATTEMPT REASON`, using the attempt directory name and a reason that names the
-ordinary work and the evidence. Correct one proven charge at a time. Pi verifies a new legacy reservation and
-its settled Engineer evidence before assessment, appends the attempt and corrected count, and reports used,
-approved and available. It doesn't edit original bytes or approvals or dispatch anything. If the proof is
-missing, a worker is active, or its admission is unresolved, keep the affected charge intact. Continue separate
+work and evidence. Correct one proven charge at a time. Pi verifies a new legacy reservation and its bound
+Engineer outcome. The original assignment must explicitly exclude repair: a single `- Independent work: …`
+line or a single scope line ending in `; no independent defect correction.` Pi checks the original bytes;
+never add a declaration to an old request. A reason cannot make an ambiguous assignment explicit. An earlier
+assessment neither proves nor rules out ordinary work. Pi appends the attempt, evidence and adjusted usage,
+reports used, approved and available, and changes no original files or approvals. No worker starts. If proof
+is unavailable, a worker is active, or an admission is unresolved, keep the charge intact and continue separate
 authorized work using the verified count. A fork cannot correct the original Build.
 
 ### Standalone TASK Review

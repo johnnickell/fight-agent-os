@@ -293,7 +293,8 @@ Review or QA defects on this TASK and candidate. Include a line such as `- Repai
 using the report's exact IDs. Pi checks the named findings against the bound, current reports before reserving
 one cycle for the whole assignment. Evidence gaps, advisory findings, and all remaining implementation carry
 unchanged usage with `repair: false`, even at the approved total. If a current report also has confirmed defects,
-name the separate scope in `- Independent work: …` and do not assign those fixes in the free request.
+make the entire free `request.md` one `- Independent work: …` line with the separate scope. Put shared
+context in the existing `context.md`. Never assign a confirmed fix in that line or combine the two scope forms.
 If Pi verifies Engineer never bound, retry the original repair on the same candidate in a fresh attempt. Copy
 `request.md` unchanged and use the reserved count, even at exhaustion. Do not replay an uncertain attempt.
 See [correcting a legacy debit](../../../harness/pi/SUBAGENTS.md#correct-a-legacy-repair-debit) for evidence-backed

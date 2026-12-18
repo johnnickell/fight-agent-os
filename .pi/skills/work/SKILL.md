@@ -34,7 +34,9 @@ in the Work handoff without taking on later effects.
    skill selected earlier does not require a new session or another approval for the requested work.
 2. On revision read canonical base `.runs/reviews/<TASK-ID>/review.md` and current QA report. Trace each current
    finding against the exact subject. A Build repair assignment names the confirmed findings it owns in `request.md`.
-   Do not quietly take on those fixes in an ordinary implementation or evidence assignment. Missing evidence
+   Before acting, reconcile the declared scope with the instructions. If a free assignment also directs a
+   confirmed fix, or a repair combines conflicting scopes, report the contradiction to Build and do not start
+   that assignment. Build can send the independent work separately at unchanged usage. Missing evidence
    routes to its owner, not a speculative repair. Do not change repair usage or repair an unchanged accepted
    implementation just to supply missing evidence.
 3. Follow the target's resolved runtime/resource procedure; a library need not run Agent OS services.

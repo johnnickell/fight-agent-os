@@ -237,15 +237,21 @@ const correctionEntry = entry => entry.type === 'custom' && entry.customType ===
 const evidenceDigest = bytes => createHash('sha256').update(bytes).digest('hex');
 const sameRun = (left, right) => ['task', 'parent', 'context', 'base'].every(key => left[key] === right[key]);
 
-// A legacy debit is correctable only when its original dispatch and bound result
-// prove it was a new reservation in the implementation before independent assessment.
+const independentScope = assignment => printable(assignment.trim()) && /^- Independent work: \S/.test(assignment.trim());
+// Only an explicit, exclusive scope in the original bytes can prove ordinary work.
+// Recognize the legacy exclusion as a scope declaration, not arbitrary prose or stage order.
+const ordinaryAssignment = assignment => typeof assignment === 'string' && (independentScope(assignment) ||
+  printable(assignment.trim()) && !assignment.trim().startsWith('- Repair findings:') &&
+  /^[^;]+; no independent defect correction\.$/i.test(assignment.trim()));
+
+// First verify that the original dispatch and bound result record a new reservation.
 function legacyDebit(attempts, target) {
   const index = attempts.indexOf(target), row = target?.data, dispatch = attempts[index - 1];
   if (!row || index < 2 || row.role !== 'engineer' || !row.repair || row.repairEvidence ||
       !boundSettlement(row) || row.state !== 'completed' || row.upstreamStatus !== 'completed' || row.reason ||
       !matchesDispatch(dispatch?.data, row) || !attempts[index - 2]?.data.executionSettled ||
       row.repairsUsed !== attempts[index - 2].data.repairsUsed + 1 ||
-      attempts.slice(0, index).some(({ data }) => !sameRun(data, row) || data.role !== 'engineer' ||
+      attempts.slice(0, index).some(({ data }) => !sameRun(data, row) ||
         data.checkout !== row.checkout || data.branch !== row.branch)) return;
   return row;
 }
@@ -267,10 +273,11 @@ export function buildRepairCount(entries, task) {
       approval = count && previousLimit === count.limit && repairsUsed === count.used &&
         Number.isSafeInteger(limit) && limit > count.limit ? limit : null;
     } else if (correctionEntry(entry)) {
-      const { afterEntry, attempt, requestDigest, reason, repairsUsed, repairLimit } = entry.data;
+      const { afterEntry, attempt, assignment, reason, repairsUsed, repairLimit } = entry.data;
       const latest = attempts.at(-1), target = attempts.find(row => row.id === attempt);
       const row = legacyDebit(attempts, target);
-      if (!count || latest.id !== afterEntry || !row || corrected.has(attempt) || row.requestDigest !== requestDigest ||
+      if (!count || latest.id !== afterEntry || !row || corrected.has(attempt) || !ordinaryAssignment(assignment) ||
+          evidenceDigest(assignment) !== row.requestDigest ||
           !printable(reason) || !sameRun(row, latest.data) || repairsUsed !== count.used - 1 || repairsUsed < 0 ||
           approval === null || repairLimit !== (approval ?? count.limit)) return null;
       corrected.add(attempt);
@@ -288,9 +295,10 @@ export function engineerRepairEvidence(entries, request, parent, assignment, ref
   if (refusal?.repair && !refusal.repairEvidence) return;
   const markers = [...assignment.matchAll(/^- Repair findings:[ \t]*(.*)$/gm)];
   const IDs = markers.length ? markers[0][1].split(',').map(id => id.trim()) : [];
+  const hasIndependentScope = /^- Independent work:/m.test(assignment);
   if (markers.length > 1 || request.repair !== !!IDs.length || IDs.some(id => !/^(reviewer|qa):[\w.-]+$/.test(id)) ||
-      new Set(IDs).size !== IDs.length) {
-    throw Error('stage-repair-evidence: use repair: true only for an assignment naming confirmed findings');
+      new Set(IDs).size !== IDs.length || hasIndependentScope && (request.repair || !independentScope(assignment))) {
+    throw Error('stage-repair-evidence: submit either a repair naming confirmed findings or a separate one-line Independent work assignment');
   }
   const attempts = buildAttempts(entries, request.task).map(({ data }) => data);
   const subject = { ...request, parent };
@@ -320,7 +328,7 @@ export function engineerRepairEvidence(entries, request, parent, assignment, ref
     }
     if (named.some(id => !findings.includes(id))) throw Error(`stage-repair-evidence: verify the current independent ${role} report and named findings`);
     if (named.length) evidence.push({ attempt: row.attempt, digest, findings: named });
-    if (!request.repair && findings.length && !/^- Independent work: \S/m.test(assignment)) {
+    if (!request.repair && findings.length && !independentScope(assignment)) {
       throw Error('stage-repair-evidence: name the confirmed findings for corrective work, or state the separate task under Independent work');
     }
   }
@@ -364,12 +372,18 @@ export function repairCorrection(ctx, task, attemptName, reason) {
   const row = legacyDebit(attempts, target), count = buildRepairCount(entries, task);
   if (!row || !count?.used || !printable(reason) || !sameRun(row, previous) ||
       entries.some(item => correctionEntry(item) && item.data.attempt === target.id)) {
-    throw Error('No correction recorded. This is not an uncorrected, settled implementation debit before assessment. Keep ambiguous charges intact.');
+    throw Error('No correction recorded. This is not an uncorrected, settled legacy repair debit. Keep ambiguous charges intact.');
   }
   reportReceipt(row);
-  const request = join(row.attempt, 'request.md');
-  if (evidenceDigest(evidenceBytes(request)) !== row.requestDigest) throw Error('The original Engineer assignment changed. No correction recorded.');
-  const data = { task, afterEntry: entry.id, attempt: target.id, requestDigest: row.requestDigest, reason,
+  const bytes = evidenceBytes(join(row.attempt, 'request.md'));
+  const assignment = bytes.toString('utf8');
+  if (evidenceDigest(bytes) !== row.requestDigest || evidenceDigest(assignment) !== row.requestDigest) {
+    throw Error('The original Engineer assignment changed or could not be read. No correction recorded.');
+  }
+  if (!ordinaryAssignment(assignment)) {
+    throw Error('The original assignment scope is not explicitly limited to independent work. No correction recorded.');
+  }
+  const data = { task, afterEntry: entry.id, attempt: target.id, assignment, reason,
     repairsUsed: count.used - 1, repairLimit: count.limit };
   return { run, data };
 }
