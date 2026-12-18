@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { isSdkSession } from './authority.mjs';
 import { canonical, legacyWorktreeRoot, readCandidate, requireRegisteredCheckout, siblingWorktreeRoot } from './target.mjs';
@@ -79,16 +79,39 @@ function retainedBeforeBinding(row) {
     observation.changed === false && observation.ownerSession === null && observation.candidate === row.head;
 }
 
-function verifyRetainedBeforeBinding(row) {
-  if (!row.priorReport) return;
+function evidenceBytes(file) {
+  const stat = lstatSync(file);
+  if (!stat.isFile() || stat.size < 1 || stat.size > 128 * 1024 || !canonical(file)) throw Error('Invalid SDK evidence file');
+  return readFileSync(file);
+}
+
+export function checkOutcomeReceipt(row) {
+  let receipt;
+  try { receipt = JSON.parse(evidenceBytes(join(row.attempt, 'sdk-outcome.json'))); }
+  catch { throw Error('The original SDK outcome is missing or unreadable'); }
+  if (!isDeepStrictEqual(receipt, row)) throw Error('The original SDK outcome disagrees with Pi history');
+}
+
+function reportReceipt(row) {
+  const run = dirname(row.context);
+  if (dirname(row.attempt) !== run || dirname(run) !== join(row.base, '.runs/build', row.task)) throw reconcileStage(row);
+  checkOutcomeReceipt(row);
+}
+
+function verifyReportBytes(row, file) {
   try {
-    const { path, canonical: report, digest } = row.priorReport;
-    for (const file of [path, report]) {
-      const stat = lstatSync(file);
-      if (!stat.isFile() || stat.size < 1 || stat.size > 128 * 1024 || !canonical(file) ||
-          createHash('sha256').update(readFileSync(file)).digest('hex') !== digest) throw reconcileStage(row);
-    }
+    if (createHash('sha256').update(evidenceBytes(file)).digest('hex') !== row.priorReport.digest) throw reconcileStage(row);
   } catch { throw reconcileStage(row); }
+}
+
+function verifyReportSuccessor(refusal, row) {
+  const observation = row.reportObservation;
+  try {
+    reportReceipt(row);
+    if (observation?.path !== refusal.priorReport.canonical || observation.ownerSession !== row.session ||
+        observation.candidate !== row.head || !/^[a-f0-9]{64}$/.test(observation.digest) ||
+        observation.changed !== (observation.digest !== refusal.priorReport.digest)) throw reconcileStage(row);
+  } catch { throw reconcileStage(refusal); }
 }
 
 function noStart(row, prior, previous) {
@@ -126,11 +149,12 @@ export const admissionAssignment = row => row.repair ? 'repair' : row.role;
 
 // Project outstanding admission prerequisites from the existing attempt history. An unrelated
 // attempt cannot resolve them; its owner must bind and settle on that subject before its hold ends.
-export function admissionRefusals(entries, task, reopening, verifyCheckoutRefusal = () => {}, verifyResolution = () => {}) {
+export function admissionRefusals(entries, task, reopening, verifyCheckoutRefusal = () => {}, verifyResolution = () => {}, beforeAttempt) {
   const segment = reopening ? entries.slice(entries.findIndex(entry => entry.id === reopening.afterEntry) + 1) : entries;
-  const holds = new Map(), seen = new Map();
+  const holds = new Map(), seen = new Map(), retained = new Map();
   let previous, checkoutRefusal;
   for (const { data: row } of buildAttempts(segment, task)) {
+    beforeAttempt?.(row, holds);
     const count = seen.get(row.attempt) ?? 0;
     if (row.executionSettled === true) {
       const refusal = noStart(row, count, previous);
@@ -144,6 +168,15 @@ export function admissionRefusals(entries, task, reopening, verifyCheckoutRefusa
       } else if (refusal && (admissionPrerequisite(refusal) || refusal.repair)) {
         if (held && !sameRefusalAssignment(held, row)) throw reconcileStage(held);
         if (held) verifyResolution(held, row);
+        const oldReport = retained.get(assignment);
+        if (oldReport || row.priorReport) {
+          try { reportReceipt(row); } catch { throw reconcileStage(row); }
+          if (row.priorReport) {
+            verifyReportBytes(row, row.priorReport.path);
+            if (oldReport && oldReport.priorReport.digest !== row.priorReport.digest) throw reconcileStage(row);
+            retained.set(assignment, row);
+          }
+        }
         holds.set(assignment, row);
       } else if (!refusal && holds.size) {
         if (count !== 1 || !matchesDispatch(previous, row) || !boundSettlement(row) ||
@@ -151,6 +184,10 @@ export function admissionRefusals(entries, task, reopening, verifyCheckoutRefusa
             held && !sameRefusalAssignment(held, row)) throw reconcileStage(row);
         if (held) {
           verifyResolution(held, row);
+          if (retained.has(assignment)) {
+            verifyReportSuccessor(retained.get(assignment), row);
+            retained.delete(assignment);
+          }
           holds.delete(assignment);
           const prerequisite = held.repair && holds.get('engineer');
           // Keep the other assignment on the unchanged head; a proven new commit makes that subject obsolete.
@@ -169,7 +206,8 @@ export function admissionRefusals(entries, task, reopening, verifyCheckoutRefusa
     seen.set(row.attempt, count + 1);
   }
   if (checkoutRefusal) verifyCheckoutRefusal(checkoutRefusal);
-  for (const row of holds.values()) verifyRetainedBeforeBinding(row);
+  // The private backup is historical evidence; canonical bytes belong to the latest report owner.
+  for (const row of retained.values()) verifyReportBytes(row, row.priorReport.canonical);
   return holds;
 }
 

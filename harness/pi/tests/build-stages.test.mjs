@@ -24,6 +24,7 @@ function fixture(t, role = 'engineer', linked = false) {
   });
   const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   git('init', '--initial-branch=topic/consumer');
+  writeFileSync(join(root, '.gitignore'), '/.runs/\n/isolated/\n');
   mkdirSync(join(root, 'work-items')); writeFileSync(join(root, 'CLAUDE.md'), 'Controlled governing instructions');
   writeFileSync(join(root, 'work-items/task.md'), '# TASK-00561\nState: approved-to-code (fixture only).\n');
   git('add', '.'); git('-c', 'user.name=Harness fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'Controlled fixture');
@@ -40,9 +41,10 @@ function fixture(t, role = 'engineer', linked = false) {
   const context = join(root, '.runs/build/TASK-00561/run/context.md'); writeFileSync(context, 'Resolved fixture context for TASK-00561.');
   const request = { task: 'TASK-00561', role, checkout, base: root, branch, context,
     record: join(checkout, 'work-items/task.md'), attempt, head: git('rev-parse', 'HEAD'),
+    ...(role === 'reviewer' && { reviewBase: git('rev-parse', 'HEAD') }),
     provider: model.provider, model: model.id, thinking: 'high', timeout: 10, repair: false, repairsUsed: 0, repairLimit: 5 };
   preparedLedger(request);
-  const registry = { capabilities: { beforeSessionStart: true, boundRootSession: true }, hasRunning: () => false,
+  const registry = { capabilities: { beforeSessionStart: true, boundRootSession: true }, hasRunning: () => false, backgroundCapacity: () => 4,
     spawn() { throw new Error('possibly-started'); }, getRecord() {} };
   const options = { registry };
   publishWorkflow(parent, new WorkflowAccess('build', { taskId: request.task, checkout }));
@@ -95,7 +97,7 @@ test('before a draft, a QA backup refusal holds QA but not independent same-head
   const refused = await runStage({}, ctx, qa, options);
   entries.push(entry(refused));
   const receipt = join(qa.attempt, 'sdk-outcome.json'), bytes = readFileSync(receipt);
-  const retry = fresh('qa', 'retry-qa'), review = fresh('reviewer', 'fresh-review');
+  const retry = fresh('qa', 'retry-qa'), review = { ...fresh('reviewer', 'fresh-review'), reviewBase: request.head };
   assert.equal(prepareStage(ctx, request, options).refusal, undefined);
   assert.equal(prepareStage(ctx, review, options).refusal, undefined);
   await assert.rejects(runStage({}, ctx, retry, options), /backup.*occupied/);
@@ -174,6 +176,31 @@ test('QA extension refusal does not block same-head work, including an older ver
     writeFileSync(path, bytes);
   }
   assert.equal(readFileSync(report, 'utf8'), bytes);
+
+  // Invalid successors alone are synthetic; the positive SDK replay uses untouched historical emission.
+  const requestDigest = createHash('sha256').update(readFileSync(join(next.attempt, 'request.md'))).digest('hex');
+  const dispatch = { ...entries.at(-2).data, attempt: next.attempt, requestDigest };
+  const replacement = 'Replacement QA bytes.', session = randomUUID();
+  const digest = createHash('sha256').update(replacement).digest('hex');
+  const successor = { ...dispatch, id: 'successor', executionSettled: true, admitted: true, state: 'completed',
+    upstreamStatus: 'completed', acceptance: false, session,
+    effective: { provider: dispatch.provider, model: dispatch.model, thinking: dispatch.thinking },
+    reportObservation: { path: report, candidate: request.head, ownerSession: session, digest, changed: true } };
+  const candidate = fresh('subsequent-work');
+  candidate.role = 'engineer';
+  writeFileSync(report, replacement);
+  for (const [start, outcome] of [
+    [null, successor],
+    [dispatch, { ...successor, admitted: false, session: null, effective: null }],
+    [dispatch, { ...successor, reportObservation: { ...successor.reportObservation, ownerSession: randomUUID() } }],
+    [{ ...dispatch, parent: 'foreign-parent' }, { ...successor, parent: 'foreign-parent' }],
+  ]) {
+    if (start) append(start);
+    append(outcome);
+    writeFileSync(join(next.attempt, 'sdk-outcome.json'), JSON.stringify(outcome));
+    assert.throws(() => prepareStage(ctx, candidate, options), /Reconcile the qa SDK attempt/);
+    entries.splice(start ? -2 : -1);
+  }
 });
 
 test('a pre-bind dirty checkout refusal preserves QA’s hold and allows fresh same-head work after restoration', async t => {
@@ -210,7 +237,8 @@ test('a pre-bind dirty checkout refusal preserves QA’s hold and allows fresh s
   assert.deepEqual([stopped.reason, stopped.state, stopped.upstreamStatus, stopped.executionSettled, stopped.admitted,
     stopped.session, stopped.effective, stopped.head, stopped.repairsUsed],
   ['stage-hosted-prerequisite-needs-clean-checkout', 'error', 'error', true, false, null, null, request.head, 0]);
-  const work = fresh('engineer', 'fresh-work'), review = fresh('reviewer', 'fresh-review'), retryQA = fresh('qa', 'qa-retry');
+  const work = fresh('engineer', 'fresh-work'), retryQA = fresh('qa', 'qa-retry');
+  const review = { ...fresh('reviewer', 'fresh-review'), reviewBase: request.head };
   assert.equal(prepareStage(ctx, work, options).sameHeadPrerequisite, true);
   assert.equal(prepareStage(ctx, review, options).refusal, undefined);
   await assert.rejects(runStage({}, ctx, retryQA, options), /backup.*occupied/);
@@ -431,27 +459,32 @@ test('an approval already recorded against an unbound attempt cannot be used, bu
 });
 
 function engine(f, behavior = 'completed', deferPromise = false) {
-  let record, calls = 0, signal;
-  const registry = { ...f.registry, getRecord: () => record, spawn(_pi, _ctx, type, prompt, options) {
+  const records = new Map();
+  let calls = 0, signal;
+  const registry = { ...f.registry, getRecord: id => records.get(id), spawn(_pi, _ctx, type, prompt, options) {
     calls++; assert.equal(type, stageDefinitions[f.request.role].agent); assert.equal(options.inheritContext, false);
     assert.equal(options.cwd, f.request.checkout); assert.ok(!prompt.includes('Parent transcript'));
-    const session = f.child(f.request.attempt); signal = options.signal;
+    const session = f.child(dirname(options.sessionDir)); signal = options.signal;
     session.resourceLoader.getExtensions = () => ({ errors: [], extensions: (f.failExtensions ? [] : ['workflow-extension.ts', 'build-stages-extension.ts'])
       .map(path => ({ path: fileURLToPath(new URL('../src/' + path, import.meta.url)) })) });
     let settle, reject;
     const promise = new Promise((resolve, fail) => { settle = resolve; reject = fail; });
-    record = { id: 'record', rootSessionId: 'actual-parent', startedAt: 1, status: 'running',
+    const record = { id: `record-${calls}`, rootSessionId: 'actual-parent', startedAt: 1, status: 'running',
       abortController: new AbortController(), promise: deferPromise ? undefined : promise };
+    records.set(record.id, record);
     if (deferPromise) record.status = 'queued';
     queueMicrotask(async () => {
       try {
         if (deferPromise) { record.status = 'running'; record.startedAt++; }
         await options.beforeSessionStart(session, options.signal);
         publishWorkflow(session.sessionManager, new WorkflowAccess(f.assignment.skill, { taskId: f.request.task, checkout: f.request.checkout }));
-        stageBinding(session.sessionManager).admitted = true; record.session = session;
+        const binding = stageBinding(session.sessionManager);
+        binding.admitted = true; record.session = session;
+        if (binding.reviewPass) writeFileSync(join(binding.attempt, 'assessment.md'),
+          `pass: ${binding.reviewPass}\nhead_commit: ${binding.head}\nverdict: accept\n\nControlled assessment.\n`);
         if (typeof behavior === 'function') behavior({ record, session, settle, reject, signal, promise });
         else if (['completed', 'error', 'steered', 'aborted'].includes(behavior)) { record.status = behavior; settle(); }
-        else if (behavior === 'record-loss') record = undefined;
+        else if (behavior === 'record-loss') records.delete(record.id);
         else options.signal.addEventListener('abort', () => { record.status = 'stopped'; settle(); }, { once: true });
       } catch { record.status = 'error'; settle(); }
     });
@@ -474,8 +507,8 @@ test('a registered linked worktree cannot be the Build report base', async t => 
   assert.equal(existsSync(join(attempt, 'dispatch.lock')), false);
 });
 
-for (const [role, reportDir, name] of [['reviewer', 'reviews', 'review.md'], ['qa', 'qa', 'qa.md']])
-  test(`${role} in a linked worktree observes canonical report bytes without accepting them`, async t => {
+test('QA in a linked worktree observes canonical report bytes without accepting them', async t => {
+    const role = 'qa', reportDir = 'qa', name = 'qa.md';
     const f = fixture(t, role, true);
     const report = join(f.root, '.runs', reportDir, f.request.task, name);
     const linkedReport = join(f.request.checkout, relative(f.root, report));
@@ -499,7 +532,7 @@ for (const [role, reportDir, name] of [['reviewer', 'reviews', 'review.md'], ['q
 
 for (const behavior of ['completed', 'error', 'steered', 'aborted', 'timeout', 'abort', 'shutdown', 'record-loss'])
   test(`SDK ${behavior} is execution evidence only, never acceptance or an executor retry`, async t => {
-    const f = fixture(t, 'reviewer'), e = engine(f, behavior), caller = new AbortController(); let shutdown;
+    const f = fixture(t, 'qa'), e = engine(f, behavior), caller = new AbortController(); let shutdown;
     if (behavior === 'timeout') f.request.timeout = 1;
     if (behavior === 'abort') setTimeout(() => caller.abort(), 100);
     if (behavior === 'shutdown') setTimeout(() => shutdown?.(), 100);
@@ -517,7 +550,7 @@ for (const behavior of ['completed', 'error', 'steered', 'aborted', 'timeout', '
 for (const transition of ['settled-before-replacement', 'late-resolution', 'late-rejection', 'promise-only',
   'foreground-resume', 'same-clock-resume', 'queued-resume', 'replacement-already-settled'])
   test(`same-record ${transition} holds the admitted stage instead of proving quiescence`, async t => {
-    const f = fixture(t, 'reviewer'), timers = []; let releaseReplacement;
+    const f = fixture(t, 'qa'), timers = []; let releaseReplacement;
     t.after(() => { timers.forEach(clearTimeout); releaseReplacement?.(); });
     let replaceRun;
     const e = engine(f, ({ record, session, settle, reject }) => {
@@ -664,7 +697,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     assert.throws(() => prepareStage(ctx, request, f.options), /original (?:Build|publication) repository.*(?:changed|disagrees)/i);
     git(root, 'remote', 'set-url', 'origin', original);
     writeFileSync(request.context, `- Target: \`fixture/target\`; origin \`${original}\`.\n`);
-    assert.equal(prepareStage(ctx, { ...request, role: 'reviewer' }, f.options).role, 'reviewer');
+    assert.equal(prepareStage(ctx, { ...request, role: 'reviewer', reviewBase: request.head }, f.options).role, 'reviewer');
     const attempt = request.attempt;
     request.attempt = join(dirname(request.context), 'first-admission-drift');
     mkdirSync(request.attempt);
@@ -688,7 +721,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
       const attempt = join(dirname(request.context), name);
       mkdirSync(attempt);
       writeFileSync(join(attempt, 'request.md'), 'Continue only the original assignment.');
-      return { ...request, role, attempt, repair, repairsUsed };
+      return { ...request, role, attempt, repair, repairsUsed, ...(role === 'reviewer' && { reviewBase: request.head }) };
     };
     if (repair) {
       request.repairLimit = 1;
@@ -879,7 +912,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
       Object.assign(prs[0], { url: pr.replace('/71', '/72'), isDraft });
       assert.throws(() => prepareStage(ctx, request, f.options), /recorded PR.*\/71/);
       assert.throws(() => originalPR.publication.check(), /recorded PR.*\/71/);
-      const local = prepareStage(ctx, { ...request, role: 'reviewer' }, f.options).publication.closeout;
+      const local = prepareStage(ctx, { ...request, role: 'reviewer', reviewBase: request.head }, f.options).publication.closeout;
       assert.deepEqual([local.state, local.localHead, local.head], ['local', head, descendant]);
     }
     prs[0].url = pr;
@@ -923,7 +956,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     assert.match(first.publicationError, /competing open PR.*\/71/);
     assert.equal(first.publicationPR, undefined);
     assert.throws(() => prepareStage(ctx, request, f.options), /recorded PR.*\/72/);
-    assert.equal(prepareStage(ctx, { ...request, role: 'reviewer' }, f.options).publication.closeout.localHead, head);
+    assert.equal(prepareStage(ctx, { ...request, role: 'reviewer', reviewBase: request.head }, f.options).publication.closeout.localHead, head);
     prs[0].url = pr.replace('/71', '/72');
     const delivered = await run(({ record, settle }) => { record.status = 'completed'; settle(); });
     assert.equal(delivered.publication?.pr, prs[0].url);
@@ -935,7 +968,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     assert.match(first.publicationError, issue);
     assert.equal(first.publicationPR, pr);
     assert.throws(() => prepareStage(ctx, request, f.options), issue);
-    assert.equal(prepareStage(ctx, { ...request, role: 'reviewer' }, f.options).publication.closeout.localHead, head);
+    assert.equal(prepareStage(ctx, { ...request, role: 'reviewer', reviewBase: request.head }, f.options).publication.closeout.localHead, head);
     remoteUnavailable = false;
     if (!pushes) push();
   }
@@ -943,7 +976,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     const mismatch = sharedDrift ? /publication repository.*changed/i : /push destination.*does not match/i;
     assert.match(first.publicationError, mismatch);
     assert.throws(() => prepareStage(ctx, request, f.options), mismatch);
-    const review = { ...request, role: 'reviewer' };
+    const review = { ...request, role: 'reviewer', reviewBase: request.head };
     const local = prepareStage(ctx, review, f.options).publication.closeout;
     assert.deepEqual([local.state, local.repo, local.localHead, local.head], ['local', 'fixture/target', head, head]);
     assert.throws(() => prepareStage(ctx, { ...review, repairsUsed: 1 }, f.options), /repair-accounting-changed/);
@@ -959,7 +992,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     writeFileSync(receipt, JSON.stringify(bad));
     git(root, 'remote', 'set-url', 'origin', replacement);
     assert.throws(() => prepareStage(ctx, request, f.options), /original Build repository.*disagrees/i);
-    const local = prepareStage(ctx, { ...request, role: 'reviewer' }, f.options).publication.closeout;
+    const local = prepareStage(ctx, { ...request, role: 'reviewer', reviewBase: request.head }, f.options).publication.closeout;
     assert.equal(local.localHead, head);
     assert.match(local.issue, /original Build repository.*disagrees/i);
     entries[index].data = first;

@@ -6,7 +6,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { allocationRoot, git, gitOutput, legacyWorktreeRoot, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, siblingWorktreeRoot, taskEvidenceDir, worktreeRoots } from './target.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
 import { boundLand, checkoutRemoved, cleanLandCheckout, completedLand, draftCloseoutHead, draftReadinessHold, githubOriginRepo, initialPublication, landCheckout, observeCloseout, observeMerged, originalPR, readinessObservation, reconcileDraft, recoverDraftDelivery, recoverPublication, recoverableCloseout, reopenedTask, requireReadyPublication, settledLand, verifyPublication, verifyReadyCleanup, verifyRestoredPublication } from './publication.mjs';
-import { activeRestoration, activeScope, admissionAssignment, admissionRefusal, admissionRefusals, approvalAfter, approvalRequiresReview, attemptEntry, boundSettlement, dirtyPrerequisiteCheckout, dispatchIdentity, historyCandidate, legacyReviewRequired, matchesDispatch, matchesRepairApproval, outstandingAttempt, reconcileStage, recordedRepairCount, refusedStage, restorationEntry, restorationSlug, restorationTransition, restorationType, scopeAnchor, scopeEntry, scopeType, sdkTerminalStatus, stageHistory, startingRepairMaximum, validRestoration } from './history.mjs';
+import { activeRestoration, activeScope, admissionAssignment, admissionRefusal, admissionRefusals, approvalAfter, approvalRequiresReview, attemptEntry, boundSettlement, checkOutcomeReceipt, dirtyPrerequisiteCheckout, dispatchIdentity, historyCandidate, legacyReviewRequired, matchesDispatch, matchesRepairApproval, outstandingAttempt, reconcileStage, recordedRepairCount, refusedStage, restorationEntry, restorationSlug, restorationTransition, restorationType, scopeAnchor, scopeEntry, scopeType, sdkTerminalStatus, stageHistory, startingRepairMaximum, validRestoration } from './history.mjs';
 
 const sessionId = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const printable = value => typeof value === 'string' && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value);
@@ -134,20 +134,35 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
     if (dir.name === 'active') continue;
     if (dir.isSymbolicLink()) throw new Error(`Non-canonical Build run: ${join(taskDir, dir.name)}. Verify the original run before retrying.`);
     if (!dir.isDirectory()) continue;
-    const run = join(taskDir, dir.name), receipts = [];
+    const run = join(taskDir, dir.name), receipts = [], standalone = [];
+    const session = dir.name.endsWith('-build') ? dir.name.slice(0, -6) : '';
+    const intake = sessionId.test(session) ? session : undefined;
+    const children = await list(run);
     let uncertain = false;
-    for (const child of await list(run)) {
+    for (const child of children) {
       if (!child.isDirectory()) continue;
       const attempt = join(run, child.name), file = join(attempt, 'sdk-outcome.json');
       try {
         const data = JSON.parse(readDocument(file));
-        if (data.task !== task || data.base !== base || data.attempt !== attempt || !sessionId.test(data.parent) ||
-            !['build', 'sync'].includes(data.workflow)) throw new Error('wrong receipt subject');
-        receipts.push(data);
+        if (data.task !== task || data.base !== base || data.attempt !== attempt || !sessionId.test(data.parent)) {
+          throw new Error('wrong receipt subject');
+        }
+        if (data.workflow === 'review' && data.role === 'reviewer' && data.context === join(run, 'context.md') &&
+            data.route === 'upstream-sdk-stage' && data.executionSettled === true) {
+          standalone.push(file);
+        } else if (['build', 'sync'].includes(data.workflow)) {
+          receipts.push(data);
+        } else throw new Error('wrong receipt subject');
       } catch (error) {
         if (!missing(error)) throw new Error(`Build receipt conflicts with ${task}: ${file}. Reconcile that attempt before retrying.`);
         if ((await list(attempt)).some(entry => entry.name === 'dispatch.lock' || sync && entry.name === 'sessions')) uncertain = true;
       }
+    }
+    // Settled standalone Review shares the evidence tree, not Build/Sync ownership.
+    if (standalone.length) {
+      if (!intake && !receipts.length && !uncertain && !children.some(entry => entry.name === 'ledger.md') &&
+          (!sync || run !== dirname(sync.context))) continue;
+      throw new Error(`Build receipt conflicts with ${task}: ${standalone[0]}. Reconcile that attempt before retrying.`);
     }
     if (sync) {
       if (uncertain || receipts.some(row => row.executionSettled !== true)) {
@@ -162,10 +177,8 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
       }
       if (!receipts.some(row => sameSyncPublication(row, sync))) continue;
     }
-    const session = dir.name.endsWith('-build') ? dir.name.slice(0, -6) : '';
-    const intake = sessionId.test(session) ? session : undefined;
     if (!intake && receipts.length && receipts.every(row => row.workflow === 'sync') && !uncertain) continue;
-    if (intake || receipts.length || uncertain || (await list(run)).some(entry => ['ledger.md', 'context.md'].includes(entry.name))) {
+    if (intake || receipts.length || uncertain || children.some(entry => ['ledger.md', 'context.md'].includes(entry.name))) {
       runs.push({ run, receipts, uncertain, intake, parent: intake ?? receipts[0]?.parent });
     }
   }
@@ -929,13 +942,14 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
       }
     }
     const reopening = entries.findLast(entry => reopeningEntry(entry) && entry.data.task === anchor.task)?.data;
-    const activeRefusals = admissionRefusals(entries, anchor.task, reopening);
+    const admission = new Map();
+    const activeRefusals = admissionRefusals(entries, anchor.task, reopening, undefined, undefined, (row, holds) => {
+      if (holds.size) admission.set(row, { refusal: holds.get(admissionAssignment(row)) });
+    });
     for (const refusal of activeRefusals.values()) checkReceipt(refusal);
     for (let i = startIndex + 1; i < attempts.length; i++) {
       const start = attempts[i], dispatch = start.data;
-      const history = entries.slice(0, entries.indexOf(start));
-      const holds = admissionRefusals(history, anchor.task, reopening);
-      const refusal = holds.get(admissionAssignment(dispatch));
+      const held = admission.get(dispatch), refusal = held?.refusal;
       const preflightRefusal = dispatch.state === 'not-started' && dispatch === refusedStage(entries.slice(0, entries.indexOf(start) + 1), anchor.task);
       const settlement = preflightRefusal ? start : attempts[++i];
       const outcome = settlement?.data;
@@ -959,7 +973,7 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
       const settledAssessor = assessor && boundSettlement(outcome) && sdkTerminalStatus(outcome.upstreamStatus) &&
         sdkTerminalStatus(outcome.state) && !outcome.settledCandidate && !outcome.publication && !outcome.publicationError;
       const settledDelivery = land && boundSettlement(outcome) && (settledLand(outcome) || unverifiedDraftLand(outcome));
-      if (holds.size && (assessor || land) && !(noStart || settledAssessor || settledDelivery)) throw unsettledAttempt(outcome);
+      if (held && (assessor || land) && !(noStart || settledAssessor || settledDelivery)) throw unsettledAttempt(outcome);
       if (noStart && (!dispatchIdentity(dispatch) || !unbound && (outcome.deliveryPublication.draft !== true ||
           outcome.publicationBase !== outcome.deliveryPublication.baseBranch))) throw unsettledAttempt(outcome);
       if (firstDraft && !(noStart || settledAssessor || settledDelivery || !unbound && prerequisiteError(outcome) ||
@@ -1216,13 +1230,6 @@ function validReopening(row, data) {
       .some(root => data.checkout === join(root, replacementSlug(row, merged))) &&
     ['onto', 'published', 'revision'].every(key => /^[\da-f]{40}$/.test(data[key])) &&
     data.record === `planning/tasks/${row.task.slice(5)}-TASK.md`;
-}
-
-export function checkOutcomeReceipt(row) {
-  let receipt;
-  try { receipt = JSON.parse(readDocument(join(row.attempt, 'sdk-outcome.json'))); }
-  catch { throw new Error('The original SDK outcome is missing or unreadable'); }
-  if (!isDeepStrictEqual(receipt, row)) throw new Error('The original SDK outcome disagrees with Pi history');
 }
 
 function replacementEngineer(stages, reopening) {

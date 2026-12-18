@@ -82,6 +82,28 @@ test('resolves a pre-existing run without transferring its approved repair total
   await assert.rejects(resolve, /Multiple Build runs.*original.*second/);
 });
 
+test('settled standalone Review leaves Build intake and Sync discovery alone', async t => {
+  const { resolve, build, prepare, taskDir, task } = fixture(t);
+  const { row, receipt, ledger } = build('standalone', { workflow: 'review', route: 'upstream-sdk-stage' });
+  rmSync(ledger); // Standalone Review has a context but no Build ledger.
+  assert.deepEqual(await resolve(), { taskDir });
+  assert.deepEqual(await resolveBuild({ cwd: row.base, task, sync: { context: join(taskDir, 'sync', 'context.md') } }), { taskDir });
+  assert.deepEqual(JSON.parse(readFileSync(receipt, 'utf8')), row);
+  writeFileSync(ledger, 'Build ledger is present.');
+  await assert.rejects(resolve, /Build receipt conflicts/);
+  rmSync(ledger);
+  const lock = join(taskDir, 'standalone', 'pending', 'dispatch.lock');
+  mkdirSync(lock, { recursive: true });
+  await assert.rejects(resolve, /Build receipt conflicts/);
+  rmSync(lock, { recursive: true });
+  const { run } = prepare();
+  assert.equal((await resolve()).run, run);
+  writeFileSync(receipt, JSON.stringify({ ...row, executionSettled: false }));
+  await assert.rejects(resolve, /Build receipt conflicts/);
+  writeFileSync(receipt, JSON.stringify({ ...row, task: 'TASK-00000' }));
+  await assert.rejects(resolve, /Build receipt conflicts/);
+});
+
 test('reconciles a legacy unpublished Land closeout without losing three of five repairs', async t => {
   const { resolve, build, checkout, git, task, attemptEntry } = fixture(t);
   const recordPath = `planning/tasks/${task.slice(5)}-TASK.md`, record = join(checkout, recordPath);

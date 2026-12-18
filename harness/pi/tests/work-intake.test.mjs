@@ -470,9 +470,11 @@ test('Ordinary revision restores a retired open-PR checkout in the same Build', 
   const dispatch = { ...facts, checkout: restored, task, base: cwd, context, workflow: 'build', role: 'engineer', repair: false,
     record: join(restored, 'planning/tasks/79111-TASK.md'), provider: model.provider, model: model.id, thinking: 'off', timeout: 10 };
   const ctx = { modelRegistry: { find: () => model }, getSystemPrompt: () => 'Controlled fixture instructions' };
-  const sdk = { id: randomUUID(), rootSessionId: pi.sessionId, status: 'running' };
+  const workers = new Map();
   const registry = { capabilities: { beforeSessionStart: true, boundRootSession: true }, hasRunning: () => false,
-    getRecord: () => sdk, spawn(_pi, _ctx, _agent, _prompt, options) {
+    backgroundCapacity: () => 4, getRecord: id => workers.get(id), spawn(_pi, _ctx, _agent, _prompt, options) {
+      const sdk = { id: randomUUID(), rootSessionId: pi.sessionId, status: 'running' };
+      workers.set(sdk.id, sdk);
       sdk.promise = Promise.resolve().then(() => {
         advertised = 'f'.repeat(40);
         assert.throws(() => options.beforeSessionStart(undefined, options.signal), /stage-publication-changed/);
@@ -636,7 +638,7 @@ test('Ordinary revision restores a retired open-PR checkout in the same Build', 
   settle('engineer', { settledCandidate: { head: revised, branch } });
   const deliver = { ...dispatch, head: revised, role: 'land' };
   assert.throws(() => checkPublicationStage(resumed.ctx, deliver, resumed.entries), /fresh independent Review/);
-  const review = { ...deliver, role: 'reviewer', attempt: join(run, 'review-refused') };
+  const review = { ...deliver, role: 'reviewer', reviewBase: head, attempt: join(run, 'review-refused') };
   const reviewBinding = checkPublicationStage(resumed.ctx, review, resumed.entries);
   advertised = 'f'.repeat(40);
   assert.throws(() => reviewBinding.check(), /exact open PR head changed/);

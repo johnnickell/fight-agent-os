@@ -2,11 +2,16 @@
 # Select the pinned native PHP CLI without relying on application containers.
 set -eu
 umask 077
+version=8.5.13
+archive_path=v3/php-bin/common
 case "$(uname -s):$(uname -m)" in
-    Darwin:arm64) platform=macos-aarch64; digest=cba9bd8b38b51ef2c7cebf02af689e4481bbd07f65edc0b63d3a43b04e0c9db7 ;;
-    Darwin:x86_64) platform=macos-x86_64; digest=05751000c6643f82e8377ed19d55bc159f84bbed46ace1fcc6f62be9866c787c ;;
-    Linux:aarch64) platform=linux-aarch64; digest=af995ef6b3187b39932a00714dfb97e44bfa40a9243c4c29f61f19d583950753 ;;
-    Linux:x86_64) platform=linux-x86_64; digest=517a18e0f0874de35669fe134eb3c52508e128a6d1da5bf890760cb800ada410 ;;
+    Darwin:arm64) platform=macos-aarch64; digest=a94d0ef15dd5c2bd5c2c34676088f28a2b55d642cf4db50999a78d09542b1899 ;;
+    Darwin:x86_64)
+        # No verified 8.5.13 archive is available for Intel Macs.
+        platform=macos-x86_64; digest=05751000c6643f82e8377ed19d55bc159f84bbed46ace1fcc6f62be9866c787c
+        version=8.5.8; archive_path=static-php-cli/common ;;
+    Linux:aarch64) platform=linux-aarch64; digest=aaf73633023221c7d5856f0dff880f643c54947b7ece96dc9386aa6f4362af7d ;;
+    Linux:x86_64) platform=linux-x86_64; digest=4ca44366c128abdde7a1ce8f26dfcde0f6d26e7c1a6f224f02c01dbdc0eeb35f ;;
     *) echo 'Runtime bootstrap supports macOS and Linux on arm64 and x86_64.' >&2; exit 1 ;;
 esac
 # The Git common directory survives linked checkout retirement. Keep the tool
@@ -32,10 +37,10 @@ if [ ! -x "$binary" ]; then
     temporary=$(mktemp -d "$cache/install.XXXXXXXX")
     trap 'rm -rf -- "$temporary"' EXIT
     trap 'exit 1' HUP INT TERM
-    artifact="php-8.5.8-cli-$platform.tar.gz"
+    artifact="php-$version-cli-$platform.tar.gz"
     curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
         --connect-timeout 10 --max-time 120 --output "$temporary/archive" \
-        "https://dl.static-php.dev/static-php-cli/common/$artifact"
+        "https://dl.static-php.dev/$archive_path/$artifact"
     if command -v sha256sum >/dev/null 2>&1; then
         observed=$(sha256sum < "$temporary/archive")
     else

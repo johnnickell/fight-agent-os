@@ -17,6 +17,12 @@ Include required release scenarios and return to that coordinator; TASK routing 
    the reviewed subject and any proven bridge. Disclose contributions: implementers cannot independently pass
    their work. Publish initial INCOMPLETE at canonical base `.runs/qa/<TASK-ID>/qa.md` before runtime probes so
    interruption cannot leave an old PASS looking current. QA writes only its owned reports/evidence, not source/tests.
+   In a TASK handoff, carry forward each separate verification failure or gap; do not combine partial results into
+   a pass. A [withdrawn or advisory Review finding](../../../docs/engineering/REVIEW.md#findings-and-verdict)
+   is not a blocker or a new required scenario. A newly observed reachable failure needs its own reproducible
+   evidence; do not revive the old theory. Apply the same proof rule to a replay involving earlier report bytes:
+   verify the supported producer of the history and replay the rejection on the subject. A hand-built history alone
+   is not a demonstrated failure.
    On [evidence recovery](../../../docs/engineering/QA.md#recover-missing-evidence), retain the prior report before
    replacing it. Reassess the underlying requirement, not the previous demand for a particular tester or method.
    For a [scope reconciliation](../../../docs/engineering/QA.md#operator-directed-scenario-exclusions), verify the

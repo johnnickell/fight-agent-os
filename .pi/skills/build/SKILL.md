@@ -208,9 +208,9 @@ provider/model/thinking per role for repairs/resume; an explicit human change pr
 configured identity separately from unavailable provider attestation. Check installed `pi --version`, `--help`
 and `--list-models`; versions are evidence, not equality gates. No global install/settings/trust changes.
 
-Launch **one child at a time** through
+Launch **one logical stage at a time** through
 [`fight_build_stage` for every role](../../../harness/pi/SUBAGENTS.md#all-role-build-default), including repairs
-and cleanup-only Land. This is the default and sole fresh Build route; no execution-selector flag is required.
+and cleanup-only Land. Review runs concurrent Standards and Spec workers inside that stage. This is the default and sole fresh Build route; no execution-selector flag is required.
 Use the verified run and checkout for the requested TASK. SDK workers cannot coordinate nested stages.
 Actual worker custody comes from the fresh SDK binding, not the displayed workflow or pane label.
 Never inherit Engineer conversation into assessors, resume an old assessor as a fresh verdict, or dispatch an SDK
@@ -242,7 +242,10 @@ Write and read back the request under the shared [readability rules](../../../do
 before dispatch, including when adapting an earlier or compressed handoff.
 
 For SDK dispatch, pass the current target base/branch/record/context, exact checkout/head/attempt, canonical role,
-that role's original provider/model/thinking pin and finite timeout to `fight_build_stage`. For first
+that role's original provider/model/thinking pin and finite timeout to `fight_build_stage`. For Review, supply
+`reviewBase` (the exact comparison commit) and the shared subject/evidence packet. Keep findings and prior
+assessor reasoning out of the shared request. Pi gives the two passes separate assignments and evidence space.
+For first
 GitHub-backed Land, pass `publicationBase`: the target's intended PR base from its own delivery rules, with a
 verified local branch of that name. Do not select it from the PR being checked. Use the original ledger and
 verified stage outcomes for `repairLimit` and `repairsUsed`. Unknown accounting prevents guessing a debit,
@@ -281,8 +284,9 @@ are not stopping points for Build. Stop at an explicit operator boundary such as
 of the recovered Review in an otherwise authorized Build.
 
 - Engineer: committed implementation and truthful gate/resource handoff → fresh independent Review.
-- Review: current canonical ACCEPT with Standards/Spec passes → applicable independent QA. Findings → bounded
-  Engineer repair; evidence-only gaps → their owner, not speculative source edits.
+- Review: current canonical ACCEPT with both bound assessments → applicable independent QA. Incomplete pair →
+  recover the affected pass on the same subject. Demonstrated defects → bounded Engineer repair; evidence-only
+  gaps → their owner, not source edits. If both passes found one defect, retain both citations in one repair request.
 - QA: current canonical PASS or justified criterion-specific N/A → authorized Land. FAIL → Engineer;
   INCOMPLETE → exact prerequisite or independent QA scope reconciliation below. No UI does not mean no QA.
   For UI/TUI carry the owning capture procedure,
@@ -305,6 +309,21 @@ publication, not independently permitted local work.
 When evidence is missing, return to its owner without a repair debit. Monitor a pending external prerequisite
 where possible and continue independent work. Do not retry without changed evidence. If nothing can advance,
 name the precise obstacle and next action; ask only for a decision, authority or resource the operator can supply.
+
+Before sending a repair, check [the proof behind each finding](../../../docs/engineering/REVIEW.md#findings-and-verdict).
+For an unsupported blocker, dispatch focused Review on the same candidate with `reviewRetry: { pass, findings }`,
+`repair: false` and unchanged usage even at the limit. Name the finding IDs, disputed evidence and exact missing
+observation. The pass substantiates, downgrades or withdraws the claim; Build cannot change the verdict. Do not
+cycle on an unchanged theory. Carry the latest disposition, all unrelated confirmed findings and each separate
+gate failure into QA and resume. Do not combine partial or failed checks into a pass or make a withdrawn finding
+a QA prerequisite. If a current required check still fails, hold that check with its evidence owner.
+
+For a [Spec challenge to an acceptance criterion](../../../docs/engineering/REVIEW.md#challenge-acceptance-criteria),
+check the exact clause, problem, intended outcome, actual risk, concrete evidence and proposed wording. Resolve
+clarification within existing authority or refer the decision to the operator. Until approval, keep the requirement
+in force and continue work that does not depend on the decision. The challenge is not an Engineer repair, debit
+or speculative check. After approval, follow [the existing scope-change and reassessment process](#adopt-an-approved-task-scope-change).
+A demonstrated defect still follows the ordinary repair path.
 
 For a settled QA INCOMPLETE, distinguish an actual evidence gap from a prior demand for an operator test.
 Send the original report and underlying criterion to fresh independent QA for

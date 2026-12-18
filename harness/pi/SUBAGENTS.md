@@ -179,6 +179,10 @@ Call `fight_build_stage` with:
 - target canonical evidence `base`, current exact `branch`, absolute target `record` and task-owned Build `context`;
 - for first GitHub-backed Build Land, `publicationBase`: the intended PR base branch resolved from the target's
   delivery rules, not from the PR lookup. The branch must exist locally; a revision uses the original PR binding;
+- for Reviewer, `reviewBase`: the exact comparison commit. Pi starts Standards and Spec concurrently in
+  separate private directories, using the same model pin and snapshot. At least two background slots are
+  required for a new pair. One designated reviewer authorizes atomic publication of the settled pair;
+  neither pass can remove the other's findings or override its verdict;
 - exact original per-role `provider`, `model`, `thinking`; finite `timeout` seconds, at most 21600;
 - `repairLimit` and `repairsUsed` from Pi's verified Build counts when shown, otherwise from the existing ledger
   and verified recovery evidence. Only an Engineer repair sets `repair: true`. The first dispatch reserves
@@ -216,6 +220,16 @@ model/thinking, task-private storage, loaded Fight extensions and inherited nati
 binds the actual role/skill/TASK/checkout/attempt/effects. The input handler verifies that binding, not the
 selection cache, before recording worker admission. An unbound child is not an independent stage owner.
 
+### Standalone TASK Review
+
+The [Review skill](../../.pi/skills/review/SKILL.md) uses the same boundary. Prepare a private, unique
+`.runs/build/<TASK-ID>/<run>/context.md` and a fresh `<attempt>/request.md` below it with the shared subject,
+resolved target instructions and evidence. Call `fight_build_stage` as `reviewer` with `standaloneReview: true`,
+`reviewBase`, `repair: false`, `repairsUsed: 0` and `repairLimit: 1` (no repair allowance is consumed or created).
+Do not prepare a Build ledger or replace an active Build's report; the same TASK ownership lock prevents concurrent
+writers. Use the original Pi session and context to retry. Standalone Review neither dispatches other roles nor
+accepts a different subject. Release/PR-only assessments do not use this TASK route.
+
 ### Outcomes, reports and recovery
 
 The tool returns `sdk-outcome.json` identity/lifecycle metadata, not worker dialogue. It consumes its own engine
@@ -224,6 +238,14 @@ existing session checkpoints; changed pins/target, allowance reset or unresolved
 `/skill:build TASK-NNNNN` locates the run by its intake or SDK outcomes. If the history lives in a different
 session, Pi can open that evidence owner. A later question or request about another TASK does not invalidate
 the original run.
+
+For an incomplete Review, read the logical attempt's `reviewPair` evidence. Retry via a fresh attempt on the
+same subject: Pi reuses the intact settled assessment, never the worker's conversation. If the reviewer needs
+focused reassessment of an unsupported blocker, set `reviewRetry: { pass, findings }` naming the pass and finding
+IDs with the missing proof; keep the common request free of either worker's reasoning. Pi gives only that pass
+its own prior assessment and the challenge. Keep `repair: false` and unchanged usage, including at the limit.
+Read the current canonical report and confirm the decision before QA or Land. Older canonical bytes are preserved
+but do not substitute for a missing current result. See the [proof rule](../../docs/engineering/REVIEW.md#findings-and-verdict).
 
 If Pi reserved a single run and paused on a prerequisite before preparing it, use the same TASK-only
 command. Pi checks the original session, intake and untouched directory. Shell history alone does not
@@ -482,11 +504,14 @@ Run with new canonical task-private evidence and an explicit private copied pack
 
 ```sh
 node --test harness/pi/tests/build-stages.test.mjs harness/pi/tests/subagents.test.mjs harness/pi/tests/registered-children.test.mjs
-node harness/pi/tests/native/build-stages.mjs "$PI_SDK_MODULES" "$stage_evidence" "$installed_harness"
+# Historical, single-reviewer SDK fixture; use a copied pre-pair package.
+node harness/pi/tests/native/build-stages.mjs "$PI_SDK_MODULES" "$stage_evidence" "$older_harness"
 FIGHT_QUALIFICATION_HARNESS="$installed_harness" node harness/pi/tests/native/module-loading.mjs "$PI_SDK_MODULES" "$loading_evidence"
 ```
 
-The copied SDK probe exercises same-PR publication, a conflicting integration, and recovery after a lost push acknowledgement against a disposable remote.
+The historical copied SDK probe includes same-PR publication, a conflicting integration, and recovery after
+lost push acknowledgement against a disposable remote. It does not drive the current Review pair. Follow
+[TASK-00781's verification scenarios](../../planning/tasks/00781-TASK.md#verification-and-evidence) for that boundary.
 
 For changes to the legacy process monitor's startup or early cancellation, run
 `node harness/pi/tests/native/stage-shutdown.mjs` with Node and 64-bit PHP 8.2+ CLI (`pcntl` and `posix`) on
