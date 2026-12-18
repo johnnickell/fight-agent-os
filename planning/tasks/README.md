@@ -777,7 +777,7 @@
 | [TASK-00772](00772-TASK.md) | Pilot the shared PHP toolchain with Symfony and Laravel | ready-for-agent | — |
 | [TASK-00773](00773-TASK.md) | Roll out shared cleanup and align the remaining starters on PHP | ready-for-agent | — |
 | [TASK-00774](00774-TASK.md) | Evaluate fewer host bind mounts for isolated development | done | — |
-| [TASK-00775](00775-TASK.md) | Route a named local app in the zone owner's checkout | ready-for-agent | — |
+| [TASK-00775](00775-TASK.md) | Route a named local app in the zone owner's checkout | done | — |
 | [TASK-00776](00776-TASK.md) | Let the Build coordinator choose work from verified facts | ready-for-agent | — |
 | [TASK-00777](00777-TASK.md) | Resume only unfinished publication and cleanup work | ready-for-agent | — |
 | [TASK-00778](00778-TASK.md) | Patch Agent OS PHP images and native tooling to 8.5.14 | done | — |
@@ -788,7 +788,7 @@
 | [TASK-00783](00783-TASK.md) | Register standalone Harness images before building them in an isolated checkout | done | — |
 | [TASK-00784](00784-TASK.md) | Skip unrelated application checks for Harness changes with architecture and Review documentation | done | — |
 | [TASK-00785](00785-TASK.md) | Restore a retired checkout for a full PR revision request | done | — |
-| [TASK-00786](00786-TASK.md) | Select verification by the consumers of all engineering guidance | ready-for-agent | — |
+| [TASK-00786](00786-TASK.md) | Select verification by the consumers of all engineering guidance | done | — |
 | [TASK-00787](00787-TASK.md) | Honor operator-directed local verification exclusions through delivery | ready-for-agent | — |
 | [TASK-00788](00788-TASK.md) | Let fight-run-cleanup move evidence beside unrelated Docker bind aliases | ready-for-agent | — |
 | [TASK-00789](00789-TASK.md) | Verify an isolated TASK without the shared ingress registry | ready-for-agent | — |

@@ -68,19 +68,30 @@ final class DomainTool
      */
     public static function inventory(array $projects): array
     {
-        $apps = $tools = [];
+        $apps = $named = $tools = [];
         foreach ($projects as $project) {
             $zone = $project['namespace'];
             foreach (isset($project['app']) ? [$project['app']] : ($project['reserved'] ?? []) as $slug) {
                 $apps[$slug.'.'.$zone] = true;
             }
+            $slug = $project['named_app'] ?? null;
+            if ($slug !== null) {
+                $named[] = $slug.'.'.$zone;
+            }
             foreach ($project['bindings'] as $binding) {
                 $apps[$binding['host']] = true;
+                if ($slug !== null && $binding['task'] !== null) {
+                    $named[] = DomainBinding::namedHost($zone, $binding, $slug);
+                }
                 foreach (self::routes($binding) as $host => $_compose) {
                     Native::require(!isset($tools[$host]), 'Conflicting browser tool hostname: '.$host);
                     $tools[$host] = $zone;
                 }
             }
+        }
+        foreach ($named as $host) {
+            Native::require(!isset($apps[$host]), 'Conflicting named app hostname: '.$host);
+            $apps[$host] = true;
         }
         foreach ($tools as $host => $unusedZone) {
             Native::require(!isset($apps[$host]), 'Browser tool conflicts with an app hostname: '.$host);

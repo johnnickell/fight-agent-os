@@ -30,7 +30,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 1 | [TASK-00776](00776-TASK.md) | Let the Build coordinator choose work from verified facts | — (standalone chore) | ready-for-agent | — | — |
 | 1 | [TASK-00790](00790-TASK.md) | Resume Sync when develop advances after an unpublished merge | — (standalone bug) | ready-for-agent | — | — |
 | 2 | [TASK-00772](00772-TASK.md) | Pilot the shared PHP toolchain with Symfony and Laravel | — (standalone chore) | ready-for-agent | — | — |
-| 2 | [TASK-00786](00786-TASK.md) | Select verification by the consumers of all engineering guidance | — (standalone bug) | ready-for-agent | — | — |
 | 2 | [TASK-00787](00787-TASK.md) | Honor operator-directed local verification exclusions through delivery | — (standalone chore) | ready-for-agent | — | — |
 | 2 | [TASK-00788](00788-TASK.md) | Let fight-run-cleanup move evidence beside unrelated Docker bind aliases | — (standalone bug) | ready-for-agent | — | — |
 | 2 | [TASK-00789](00789-TASK.md) | Verify an isolated TASK without the shared ingress registry | — (standalone chore) | ready-for-agent | — | — |
@@ -54,7 +53,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00401](00401-TASK.md) | Administer the scoped starter catalog | [TICKET-00099 — Manage trusted immutable starter releases](../tickets/00099-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00673](00673-TASK.md) | Improve Roles and establish the pilot guide | [TICKET-00159 — Ship the Fight design system pilot on Roles, Users, and Permissions](../tickets/00159-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00715](00715-TASK.md) | Persist the web theme choice per signed-in user | [TICKET-00166 — Save web appearance as a user preference](../tickets/00166-TICKET.md) | ready-for-agent | — | — |
-| — | [TASK-00775](00775-TASK.md) | Route a named local app in the zone owner's checkout | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00780](00780-TASK.md) | Rename the assessment to audit-simplify and let simplify deliver cleanup after Build or Land | — (standalone chore) | ready-for-agent | — | — |
 
 ## Waiting
@@ -516,6 +514,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 2 | [TASK-00783](00783-TASK.md) | Register standalone Harness images before building them in an isolated checkout | — (standalone bug) | done | — | [PR #558](https://github.com/johnnickell/fight-agent-os/pull/558) |
 | 2 | [TASK-00784](00784-TASK.md) | Skip unrelated application checks for Harness changes with architecture and Review documentation | — (standalone bug) | done | — | [PR #557](https://github.com/johnnickell/fight-agent-os/pull/557) |
 | 2 | [TASK-00785](00785-TASK.md) | Restore a retired checkout for a full PR revision request | — (standalone bug) | done | — | [PR #567](https://github.com/johnnickell/fight-agent-os/pull/567) |
+| 2 | [TASK-00786](00786-TASK.md) | Select verification by the consumers of all engineering guidance | — (standalone bug) | done | — | [PR #569](https://github.com/johnnickell/fight-agent-os/pull/569) |
 | 3 | [TASK-00003](00003-TASK.md) | Establish and prove independent implementation review | [TICKET-00003 — Establish independent implementation review](../tickets/00003-TICKET.md) | done | — | [PR #2](https://github.com/johnnickell/fight-agent-os/pull/2) |
 | 3 | [TASK-00131](00131-TASK.md) | Design the project-local audit skill | — (standalone chore) | done | — | — |
 | 3 | [TASK-00566](00566-TASK.md) | Reconcile Workspace and Planning plans | [TICKET-00132 — Reconcile every unfinished product plan](../tickets/00132-TICKET.md) | done | — | [PR #222](https://github.com/johnnickell/fight-agent-os/pull/222) |
@@ -853,4 +852,5 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00746](00746-TASK.md) | Integrate origin/develop and refresh the selected local environment | — (standalone chore) | done | — | [PR #496](https://github.com/johnnickell/fight-agent-os/pull/496) |
 | — | [TASK-00747](00747-TASK.md) | Recover the original Build before preparation or after unscoped work | — (standalone bug) | done | — | [PR #492](https://github.com/johnnickell/fight-agent-os/pull/492) |
 | — | [TASK-00748](00748-TASK.md) | Skip redundant APT setup in hosted Pi Harness CI | [TICKET-00169 — Check whether a change improved delivery across comparable work](../tickets/00169-TICKET.md) | done | — | [PR #511](https://github.com/johnnickell/fight-agent-os/pull/511) |
+| — | [TASK-00775](00775-TASK.md) | Route a named local app in the zone owner's checkout | — (standalone chore) | done | — | [PR #571](https://github.com/johnnickell/fight-agent-os/pull/571) |
 <!-- /planning:board -->
