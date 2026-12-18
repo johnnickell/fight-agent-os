@@ -113,9 +113,10 @@ export default function installWorkflow(pi: ExtensionAPI) {
   });
   type RecoveredBuild = Awaited<ReturnType<typeof resolveBuild>>;
   type SimplifyRequest = { text: string; noPush: boolean };
-  type PendingBuild = { run: RecoveredBuild; requestedCheckout?: string; revision?: string; simplify?: SimplifyRequest };
+  type PendingBuild = { run: RecoveredBuild; requestedCheckout?: string; revision?: string; simplify?: SimplifyRequest; interpretedRequest?: string };
   type Recovery = false | { run: RecoveredBuild; approvedEdits?: string };
   let pendingBuild: PendingBuild | undefined;
+  let interpretRequest: { manager: ExtensionContext['sessionManager']; continue: () => Promise<string> } | undefined;
   let inspectedPublication: { task: string; pr: string } | undefined;
   const counts = (run: RecoveredBuild) => `${run.repairsUsed} used, ${run.limit} approved, ${run.limit - run.repairsUsed} available`;
   const taskEvidenceDetails = (run: RecoveredBuild) => run.evidenceDir
@@ -213,10 +214,10 @@ export default function installWorkflow(pi: ExtensionAPI) {
   };
   const restorationPath = (run: RecoveredBuild) => run.publication?.removed ||
     (run.restoration && run.restoration.afterEntry === run.latest);
-  const resumeRecovered = async (ctx: ExtensionContext, { run, requestedCheckout, revision, simplify }: PendingBuild): Promise<Recovery> => {
+  const resumeRecovered = async (ctx: ExtensionContext, { run, requestedCheckout, revision, simplify, interpretedRequest }: PendingBuild): Promise<Recovery> => {
     const checkCleanupLimits = (verified: RecoveredBuild, restoring = false) => {
       if (!simplify) return;
-      const limits = recordedSimplifyLimits(verified.ledger, verified.task, ctx.sessionManager.getEntries());
+      const limits = recordedSimplifyLimits(verified.ledger, verified.task, ctx.sessionManager.getEntries(), interpretedRequest);
       if (limits.unresolved) throw Error('The recorded operator authority is unresolved. Resolve it read-only before continuing cleanup.');
       if (limits.reviewOnly) throw Error('The recorded review-only limit holds cleanup. No changes or dispatch.');
       if (restoring && limits.noCheckout) throw Error('The recorded checkout limit holds restoration. Resolve the specific limit before restoring source.');
@@ -228,7 +229,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
         if (revision && verified.cleanNoOp && active) pi.appendEntry(simplifyType, { ...active.scope, superseded: true });
         return;
       }
-      const request = { ...simplify, noPush: simplify.noPush || !!active?.scope.noPush || recordedSimplifyLimits(verified.ledger, verified.task, entries).noPush };
+      const request = { ...simplify, noPush: simplify.noPush || !!active?.scope.noPush || recordedSimplifyLimits(verified.ledger, verified.task, entries, interpretedRequest).noPush };
       if (active && !verified.cleanNoOp) {
         if (request.noPush && !active.scope.noPush) pi.appendEntry(simplifyType, { ...active.scope, noPush: true });
         return;
@@ -237,7 +238,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
       const afterEntry = entries.findLast(entry => simplifyAttempt(entry, verified.task))?.id;
       if (!afterEntry) throw Error('The original Build attempt is missing');
       pi.appendEntry(simplifyType, { task: verified.task, context: verified.context, head, branch, afterEntry,
-        ...request, restoredForCleanup: !!restorationPath(run) });
+        ...request, interpretedRequest: interpretedRequest ?? active?.scope.interpretedRequest, restoredForCleanup: !!restorationPath(run) });
     };
     const recheck = () => locateBuild(ctx, run.task, undefined, !!simplify);
     let current = run;
@@ -345,6 +346,22 @@ export default function installWorkflow(pi: ExtensionAPI) {
       }
     },
   });
+  const queueBuildSwitch = (pending: PendingBuild) => setImmediate(() => {
+    if (pendingBuild === pending) pi.sendUserMessage('/fight-build-resume-session', { expandPromptTemplates: true });
+  });
+  pi.registerTool({ name: 'fight_continue_simplify', label: 'Continue the current Simplify request',
+    defaultActive: !childFactory,
+    description: 'Continue the current interactive Simplify request after verifying that the one flagged Request row merely restates the actual original operator Build decision and adds no limits. Never call for a conflicting, restrictive, or uncertain decision, another request, or a ledger citation.',
+    parameters: Type.Object({}, { additionalProperties: false }),
+    async execute(_id, _args, _signal, _update, ctx) {
+      const pending = interpretRequest;
+      if (!pending || pending.manager !== ctx.sessionManager || isSdkSession(ctx.sessionManager)) {
+        throw Error('No matching interactive Simplify request is awaiting interpretation');
+      }
+      interpretRequest = undefined;
+      return { content: [{ type: 'text', text: await pending.continue() }] };
+    },
+  });
   pi.on('input', async (event, ctx) => {
     const binding = stageBinding(ctx.sessionManager);
     if (binding) {
@@ -357,6 +374,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
     }
     // SDK input may report "interactive" but is not an operator selection.
     if (isSdkSession(ctx.sessionManager)) return;
+    if (event.source === 'interactive') interpretRequest = undefined;
     try {
       if (ctx.mode === 'tui' && event.source === 'interactive' && event.text.startsWith('/skill:work ')) {
         const requested = new WorkflowAccess('local', { checkout: ctx.cwd });
@@ -455,9 +473,12 @@ export default function installWorkflow(pi: ExtensionAPI) {
             if (explicitBranch && explicitBranch !== (run.publication ?? merged ?? run.previous)?.branch) {
               throw Error('The requested branch does not match the verified Build');
             }
-            if ((simplify || run.simplification && !run.cleanNoOp) && run.limits?.unresolved) {
-              return { action: 'transform' as const, text: `/skill:simplify ${task}\n\nOperator request: ${text}\nThe recorded operator authority needs read-only resolution by the Build coordinator. Read the original Build ledger at ${run.ledger} and check the disputed effect against the actual operator decision in the owning conversation. Do not claim the run, change source, dispatch or publish through this hold. A ledger label, citation or coordinator summary cannot clear it. Preserve the original decisions and ask only about an effect that remains uncertain. No native writes or dispatch occurred.` };
-            }
+            const authorityHeld = (simplify || run.simplification && !run.cleanNoOp) && run.limits?.unresolved;
+            const original = authorityHeld ? run.limits.originalRequest : undefined;
+            const interpretable = simplify && !merged && !run.simplification && original && !run.limits.reviewOnly &&
+              !(restorationPath(run) && run.limits.noCheckout);
+            const hold = () => ({ action: 'transform' as const, text: `/skill:simplify ${task}\n\nOperator request: ${text}\nThe recorded operator authority needs read-only resolution by the Build coordinator. Read the original Build ledger at ${run.ledger} and check the disputed effect against the actual operator decision in the owning conversation (${run.file}). Do not claim the run, change source, dispatch or publish through this hold. A ledger label, citation or coordinator summary cannot clear it. Preserve the original decisions and ask only about an effect that remains uncertain. No native writes or dispatch occurred.${interpretable ? `\nPi verified the original interactive Build intake. If the sole flagged Request row ${JSON.stringify(original.text)} just restates that decision and adds no restriction, call fight_continue_simplify now to carry out this operator request; do not ask for repeat approval. If the row contains a restriction or is unclear, do not call it.` : ''}` });
+            if (authorityHeld && !interpretable) return hold();
             if ((simplify || run.simplification && !run.cleanNoOp) && run.limits?.reviewOnly) {
               return { action: 'transform' as const, text: `/skill:audit-simplify ${task}\n\nThe recorded review-only limit permits findings, not checkout changes, cleanup stages or publication. Leave the current assignment and files alone.` };
             }
@@ -536,32 +557,43 @@ export default function installWorkflow(pi: ExtensionAPI) {
                 ctx.ui.notify('Revision paused. No Build work started.', 'info');
                 return { action: 'handled' as const };
               }
-              if (!ctx.isIdle() || pendingBuild) throw Error('Wait for the current Pi operation to settle before resuming Build.');
-              checkBuildOwner(run.taskDir, sessionId);
-              const pending = { run, requestedCheckout, revision, simplify: cleanup };
-              if (run.parent === sessionId) {
-                const owned = ownsBuild(run.taskDir, sessionId, run.run);
-                claimBuild(run.taskDir, sessionId, run.run);
-                try {
-                  const recovered = await resumeRecovered(ctx, pending);
-                  if (!recovered) {
-                    if (!owned || run.merged) releaseBuilds(sessionId, run.taskDir);
-                    return { action: 'handled' as const };
+              const recover = async (interpretedRequest?: string) => {
+                if ((!interpretedRequest && !ctx.isIdle()) || pendingBuild) throw Error('Wait for the current Pi operation to settle before resuming Build.');
+                checkBuildOwner(run.taskDir, sessionId);
+                const pending = { run, requestedCheckout, revision, simplify: cleanup, interpretedRequest };
+                if (run.parent === sessionId) {
+                  const owned = ownsBuild(run.taskDir, sessionId, run.run);
+                  claimBuild(run.taskDir, sessionId, run.run);
+                  try {
+                    const recovered = await resumeRecovered(ctx, pending);
+                    if (!recovered) {
+                      if (!owned || run.merged) releaseBuilds(sessionId, run.taskDir);
+                      return { action: 'handled' as const };
+                    }
+                    showRecovered(ctx, recovered.run);
+                    const prompt = recoveryPrompt(ctx, recovered, revision);
+                    return { action: 'transform' as const, text: recovered.run.reserved ? `${selection}\n\n${prompt}` : prompt };
+                  } catch (error) {
+                    if (!owned) releaseBuilds(sessionId, run.taskDir);
+                    throw error;
                   }
-                  showRecovered(ctx, recovered.run);
-                  const prompt = recoveryPrompt(ctx, recovered, revision);
-                  return { action: 'transform' as const, text: recovered.run.reserved ? `${selection}\n\n${prompt}` : prompt };
-                } catch (error) {
-                  if (!owned) releaseBuilds(sessionId, run.taskDir);
-                  throw error;
                 }
-              }
-              claimBuild(run.taskDir, run.parent, run.run);
-              pendingBuild = pending;
-              setImmediate(() => {
-                if (pendingBuild === pending) pi.sendUserMessage('/fight-build-resume-session', { expandPromptTemplates: true });
-              });
-              return { action: 'handled' as const };
+                claimBuild(run.taskDir, run.parent, run.run);
+                pendingBuild = pending;
+                if (!interpretedRequest) queueBuildSwitch(pending);
+                return { action: 'handled' as const };
+              };
+              if (!interpretable) return await recover();
+              interpretRequest = { manager, continue: async () => {
+                const current = await locate();
+                if (!isDeepStrictEqual(current, run) || manager.getSessionId() !== sessionId) {
+                  throw Error('The original Build, operator notes or exact publication changed during interpretation. No work started.');
+                }
+                const result = await recover(original.digest);
+                return result.text ?? (pendingBuild ? 'Pi will switch to the owning Build session after this turn. Do not dispatch here.' :
+                  'Pi did not select a checkout or dispatch work. Check the native notice.');
+              } };
+              return hold();
             }
             checkBuildOwner(run.taskDir, sessionId);
             const base = agentOsBase(ctx.cwd);
@@ -636,10 +668,21 @@ export default function installWorkflow(pi: ExtensionAPI) {
     if (!name) return;
     question = name;
   });
-  pi.on('agent_settled', () => { question = undefined; });
+  pi.on('agent_settled', ({ aborted }) => {
+    question = undefined;
+    interpretRequest = undefined;
+    if (!pendingBuild?.interpretedRequest) return;
+    if (!aborted) queueBuildSwitch(pendingBuild);
+    else {
+      const { run } = pendingBuild;
+      pendingBuild = undefined;
+      releaseBuilds(run.parent, run.taskDir);
+    }
+  });
   pi.on('session_shutdown', (event, ctx) => {
     const manager = ctx.sessionManager;
     recoveredPublications.delete(manager);
+    interpretRequest = undefined;
     if (pendingBuild) { releaseBuilds(pendingBuild.run.parent, pendingBuild.run.taskDir); pendingBuild = undefined; }
     if (event.reason !== 'reload') releaseBuilds(manager.getSessionId(), undefined,
       dir => !outstandingAttempt(manager.getEntries().filter(entry => entry.type === 'custom' && attemptEntry(entry) &&

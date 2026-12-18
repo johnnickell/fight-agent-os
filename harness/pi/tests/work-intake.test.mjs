@@ -79,8 +79,9 @@ async function adapter(cwd, entries = [], sessionId = randomUUID()) {
     }
   };
   await invoke('session_start', { reason: 'startup' });
-  const status = async () => (await extension.tools.get('fight_workflow_status').definition.execute('test', {}, undefined, undefined, ctx)).details;
-  return { invoke, status, input: text => invoke('input', { source: 'interactive', text }), entries, notices, sessionId, ctx, ui: ctx.ui, append: runtime.appendEntry, close: () => invoke('session_shutdown', { reason: 'quit' }) };
+  const call = name => extension.tools.get(name).definition.execute('test', {}, undefined, undefined, ctx);
+  const status = async () => (await call('fight_workflow_status')).details;
+  return { invoke, call, status, input: text => invoke('input', { source: 'interactive', text }), entries, notices, sessionId, ctx, ui: ctx.ui, append: runtime.appendEntry, close: () => invoke('session_shutdown', { reason: 'quit' }) };
 }
 
 const state = path => [git(path, 'rev-parse', 'HEAD'), git(path, 'branch', '--show-current'), git(path, '--no-optional-locks', 'status', '--porcelain')];
@@ -398,12 +399,26 @@ test('Simplify resumes a completed local candidate without resetting the Build o
   assert.match(hold.text, /read-only resolution/);
   assert.deepEqual(pi.entries, prior);
   assert.equal(existsSync(join(run, '../active')), false);
-  writeFileSync(ledgerPath, prepared);
-  const cleanup = await pi.input('/skill:simplify');
-  assert.equal(cleanup.action, 'transform', pi.notices.at(-1));
-  assert.match(cleanup.text, /fresh Engineer.*repair: false/);
-  assert.doesNotMatch(cleanup.text, /Publication is excluded/);
-  assert.ok(cleanup.text.includes(head));
+  const prose = prepared.replace(/^- Request: .*$/m, '- Request: Implement the approved task and open one ready PR after independent Review and QA.');
+  writeFileSync(ledgerPath, prose);
+  const input = await pi.input('/skill:simplify');
+  assert.match(input.text, /call fight_continue_simplify now/);
+  assert.deepEqual(pi.entries, prior);
+  assert.equal(existsSync(join(run, '../active')), false);
+  await pi.input('/skill:ask'); // Another interactive turn cannot spend the earlier request.
+  await assert.rejects(pi.call('fight_continue_simplify'), /No matching interactive Simplify request/);
+  await pi.input('/skill:simplify');
+  writeFileSync(ledgerPath, prose + '- Publication: Keep this local.\n');
+  await assert.rejects(pi.call('fight_continue_simplify'), /changed during interpretation/);
+  assert.deepEqual(pi.entries, prior);
+  assert.equal(existsSync(join(run, '../active')), false);
+  writeFileSync(ledgerPath, prose);
+  await pi.input('/skill:simplify');
+  const cleanup = (await pi.call('fight_continue_simplify')).content[0].text;
+  assert.match(cleanup, /fresh Engineer.*repair: false/);
+  assert.doesNotMatch(cleanup, /Publication is excluded/);
+  assert.ok(cleanup.includes(head));
+  assert.equal(readFileSync(ledgerPath, 'utf8'), prose);
   assert.deepEqual(pi.entries.slice(0, prior.length), prior);
   const { checkSimplifyStage } = await import('../src/build/simplify.mjs');
   assert.throws(() => checkSimplifyStage(pi.entries, { ...stage, role: 'reviewer', head }, () => {}), /fresh Engineer/);
@@ -453,6 +468,7 @@ test('Simplify resumes a completed local candidate without resetting the Build o
     '- Publication: Keep this cleanup local; do not push.',
     '- Land handoff: land.md. Keep this cleanup local; do not push.',
     '- Repairs: 0 used of 5. Engineer settled and Work handed off; do not push.',
+    '- Repairs: 0 used of 5. Engineer settled and Work handed off; publication is prohibited.',
     '## Publication: Keep this cleanup local; do not push.',
   ]) {
     writeFileSync(ledgerPath, `${prepared}${readingDecision}\n${unrelatedDecision(readingDecision)}${limitation}\n`);
@@ -478,7 +494,9 @@ test('Simplify resumes a completed local candidate without resetting the Build o
   await pi.close();
 });
 
-test('Ordinary revision restores a retired open-PR checkout in the same Build', async t => {
+for (const simplifyProse of [false, true]) test(simplifyProse ?
+  'Simplify interprets an ordinary request before restoring the exact open PR' :
+  'Ordinary revision restores a retired open-PR checkout in the same Build', async t => {
   const cwd = gitFixture(t, false), command = '/skill:build ' + task;
   const remote = join(dirname(cwd), 'remote.git'), url = 'git@github.com:fixture/target.git';
   git(cwd, 'init', '--bare', '-b', 'develop', remote);
@@ -525,6 +543,22 @@ test('Ordinary revision restores a retired open-PR checkout in the same Build', 
   await pi.close();
   pi = await adapter(cwd, pi.entries, pi.sessionId);
   const before = [...pi.entries], registrations = git(cwd, 'worktree', 'list', '--porcelain');
+  if (simplifyProse) {
+    const ledger = join(run, 'ledger.md'), refs = git(remote, 'show-ref');
+    const prose = readFileSync(ledger, 'utf8').replace(/^- Request: .*$/m, '- Request: Implement the approved task and open one ready PR after independent Review and QA.');
+    writeFileSync(ledger, prose);
+    pi.ui.confirm = async () => assert.fail('No repeat approval for a resolved decision');
+    assert.match((await pi.input('Simplify the PR we just opened.')).text, /call fight_continue_simplify now/);
+    assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), registrations);
+    assert.deepEqual(pi.entries, before);
+    assert.match((await pi.call('fight_continue_simplify')).content[0].text, /fresh Engineer.*repair: false/);
+    assert.deepEqual(state((await pi.status()).workflow.checkout), [head, branch, '']);
+    assert.deepEqual(pi.entries.slice(0, before.length), before);
+    assert.equal(git(remote, 'show-ref'), refs);
+    assert.equal(readFileSync(ledger, 'utf8'), prose);
+    await pi.close();
+    return;
+  }
   assert.deepEqual(await pi.input(command), { action: 'handled' });
   assert.match(pi.notices.at(-1), /Land removed/);
   assert.equal((await pi.status()).workflow.taskId, 'TASK-79112');
@@ -553,6 +587,7 @@ test('Ordinary revision restores a retired open-PR checkout in the same Build', 
   for (const decision of [
     '- Operator request: Keep the source retired; don’t bring back the old worktree.',
     '- Checkout: Keep the source retired; do not restore the checkout.',
+    '- Repairs: 0 used of 5. Engineer settled and Work handed off; restoring the worktree is prohibited.',
     '- Operator limit: Review only; do not push.',
     'Do not bring back the old worktree.',
     '- Operator request: Keep the source retired; do not restore the checkout.\n' +
@@ -562,6 +597,7 @@ test('Ordinary revision restores a retired open-PR checkout in the same Build', 
     const hold = await pi.input('Simplify the PR we just opened.');
     assert.equal(hold.action, 'transform');
     assert.match(hold.text, /read-only resolution/);
+    await assert.rejects(pi.call('fight_continue_simplify'), /No matching interactive Simplify request/);
     assert.deepEqual(pi.entries, before);
     assert.equal(existsSync(join(run, '../active')), false);
     assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), registrations);

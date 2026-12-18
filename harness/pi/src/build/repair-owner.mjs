@@ -22,12 +22,12 @@ const readDocument = file => {
   return readFileSync(file, 'utf8');
 };
 
-export function recordedSimplifyLimits(ledger, task, entries) {
+export function recordedSimplifyLimits(ledger, task, entries, interpreted) {
   const text = readDocument(ledger);
+  const native = entries?.some(entry => entry.customType === intakeType && entry.data.task === task && entry.data.run === dirname(ledger));
   if (entries) reconcilePreparedStart(dirname(ledger), text,
-    entries.filter(entry => attemptEntry(entry) && entry.data.task === task && entry.data.workflow === 'build'),
-    { native: entries.some(entry => entry.customType === intakeType && entry.data.task === task) });
-  return simplifyLimits(text, task);
+    entries.filter(entry => attemptEntry(entry) && entry.data.task === task && entry.data.workflow === 'build'), { native });
+  return simplifyLimits(text, task, { native, interpreted: interpreted ?? (entries && activeSimplify(entries, task)?.scope.interpretedRequest) });
 }
 
 export const intakeType = 'fight-build-intake-v1';
@@ -301,7 +301,8 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
   }
   const evidence = recoverTaskEvidence(base, task, run);
   const simplification = activeSimplify(saved.evidence, task);
-  const limits = (simplify || simplification) && simplifyLimits(ledgerText, task);
+  const limits = (simplify || simplification) && simplifyLimits(ledgerText, task, { native: !!intake,
+    interpreted: simplification?.scope.interpretedRequest });
   const recovery = { taskDir, run, task, ...evidence, file: saved.file, parent, previous, ledger,
     context: previous.context, repairsUsed, limit: approval?.limit ?? repairLimit, checkpoint: checkpoints.at(-1).id,
     ...(simplification && { simplification }), ...(limits && { limits }) };
