@@ -14,8 +14,8 @@ with Diagram(
 ):
     with Cluster("Fight provider | Coordinating Pi session"):
         land = Node("stages.mjs + publication.mjs\n1. First Land: check original repository at preflight and admission\nAt settlement, reconcile the PR with the committed TASK and live origin ref.\nIf the checkout is retired, read origin from the canonical checkout.\nIf publication is uncertain, keep any verified local closeout.", nodeid="land")
-        intake = Node("workflow-extension.ts | Terminal input\nNew Build: record original GitHub repository\nRoute short copy requests or explicit Build commands", nodeid="intake")
-        conversation = Node("Leave the Build unclaimed\nNo confirmation or checkout allocation", nodeid="conversation")
+        intake = Node("workflow-extension.ts | Terminal input or coordinator action\nNew Build: record original GitHub repository\nRevision: explicit command or exact-PR tool call", nodeid="intake")
+        conversation = Node("Leave the Build and Git unchanged\nNo worker starts", nodeid="conversation")
         check = Node("workflow-extension.ts + repair-owner.mjs + publication.mjs\n2. Find original Build; resolve the PR from the receipt or committed TASK\nCheck PR identity before readiness; match its head to the live origin ref", nodeid="check")
         report = Node("Report status only\nNo Build lock or checkout allocation", nodeid="report")
         closeout = Node("3a. Retained closeout | Keep commit and repair count\nMatch the original repository and checkout. Verify settled receipts\nand ancestry for each applicable Land output after interruption.\nCompare their committed TASK links with live PR history.", nodeid="closeout")
@@ -30,7 +30,7 @@ with Diagram(
 
     sdk = Node("Bundled SDK\nFresh bound worker, not acceptance", nodeid="sdk")
 
-    intake >> Edge(label="Conversation or explicit request held at intake") >> conversation
+    intake >> Edge(label="Conversation: no revision operation requested") >> conversation
     intake >> Edge(label="Check original Build") >> check
     intake >> Edge(label="New Build: repository for first Land") >> land
     land >> Edge(label="Retained receipt with original repository") >> check
@@ -45,7 +45,8 @@ with Diagram(
     check >> Edge(label="Reopened after merge") >> merged
     check >> Edge(label="Missing or conflicting proof") >> hold
     retained >> Edge(label="Verified candidate") >> admission
-    restore >> Edge(label="One verified replacement") >> admission
+    restore >> Edge(label="Consent and one verified replacement") >> admission
+    restore >> Edge(label="Decline: no local work") >> conversation
     merged >> Edge(label="One verified replacement") >> admission
     admission >> Edge(label="Mismatch or refusal") >> hold
     admission >> Edge(label="Revised assessor") >> archive

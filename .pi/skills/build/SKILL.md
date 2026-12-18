@@ -102,21 +102,28 @@ exclusion, still-untested behavior, remaining requirements, earlier findings and
 QA and Land. Do not run the excluded check again or count it as passed. Require current independent verdicts
 for the revised subject; retain earlier reports and approvals without applying old acceptance to the new scope.
 
-To revise an open PR after Land, say what to change, for example, “Revise the validation message on this PR.”
-Pi uses the open PR just inspected or the unambiguous Build in this session. To name the TASK in an
-ordinary request, add it in parentheses. Only short, unqualified requests about PR copy are recognized
-without a command. To give a full change request, use `/skill:build TASK-NNNNN --revise <request>` with
-all instructions and limits, including local-only work. State checkout limits separately from what the
-code should do. “The checkout stays retired” is a direct limit; a request to test that behavior is an edit.
-Pi holds recognized limits before asking for confirmation. Quoted replacement text is part of the edit,
-and a separate no-push limit still permits local work when confirmed. Pi checks common wording, not every
-paraphrase. Discuss status, proposals and conflicting checkout limits separately without claiming the Build or restoring
-source. Before claiming the Build for an ordinary request, or for a revision that
-restores or reuses a checkout, Pi shows the full request and exact PR. The prompt names the local action,
-including restoration or reuse when needed. Decline if that action conflicts with a limit and resolve the
-conflict separately. Confirmation does not withdraw a limit or authorize publication. Pi rechecks the PR,
-branch, published commit and pending edits after claiming the run. Follow the request's limits in every
-stage. If local edits overlap the proposed worker assignment, establish
+### Revise an open PR
+
+Interpret the operator’s request before choosing an operation. For example, “Explain what would change in
+the validation message on this PR. Do not make any changes.” calls for a read-only reply. A proposal or
+status request is also read-only: do not call `fight_build_revise`, claim the Build or change Git.
+“Update the warning so it appears only if a checkout already exists.” describes the code change, not a
+limit on using a checkout. “Revise the validation message on this PR” is also an edit; no special wording
+is required. Resolve the exact TASK and PR from current evidence; clarify only material uncertainty.
+
+Keep existing restrictions. If the operator says to leave the checkout retired, do not request restoration
+or reuse. Use `retainedOnly` if work is authorized only in a retained checkout. Do not treat a checkout
+choice as overriding a restriction. For an authorized edit, call `fight_build_revise` with the TASK, exact
+PR URL, verbatim request and any existing limits from earlier turns, including local-only or no-push limits.
+Operators may also select revision directly with `/skill:build TASK-NNNNN --revise <request>`; the command
+selects local revision work, not explanation or status. Pi does not classify the payload.
+
+When a revision needs restoration or reuse, Pi names that action and shows the full request and exact PR
+before claiming the Build. Decline leaves the run and Git unchanged. Confirmation does not withdraw a
+limit or authorize publication. Read the original ledger and carry the exact text and limits into the fresh
+Engineer assignment and later stages, including after interruption. Dispatch Land only if publication of
+this revision is separately within the operator’s request. Pi rechecks the PR, branch, published commit
+and checkout before resuming. If local edits overlap the proposed worker assignment, establish
 which changes belong to the revision and preserve the rest before dispatch. Preserve the original reports,
 role pins and repair ledger. Keep the original branch. If Land removed the checkout, Pi verifies retirement,
 the settled Land outcome and the exact live PR and `origin` branch before restoring the published head in an
