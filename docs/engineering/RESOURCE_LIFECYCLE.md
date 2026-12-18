@@ -95,7 +95,8 @@ No development schema migration, FPM gateway or shared preview is needed.
 
 Follow [private browser smoke preparation](BROWSER_SMOKE.md#private-verification-in-a-linked-task) for
 TLS, then run the unchanged gate against the actual comparison ref, for example `./bin/verify --base
-refs/heads/develop`. If all five owners must run freshly, use `./bin/verify --base refs/heads/develop --full --force`.
+refs/heads/develop`. To run every selected check freshly, add `--force`. To select all five regardless of
+scope, use `./bin/verify --full --force` instead of `--base`.
 Record the private topology, origin and evidence separately from shared preview. The private URL is not
 published on the workstation and cannot demonstrate shared routing.
 
