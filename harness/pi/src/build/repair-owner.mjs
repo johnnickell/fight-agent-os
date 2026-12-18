@@ -1,16 +1,20 @@
 import { execFileSync } from 'node:child_process';
 import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { open, readdir, realpath } from 'node:fs/promises';
-import { dirname, isAbsolute, join } from 'node:path';
+import { basename, dirname, isAbsolute, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { allocationRoot, git, gitOutput, legacyWorktreeRoot, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, siblingWorktreeRoot, taskEvidenceDir, worktreeRoots } from './target.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
 import { boundLand, checkoutRemoved, cleanLandCheckout, completedLand, githubOriginRepo, initialPublication, landCheckout, observeCloseout, observeMerged, originalPR, recoverableCloseout, reopenedTask, recoverPublication, requireReadyPublication, verifyPublication, verifyRestoredPublication } from './publication.mjs';
 import { activeScope, scopeAnchor, scopeEntry, scopeType, approvalAfter, approvalRequiresReview, attemptEntry, historyCandidate, legacyReviewRequired,
   activeRestoration, admissionRefusal, matchesDispatch, matchesRepairApproval, outstandingAttempt, reconcileStage, refusedStage, restorationEntry, restorationSlug,
-  restorationTransition, restorationType, sdkTerminalStatus, stageHistory, startingRepairMaximum, validRestoration, recordedRepairCount } from './history.mjs';
+  restorationTransition, restorationType, sdkTerminalStatus, stageHistory, validRestoration, recordedRepairCount } from './history.mjs';
 
 const sessionId = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
+const nativeRunOwner = name => {
+  const session = name.endsWith('-build') ? name.slice(0, -6) : '';
+  return sessionId.test(session) ? session : undefined;
+};
 const printable = value => typeof value === 'string' && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value);
 const missing = error => error.code === 'ENOENT';
 const list = path => readdir(path, { withFileTypes: true }).catch(error => { if (missing(error)) return []; throw error; });
@@ -38,7 +42,7 @@ function preparedStart(run) {
   try { if (rows.length === 1) start = JSON.parse(rows[0][1]); } catch { /* Diagnose the original ledger below. */ }
   if (!start || !printable(start.checkout) || !isAbsolute(start.checkout) || !printable(start.branch) || !start.branch ||
       typeof start.head !== 'string' || !/^[a-f0-9]{40}$/.test(start.head) || start.repairsUsed !== 0 ||
-      !Number.isSafeInteger(start.repairLimit) || start.repairLimit < 1 || start.repairLimit > startingRepairMaximum) {
+      !Number.isSafeInteger(start.repairLimit) || start.repairLimit < 1) {
     throw new Error('prepared start facts are missing or invalid in ledger.md; verify the original checkout, branch, HEAD and starting allowance, without guessing or reapproval');
   }
   return { ...start, ledger, context };
@@ -56,11 +60,14 @@ function reconcilePreparedStart(run, ledger, attempts, { native, required = fals
   return true;
 }
 
-export function checkPreparedStage(entries, request) {
+export function checkPreparedStage(entries, request, parent) {
   if (request.workflow !== 'build' || entries.some(entry => attemptEntry(entry) && entry.data.task === request.task && entry.data.workflow === 'build')) return;
   const intakes = entries.filter(entry => entry.type === 'custom' && entry.customType === intakeType && entry.data.task === request.task);
   const run = dirname(request.context);
-  if (intakes.length && (intakes.length !== 1 || intakes[0].data.run !== run)) throw new Error('first stage must use the original native Build run');
+  const owner = nativeRunOwner(basename(run));
+  if ((owner || intakes.length) && (owner && owner !== parent || intakes.length !== 1 || intakes[0].data.run !== run)) {
+    throw new Error('first stage must use the original native Build run and owning Pi session');
+  }
   const prepared = preparedStart(run);
   if (['checkout', 'branch', 'head', 'context'].some(key => prepared[key] !== request[key])) {
     throw new Error(`prepared target differs from ${prepared.checkout} on ${prepared.branch} at ${prepared.head}; reconcile the original ledger before dispatch`);
@@ -137,8 +144,7 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
     if (dir.isSymbolicLink()) throw new Error(`Non-canonical Build run: ${join(taskDir, dir.name)}. Verify the original run before retrying.`);
     if (!dir.isDirectory()) continue;
     const run = join(taskDir, dir.name), receipts = [], standalone = [];
-    const session = dir.name.endsWith('-build') ? dir.name.slice(0, -6) : '';
-    const intake = sessionId.test(session) ? session : undefined;
+    const intake = nativeRunOwner(dir.name);
     const children = await list(run);
     let uncertain = false;
     for (const child of children) {
@@ -362,13 +368,11 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
   } catch (error) { hold(error.message); }
   const reviewHead = !adopting && !needsScopeCheckpoint && !publicationRetry && !refusal &&
     (legacyEngineer || approval && approvalRequiresReview(previous, candidate.head)) ? candidate.head : undefined;
-  const transition = restorationTransition(checkpoints, task, active?.data);
   return { taskDir, run, task, ...evidence, file: saved.file, parent, previous, ledger,
     context: previous.context, repairsUsed, ...(publicationRetry && { publicationRetry }),
     limit: publicationRetry || refusal || reviewHead ? repairLimit : approval?.limit ?? repairLimit, ...(reviewHead && { reviewHead }),
     ...((prepared || publication) && { prepared }), ...(publication && { publication, revisionReady, legacyInput, latest: latest.id }),
     ...(active && { reopening: active.data, originalCwd: saved.cwd }), ...(restoration && { restoration }),
-    ...(transition && { restorationTransition: transition }),
     ...(retryWarning && { retryWarning }), ...(scope && { scope, needsScopeCheckpoint, latest: latest.id }),
     checkpoint: checkpoints.at(-1).id };
 }

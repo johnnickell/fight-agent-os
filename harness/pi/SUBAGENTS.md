@@ -184,13 +184,14 @@ Call `fight_build_stage` with:
   neither pass can remove the other's findings or override its verdict;
 - exact original per-role `provider`, `model`, `thinking`; finite `timeout` seconds, at most 21600;
 - `repairLimit` and `repairsUsed` from Pi's verified Build counts when shown, otherwise from the existing ledger
-  and verified recovery evidence. Only an Engineer repair sets `repair: true` and increments usage. Initial Work,
+  and verified recovery evidence. The first dispatch uses the operator's prepared starting total, or five if
+  none was set. It must be a positive safe integer (1 through 9,007,199,254,740,991); do not round or
+  substitute an invalid total. Only an Engineer repair sets `repair: true` and increments usage. Initial Work,
   assessors and Land carry unchanged usage and `repair: false`.
 
 Once the worker has settled, the operator can enter `/fight-repair-limit TASK-NNNNN TOTAL` in the owning
 Pi Build session. If it is closed, open Pi in the same repository and enter `/skill:build TASK-NNNNN` first.
-Enter a whole number larger than the current approved total
-that Pi can store exactly. The starting maximum of ten does not cap operator-approved extensions. The command
+Enter a whole number larger than the current approved total that Pi can store exactly. The command
 checks the registered checkout against the latest settled attempt before recording approval. The commit and any
 recorded branch must match. Older entries without a branch can still qualify on the recorded commit; the approval
 then pins the current branch. The command shows the used, approved and available counts and starts no worker.
@@ -364,10 +365,10 @@ writing to its history. An open status viewer does not hold a revision. In a Pi 
 switching, `/skill:build TASK-NNNNN --revise <request>` claims the verified run for writing, reopens it from
 another session if needed and delivers the request there after rechecking the evidence. An actual competing
 writer holds the revision, not status or unrelated work.
-An ordinary request such as “Revise the validation message on this PR” uses the just-inspected PR or an
-unambiguous Build in the owning session. See [Build intake](../../.pi/skills/build/SKILL.md#bound-one-delivery)
-for when Pi can start automatically. Resolve conflicting limits in conversation before claiming the run or
-restoring a checkout; general confirmation does not override them. If the original checkout is retired,
+For an ordinary request, the coordinator interprets the intent and selects `fight_build_revise` only for a
+clear edit to the exact PR. See [open-PR revision](../../.pi/skills/build/SKILL.md#revise-an-open-pr)
+for read-only requests, existing limits and the local checkout decision. Pi does not infer authority from
+words in the edit. If the original checkout is retired,
 Build compares the live PR with the exact `origin` branch and restores that branch at the published head in
 one isolated checkout. The original session records the replacement before Git allocation. A repeat revision
 request reuses it after checking registration, ownership and the exact candidate. On the verified clean

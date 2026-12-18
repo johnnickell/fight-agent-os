@@ -760,7 +760,7 @@
 | [TASK-00755](00755-TASK.md) | Correct React Foundation account messages and release metadata | done | — |
 | [TASK-00756](00756-TASK.md) | Honor a request to skip one QA check and continue Build | done | — |
 | [TASK-00757](00757-TASK.md) | Make agents own verification and keep reviewer preferences advisory | done | — |
-| [TASK-00758](00758-TASK.md) | Remove the ten-repair cap at Build startup | ready-for-agent | — |
+| [TASK-00758](00758-TASK.md) | Remove the ten-repair cap at Build startup | done | — |
 | [TASK-00759](00759-TASK.md) | Apply a repair increase from the operator’s own words | ready-for-agent | — |
 | [TASK-00760](00760-TASK.md) | Continue a refused Build stage once its prerequisite is verified | ready-for-agent | — |
 | [TASK-00761](00761-TASK.md) | Revise an open PR after Land removes its checkout | done | — |
@@ -787,6 +787,9 @@
 | [TASK-00782](00782-TASK.md) | Patch the Agent OS standalone host PHP CLI to 8.5.14 or later | needs-info | — |
 | [TASK-00783](00783-TASK.md) | Register standalone Harness images before building them in an isolated checkout | done | — |
 | [TASK-00784](00784-TASK.md) | Skip unrelated application checks for Harness changes with architecture and Review documentation | done | — |
-| [TASK-00785](00785-TASK.md) | Restore a retired checkout for a full PR revision request | ready-for-agent | — |
+| [TASK-00785](00785-TASK.md) | Restore a retired checkout for a full PR revision request | done | — |
 | [TASK-00786](00786-TASK.md) | Select verification by the consumers of all engineering guidance | ready-for-agent | — |
+| [TASK-00787](00787-TASK.md) | Honor operator-directed local verification exclusions through delivery | ready-for-agent | — |
+| [TASK-00788](00788-TASK.md) | Let fight-run-cleanup move evidence beside unrelated Docker bind aliases | ready-for-agent | — |
+| [TASK-00789](00789-TASK.md) | Verify an isolated TASK without the shared ingress registry | ready-for-agent | — |
 <!-- /planning:records -->
