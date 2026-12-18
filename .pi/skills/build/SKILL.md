@@ -293,6 +293,13 @@ cycle on an unchanged theory. Carry the latest disposition, all unrelated confir
 gate failure into QA and resume. Do not combine partial or failed checks into a pass or make a withdrawn finding
 a QA prerequisite. If a current required check still fails, hold that check with its evidence owner.
 
+For a [Spec challenge to an acceptance criterion](../../../docs/engineering/REVIEW.md#challenge-acceptance-criteria),
+check the exact clause, problem, intended outcome, actual risk, concrete evidence and proposed wording. Resolve
+clarification within existing authority or refer the decision to the operator. Until approval, keep the requirement
+in force and continue work that does not depend on the decision. The challenge is not an Engineer repair, debit
+or speculative check. After approval, follow [the existing scope-change and reassessment process](#adopt-an-approved-task-scope-change).
+A demonstrated defect still follows the ordinary repair path.
+
 For a settled QA INCOMPLETE, distinguish an actual evidence gap from a prior demand for an operator test.
 Send the original report and underlying criterion to fresh independent QA for
 [evidence recovery](../../../docs/engineering/QA.md#recover-missing-evidence) when there is a specific way to

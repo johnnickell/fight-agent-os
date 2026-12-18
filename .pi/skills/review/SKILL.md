@@ -31,7 +31,11 @@ report and publication procedure.
    Missing required source/readiness identity is Unverified, not another setup stack. Own
    probes have finite `finally` teardown. Keep evidence while roles need it, not permanent source/fixture archives.
 3. **Challenge your assigned pass.** [Match verification to the deliverable](../../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable),
-   separating the current change from future work. Spec maps every TASK criterion to evidence; Standards applies the adopted rules. Use
+   separating the current change from future work. Spec maps every TASK criterion to evidence and
+   [challenges criteria that do not reasonably express the intended outcome](../../../docs/engineering/REVIEW.md#challenge-acceptance-criteria).
+   Keep the exact clause, problem, outcome, actual risk, evidence and proposed wording in the assessment. Refer
+   needed clarification to the coordinator or operator; do not waive requirements, route a repair or add a
+   speculative check. Continue work that does not depend on the decision. Standards applies the adopted rules. Use
    [quality guidance](../../../docs/engineering/QUALITY.md) and relevant engineering standards for changed code,
    tests, instructions and docs. Record Pass/Fail/Unverified/justified N/A per applicable ID, exact evidence and
    limits. Challenge removed coverage and new tests' independently derived expectations; qualify infrastructure
@@ -52,7 +56,8 @@ report and publication procedure.
    path. An incomplete pair or failed publication is not a chat-only verdict. Spec assesses QA applicability:
    changed behavior needs affected independent QA even without a UI; justify criterion-specific N/A.
 
-Return verdict, absolute report path and [readable next action](../../../docs/engineering/HANDOFFS.md): findings
-to Work, technical acceptance to applicable QA, satisfied QA to authorized Land, or the exact evidence prerequisite.
+Return verdict, absolute report path and [readable next action](../../../docs/engineering/HANDOFFS.md):
+confirmed defects to Work, requirements clarification to the coordinator or operator, technical acceptance to applicable QA,
+satisfied QA to authorized Land, or the exact evidence prerequisite.
 Administrative closeout/delivery evidence alone routes to Land, not another independent acceptance or report rewrite.
 Stop before source/planning repair, commit, push, PR approval or merge.

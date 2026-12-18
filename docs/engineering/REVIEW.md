@@ -25,7 +25,8 @@ defects/new implementation retain normal independent acceptance; missing evidenc
 
 For a new TASK review, resolve one comparison base, candidate, effective diff, instructions and evidence. Start
 **two independent agents concurrently**: Standards applies ST-01–05; Spec applies SP-01–05 and maps each TASK
-criterion to evidence. Each has a fresh context and private evidence directory. Neither sees Engineer's conversation
+criterion to evidence and [challenges criteria that do not serve the outcome](#challenge-acceptance-criteria).
+Each has a fresh context and private evidence directory. Neither sees Engineer's conversation
 or the other's assessment, edits source, repeats the full build or writes to a shared mutable fixture. A green build
 is not semantic review. Use one logical [SDK Review stage](../../harness/pi/SUBAGENTS.md#dispatch-one-stage) in
 Build or standalone TASK Review. Non-TASK and versioned release assessments follow their own guidance.
@@ -78,6 +79,20 @@ separate verdicts; QA need not repeat the structural quality assessment.
 For **each** ID record `Pass`, `Fail`, `Unverified`, or `N/A`, with an exact location, command/result or traceable evidence and any limitation. `N/A` needs a reason grounded in scope; silence or missing proof is not N/A. `Unverified` means necessary evidence is missing, not that a defect has been demonstrated. `Fail` needs a demonstrated violation. Account for all TASK criteria even when a checklist category contains several. A documentation-only change need not invent runtime paths or product tests; direct inspection, links, planning validation and an applicable gate receipt can establish its claims.
 
 Check server authority, secret handling, success/rejection/failure, persistence/transaction effects and protocol compatibility only where relevant, without inventing new policy or endpoints. Follow [engineering standards](STANDARDS.md) and the [ownership ADR](../../planning/adr/0001-application-ownership-and-orchestration.md); a passing dependency checker cannot prove package or business-policy ownership. Inspect actual diff and directly affected consumers, not unrelated debt. Challenge unsupported claims at the narrowest useful boundary; qualify existing gate evidence under the [reuse policy](EXECUTION.md#gate-evidence-reuse) before deciding a fresh complete run is necessary. Surface actual counts, warnings, skips and unverified areas. Do not fix implementation or change planning status while reviewing.
+
+## Challenge acceptance criteria
+
+Spec checks whether each acceptance criterion reasonably expresses the intended outcome. Challenge criteria
+that are disproportionate, contradictory, technically infeasible, unnecessarily prescriptive, depend on
+unrelated environment conditions, or promise more than the supported environment can guarantee.
+
+Cite the exact clause and explain the problem, intended outcome and actual risk. Give concrete evidence,
+propose replacement wording that preserves the outcome, and refer any needed clarification to the coordinator
+or operator. Keep this separate from a defect in the candidate. Until an amendment is approved, the existing
+requirement stays in force: do not waive it, send Engineer a repair, debit the allowance or impose a speculative
+check because of the challenge. Continue independent work that does not depend on the decision. For an
+approved amendment, follow [Build's scope-change and fresh independent reassessment process](../../.pi/skills/build/SKILL.md#adopt-an-approved-task-scope-change).
+A demonstrated defect still blocks under the [normal proof rule](#findings-and-verdict).
 
 ## Planning-reference checks for Review and QA
 
