@@ -20,7 +20,7 @@ const syncEffects = {
 
 export function stageDefinition(workflow, role, action) {
   const definition = stageDefinitions[role];
-  if (workflow === 'build') return definition;
+  if (workflow === 'build' || workflow === 'review' && role === 'reviewer') return definition;
   if (workflow !== 'sync' || !Object.hasOwn(syncEffects, action) ||
       (['integrate', 'verify-integration'].includes(action) ? role !== 'engineer' : role !== 'land')) return undefined;
   return { ...definition, effects: syncEffects[action] };
@@ -50,9 +50,13 @@ export function bindStageSession(session, assignment) {
   const manager = session.sessionManager, definition = stageDefinition(assignment.workflow ?? 'build', assignment.role, assignment.sync?.action);
   if (!manager || state.stages.has(manager) || session.messages?.length !== 0 ||
       manager.getEntries().some(entry => ['message', 'custom_message'].includes(entry.type))) fail('stage-session-not-fresh');
+  if (assignment.reviewPass && (assignment.role !== 'reviewer' || !['standards', 'spec'].includes(assignment.reviewPass) || assignment.report !== null)) {
+    fail('stage-assignment-invalid');
+  }
+  const effects = assignment.reviewPass ? ['inspect', 'checks', 'review-pass-report'] : definition?.effects;
   if (manager.getSessionId() === assignment.parent || !/^TASK-\d{5}$/.test(assignment.task) ||
       !definition || assignment.skill !== definition.skill ||
-      JSON.stringify(assignment.effects) !== JSON.stringify(definition.effects)) fail('stage-assignment-invalid');
+      JSON.stringify(assignment.effects) !== JSON.stringify(effects)) fail('stage-assignment-invalid');
   if (realpathSync(manager.getCwd()) !== assignment.checkout || manager.getCwd() !== assignment.checkout) fail('stage-checkout-mismatch');
   const file = manager.getSessionFile?.();
   if (!file || dirname(file) !== assignment.sessionDir || manager.getSessionDir() !== assignment.sessionDir ||

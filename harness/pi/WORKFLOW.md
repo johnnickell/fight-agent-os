@@ -119,8 +119,7 @@ node harness/pi/tests/native/retirement.mjs "$PI_SDK_MODULES" "$task_evidence/re
 node harness/pi/tests/native/read-policy.mjs "$PI_SDK_MODULES" "$task_evidence/policy"
 node harness/pi/tests/native/native-session.mjs "$PI_SDK_MODULES" "$task_evidence/session"
 node harness/pi/tests/native/native-executor.mjs "$PI_SDK_MODULES" "$task_evidence/executor"
-node harness/pi/tests/native/build-stages.mjs "$PI_SDK_MODULES" "$task_evidence/stages" "$candidate_harness"
-# For a layout change, use a second private copy from before the change, then exercise both readers:
+# Exercise historical single-reviewer production using a copied pre-pair package:
 node harness/pi/tests/native/build-stages.mjs "$PI_SDK_MODULES" "$task_evidence/older-stages" "$older_harness" "$candidate_harness"
 ```
 
@@ -129,7 +128,10 @@ entry, byte-preserved retained state, selection restore and native tool effects.
 only the observed local behavior, not live-provider behavior, production publication or independent acceptance. The SDK probes
 exercise fresh all-role binding, subordinate non-promotion, shared repair/pin preservation, replay/refusal,
 provider failure, timeout/reload uncertainty and passive observation. The installed runtime version/capabilities, exact counts, warnings, failures and retained locators
-belong in the owning TASK/handoff. Independent Review/QA and rollout remain separate.
+belong in the owning TASK/handoff. `build-stages.mjs` scripts the older single-reviewer requests; it is not a
+qualification for the current pair. For changes to Review dispatch, exercise the current private package with
+disposable requests as in [TASK-00781](../../planning/tasks/00781-TASK.md#verification-and-evidence).
+Independent Review/QA and rollout remain separate.
 
 On a host with the target's PHP, local Docker and Worktrunk, run the retained-closeout journey as well:
 
