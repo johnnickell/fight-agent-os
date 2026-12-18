@@ -773,7 +773,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     const confirmDefect = () => tryBinding(fresh('qa', 'confirm-draft-defect'), () => {}, ({ record, settle }) => {
       const path = join(root, '.runs/qa', request.task, 'qa.md');
       mkdirSync(dirname(path), { recursive: true });
-      writeFileSync(path, `# QA report: ${request.task}\n- QA disposition: FAIL\n- Candidate: ${request.head}\n\n- Confirmed defect: QA-01\n`);
+      writeFileSync(path, `# QA report: ${request.task}\n- QA disposition: FAIL\n- Candidate: ${request.head}\n- Confirmed defects: ["QA-01"]\n\nQA-01: controlled defect.\n`);
       record.status = 'completed'; settle();
     });
     if (repair) {

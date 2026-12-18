@@ -113,18 +113,19 @@ if (accountingOnly) {
     return request;
   };
   const reviewBase = git('rev-parse', 'HEAD');
-  const assess = (name, used, { finding = false, request = { ...fresh(name, 'reviewer', used), reviewBase } } = {}) => {
+  const assess = (name, used, { finding = false, legacy = false, request = { ...fresh(name, 'reviewer', used), reviewBase } } = {}) => {
     const respond = ({ messages }) => {
       if (messages.at(-1).role === 'toolResult') return ai.fauxAssistantMessage('Controlled assessment submitted.');
       const prompt = messages.at(-1).content.map?.(block => block.text).join('\n') ?? messages.at(-1).content;
       const pass = /Bound (standards|spec) assessment\./.exec(prompt)[1];
       const verdict = finding && pass === 'spec' ? 'revise' : 'accept';
+      const header = legacy ? '' : `confirmed_defects: ${verdict === 'revise' ? '["SP-01", "SP-02"]' : '[]'}\n`;
       const body = verdict === 'revise' ? [
-        '```markdown', '- Confirmed defect: SP-EXAMPLE', '```', '',
-        '- Confirmed defect: SP-01', '- Confirmed defect: SP-02', '',
+        '```markdown', 'confirmed_defects: ["SP-EXAMPLE"]', '- Confirmed defect: SP-EXAMPLE', '```', '',
+        legacy ? '- Confirmed defect: SP-01\n- Confirmed defect: SP-02' : 'SP-01 and SP-02: controlled defects.', '',
       ].join('\n') : 'Controlled advisory only.\n';
       return ai.fauxAssistantMessage([ai.fauxToolCall('write', { path: join(request.attempt, pass, 'assessment.md'),
-        content: `pass: ${pass}\nhead_commit: ${request.head}\nverdict: ${verdict}\n\n${body}` })], { stopReason: 'toolUse' });
+        content: `pass: ${pass}\nhead_commit: ${request.head}\nverdict: ${verdict}\n${header}\n${body}` })], { stopReason: 'toolUse' });
     };
     return dispatch(request, respond, respond, respond, respond);
   };
@@ -183,10 +184,10 @@ if (accountingOnly) {
     }
     await assess('advisory-review', 0);
     const qaReport = join(root, '.runs/qa/TASK-00561/qa.md');
-    const qa = (name, used, disposition, body) => {
+    const qa = (name, used, disposition, body, ids = []) => {
       const request = fresh(name, 'qa', used);
       return dispatch(request, () => ai.fauxAssistantMessage([ai.fauxToolCall('write', { path: qaReport,
-        content: `# QA report: TASK-00561\n- QA disposition: ${disposition}\n- Candidate: ${request.head}\n\n${body}\n` })],
+        content: `# QA report: TASK-00561\n- QA disposition: ${disposition}\n- Candidate: ${request.head}\n- Confirmed defects: ${JSON.stringify(ids)}\n\n${body}\n` })],
       { stopReason: 'toolUse' }), ai.fauxAssistantMessage('Controlled QA submitted.'));
     };
     await qa('incomplete-qa', 0, 'INCOMPLETE', [
@@ -194,11 +195,13 @@ if (accountingOnly) {
       '> - Confirmed defect: QA-QUOTED',
       '',
       '<!--', '- Confirmed defect: QA-COMMENT', '-->',
+      '<pre>', `# QA report: TASK-00561\n- QA disposition: FAIL\n- Candidate: ${git('rev-parse', 'HEAD')}\n- Confirmed defects: ["QA-HTML"]\n`,
+      '- Confirmed defect: QA-HTML', '</pre>',
       '```markdown', '- Confirmed defect: QA-OLD', '```',
       '  ~~~~markdown', '~~~', '- Confirmed defect: QA-LONG-FENCE', '  ~~~~',
       '```markdown', '- Confirmed defect: QA-UNCLOSED',
     ].join('\n'));
-    for (const id of ['QA-COMMENT', 'QA-OLD', 'QA-QUOTED', 'QA-LONG-FENCE', 'QA-UNCLOSED']) {
+    for (const id of ['QA-COMMENT', 'QA-HTML', 'QA-OLD', 'QA-QUOTED', 'QA-LONG-FENCE', 'QA-UNCLOSED']) {
       faux.setResponses([ai.fauxAssistantMessage('Controlled attempt to repair a withdrawn finding.')]);
       await refused(owner, assignment(fresh(`repair-${id}`, 'engineer', 1, true), `- Repair findings: qa:${id}`),
         /repair-evidence/, 'hidden, quoted and fenced examples cannot spend a repair');
@@ -227,8 +230,8 @@ if (accountingOnly) {
     await qa('negative-qa', 1, 'FAIL', [
       '```markdown', '<!--', '- Confirmed defect: QA-EXAMPLE', '```', '',
       'Withdrawn example: <!--', '- Confirmed defect: QA-WITHDRAWN', '-->', '',
-      '- Confirmed defect: QA-01',
-    ].join('\n'));
+      'Replay includes the literal delimiter `<!--`.', '', 'QA-01: controlled defect.',
+    ].join('\n'), ['QA-01']);
     await refused(owner, assignment(fresh('withdrawn-qa', 'engineer', 2, true), '- Repair findings: qa:QA-WITHDRAWN'),
       /repair-evidence/, 'a genuine declaration after a comment does not make the commented ID eligible');
     const originalQA = readFileSync(qaReport, 'utf8');
@@ -242,10 +245,10 @@ if (accountingOnly) {
     assert.equal(noStart.repairsUsed, 2);
     const originalReceipt = readFileSync(join(reserve.attempt, 'sdk-outcome.json'), 'utf8');
     await restart();
-    await qa('withdrawn-after-reservation', 2, 'FAIL', '- Confirmed defect: QA-02');
+    await qa('withdrawn-after-reservation', 2, 'FAIL', 'QA-02: controlled defect.', ['QA-02']);
     await refused(owner, qaFix('retry-withdrawn'), /verify the current independent qa report/,
       'the latest bound report no longer confirms the reserved finding');
-    const refresh = await qa('negative-qa-refreshed', 2, 'FAIL', 'New evidence on the same head.\n\n- Confirmed defect: QA-01');
+    const refresh = await qa('negative-qa-refreshed', 2, 'FAIL', 'New evidence on the same head for QA-01.', ['QA-01']);
     await restart();
     const currentQA = readFileSync(qaReport, 'utf8');
     writeFileSync(qaReport, currentQA.replace('TASK-00561', 'TASK-99999'));
@@ -269,7 +272,12 @@ if (accountingOnly) {
     const legacy = realpathSync(resolve(process.argv[6]));
     const selectPackage = selected => writeFileSync(join(agentDir, 'settings.json'), JSON.stringify({ ...settingsData, packages: [selected] }));
     const close = async () => { await owner.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); owner.dispose(); };
-    for (const [task, mixed] of [['TASK-00562', false], ['TASK-00563', true]]) {
+    for (const [task, mixedScope] of [
+      ['TASK-00562', ''],
+      ['TASK-00563', 'Continue as discussed.'],
+      ['TASK-00564', 'Finish the remaining commands from the original request; no independent defect correction.\nAlso fix the Review defect.'],
+    ]) {
+      const mixed = Boolean(mixedScope);
       selectPackage(legacy);
       const notices = [];
       const ui = { mode: 'tui', notify: message => notices.push(message) };
@@ -279,7 +287,7 @@ if (accountingOnly) {
       const record = join(root, `work-items/${task}.md`);
       writeFileSync(record, `# ${task}\nHistorical repair correction fixture.`);
       git('add', record); commit();
-      const head = git('rev-parse', 'HEAD');
+      let head = git('rev-parse', 'HEAD');
       mkdirSync(run, { recursive: true }); writeFileSync(context, 'Controlled original Build scope.');
       writeFileSync(join(run, 'ledger.md'), preparedStart({ checkout: root, branch, head, repairsUsed: 0, repairLimit: 5 }));
       const make = (name, repairsUsed, { repair = false, role = 'engineer', repairLimit = 5 } = {}) => {
@@ -294,11 +302,13 @@ if (accountingOnly) {
       const historical = [];
       let reserved;
       for (const i of [1, 2, 3, 4]) {
-        if (mixed && i === 4) await assess(null, null, { request: { ...make('advisory-only', 3, { role: 'reviewer' }), reviewBase } });
+        if (mixed && i === 4) await assess(null, null, { legacy: true, request: { ...make('advisory-only', 3, { role: 'reviewer' }), reviewBase } });
         const request = make(`implementation-${i}`, i, { repair: true });
-        if (mixed && i === 1) assignment(request, 'Continue as discussed.');
+        if (mixed && i === 1) assignment(request, mixedScope);
         if (i === 3) assignment(request, '- Independent work: Finish remaining implementation.');
-        if (i === 4) assignment(request, 'Finish remaining implementation from the original request; no independent defect correction.\nOnly update the help text for the supplier command.');
+        if (i === 4) assignment(request, mixed ?
+          'Finish remaining implementation from the original request; no independent defect correction.\nOnly update the help text for the supplier command.' :
+          'Finish the remaining commands from the original request; no independent defect correction.');
         if (i === 2) {
           reserved = await withoutWorkerExtensions(() => call(owner, 'fight_build_stage', make('implementation-reserved', i, { repair: true })));
           assert.equal(reserved.repairsUsed, i);
@@ -311,13 +321,24 @@ if (accountingOnly) {
             assert.equal(starts, before);
             await close(); selectPackage(legacy);
             ({ session: owner } = await create(sdk.SessionManager.open(history, settingsData.sessionDir), ui));
-            await assess(null, null, { request: { ...make('advisory-during-hold', i, { role: 'reviewer' }), reviewBase } });
+            await assess(null, null, { legacy: true, request: { ...make('advisory-during-hold', i, { role: 'reviewer' }), reviewBase } });
           }
         }
-        historical.push(await dispatch(request));
+        if (!mixed && i === 4) {
+          const commands = join(root, 'work-items/commands.txt');
+          historical.push(await dispatch(request, () => {
+            writeFileSync(commands, 'Controlled remaining command completed.\n');
+            git('add', commands);
+            return commit();
+          }));
+          const input = head;
+          head = git('rev-parse', 'HEAD');
+          assert.notEqual(head, input);
+          assert.equal(historical.at(-1).settledCandidate?.head, head);
+        } else historical.push(await dispatch(request));
       }
       if (mixed) {
-        await assess(null, null, { finding: true, request: { ...make('review-with-defects', 4, { role: 'reviewer' }), reviewBase } });
+        await assess(null, null, { finding: true, legacy: true, request: { ...make('review-with-defects', 4, { role: 'reviewer' }), reviewBase } });
         await dispatch(assignment(make('actual-repair', 5, { repair: true }),
           'Fix both confirmed Review findings on this candidate; no independent defect correction.'));
         writeFileSync(join(historical[0].attempt, 'request.md'), 'Different request from the one dispatched.');
@@ -338,12 +359,14 @@ if (accountingOnly) {
           await counts(5, 5);
           await owner.prompt(`/fight-repair-limit ${task} 7`);
           await counts(5, 7);
+          await refused(owner, assignment(make('legacy-review-is-not-new-proof', 6, { repair: true, repairLimit: 7 }),
+            '- Repair findings: reviewer:SP-01'), /repair-evidence/, 'legacy prose preserves history but cannot authorize a new repair');
           await owner.prompt(`/fight-repair-correct ${task} actual-repair Confirmed defects were fixed.`);
           assert.match(notices.at(-1), /scope.*not.*explicit/i);
           await owner.prompt(`/fight-repair-correct ${task} implementation-1 Original implementation.`);
           assert.match(notices.at(-1), /assignment changed/);
-          writeFileSync(join(historical[0].attempt, 'request.md'), 'Continue as discussed.');
-          await owner.prompt(`/fight-repair-correct ${task} implementation-1 Unable to establish what work this assignment was for.`);
+          writeFileSync(join(historical[0].attempt, 'request.md'), mixedScope);
+          await owner.prompt(`/fight-repair-correct ${task} implementation-1 The operator describes this as ordinary work.`);
           assert.match(notices.at(-1), /scope.*not.*explicit/i);
           await counts(5, 7);
           startsBefore = starts;
@@ -408,7 +431,7 @@ if (accountingOnly) {
           /accounting-changed/);
       } finally { await close(); }
     }
-    console.log('PASS: Historical SDK debits corrected 4/5 → 0/5; mixed usage 5/7 → 2/7 after restart, next dispatch and Sync');
+    console.log('PASS: Historical SDK debits corrected 4/5 → 0/5; vague and contradictory mixed histories each 5/7 → 2/7 after restart, next dispatch and Sync');
   }
   process.exit(0);
 }

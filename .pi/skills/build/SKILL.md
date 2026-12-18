@@ -290,9 +290,11 @@ verified stage outcomes for `repairLimit` and `repairsUsed`. Unknown accounting 
 not unrelated work.
 Set `repair: true` and propose one additional cycle only when `request.md` assigns Engineer to fix confirmed
 Review or QA defects on this TASK and candidate. Include a line such as `- Repair findings: reviewer:SP-01, qa:QA-02`
-using the report's exact IDs. Pi checks the named findings against the bound, current reports before reserving
-one cycle for the whole assignment. Evidence gaps, advisory findings, and all remaining implementation carry
-unchanged usage with `repair: false`, even at the approved total. If a current report also has confirmed defects,
+using the exact IDs from the bound report's opening confirmed defects list. Pi checks that list, not the
+report body, before reserving one cycle for the assignment. If an older report has only prose markers, have
+the independent role reconfirm the findings in a current report. Do not edit it or route the fix as free work.
+Evidence gaps, advisories and remaining implementation leave usage unchanged with `repair: false`, even at
+the approved total. If a current report also has confirmed defects,
 make the entire free `request.md` one `- Independent work: …` line with the separate scope. Put shared
 context in the existing `context.md`. Never assign a confirmed fix in that line or combine the two scope forms.
 If Pi verifies Engineer never bound, retry the original repair on the same candidate in a fresh attempt. Copy

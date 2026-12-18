@@ -5,6 +5,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { isSdkSession } from './authority.mjs';
 import { canonical, legacyWorktreeRoot, readCandidate, requireRegisteredCheckout, siblingWorktreeRoot } from './target.mjs';
 import { completedLand, recoverableCloseout, recoverPublication, settledLand } from './publication.mjs';
+import { reportFindings } from './report-findings.mjs';
 
 export const attemptEntry = entry => entry.type === 'custom' && entry.customType === 'fight-build-sdk-attempt-v1';
 export const scopeType = 'fight-build-task-scope-v1';
@@ -243,8 +244,8 @@ function ordinaryAssignment(assignment) {
   if (typeof assignment !== 'string') return false;
   const [scope, ...details] = assignment.trimEnd().split(/\r?\n/);
   const explicit = /^(?:- Independent work: (.+)\.|(.+); no independent defect correction\.)$/i.exec(scope);
-  const implementation = /^(?:Finish|Complete|Continue|Resume) (?:the )?(?:remaining|initial|original) implementation(?: from the original request)?$/i;
-  if (!explicit || !implementation.test(explicit[1] ?? explicit[2])) return false;
+  const ordinary = /^(?:Finish|Complete|Continue|Resume) (?:the )?(?:(?:remaining|initial|original) implementation(?: from the original request)?|remaining commands from the original request)$/i;
+  if (!explicit || !ordinary.test(explicit[1] ?? explicit[2])) return false;
   return details.every(line => /^ *$/.test(line) || explicit[2] &&
     /^Only update the help text(?: for the (?:supplier )?command)?\.$/i.test(line));
 }
@@ -309,24 +310,6 @@ export function buildRepairCount(entries, task) {
   return count && approval !== null ? { used: count.used, limit: approval ?? count.limit } : null;
 }
 
-// Only whole, unindented declaration lines outside fences and comments can supply evidence.
-function reportLines(text) {
-  const lines = [];
-  let fence, comment = false;
-  for (const line of text.split(/\r?\n/)) {
-    const [, marker, suffix] = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line) ?? [];
-    if (fence) {
-      if (marker?.[0] === fence[0] && marker.length >= fence.length && /^[ \t]*$/.test(suffix)) fence = undefined;
-    } else if (!comment && marker && (marker[0] === '~' || !suffix.includes('`'))) {
-      fence = marker;
-    } else {
-      if (!comment && !line.includes('<!--')) lines.push(line);
-      for (const [delimiter] of line.matchAll(/<!--|-->/g)) comment = delimiter === '<!--';
-    }
-  }
-  return lines;
-}
-
 // The report owner supplies only IDs for demonstrated, in-scope defects. A negative
 // verdict, advisory, or a missing check is not a defect declaration.
 export function engineerRepairEvidence(entries, request, parent, assignment, refusal) {
@@ -355,19 +338,10 @@ export function engineerRepairEvidence(entries, request, parent, assignment, ref
       if (observed?.path === report && observed.ownerSession === row.session && observed.candidate === request.head && observed.changed) {
         try {
           reportReceipt(row);
-          const bytes = evidenceBytes(report), text = bytes.toString('utf8');
+          const bytes = evidenceBytes(report);
           digest = evidenceDigest(bytes);
-          const frontMatter = text.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
-          const header = frontMatter?.[1].split(/\r?\n/) ?? [];
-          const lines = reportLines(role === 'reviewer' ? text.slice(frontMatter?.[0].length ?? 0) : text);
-          const matches = role === 'reviewer' ? [`task: ${request.task}`, `head_commit: ${request.head}`,
-            `target_branch: ${request.branch}`, 'verdict: revise'].every(line => header.includes(line)) :
-            text.split(/\r?\n/, 1)[0] === `# QA report: ${request.task}` &&
-            lines.some(line => /^- QA disposition: (FAIL|INCOMPLETE)$/.test(line)) && lines.includes(`- Candidate: ${request.head}`);
-          if (digest === observed.digest && matches) {
-            findings = lines.flatMap(line => /^- Confirmed defect: ([\w.-]+)$/.exec(line)?.slice(1) ?? []);
-          }
-        } catch { /* Missing or changed bytes cannot prove a defect. */ }
+          if (digest === observed.digest) findings = reportFindings(bytes.toString('utf8'), role, request);
+        } catch { /* Missing, changed or invalid declarations cannot prove a defect. */ }
       }
     }
     if (named.some(id => !findings.includes(id))) throw Error(`stage-repair-evidence: verify the current independent ${role} report and named findings`);
