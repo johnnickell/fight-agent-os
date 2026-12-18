@@ -321,12 +321,13 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
   const simplification = activeSimplify(saved.evidence, task);
   const limits = (simplify || simplification) && simplifyLimits(ledgerText, task, { native: !!intake,
     interpreted: simplification?.scope.interpretedRequest });
-  const recovery = { taskDir, run, task, ...evidence, file: saved.file, originalCwd: saved.cwd, parent, previous, ledger,
-    context: previous.context, repairsUsed, limit: approval?.limit ?? repairLimit, prepared, checkpoint: checkpoints.at(-1).id,
+  const recovery = { taskDir, run, task, ...evidence, file: saved.file, parent, previous, ledger,
+    context: previous.context, repairsUsed, limit: approval?.limit ?? repairLimit, checkpoint: checkpoints.at(-1).id,
     ...(simplification && { simplification }), ...(limits && { limits }) };
-  if (active?.data.afterEntry === latest.id) return { ...recovery, merged: active.data.merged, latest: latest.id, reopening: active.data };
+  const withStart = { ...recovery, originalCwd: saved.cwd, prepared };
+  if (active?.data.afterEntry === latest.id) return { ...withStart, merged: active.data.merged, latest: latest.id, reopening: active.data };
   const closeout = closeoutCheckpoint(related, cwd, saved.evidence, { checkReceipt: checkOutcomeReceipt });
-  if (closeout) return { ...recovery, checkout: previous.checkout, closeout };
+  if (closeout) return { ...withStart, checkout: previous.checkout, closeout };
   const restoration = activeRestoration(checkpoints, task);
   const retiredLand = restoration && related.find(entry => entry.id === restoration.afterEntry)?.data;
   const settledNoOp = simplification?.noOp && simplification.engineer === previous;
@@ -346,7 +347,7 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
       const checkpoint = publicationCheckpoint(related, saved.evidence, cwd, { allowMissing: true,
         simplify, restoration, verifyRestoration, retiredNoOp, settledNoOp,
         ...(restoration || settledNoOp || firstLandAdmission(related, previous) ? { checkReceipt: checkOutcomeReceipt } : {}) });
-      if (checkpoint.merged) return { ...recovery, merged: checkpoint.merged, latest: latest.id, cleanNoOp: true };
+      if (checkpoint.merged) return { ...withStart, merged: checkpoint.merged, latest: latest.id, cleanNoOp: true };
       ({ publication, revisionReady, legacyInput, delivery, deliveryHead, closeoutHead, readinessHold, landRefusal, retryWarning } = checkpoint);
       if (active && publication) {
         verifyReplacementPublication(related, active.data, publication, old => checkPriorLand(run, old, saved.evidence, active.data.prepared));
@@ -358,14 +359,14 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
     }
   } catch (error) { hold(error.message); }
   if (publication?.removed || restoration?.afterEntry === latest.id) {
-    return { ...recovery, publication, revisionReady, latest: latest.id, restoration,
+    return { ...withStart, publication, revisionReady, latest: latest.id, restoration,
       ...(restoration && { checkout: restoration.checkout }), ...(readinessHold && { readinessHold }),
       ...(retiredNoOp && { restorationLand: retiredLand, cleanNoOp: true }) };
   }
   if (completedLand(previous) && (checkoutRemoved(previous) || simplify && previous.publication && !publication)) {
     let merged;
     try { merged = observeMerged(previous); } catch (error) { hold(error.message); }
-    if (merged) return { ...recovery, merged, latest: latest.id };
+    if (merged) return { ...withStart, merged, latest: latest.id };
     if (previous.publication) hold('The original PR is no longer the open PR and no verified merge was found');
   }
 
@@ -402,6 +403,7 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
   const cleanNoOp = settledNoOp && candidate.head === simplification.scope.head && !revisionEdits(previous.checkout);
   return { ...recovery, ...(cleanNoOp && { cleanNoOp, retirementPending: !!restoration && simplification.scope.restoredForCleanup }),
     limit: refusals.length || reviewHead ? repairLimit : approval?.limit ?? repairLimit, ...(reviewHead && { reviewHead }),
+    ...((prepared || publication) && { prepared }),
     ...(publication && { publication, revisionReady: revisionReady && (!restoration || cleanNoOp), legacyInput,
       ...(delivery && { delivery, deliveryHead, closeoutHead }), latest: latest.id }),
     ...(active && { reopening: active.data, originalCwd: saved.cwd }), ...(restoration && { restoration }),
