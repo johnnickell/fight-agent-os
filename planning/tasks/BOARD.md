@@ -29,7 +29,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 |---|---|---|---|---|---|---|
 | 2 | [TASK-00771](00771-TASK.md) | Supply shared PHP tooling for starter workflows and verified worktree retirement | — (standalone chore) | ready-for-agent | — | — |
 | 2 | [TASK-00783](00783-TASK.md) | Register standalone Harness images before building them in an isolated checkout | — (standalone bug) | ready-for-agent | — | — |
-| 2 | [TASK-00784](00784-TASK.md) | Skip unrelated application checks for Harness changes with architecture and Review documentation | — (standalone bug) | ready-for-agent | — | — |
 | 2 | [TASK-00785](00785-TASK.md) | Restore a retired checkout for a full PR revision request | — (standalone bug) | ready-for-agent | — | — |
 | 3 | [TASK-00766](00766-TASK.md) | Let the Build coordinator choose the next skill and continue authorized work | — (standalone bug) | ready-for-agent | — | — |
 | 4 | [TASK-00758](00758-TASK.md) | Remove the ten-repair cap at Build startup | — (standalone chore) | ready-for-agent | — | — |
@@ -513,6 +512,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 2 | [TASK-00770](00770-TASK.md) | Preserve worktree ownership and recovery across interrupted cleanup | — (standalone chore) | done | — | [PR #542](https://github.com/johnnickell/fight-agent-os/pull/542) |
 | 2 | [TASK-00774](00774-TASK.md) | Evaluate fewer host bind mounts for isolated development | — (standalone chore) | done | — | [PR #538](https://github.com/johnnickell/fight-agent-os/pull/538) |
 | 2 | [TASK-00781](00781-TASK.md) | Run Standards and Spec reviewers in parallel and require reproducible findings | — (standalone chore) | done | — | [PR #555](https://github.com/johnnickell/fight-agent-os/pull/555) |
+| 2 | [TASK-00784](00784-TASK.md) | Skip unrelated application checks for Harness changes with architecture and Review documentation | — (standalone bug) | done | — | [PR #557](https://github.com/johnnickell/fight-agent-os/pull/557) |
 | 3 | [TASK-00003](00003-TASK.md) | Establish and prove independent implementation review | [TICKET-00003 — Establish independent implementation review](../tickets/00003-TICKET.md) | done | — | [PR #2](https://github.com/johnnickell/fight-agent-os/pull/2) |
 | 3 | [TASK-00131](00131-TASK.md) | Design the project-local audit skill | — (standalone chore) | done | — | — |
 | 3 | [TASK-00566](00566-TASK.md) | Reconcile Workspace and Planning plans | [TICKET-00132 — Reconcile every unfinished product plan](../tickets/00132-TICKET.md) | done | — | [PR #222](https://github.com/johnnickell/fight-agent-os/pull/222) |

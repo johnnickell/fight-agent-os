@@ -34,7 +34,12 @@ Each key in `passes` (`php`, `frontend`, `pi_harness`, `planning`) has a `select
 `passes.frontend.browser_smoke` is one separate decision in the same format, even if both sides changed.
 PHP application inputs select PHP and Frontend with browser smoke; PHP test-only inputs select PHP alone.
 Frontend inputs that can affect the journeys select Frontend with browser smoke. Test/catalog-only changes
-select Frontend without smoke. Shared verification inputs may select all passes.
+select Frontend without smoke. Content edits to `ARCHITECTURE.md` and `docs/engineering/REVIEW.md`
+select Pi Harness: agents read the architecture at intake and the review skill uses the Review standards.
+Both files count toward the Pi Harness receipt. Planning checks whether other records' links to these
+files still resolve; deleting, renaming or changing the file type of either also selects Planning.
+For example, editing both documents along with a Pi worker, a skill and a TASK selects only Pi Harness
+and Planning. Shared verification inputs, including the selector itself, select all passes.
 
 Invalid invocation exits 2. A valid selection exits 0; this only means a decision was returned, not that
 any check passed. Missing or ambiguous history, an untrustworthy path list, or an unknown path yields a
