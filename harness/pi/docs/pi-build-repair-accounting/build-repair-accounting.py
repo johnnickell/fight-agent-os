@@ -3,7 +3,7 @@ from pathlib import Path
 
 from diagrams import Diagram, Edge, Node
 
-SOURCE = '18dfb87c39f2fe5da83840d0f9e7aa545cfc1b22'
+SOURCE = '73d076770fb1b1b829ee44991e9852d74a5236c9'
 
 with Diagram(
     'How Build charges and corrects repairs\nImplementation · ' + SOURCE,
@@ -23,7 +23,7 @@ with Diagram(
     saved = Node('Status and Sync\nRead the saved count', nodeid='saved')
     stage_limit = Node('Dispatch checks and resume\nUse the previous limit for a held retry\nor Review-only recovery', nodeid='stage_limit')
     stage >> Edge(label='D1. Submit bounded assignment', style='dotted') >> admission
-    report >> Edge(label='D2. Verify receipt, report and subject\nRead the opening list, never the body\nA fresh report can reconfirm a retry', style='dotted') >> admission
+    report >> Edge(label='D2. Verify receipt, report, commit and snapshot\nRead only the opening list\nCurrent findings can reconfirm an exact retry', style='dotted') >> admission
     admission >> Edge(label='D3. Record dispatch before worker binding\nReserve once for a repair; record the outcome\nVerified no-start keeps the reservation', style='dotted') >> history
     correction >> Edge(label='C1. Verify ordinary scope and matching receipts\nA no-start and exact completed retry prove one debit', style='dotted') >> history
     history >> Edge(label='R1. Read settled attempts and count changes', style='dotted') >> count
