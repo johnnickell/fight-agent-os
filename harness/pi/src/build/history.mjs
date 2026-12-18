@@ -224,10 +224,12 @@ export const approvalAfter = (entries, task, attempt) => entries.findLast(entry 
   entry.customType === allowanceType && entry.data.task === task && entry.data.afterEntry === attempt.id)?.data;
 const missingEngineerOutput = attempt => attempt?.role === 'engineer' && !attempt.settledCandidate;
 export const legacyReviewRequired = (attempts, head) => {
-  const index = attempts.findLastIndex(attempt => attempt.role !== 'reviewer' || attempt.admitted !== false);
-  const previous = attempts[index];
-  return previous?.workflow === 'build' && missingEngineerOutput(previous) &&
-    (previous.head !== head || attempts.slice(index + 1).some(attempt => attempt.head !== previous.head));
+  // Callers have already ruled out outstanding execution. Dispatch entries are not settlements.
+  const settled = attempts.filter(attempt => attempt.executionSettled === true);
+  const index = settled.findLastIndex(attempt => attempt.role !== 'reviewer' || attempt.admitted !== false);
+  const previous = settled[index];
+  return previous?.workflow === 'build' && previous.state !== 'uncertain' && previous.admitted !== false &&
+    missingEngineerOutput(previous) && (previous.head !== head || settled.slice(index + 1).some(attempt => attempt.head !== previous.head));
 };
 export const historyCandidate = attempt => attempt.settledCandidate ?? { head: attempt.head, branch: attempt.branch };
 // Publication verification is separate; a settled publication error does not change recorded spend.

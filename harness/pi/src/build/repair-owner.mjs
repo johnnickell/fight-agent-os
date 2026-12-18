@@ -507,8 +507,10 @@ export function checkScopeStage(request, entries) {
   }
   const adopting = !!scope && scope.afterEntry === latest.id;
   const expected = adopting ? scope : historyCandidate(latest.data);
+  // Stage preparation checks live HEAD; an interrupted Engineer's input is not its Review subject.
+  const recoveredReview = !adopting && request.role === 'reviewer' && legacyReviewRequired(attempts.map(({ data }) => data), request.head);
   if ((scope || attempts.some(({ data }) => data.settledCandidate && data.role === 'engineer')) &&
-      (expected.head !== request.head || expected.branch !== request.branch)) {
+      (expected.branch !== request.branch || expected.head !== request.head && !recoveredReview)) {
     throw Error('The Build candidate changed. Resume the original Build and reconcile the changed commit before dispatch.');
   }
   if (scope && request.record !== join(request.checkout, scopePath(request.task))) throw Error('The stage does not use the adopted TASK record');
