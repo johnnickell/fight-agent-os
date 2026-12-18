@@ -3,7 +3,7 @@ from pathlib import Path
 
 from diagrams import Diagram, Edge, Node
 
-SOURCE = 'a529d33cc443212e0639f7756b148ac7a9d46cda'
+SOURCE = 'c849ca75d8af49bbfdbd5fd88869cefaee0164a1'
 
 with Diagram(
     'How Build charges and corrects repairs\nExisting implementation · ' + SOURCE,
@@ -20,11 +20,13 @@ with Diagram(
     correction = Node('Original Build session\n/fight-repair-correct', nodeid='correction')
     history = Node('Original Pi history\nStage attempts, approvals and corrections', nodeid='history')
     count = Node('buildRepairCount · history.mjs\nCompute usage and approved total', nodeid='count')
-    readers = Node('Dispatch checks, status, resume and Sync\nUse the same count', nodeid='readers')
+    saved = Node('Status and Sync\nRead the saved count', nodeid='saved')
+    stage_limit = Node('Dispatch checks and resume\nUse the previous limit for a held retry\nor Review-only recovery', nodeid='stage_limit')
     stage >> Edge(label='D1. Submit bounded assignment', style='dotted') >> admission
-    report >> Edge(label='D2. Check visible finding declarations\nIgnore commented, quoted and fenced examples', style='dotted') >> admission
+    report >> Edge(label='D2. Verify current named findings\nA fresh report can reconfirm a retry', style='dotted') >> admission
     admission >> Edge(label='D3. Record dispatch before worker binding\nReserve once for a repair; record the outcome\nVerified no-start keeps the reservation', style='dotted') >> history
-    correction >> Edge(label='C1. Require recognized ordinary scope\nand a matching original receipt', style='dotted') >> history
+    correction >> Edge(label='C1. Verify ordinary scope and matching receipts\nA no-start and exact completed retry prove one debit', style='dotted') >> history
     history >> Edge(label='R1. Read settled attempts and count changes', style='dotted') >> count
-    count >> Edge(label='R2. Apply the projected count', style='dotted') >> readers
+    count >> Edge(label='R2. Saved usage and approved total', style='dotted') >> saved
+    count >> Edge(label='R2. Same usage; approved total\nwhen applicable to the next stage', style='dotted') >> stage_limit
     Node('Legend: dotted arrow = runtime interaction or data flow.', nodeid='legend', shape='note')
