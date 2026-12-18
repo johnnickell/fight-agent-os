@@ -171,8 +171,9 @@ Use the replacement target Pi displays instead of the old paths in the saved con
 with `repair: false`, then obtain fresh independent Review, applicable QA and Land for one new PR to `develop`.
 Keep the old PR, prior report bytes, role pins and repair accounting. Build still checks the approved TASK on
 `origin/develop`. Before replacement Land, an unavailable read of either PR holds hosted work, not eligible
-independent local assessment on a [verified retained draft](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery).
-Keep hosted proof pending. Work's implementation evidence and Land's closeout on the replacement branch do
+independent local assessment on the [verified replacement candidate](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery),
+including before the first draft. Keep hosted proof pending. Once Work has committed the replacement,
+non-repair Work on that head supplies only an authorized publication prerequisite. Work's implementation evidence and Land's closeout on the replacement branch do
 not change upstream approval. If the upstream record is closed or superseded, preserve the candidate and
 resolve the scope with the maintainer before continuing. If the remote moved, refresh and reconcile the base
 before retrying. After interruption, continue after the last verified effect. If a worker was refused before

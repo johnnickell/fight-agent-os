@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { Type } from 'typebox';
 import { SessionManager, type ExtensionAPI, type ExtensionContext } from '@earendil-works/pi-coding-agent';
 import { adoptScope, buildCheckpoint, buildResumeHandoffs, buildTaskDir, checkBuildOwner, claimBuild, intakeRun, intakeType, ownsBuild, pendingRevision, prepareReopening, prepareRestoration, recoveredPublications, releaseBuilds, resolveBuild, revisionEdits, workOwner } from './build/repair-owner.mjs';
-import { approvalAfter, attemptEntry, recordedRepairCount, outstandingAttempt } from './build/history.mjs';
+import { approvalAfter, attemptEntry, historyCandidate, recordedRepairCount, outstandingAttempt } from './build/history.mjs';
 import { originRepo, publicationDiff } from './build/publication.mjs';
 import { requireRegisteredCheckout, worktreeRoots } from './build/target.mjs';
 import { WorkflowAccess, skillEffects } from './workflow/access.mjs';
@@ -136,7 +136,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
     const holds = run.refusals?.map(row =>
       ` ${row.role} did not start at ${row.attempt} (${row.reason}) on ${row.branch} at ${row.head}, repair: ${row.repair}.`).join('') ?? '';
     const start = `Continue the original ${run.task} Build in ${run.run}, within the original operator scope. Read the Build skill, ${run.ledger}, ${run.context}, and current canonical reports. ${taskEvidenceDetails(run)}${holds}`;
-    if (run.publicationIssue) return `${start} Hosted evidence is pending: ${run.publicationIssue}. The saved publication is historical until rechecked. Choose authorized independent evidence work on ${run.deliveryHead ?? run.previous.head} in ${run.previous.checkout}. Publication remains held until the exact subject is verified. Keep ${counts(run)} unchanged.`;
+    if (run.publicationIssue) return `${start} Hosted evidence is pending: ${run.publicationIssue}. Do not infer current PR state from an unavailable lookup. Choose authorized independent evidence work on ${run.deliveryHead ?? historyCandidate(run.previous).head} in ${run.previous.checkout}. Publication remains held until the exact subject is verified. Keep ${counts(run)} unchanged.`;
     if (run.readinessHold) return `${start} ${run.readinessHold} The exact retained candidate is ${run.deliveryHead} in ${run.previous.checkout}. Continue authorized independent evidence work on it under the normal report rules. No source changes, PR writes, closeout or cleanup; do not infer delivery. Keep ${counts(run)} unchanged.`;
     if (!revision && !run.restoration && run.publication && !run.publication.draft && (run.revisionReady || run.delivery || run.previous.cleanupOnly)) {
       return `${start} Pi verified that ${run.publication.pr} into ${run.publication.baseBranch} is ready at ${run.publication.head}. Check the remaining cleanup. If needed, finish it directly or assign cleanup-only Land within the original authority. Do not repeat closeout, push, readiness or independent assessment for cleanup. Keep ${counts(run)} unchanged.`;

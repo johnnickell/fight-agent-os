@@ -342,9 +342,11 @@ authorized independent Review or QA. Pi keeps the refused Land attempt in the sa
 run. A later Land retry still checks the original prerequisite and live PR custody. This does not change
 readiness, cleanup, replacement intake, or assessor report rules. A failed Work lookup before dispatch need
 not leave an attempt. Independent local Review or QA can still use a verified retained draft when the checkout
-and live Git ref match. For a reopened TASK, Pi also verifies the merged predecessor and the approved
-replacement before allowing local evidence work. An unreadable forge result is not proof that a PR is absent,
-current or ready. Conflicting evidence or an uncertain start still needs reconciliation.
+and live Git ref match. For a reopened TASK, Pi checks the recorded merged predecessor, upstream approval,
+settled history and live Git refs. Before the first draft, local evidence work can proceed on the clean settled
+candidate if there is no replacement ref and no Work attempt that could have supplied the publication. Hosted
+work still requires a live lookup. An unreadable forge result is not proof that a PR is absent, current or ready.
+Conflicting evidence, unresolved writes or an uncertain start still need reconciliation.
 See the [active retained-draft flow and source trace](build-admission-recovery/README.md).
 
 A completed Build Land records the same-repository open GitHub PR URL, base branch, branch and published

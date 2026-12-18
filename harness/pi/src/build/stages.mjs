@@ -135,7 +135,7 @@ export function prepareStage(ctx, request, { registry }) {
     `\nReopened Build: ${reopening.merged.pr} is merged and historical. Use this replacement target, not the old worktree or PR described in the original project context. The original acceptance does not apply. ${replacementPublication ? `Verified replacement ref: ${replacementPublication.head}${replacementPublication.pr ? `; draft: ${replacementPublication.pr}` : ''}. Recheck before any effect. ` : ''}${role === 'land' ? `Publish only the revised candidate on the replacement branch to ${reopening.merged.baseBranch} after verifying fresh independent acceptance.` : ''}` : '';
   const sameHeadPrerequisite = workflow === 'build' && role === 'engineer' && !request.repair &&
     (refusals.some(row => row !== refusal) || delivery && (original.draft || request.head !== delivery.head) ||
-      reopening && !publication.restoration && (admissions.publicationRefusal || replacementPublication?.pr) && request.head !== reopening.onto);
+      reopening && !publication.restoration && request.head !== reopening.onto);
   const checkPrerequisiteCheckout = () => {
     if ((sameHeadPrerequisite || admissions?.checkoutRefusal && !request.repair) && revisionSnapshot(request.checkout).digest) fail(dirtyPrerequisiteCheckout);
   };

@@ -1291,7 +1291,7 @@ function replacementProgress(stages, reopening, engineer = replacementEngineer(s
   return { prior, supplied };
 }
 
-function verifyReplacementRemote(row, data, onto, { prior, supplied, exact = false } = {}) {
+function verifyReplacementRef(row, data, onto, { prior, supplied } = {}) {
   const baseRef = 'refs/heads/develop', branchRef = `refs/heads/${data.branch}`, originalRef = `refs/heads/${row.branch}`;
   const locator = `origin/${originalRef}`;
   if (branchRef === originalRef) throw Error(`The replacement branch matches the original remote branch ${locator}; reconcile before retrying`);
@@ -1309,6 +1309,10 @@ function verifyReplacementRemote(row, data, onto, { prior, supplied, exact = fal
       !empty && (replacement.length !== 1 || ![prior?.head, supplied].some(allowed => allowed && replacement[0] === `${allowed}\t${branchRef}`))) {
     throw Error('Origin develop or the replacement branch changed; reconcile and retry the same Build');
   }
+  return head;
+}
+
+function verifyReplacementDraft(row, data, head, { prior, exact = false } = {}) {
   const open = initialPublication({ ...row, checkout: data.checkout, head: data.onto, branch: data.branch },
     'develop', data.record, data.merged.pr, undefined, prior?.pr);
   const draft = exact ? !!prior.draft : true;
@@ -1332,15 +1336,16 @@ function verifyReplacement(land, reopening, progress, onUnavailable) {
   if (proof.closed || proof.revision !== reopening.revision || proof.published !== reopening.published) {
     throw Error('The approved TASK revision changed on origin/develop; preserve the candidate and reconcile before dispatch');
   }
-  try { publication = verifyReplacementRemote(land, reopening, proof.onto, progress); }
+  const remoteHead = verifyReplacementRef(land, reopening, proof.onto, progress);
+  try { publication = verifyReplacementDraft(land, reopening, remoteHead, progress); }
   catch (error) {
     if (!(error instanceof ForgeUnavailable) || !onUnavailable) throw error;
     replacementIssue = error;
   }
   git(land.base, 'merge-base', '--is-ancestor', reopening.onto, proof.onto);
-  // Check the retained subject once, after ruling out contradictory live results. Do not return hosted proof.
+  // Check the durable subject after ruling out contradictory live results. Do not return hosted proof.
   if (mergedIssue || replacementIssue) {
-    onUnavailable({ mergedIssue, replacementIssue });
+    onUnavailable(mergedIssue ?? replacementIssue, remoteHead);
     return;
   }
   return publication;
@@ -1384,7 +1389,8 @@ export function prepareReopening(run, append, entries = [], authorizeCheckout) {
   const local = git(base, 'for-each-ref', '--format=%(refname) %(objectname)', branchRef).split('\n')
     .find(line => line.startsWith(`${branchRef} `))?.split(' ')[1];
   if (!run.reopening && (exists(target.checkout) || local)) throw Error(`Replacement ${target.branch} or ${target.checkout} already exists without this Build's checkpoint`);
-  verifyReplacementRemote(previous, data, proof.onto);
+  const remoteHead = verifyReplacementRef(previous, data, proof.onto);
+  verifyReplacementDraft(previous, data, remoteHead);
   const root = dirname(target.checkout);
   requireCanonicalDirectories(root);
   if (!run.reopening) append(reopeningType, data); // Save the exact intent before Git can create anything.
@@ -1449,20 +1455,26 @@ function replacementCheckpoint(attempts, entries, reopening, admissions, request
   if (admissions.publicationRefusal && revisionEdits(reopening.checkout)) throw Error('The replacement checkout is not clean');
   const progress = replacementProgress(stages, reopening, engineer);
   let publicationIssue;
-  const onUnavailable = engineer && (!request || independentEvidence(request)) ? ({ mergedIssue, replacementIssue }) => {
-    const error = mergedIssue ?? replacementIssue;
+  const onUnavailable = engineer && (!request || independentEvidence(request)) ? (error, remoteHead) => {
     const { prior, supplied } = progress;
+    requireRegisteredCheckout(old.base, { base: old.base, checkout: reopening.checkout });
+    const current = readCandidate(reopening.checkout);
+    if (!supplied || current.branch !== reopening.branch || current.head !== supplied) throw Error('The replacement candidate changed');
     if (prior?.pr) {
       // A later no-start may repeat this binding but cannot establish it.
       const index = stages.findLastIndex(row => boundSettlement(row) && sdkTerminalStatus(row.upstreamStatus) &&
         isDeepStrictEqual(row.replacementPublication, prior));
       if (index < 0 || !matchesDispatch(stages[index - 1], stages[index]) || prior.head !== supplied) throw error;
       checkOutcomeReceipt(stages[index]);
-      requireRegisteredCheckout(old.base, { base: old.base, checkout: reopening.checkout });
-      const current = readCandidate(reopening.checkout);
-      if (current.branch !== reopening.branch || current.head !== supplied) throw Error('The replacement candidate changed');
       verifyRetainedDraft({ ...old, checkout: reopening.checkout, branch: reopening.branch }, prior, 'The replacement checkout is not clean');
-    } else if (mergedIssue || !admissions.publicationRefusal) throw error;
+    } else {
+      // A pushed ref or admitted same-head Work may have left publication effects. A failed read cannot settle them.
+      if (prior || remoteHead || stages.some(row => row.role === 'engineer' && row.admitted === true && !row.repair && row.head === supplied)) throw error;
+      const index = stages.lastIndexOf(engineer);
+      if (!matchesDispatch(stages[index - 1], engineer)) throw error;
+      checkOutcomeReceipt(engineer);
+      if (revisionEdits(reopening.checkout)) throw Error('The replacement checkout is not clean');
+    }
     publicationIssue = error.message;
   } : undefined;
   const replacementPublication = verifyReplacement(old, reopening, progress, onUnavailable);

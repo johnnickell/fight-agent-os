@@ -1782,6 +1782,45 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
       // Restart reads the same settlement receipts and Pi history, not the preceding API objects.
       const implemented = settle('replacement-candidate');
       const reviewed = settle('replacement-review', { ...review, settledCandidate: undefined });
+      await t.test('an unpublished replacement admits local QA without a Work attempt', async () => {
+        const history = [...entries, ...implemented, ...reviewed];
+        const qa = { ...review, role: 'qa' }, work = { ...review, role: 'engineer', repair: false };
+        const check = request => checkPublicationStage(ctx, request, history);
+        const unavailable = /Could not check the merged PR|could not be read/;
+        try {
+          for (const [predecessor, replacement] of [[false, true], [true, false], [true, true]]) {
+            mergedUnavailable = predecessor;
+            replacementUnavailable = replacement;
+            assert.throws(() => check(work), unavailable);
+            const local = check(qa);
+            local.check();
+            const resumed = await resolve();
+            assert.match(resumed.publicationIssue, unavailable);
+            assert.equal(local.publicationIssue, resumed.publicationIssue);
+            assert.equal(local.replacementPublication, undefined, 'an unavailable lookup is not publication proof');
+            assert.deepEqual([resumed.refusals, resumed.repairsUsed], [undefined, 1]);
+          }
+          mergedUnavailable = false;
+          const receipt = join(implemented.at(-1).data.attempt, 'sdk-outcome.json');
+          writeFileSync(receipt, '{}');
+          try { assert.throws(() => check(qa), /outcome disagrees with Pi history/); }
+          finally { writeFileSync(receipt, JSON.stringify(implemented.at(-1).data)); }
+          oldBranchOpen = true;
+          assert.throws(() => check(qa), conflict);
+          oldBranchOpen = false;
+          malformedLookup = 'predecessor';
+          assert.throws(() => check(qa), /Invalid merged PR response/);
+          mergedUnavailable = true;
+          replacementUnavailable = false;
+          malformedLookup = 'replacement';
+          assert.throws(() => check(qa), /invalid GitHub response/);
+        } finally {
+          mergedUnavailable = replacementUnavailable = oldBranchOpen = false;
+          malformedLookup = undefined;
+        }
+        check(work).check();
+        assert.equal(remoteGit('for-each-ref'), '');
+      });
       await t.test('a post-Review Work no-start preserves the replacement for Work and QA', async () => {
         const prior = [...entries, ...implemented, ...reviewed];
         const savedHistory = readFileSync(file, 'utf8');
@@ -1831,18 +1870,29 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
         } };
       const qa = { ...review, role: 'qa' }, push = settle('replacement-push', effectsError);
       const afterPush = [...entries, ...implemented, ...reviewed, ...push];
+      replacementUnavailable = true;
+      try {
+        // A worker that may have written must reconcile the forge even if Git sees no ref.
+        await assert.rejects(resolve, /could not be read/);
+        assert.throws(() => checkPublicationStage(ctx, qa, afterPush), /could not be read/);
+        assert.throws(() => checkPublicationStage(ctx, qa, afterPush.slice(0, -1)), /settled|unreconciled/i);
+      } finally { replacementUnavailable = false; }
       git('-C', data.checkout, 'push', bare, `HEAD:${replacementRef}`);
+      replacementUnavailable = true;
+      try {
+        assert.throws(() => checkPublicationStage(ctx, qa, afterPush.slice(0, -2)), /could not be read/);
+      } finally { replacementUnavailable = false; }
       assert.throws(() => prepareReopening(resumed, assert.fail, entries), /replacement branch changed/i);
       checkPublicationStage(ctx, review, replacementEntries).check(); // The coordinator can supply the exact ref directly.
       const recovered = await resolve();
       assert.deepEqual([recovered.previous.attempt, recovered.repairsUsed], [push.at(-1).data.attempt, 1]);
       checkPublicationStage(ctx, { ...review, role: 'engineer' }, afterPush).check();
-      const conflict = join(data.checkout, 'unexplained.txt');
-      writeFileSync(conflict, 'not verified\n');
+      const untracked = join(data.checkout, 'unexplained.txt');
+      writeFileSync(untracked, 'not verified\n');
       try {
         await assert.rejects(resolve, /reconcile.*checkout|checkout.*changed/i);
         assert.throws(() => checkPublicationStage(ctx, qa, afterPush), /reconcile.*checkout|checkout.*changed/i);
-      } finally { rmSync(conflict); }
+      } finally { rmSync(untracked); }
       assert.throws(() => checkPublicationStage(ctx, qa, afterPush.slice(0, -1)), /settled|unreconciled/i);
       const moved = git('-C', data.checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
         'commit-tree', `${candidate}^{tree}`, '-p', candidate, '-m', 'Unverified local commit');

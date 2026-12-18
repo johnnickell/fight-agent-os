@@ -5,7 +5,7 @@
 ![Build checks the retained draft and Git subject, separates local evidence from hosted work, and rechecks before binding](draft-admission.png)
 
 Existing implementation at `b5dd64a9f76e96b81a62b21b0a2eed55d27ffcd5`.
-Editable source: `draft-admission.py` next to this README in the repository checkout, not in the installed package.
+Editable source: [`draft-admission.py`](https://github.com/johnnickell/fight-agent-os/blob/develop/harness/pi/build-admission-recovery/draft-admission.py) in the repository, not in the installed package.
 [Build recovery instructions](../SUBAGENTS.md#outcomes-reports-and-recovery)
 
 | Step | Source at the named revision | What it checks |
@@ -26,7 +26,7 @@ To update the image, copy `draft-admission.py` to a temporary directory under `d
 ![Flow from a saved refusal to a hold or fresh attempt](refused-stage.png)
 
 Existing implementation at `c468aa9912c89f89cf23051b02ceedcd4971aa07`.
-Editable source: `refused-stage.py` next to this README in the repository checkout, not in the installed package.
+Editable source: [`refused-stage.py`](https://github.com/johnnickell/fight-agent-os/blob/develop/harness/pi/build-admission-recovery/refused-stage.py) in the repository, not in the installed package.
 [Build recovery instructions](../SUBAGENTS.md#outcomes-reports-and-recovery)
 
 | Step | Source at the named revision | What it checks |
