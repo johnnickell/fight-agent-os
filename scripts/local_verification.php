@@ -13,28 +13,43 @@ require_once __DIR__.'/VerificationScope.php';
 require_once __DIR__.'/LocalVerification.php';
 
 $arguments = array_slice($argv ?? [], 1);
-$usage = "Usage: ./bin/verify (--base REF | --full) [--force[=planning|php|frontend|pi_harness]]\n";
+$passes = 'planning|php|frontend|browser_smoke|pi_harness';
+$usage = sprintf(
+    "Usage: ./bin/verify (--base REF | --full) [--exclude=PASS ...] [--force[=%s]]\nPASS for --exclude: %s\n",
+    $passes,
+    $passes
+);
 if ($arguments === ['--help'] || $arguments === ['-h']) {
     echo $usage;
     exit(0);
 }
 $mode = array_shift($arguments);
 $base = $mode === '--base' ? array_shift($arguments) : null;
-$force = match ($arguments) {
-    [] => null,
-    ['--force'] => 'all',
-    ['--force=planning'] => 'planning',
-    ['--force=php'] => 'php',
-    ['--force=frontend'] => 'frontend',
-    ['--force=pi_harness'] => 'pi_harness',
-    default => false
-};
-if (
-    ($mode !== '--base' && $mode !== '--full')
-    || ($mode === '--base' && ($base === null || $base === '' || str_starts_with($base, '-')))
-    || $force === false
-) {
-    fwrite(STDERR, $usage);
+$force = null;
+$excluded = [];
+try {
+    if (
+        ($mode !== '--base' && $mode !== '--full')
+        || ($mode === '--base' && ($base === null || $base === '' || str_starts_with($base, '-')))
+    ) {
+        throw new InvalidArgumentException('Choose --base REF or --full');
+    }
+    foreach ($arguments as $argument) {
+        if (preg_match('/\A--exclude=('.$passes.')\z/', $argument, $matches) === 1) {
+            $excluded[] = $matches[1];
+        } elseif ($force === null && $argument === '--force') {
+            $force = 'all';
+        } elseif ($force === null && preg_match('/\A--force=('.$passes.')\z/', $argument, $matches) === 1) {
+            $force = $matches[1];
+        } else {
+            throw new InvalidArgumentException('Unknown option or pass, or repeated --force');
+        }
+    }
+    if ($excluded !== [] && ($force === 'all' || in_array($force, $excluded, true))) {
+        throw new InvalidArgumentException('Cannot force an excluded pass');
+    }
+} catch (InvalidArgumentException $error) {
+    fwrite(STDERR, $error->getMessage()."\n".$usage);
     exit(2);
 }
 
@@ -42,7 +57,7 @@ umask(0077);
 try {
     $root = dirname(__DIR__);
     $installation = Installation::resolve($root, implicit: true);
-    exit((new LocalVerification($installation))->run($base, $force));
+    exit((new LocalVerification($installation))->run($base, $force, $excluded));
 } catch (Throwable $error) {
     fwrite(STDERR, 'Local verification incomplete: '.$error->getMessage()."\n");
     exit(1);

@@ -34,6 +34,9 @@ in the Work handoff without taking on later effects.
    finding against the exact subject. Missing evidence routes to its owner, not speculative repairs. Never reset
    consumed repair allowance. An unchanged accepted implementation routes to QA/Land, not another Work attempt.
 3. Follow the target's resolved runtime/resource procedure; a library need not run Agent OS services.
+   Before setup, reconcile any [bound local exclusions](../../../docs/engineering/EXECUTION.md#operator-directed-local-verification-exclusions).
+   Prepare only the remaining checks' prerequisites. Recheck applicability against the actual implementation
+   diff and report what stayed untested.
    For Agent OS, follow the **explicit [isolated setup and browser procedure](../../../docs/engineering/RESOURCE_LIFECYCLE.md#build-and-browse-an-isolated-agent-os-checkout)**.
    `bin/up`/`bin/down` select main; `--worktree SELECTOR` selects a registered disposable project. Reuse that
    project across roles/repairs. No resource receipt, branch/PID or worker-registration gate. Keep active-role

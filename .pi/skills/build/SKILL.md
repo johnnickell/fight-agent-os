@@ -85,6 +85,26 @@ merged PR without reopening or replacing it. If the branch, PR history or local 
 the specific held effect and continue unrelated work. Follow the [Land continuation](../land/SKILL.md#continue-a-retained-closeout)
 for publication and eligible cleanup; never reset or replay the old attempt.
 
+### Apply an operator’s local verification exclusions
+
+At intake or on a follow-up, use the operator’s own words to identify the exact TASK and local passes.
+A quoted example, worker suggestion or setup failure is not a decision. Ask only about a material ambiguity.
+Record the decision in the [original ledger](../../../harness/pi/SUBAGENTS.md#local-verification-decisions)
+before the next dispatch. Carry it into setup, checks and delivery; it does not require a TASK commit or new
+approval. Keep the unfiltered selection, what remains untested and any independent obligations visible.
+
+On an evidence-only Review hold, let the affected attempt settle. Keep its outcome, reports and any successful
+receipts. If the only change is the verification decision, send **fresh independent Review on the same
+candidate**, both passes, with `repair: false` and the original accounting. Reuse qualified evidence for the
+remaining checks. Preserve confirmed findings and remaining failures; route an actual defect as usual.
+After current Review and applicable QA, have Land disclose the exclusions in the PR. A local exclusion is
+not a [QA scenario exclusion](../../../docs/engineering/QA.md#operator-directed-scenario-exclusions).
+
+On resume, reread the original ledger and compare its subject and the actual diff. For a new candidate on
+the same authorized work, record applicability with the original words after checking the diff and any new
+obligations. Apply normal selection outside that scope and when withdrawn. Follow the existing scope recovery
+below if the TASK itself was also amended. Do not use an exclusion to settle an uncertain external effect.
+
 ### Adopt an approved TASK scope change
 
 If an operator-approved change to the TASK was committed during Build, compare the full diff with the

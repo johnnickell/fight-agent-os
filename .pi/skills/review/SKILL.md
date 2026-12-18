@@ -47,6 +47,8 @@ report and publication procedure.
    for independence or changed OIDs alone. Own [interactive probes](../qa/SKILL.md#interactive-evidence)
    and report missing prerequisites without asking the operator to run checks. Missing optional CI is not a blocker.
    Required hosted-only gaps route to their authorized evidence owner, not manufactured code edits.
+   Both assessors apply [operator-directed local exclusions](../../../docs/engineering/REVIEW.md#local-gate-and-optional-hosted-checks).
+   Reassess remaining obligations and prior findings without repeating excluded setup or checks.
    Apply the [proof rule](../../../docs/engineering/REVIEW.md#findings-and-verdict) to each finding. On a focused
    challenge, substantiate, downgrade or withdraw that finding without dropping other findings and verification gaps.
    `accept` requires sufficient evidence for all applicable IDs in your pass and no blockers; otherwise `revise`.

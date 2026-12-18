@@ -310,6 +310,27 @@ wrong-candidate, REVISE, FAIL or INCOMPLETE reports do not advance; no older PAS
 completed/steered/error labels, process exits and pane state never supply acceptance. Native tools are trusted-local
 responsibilities, not filesystem/OS isolation.
 
+### Local verification decisions
+
+In the existing private `ledger.md`, append one `- Local verification decision: ` line followed by a JSON
+object with `task`, `branch`, full candidate `head`, verbatim `decision` (JSON-escape line breaks), `passes`
+(an array of names accepted by [`bin/verify`](../../docs/engineering/BUILD.md#run-the-local-verification-passes)),
+and `untested` (the behavior that will not be checked). The latest line for that TASK and branch applies only
+at its exact `head`. A withdrawal uses the operator's actual words, `passes: []` and `untested: ""`.
+Do not change earlier lines or edit attempt/assessment receipts. A record carries authority already given by
+the operator; the Harness checks format and scope, not the intent behind arbitrary text in a file.
+
+For a changed candidate, compare the actual diff against the approved intent and record the applicability
+check in the ledger. If still applicable, append a line for the new `head` with the original words. If not,
+use normal selection. Sync can carry it into its own existing ledger only after reconciling the original
+Build decision, exact same PR and integration diff. Do not import exclusions from another TASK, branch or
+unrelated change. No stored project setting or extra approval is needed.
+
+Use the original Build continuation. A settled evidence-only hold goes to fresh Review (both assessments),
+not Engineer, on the same candidate and repair count. Pi binds the decision to the stage and Review inputs;
+assessors retain the previous report before replacing it. Later roles verify the current reports, remaining
+obligations and exact publication scope. This is not a mechanism to waive independent acceptance.
+
 A settled QA INCOMPLETE can return to fresh independent QA after an
 [operator-directed exclusion](../../docs/engineering/QA.md#operator-directed-scenario-exclusions). Use the
 [standard Build continuation](../../.pi/skills/build/SKILL.md#advance-by-evidence): put the bound decision and

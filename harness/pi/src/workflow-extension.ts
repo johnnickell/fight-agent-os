@@ -133,7 +133,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
         'Follow the project’s isolated checkout rules. Check for existing TASK work before allocating a checkout.';
       return `Resume initial preparation of the original ${run.task} Build in ${run.run}. Read the Build skill and verify prerequisites. ${target} Preserve the original scope and starting allowance. Write the first ledger.md (including Prepared start), context.md and attempts there. No stage has started. Stop if prior preparation or conflicting evidence appears.`;
     }
-    const start = `Continue the original ${run.task} Build in ${run.run}, without expanding the original operator scope. Read the current Build skill, ${run.ledger}, ${run.context}, and the current canonical reports. ${taskEvidenceDetails(run)}`;
+    const start = `Continue the original ${run.task} Build in ${run.run}, without expanding the original operator scope. Read the current Build skill, ${run.ledger}, ${run.context}, and the current canonical reports. Reconcile any Local verification decision with the current TASK, branch, candidate and actual diff. If a decision changed only the scope of an evidence-only Review hold, retain the prior attempt and send fresh independent Review with unchanged repair accounting. ${taskEvidenceDetails(run)}`;
     if (run.closeout) {
       const { localHead, head, attempt, issue, localIssue, state, remoteHead, pr, isDraft, readinessOnly } = run.closeout;
       if (readinessOnly) {

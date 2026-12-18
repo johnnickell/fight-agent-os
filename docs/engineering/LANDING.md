@@ -383,7 +383,11 @@ parent review, approval or closeout handoff is required.
 Run the [target verification command](EXECUTION.md#verification-and-evidence) before initial publication;
 it validates automatic reuse. Apply
 [gate evidence reuse](EXECUTION.md#gate-evidence-reuse) to reporting and administrative-only closeout; run focused checks for affected contracts.
-A substantive implementation/input change needs one complete final gate, not another run for each publication step.
+A substantive implementation/input change needs one final gate for the applicable selection, not another run
+for each publication step. For an [operator-directed local exclusion](EXECUTION.md#operator-directed-local-verification-exclusions),
+verify the applicable decision and current independent acceptance. Name each excluded pass and its untested
+behavior in the PR and delivery handoff; do not run it or count a receipt for it. Keep independent requirements,
+QA scenario exclusions and hosted check results separate.
 Run `./bin/planning-check` and `git diff --check` for owned metadata changes. Stage only owned planning or reconciliation files; inspect the staged diff and commit them if needed. Push the feature branch without force; create or update its PR against `develop`. For a TASK PR, set and verify the title `TASK-NNNNN — <TASK title>` (the body template cannot set a title), and use the editable [PR body template](../../.github/pull_request_template.md) for scope, behavior, verification, warnings, evidence, and outstanding review/merge status. Apply the [conditional architecture-diagram guidance](#architecture-diagrams-in-pr-descriptions) when preparing its description. Remove placeholder text and avoid implying a check passed if it was not run. Preserve an existing PR's identity when updating it; do not rename an unrelated or historical branch merely to match the new convention. Record the actual PR URL in the TASK and refresh generated views. Inspect the exact administrative diff, validate planning, whitespace and applicable live delivery provenance before committing/pushing PR metadata; reuse the qualified implementation receipt without relabeling it final-head execution. If a result changes, correct the evidence and rerun the affected checks. Avoid repeating gates for an unchanged tree merely to accumulate receipts.
 
 Land owns final delivery verification after independent acceptance. Verify the A → B diff contains only
