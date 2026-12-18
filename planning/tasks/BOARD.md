@@ -39,6 +39,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 9 | [TASK-00088](00088-TASK.md) | Create and revise EPIC and TICKET artifacts | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
 | 10 | [TASK-00321](00321-TASK.md) | Install and maintain exact Harness releases | [TICKET-00085 — Install and configure the versioned Harness](../tickets/00085-TICKET.md) | ready-for-agent | — | — |
 | 11 | [TASK-00327](00327-TASK.md) | Reconcile and inspect managed static Skills | [TICKET-00086 — Manage versioned Harness resources](../tickets/00086-TICKET.md) | ready-for-agent | — | — |
+| 12 | [TASK-00792](00792-TASK.md) | Retire fight-workspace and keep subagent streams in Pi | — (standalone chore) | ready-for-agent | — | — |
 | 13 | [TASK-00699](00699-TASK.md) | Prove the Pi LOGS selection expiry without sleeping | — (standalone chore) | ready-for-agent | — | — |
 | 14 | [TASK-00700](00700-TASK.md) | Correct the documented Deptrac rule for PSR interfaces | — (standalone chore) | ready-for-agent | — | — |
 | 16 | [TASK-00600](00600-TASK.md) | Adopt the shared React frontend in the Slim skeleton | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | ready-for-agent | — | — |

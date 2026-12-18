@@ -794,4 +794,5 @@
 | [TASK-00789](00789-TASK.md) | Verify an isolated TASK without the shared ingress registry | ready-for-agent | — |
 | [TASK-00790](00790-TASK.md) | Resume Sync when develop advances after an unpublished merge | ready-for-agent | — |
 | [TASK-00791](00791-TASK.md) | Charge Build repairs only for confirmed defects | ready-for-agent | — |
+| [TASK-00792](00792-TASK.md) | Retire fight-workspace and keep subagent streams in Pi | ready-for-agent | — |
 <!-- /planning:records -->
