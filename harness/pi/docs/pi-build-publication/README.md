@@ -6,7 +6,7 @@ merge. See the [recovery procedure](../../SUBAGENTS.md#outcomes-reports-and-reco
 ![Pi Build publication and recovery](publication-flow.png)
 
 The [maintained Python source](publication-flow.py) and trace describe the **existing implementation** at
-`4cd9198bbe9e2cd5634644241711e9aa91c7fb54`. The diagram shows the publication routes; the table also
+`c186f68cf1e6b1f95745e9c083191573107dd0bd`. The diagram shows the publication routes; the table also
 explains the draft and stage-refusal checks. The [dispatch-bound view](https://github.com/johnnickell/fight-agent-os/tree/2711340fffe16049c24d3494f11167367efbc68c/harness/pi/docs/pi-build-publication), [prior view](https://github.com/johnnickell/fight-agent-os/tree/7d84263ec53ad60ce1cbb3f1a07d41db54121bb6/harness/pi/docs/pi-build-publication)
 and the [original view](https://github.com/johnnickell/fight-agent-os/tree/a1efefc74da603b7e420334a9e0cd5d0685e6e5d/harness/pi/docs/pi-build-publication)
 remain in Git history.
@@ -26,7 +26,7 @@ development kit; `gh` is the GitHub CLI.
 | 5. SDK setup | [`agent-runner.ts`](../../vendor/pi-subagents/src/agent-runner.ts) (`beforeSessionStart`); [`stages.mjs`](../../src/build/stages.mjs) (`runWorker`) | The bundled engine sets up the fresh session, then runs Fight's admission callback before extension binding, `session_start` or prompting. |
 | 6–8. Extension check, report retention and trusted binding | [`authority.mjs`](../../src/build/authority.mjs) (`bindStageSession`); [`stages.mjs`](../../src/build/stages.mjs) (`runWorker`, `runReviewPair`, `priorReportBytes`, `preserveReport`) | Fight checks the required loaded extensions and governing instructions before retaining prior report bytes when required. Concurrent Review passes share one retention step; for QA the worker callback handles retention. Only after those checks and any required private copy succeed does Fight install the trusted assignment on the session manager. An extension refusal creates no backup for that worker. The copy is not a verdict for the revision. |
 
-To read matching source, use `git show 4cd9198bbe9e2cd5634644241711e9aa91c7fb54:harness/pi/src/build/publication.mjs`,
+To read matching source, use `git show c186f68cf1e6b1f95745e9c083191573107dd0bd:harness/pi/src/build/publication.mjs`,
 substituting the relevant path. The coordinator carries any no-push limit across interruptions. The tool can
 limit revisions to a retained checkout. This trace omits detailed SDK setup and report succession,
 repair-allowance changes, Land's internal writes and cleanup guards, and hosted checks. It does not establish
