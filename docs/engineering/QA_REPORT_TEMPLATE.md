@@ -45,8 +45,9 @@ retained prior report and untested behavior.
 For each stable QA finding: ID, severity/impact, affected criterion, exact subject, reproducible steps, expected
 and actual results, evidence references, and prior-finding disposition on reruns. State whether this is a confirmed
 product defect or an environment/evidence limitation; identify scope decisions that require a human. In a TASK
-report, add `- Confirmed defect: QA-01` (use the actual finding ID) only for a demonstrated, in-scope defect that
-requires an Engineer fix. Leave the marker off advisories, withdrawn findings and evidence-only gaps.
+report, add an unindented `- Confirmed defect: QA-01` line (use the actual ID), outside quotes and code examples,
+only for a demonstrated, in-scope defect that requires an Engineer fix. Leave the marker off advisories,
+withdrawn findings and evidence-only gaps.
 
 ## Evidence manifest
 

@@ -238,11 +238,18 @@ const evidenceDigest = bytes => createHash('sha256').update(bytes).digest('hex')
 const sameRun = (left, right) => ['task', 'parent', 'context', 'base'].every(key => left[key] === right[key]);
 
 const independentScope = assignment => printable(assignment.trim()) && /^- Independent work: \S/.test(assignment.trim());
-// Only an explicit, exclusive scope in the original bytes can prove ordinary work.
-// Recognize the legacy exclusion as a scope declaration, not arbitrary prose or stage order.
-const ordinaryAssignment = assignment => typeof assignment === 'string' && (independentScope(assignment) ||
-  printable(assignment.trim()) && !assignment.trim().startsWith('- Repair findings:') &&
-  /^[^;]+; no independent defect correction\.$/i.test(assignment.trim()));
+// The original assignment must declare exclusive ordinary scope, not merely mention it later.
+function ordinaryAssignment(assignment) {
+  if (typeof assignment !== 'string') return false;
+  if (independentScope(assignment)) return true;
+  const [scope, ...details] = assignment.trim().split(/\r?\n/);
+  const ordinary = /^([^;]+); no independent defect correction\.$/i.exec(scope)?.[1];
+  if (!ordinary || !printable(scope) || scope.startsWith('- Repair findings:')) return false;
+  if (!details.length) return true;
+  // New multiline proof is deliberately narrow. Leave mixed or assessment-related scope to the operator.
+  return [ordinary, ...details].every(line => /^ *$/.test(line) || printable(line) &&
+    /^[\p{L}\p{N}]/u.test(line) && !/\b(?:review(?:er)?|qa|repair|defect|finding)s?\b/i.test(line));
+}
 
 // First verify that the original dispatch and bound result record a new reservation.
 function legacyDebit(attempts, target) {
@@ -287,6 +294,23 @@ export function buildRepairCount(entries, task) {
   return count && approval !== null ? { used: count.used, limit: approval ?? count.limit } : null;
 }
 
+// Recognize the report's plain, unindented declarations, not Markdown examples.
+function reportLines(text) {
+  const lines = [];
+  let fence;
+  for (const line of text.split(/\r?\n/)) {
+    const [, marker, suffix] = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line) ?? [];
+    if (fence) {
+      if (marker?.[0] === fence[0] && marker.length >= fence.length && /^[ \t]*$/.test(suffix)) fence = undefined;
+    } else if (marker && (marker[0] === '~' || !suffix.includes('`'))) {
+      fence = marker;
+    } else {
+      lines.push(line);
+    }
+  }
+  return lines;
+}
+
 // The report owner supplies only IDs for demonstrated, in-scope defects. A negative
 // verdict, advisory, or a missing check is not a defect declaration.
 export function engineerRepairEvidence(entries, request, parent, assignment, refusal) {
@@ -317,12 +341,16 @@ export function engineerRepairEvidence(entries, request, parent, assignment, ref
           reportReceipt(row);
           const bytes = evidenceBytes(report), text = bytes.toString('utf8');
           digest = evidenceDigest(bytes);
-          const header = text.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/)?.[1].split(/\r?\n/) ?? [];
+          const frontMatter = text.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
+          const header = frontMatter?.[1].split(/\r?\n/) ?? [];
+          const lines = reportLines(role === 'reviewer' ? text.slice(frontMatter?.[0].length ?? 0) : text);
           const matches = role === 'reviewer' ? [`task: ${request.task}`, `head_commit: ${request.head}`,
             `target_branch: ${request.branch}`, 'verdict: revise'].every(line => header.includes(line)) :
-            text.startsWith(`# QA report: ${request.task}\n`) && /^- QA disposition: (FAIL|INCOMPLETE)$/m.test(text) &&
-            text.split('\n').includes(`- Candidate: ${request.head}`);
-          if (digest === observed.digest && matches) findings = [...text.matchAll(/^- Confirmed defect: ([\w.-]+)$/gm)].map(match => match[1]);
+            text.split(/\r?\n/, 1)[0] === `# QA report: ${request.task}` &&
+            lines.some(line => /^- QA disposition: (FAIL|INCOMPLETE)$/.test(line)) && lines.includes(`- Candidate: ${request.head}`);
+          if (digest === observed.digest && matches) {
+            findings = lines.flatMap(line => /^- Confirmed defect: ([\w.-]+)$/.exec(line)?.slice(1) ?? []);
+          }
         } catch { /* Missing or changed bytes cannot prove a defect. */ }
       }
     }

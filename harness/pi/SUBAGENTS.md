@@ -233,9 +233,12 @@ assessment history. If they prove the assignment was ordinary work, enter
 `/fight-repair-correct TASK-NNNNN ATTEMPT REASON`, using the attempt directory name and a reason that names the
 work and evidence. Correct one proven charge at a time. Pi verifies a new legacy reservation and its bound
 Engineer outcome. The original assignment must explicitly exclude repair: a single `- Independent work: …`
-line or a single scope line ending in `; no independent defect correction.` Pi checks the original bytes;
-never add a declaration to an old request. A reason cannot make an ambiguous assignment explicit. An earlier
-assessment neither proves nor rules out ordinary work. Pi appends the attempt, evidence and adjusted usage,
+line or an opening scope line ending in `; no independent defect correction.` The opening exclusion can be
+followed by plain scope details. For that multiline form, Pi accepts prose lines starting with a letter or
+number and keeps the charge if the text names Review, a reviewer, QA, a repair, a defect or a finding. This
+is a narrow check, not a judgment about intent. Keep contradictory or unclear requests charged. Pi checks
+the original bytes; never add a declaration to an old request. A reason cannot make an ambiguous assignment
+explicit. An earlier assessment neither proves nor rules out ordinary work. Pi appends the attempt, evidence and adjusted usage,
 reports used, approved and available, and changes no original files or approvals. No worker starts. If proof
 is unavailable, a worker is active, or an admission is unresolved, keep the charge intact and continue separate
 authorized work using the verified count. A fork cannot correct the original Build.
