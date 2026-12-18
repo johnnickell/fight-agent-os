@@ -784,4 +784,7 @@
 | [TASK-00779](00779-TASK.md) | Finish a worktree on OrbStack while unrelated bind-mounted projects keep running | ready-for-agent | — |
 | [TASK-00780](00780-TASK.md) | Rename the assessment to audit-simplify and let simplify deliver cleanup after Build or Land | ready-for-agent | — |
 | [TASK-00781](00781-TASK.md) | Run Standards and Spec reviewers in parallel and require reproducible findings | ready-for-agent | — |
+| [TASK-00783](00783-TASK.md) | Register standalone Harness images before building them in an isolated checkout | ready-for-agent | — |
+| [TASK-00784](00784-TASK.md) | Skip unrelated application checks for Harness changes with architecture and Review documentation | ready-for-agent | — |
+| [TASK-00785](00785-TASK.md) | Restore a retired checkout for a full PR revision request | ready-for-agent | — |
 <!-- /planning:records -->
