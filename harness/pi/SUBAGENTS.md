@@ -190,9 +190,12 @@ Call `fight_build_stage` with:
   and verified recovery evidence. The first dispatch uses the operator's prepared starting total, or five if
   none was set. It must be a positive safe integer (1 through 9,007,199,254,740,991); do not round or
   substitute an invalid total. Only an Engineer repair sets `repair: true`. Its first dispatch reserves one
-  repair; a verified no-start can retry the same assignment without another debit under the
-  [Build rules](../../.pi/skills/build/SKILL.md#pin-models-then-launch-fresh-roles). Other stages carry unchanged
-  usage and `repair: false`.
+  repair; a verified no-start can retry the exact assignment on the same candidate without another debit.
+  Current bound reports must still confirm the named findings, but they need not be the original reports.
+  See the [Build rules](../../.pi/skills/build/SKILL.md#pin-models-then-launch-fresh-roles). Other stages carry unchanged
+  usage and `repair: false`. If a current report has confirmed defects, the entire free `request.md` must be
+  one `- Independent work: …` line. Do not include instructions to fix those defects; keep shared context in
+  the existing `context.md`.
 
 Once the worker has settled, the operator can enter `/fight-repair-limit TASK-NNNNN TOTAL` in the owning
 Pi Build session. If it is closed, open Pi in the same repository and enter `/skill:build TASK-NNNNN` first.
@@ -223,6 +226,25 @@ but before extension binding, `session_start` and prompting. It verifies actual 
 model/thinking, task-private storage, loaded Fight extensions and inherited native governing instructions, then
 binds the actual role/skill/TASK/checkout/attempt/effects. The input handler verifies that binding, not the
 selection cache, before recording worker admission. An unbound child is not an independent stage owner.
+
+### Correct a legacy repair debit
+
+In the original Pi session, compare the charged attempt's unchanged `request.md`, SDK outcome and earlier
+assessment history. If they prove the assignment was ordinary work, enter
+`/fight-repair-correct TASK-NNNNN ATTEMPT REASON`, using the attempt directory name and a reason that names the
+work and evidence. Correct one proven charge at a time. If the first attempt never started, Pi checks the
+original reservation and the exact retry that completed. Either directory name identifies the same charge;
+keep both requests and SDK receipts. Pi recognizes a narrow form of original implementation scope, for example
+`- Independent work: Finish remaining implementation.` or
+`Finish remaining implementation from the original request; no independent defect correction.`
+The second form can include a help-text-only detail such as `Only update the help text for the supplier command.`
+A label or exclusion attached to other instructions is not proof. Keep contradictory, unclear or unrecognized
+requests charged. Pi checks the original bytes; never add a declaration to an old request. A reason cannot
+make an ambiguous assignment explicit. An earlier assessment neither proves nor rules out ordinary work.
+Pi appends the attempt, evidence and adjusted usage,
+reports used, approved and available, and changes no original files or approvals. No worker starts. If proof
+is unavailable, a worker is active, or an admission is unresolved, keep the charge intact and continue separate
+authorized work using the verified count. A fork cannot correct the original Build.
 
 ### Standalone TASK Review
 

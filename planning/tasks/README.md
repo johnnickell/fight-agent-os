@@ -793,7 +793,7 @@
 | [TASK-00788](00788-TASK.md) | Let fight-run-cleanup move evidence beside unrelated Docker bind aliases | done | — |
 | [TASK-00789](00789-TASK.md) | Verify an isolated TASK without the shared ingress registry | done | — |
 | [TASK-00790](00790-TASK.md) | Resume Sync when develop advances after an unpublished merge | done | — |
-| [TASK-00791](00791-TASK.md) | Charge Build repairs only for confirmed defects | ready-for-agent | — |
+| [TASK-00791](00791-TASK.md) | Charge Build repairs only for confirmed defects | done | — |
 | [TASK-00792](00792-TASK.md) | Retire fight-workspace and keep subagent streams in Pi | done | — |
 | [TASK-00793](00793-TASK.md) | Expose an exact-checkout ingress lookup and plan v3 adoption | ready-for-agent | — |
 | [TASK-00795](00795-TASK.md) | Recover independent Review after an interrupted Engineer advances HEAD | ready-for-agent | — |

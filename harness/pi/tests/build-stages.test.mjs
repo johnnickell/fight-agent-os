@@ -555,7 +555,7 @@ test('QA in a linked worktree observes canonical report bytes without accepting 
     assert.equal(outcome.state, 'completed');
     assert.equal(outcome.acceptance, false);
     assert.deepEqual(outcome.reportObservation, { path: report, digest: createHash('sha256').update(bytes).digest('hex'),
-      changed: true, ownerSession: outcome.session, candidate: f.request.head });
+      snapshot: null, changed: true, ownerSession: outcome.session, candidate: f.request.head });
   });
 
 for (const behavior of ['completed', 'error', 'steered', 'aborted', 'timeout', 'abort', 'shutdown', 'record-loss'])
@@ -748,7 +748,8 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     const fresh = (role, name, repairsUsed = request.repairsUsed, repair = false) => {
       const attempt = join(dirname(request.context), name);
       mkdirSync(attempt);
-      writeFileSync(join(attempt, 'request.md'), 'Continue only the original assignment.');
+      writeFileSync(join(attempt, 'request.md'), repair ? '- Repair findings: qa:QA-01\nCorrect the pinned draft defect.' :
+        '- Independent work: Continue only the original assignment.');
       return { ...request, role, attempt, repair, repairsUsed, ...(role === 'reviewer' && { reviewBase: request.head }) };
     };
     if (repair) {
@@ -756,7 +757,6 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
       preparedLedger(request);
       const land = await run(({ record, settle }) => { record.status = 'completed'; settle(); });
       assert.equal(land.publication?.pr, pr);
-      Object.assign(request, fresh('engineer', 'reserve-repair', 1, true));
     }
     const tryBinding = async (spec, beforeBinding, complete, omitExtensions = false) => {
       const e = engine({ ...f, request: spec, ...(omitExtensions && { failExtensions: true }) }, complete);
@@ -766,6 +766,16 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
       append(outcome);
       return outcome;
     };
+    const confirmDefect = () => tryBinding(fresh('qa', 'confirm-draft-defect'), () => {}, ({ record, settle }) => {
+      const path = join(root, '.runs/qa', request.task, 'qa.md');
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, `# QA report: ${request.task}\n- QA disposition: FAIL\n- Candidate: ${request.head}\n- Confirmed defects: ["QA-01"]\n\nQA-01: controlled defect.\n`);
+      record.status = 'completed'; settle();
+    });
+    if (repair) {
+      assert.equal((await confirmDefect()).admitted, true);
+      Object.assign(request, fresh('engineer', 'reserve-repair', 1, true));
+    }
     const refused = await tryBinding(request, () => { remoteUnavailable = true; }, () => assert.fail('Worker bound with unknown live ref'));
     assert.deepEqual([refused.reason, refused.executionSettled, refused.admitted, refused.session, refused.repairsUsed],
       ['stage-publication-changed', true, false, null, repair ? 1 : 0]);
@@ -810,6 +820,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
         () => assert.fail('Land bound on a substitute PR'));
       assert.equal(stopped.reason, 'stage-publication-changed');
       prs[0].url = pr;
+      assert.equal((await confirmDefect()).admitted, true);
       const change = await tryBinding(fresh('engineer', 'draft-repair', 1, true), () => {}, sdk => {
         git(request.checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
           'commit', '--allow-empty', '-m', 'Repair pinned draft');
