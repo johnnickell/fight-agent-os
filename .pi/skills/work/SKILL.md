@@ -48,8 +48,9 @@ in the Work handoff without taking on later effects.
    If only Planning and Pi Harness remain, use their standalone setup on a miss; no application or HTTPS
    setup is needed. When just a subset of app checks remains, use its owning setup, including any required
    smoke prerequisites even if Frontend checks are excluded. Use the
-   [full isolated app and browser procedure](../../../docs/engineering/RESOURCE_LIFECYCLE.md#build-and-browse-an-isolated-agent-os-checkout)
-   only when a remaining obligation needs it. `bin/up`/`bin/down` select main; `--worktree SELECTOR` selects a
+   [private verification procedure](../../../docs/engineering/RESOURCE_LIFECYCLE.md#prepare-an-isolated-task-for-private-verification)
+   for ordinary isolated PHP and HTTPS smoke. Reserve the [shared preview](../../../docs/engineering/RESOURCE_LIFECYCLE.md#build-and-browse-an-isolated-agent-os-checkout)
+   for obligations that need the real route; private smoke does not prove that route. `bin/up`/`bin/down` select main; `--worktree SELECTOR` selects a
    registered disposable project. Reuse that project across roles/repairs when needed. No resource receipt, branch/PID or worker-registration gate. Keep active-role
    evidence, not permanent source copies; source/Git holds cannot suppress explicit Docker teardown. Use the
    shared guarded Worktrunk remover for owned fixtures too: the exact repository down hook runs unattended

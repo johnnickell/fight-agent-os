@@ -11,7 +11,8 @@ const root = resolve(__dirname, '..');
 const src = join(root, 'harness/pi');
 const prefix = join(homedir(), '.local');
 const name = '@fight/agent-os-pi';
-const commands = ['fight-workspace', 'fight-local', 'fight-run-cleanup'];
+const commands = ['fight-local', 'fight-run-cleanup'];
+const retiredCommand = 'fight-workspace';
 const legacy = join(prefix, 'lib/node_modules', name);
 const agent = resolve(process.env.PI_CODING_AGENT_DIR || join(homedir(), '.pi/agent'));
 const stat = p => fs.lstatSync(p, { throwIfNoEntry: false });
@@ -128,6 +129,26 @@ function verified(dir) {
   return record.name === name && dir === join(releases, record.id) && record.seal === seal(dir);
 }
 
+// Retire only our own link into an intact, sealed release that declared it.
+// A legacy npm link, foreign link, file or unverifiable release is not ours to remove.
+function retiredLauncher() {
+  const link = join(launchers, retiredCommand);
+  try {
+    const s = stat(link);
+    if (!s?.isSymbolicLink() || s.uid !== process.getuid()) return;
+    const previous = fs.readlinkSync(link);
+    const dir = dirname(dirname(previous));
+    // The installer writes an exact absolute path. Do not normalize aliases or redirects.
+    if (!managed(dir) || previous !== join(dir, 'bin', retiredCommand) ||
+        fs.realpathSync.native(link) !== previous) return;
+    const executable = stat(previous);
+    if (!executable?.isFile() || executable.uid !== process.getuid() || !verified(dir) ||
+        json(join(dir, 'package.json')).bin?.[retiredCommand] !== 'bin/' + retiredCommand) return;
+    fs.accessSync(link, fs.constants.X_OK);
+    return { link, previous };
+  } catch { /* Preserve ambiguous or modified installations. */ }
+}
+
 function prepare(dir, files, id, head) {
   if (stat(dir) || stat(receipt(dir))) {
     if (!verified(dir) || digest(dir, files) !== id) fail('Changed or incomplete release retained: ' + dir);
@@ -146,7 +167,6 @@ function prepare(dir, files, id, head) {
     for (const dep of Object.keys(json(join(stage, 'package.json')).dependencies)) {
       if (!stat(join(stage, 'node_modules', dep, 'package.json'))?.isFile()) fail('Missing dependency: ' + dep);
     }
-    run(join(stage, 'bin/fight-workspace'), ['--help'], stage);
     const proof = { name, id, head, seal: seal(stage) };
     fs.writeFileSync(receipt(dir), JSON.stringify(proof), { flag: 'wx', mode: 0o600 });
     try { fs.renameSync(stage, dir); }
@@ -187,6 +207,11 @@ function activate(dir) {
       if (entry.path === dir) continue;
       linkTo(entry.link, join(dir, 'bin', entry.bin));
       changed.push(entry);
+    }
+    const retired = retiredLauncher();
+    if (retired && fs.readlinkSync(retired.link) === retired.previous) {
+      fs.unlinkSync(retired.link);
+      changed.push(retired);
     }
     if (selected?.path !== dir) fs.renameSync(temp, settings);
   } catch (error) {
@@ -245,7 +270,7 @@ function main() {
   console.log('Checkout ' + head.slice(0, 12) + (dirty ? ' (local harness edits)' : '') +
     ', ' + (files.length - 1) + ' shipped files, release ' + id);
   const check = () => registration()?.path === dir && inspectLinks().every(entry => entry.path === dir)
-    && verified(dir) && digest(dir, files) === id;
+    && verified(dir) && digest(dir, files) === id && !retiredLauncher();
   if (args[0] === '--check') {
     if (!check()) {
       console.log('Selected Harness differs or is incomplete. Run bin/install-harness.');

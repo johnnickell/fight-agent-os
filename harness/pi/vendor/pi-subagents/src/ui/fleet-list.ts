@@ -217,7 +217,11 @@ export class FleetList {
         this.widgetRegistered = false;
         this.tui = undefined;
       }
-      if (this.timer) { clearInterval(this.timer); this.timer = undefined; }
+      // Starting a child arms the timer before it has a session to open.
+      const starting = this.enabled && this.manager.listAgents().some(
+        agent => isTopLevelAgent(agent) && agent.status === "running" && !agent.session,
+      );
+      if (this.timer && !starting) { clearInterval(this.timer); this.timer = undefined; }
       this.active = false;
       this.selectedIndex = 0;
       return;

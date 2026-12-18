@@ -13,7 +13,6 @@ import { bindStageSession, closeWorkflow, stageDefinitions, stageIdentity, isSdk
 import { repairAllowance, stageHistory } from '../src/build/history.mjs';
 import { releaseBuilds } from '../src/build/repair-owner.mjs';
 import { WorkflowAccess } from '../src/workflow/access.mjs';
-import { SubagentObserver } from '../src/observation/subagents.mjs';
 
 // Controlled owning Harness contracts, not real independent stage acceptance.
 function fixture(t, role = 'engineer', linked = false, nativeStart = false) {
@@ -355,7 +354,7 @@ for (const role of Object.keys(stageDefinitions)) {
     assert.equal(existsSync(join(f.request.attempt, 'dispatch.lock')), false);
   });
 
-  test(`${role} binding and observation derive only from the initialized actual session`, t => {
+  test(`${role} binding and identity derive only from the initialized actual session`, t => {
     const f = fixture(t, role), child = f.child(), sibling = f.child(), before = { ...process.env };
     for (const patch of [{ messages: [{ role: 'user' }] }, { thinkingLevel: 'medium' }, { model: { provider: 'other', id: 'exact-model' } },
       { systemPrompt: 'Missing governing instructions' }]) assert.throws(() => bindStageSession({ ...f.child(), ...patch }, f.assignment), /stage-/);
@@ -365,9 +364,6 @@ for (const role of Object.keys(stageDefinitions)) {
     assert.deepEqual(stageIdentity(child, 'actual-parent'), { task: f.request.task, role, attempt: f.request.attempt });
     assert.equal(stageIdentity(child, 'foreign-parent'), null); assert.equal(stageBinding(sibling.sessionManager), undefined);
     assert.equal(isSdkSession(child.sessionManager), true); assert.equal(sessionWorkflow(f.ctx.sessionManager).skill, 'build');
-    const frames = [], record = { id: 'record', rootSessionId: 'actual-parent', status: 'running', session: child };
-    const observer = new SubagentObserver('actual-parent', frame => frames.push(frame), { registry: () => ({ getRecord: () => record }) });
-    observer.started({ id: record.id }); assert.equal(frames.at(-1).identity.role, role); observer.close();
     assert.throws(() => bindStageSession(child, f.assignment), /not-fresh/);
     closeWorkflow(child.sessionManager); assert.equal(binding.live, false); assert.equal(stageIdentity(child, 'actual-parent'), null);
     assert.deepEqual({ ...process.env }, before);
