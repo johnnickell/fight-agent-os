@@ -777,11 +777,12 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
           let checks = 0;
           const registry = { capabilities: { beforeSessionStart: true, boundRootSession: true },
             hasRunning: () => false, getRecord: () => undefined, spawn: () => assert.fail('No worker should spawn here'),
+            backgroundCapacity: () => 2,
             checkExtensions: () => { checks++; throw Error('Controlled Land prerequisite still unavailable'); } };
           const stageContext = { ...ctx, sessionManager: { ...ctx.sessionManager, getEntries: () => attempts },
             modelRegistry: { find: (provider, id) => ({ provider, id, reasoning: true }) }, getSystemPrompt: () => 'Project rules' };
           const stage = role => ({ ...qa, role, provider: 'fixture', model: role, thinking: 'medium',
-            attempt: fresh, record: join(checkout, taskPath), timeout: 10 });
+            attempt: fresh, record: join(checkout, taskPath), timeout: 10, ...(role === 'reviewer' && { reviewBase: b }) });
           const prepare = role => prepareStage(stageContext, stage(role), { registry });
           try {
             setPR({ isDraft: false });

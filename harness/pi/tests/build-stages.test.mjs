@@ -574,8 +574,8 @@ for (const transition of ['settled-before-replacement', 'late-resolution', 'late
       };
     });
     const getRecord = e.registry.getRecord;
-    e.registry.getRecord = () => {
-      const record = getRecord();
+    e.registry.getRecord = id => {
+      const record = getRecord(id);
       if (record?.status === 'completed' && replaceRun) {
         // Reuse the record after the dispatcher observes the terminal run.
         queueMicrotask(replaceRun);
