@@ -78,6 +78,67 @@ when you add an assignment. The supplier routes only a matching running gateway 
 checkout and expected Compose project. Down or retire one worktree using its own repository and exact
 checkout, never the zone owner's runtime or the shared DNS, trust, or certificate.
 
+### Assign a named app in the zone owner's checkout
+
+Bind the zone owner's primary checkout first. From the supplier checkout, preview and apply a separate
+same-checkout assignment. Only the local operator applies it:
+
+```sh
+./bin/local-domain plan --project-root /absolute/zone-owner --app-slug architecture --same-checkout
+./bin/local-domain apply /absolute/path/printed/by/plan.json
+```
+
+Check `zone_owner`, `app_slug`, `primary_name`, `worktree_name`, and `checkout_names` (existing website
+hosts mapped to their new app hosts). Without `--same-checkout` or `--app-project-root`, the preview still
+only reserves a name. `--same-checkout` cannot be combined with `--app-project-root`. Each zone owner can
+assign one same-checkout app. Apply saves the assignment without starting services or adding a binding,
+Compose project or UUID. The website keeps its original name. For Fight Systems the app's primary name is
+`architecture.local.fight.systems` and its TASK name is `{wt-slug}-architecture.local.fight.systems`.
+Mailpit and named tools keep their own flags and names; conflicting names are refused.
+
+Keep the website's `https_preview` in the consumer's `etc/local-tooling.json`. Add an `https_named_app`
+object with `slug`, `service`, `network` and numeric `port`, for example:
+
+```json
+{"slug":"architecture","service":"catalog","network":"private","port":3000}
+```
+
+Use the real Compose service, checkout-owned private bridge, and declared container port. The app must use
+a different service from the website. Start both backends with the consumer's scoped `bin/up`. From the
+supplier checkout, use `local-domain ensure --project-root "$project_root" --worktree "$checkout"` and pass
+its `id:host` to `ingress preview --consumer-root "$project_root" --worktree "$checkout" --expect-binding "$binding_id:$binding_host"`.
+Omit `--worktree` for the primary. `ensure` returns `named_app.slug` and `named_app.host` when assigned;
+preview prints each URL only after its HTTPS check succeeds. Reuse the enrolled zone leaf. The two exact
+names have separate gateway and relay pairs in one Compose project. A stopped or missing backend can
+make its own URL unavailable; it does not send that hostname to the other backend. A failed preview can
+leave one or both pairs running. After replacing a backend, rerun preview. For external or Herd
+front doors, qualify or render both exact names before advertising them.
+
+For a TASK, use the consumer's `bin/down --worktree "$checkout"`; its scoped teardown must remove Compose
+orphans (both preview pairs). Use the two hosts from `ensure` on the bound checkout, or from a read-only
+`plan --remove` preview, to verify both routes are gone. Down leaves the binding intact. To retire it,
+follow [the same retirement procedure](#retire-a-worktree-binding), checking `previous_host` and
+`previous_named_app_host`. Retirement keeps the zone assignment and every peer binding.
+
+#### Upgrade and hold
+
+Existing v1 and v2 registries are readable and remain unchanged until an explicit write. Before first use,
+coordinate a maintenance window, back up the registry privately, and upgrade **all** registry readers,
+writers, ingress renderers, and launchers sharing that registry. Prepare the matching renderer for the
+installed front door. Do not start this feature with the old renderer: it cannot interpret v3's shared
+zone ownership and can still render legacy claims. Refresh any owner gateways that do not present their
+native binding ID before enabling the new assignment. Stop if any required consumer cannot upgrade.
+
+The first same-checkout apply writes registry v3. Pre-feature PHP readers, writers, and preview launchers
+reject it rather than safely managing it; re-preview older plans after upgrade. Old front-door includes do
+not gain the new names automatically. No DNS, CA or leaf change is needed for an already enrolled zone.
+
+Before assignment, roll back the compatible tooling selection without editing the registry. After apply,
+stop the affected named-app previews with their scoped down commands and **hold on compatible tooling**
+if rollback is needed. Do not reselect an old launcher or renderer against v3. Do not restore an older
+snapshot over later bindings or retirement results: that could resurrect a binding and discard its proof.
+Any registry restore needs a separately coordinated maintenance recovery with all dependents reconciled.
+
 ### Opt in to a Mailpit inbox
 
 Every binding defaults to off, including existing TASK bindings. The primary name is `https://mail.local.{domain}`;
@@ -142,8 +203,8 @@ compatible Fight supplier checkout while the selected worktree is still register
 ```
 
 For a different project add `--project-root /absolute/canonical/app` to `plan`. Confirm the exact `checkout`,
-`previous_host`, `mailpit_url` and `previous_tool_urls`, and check that `next_host` is null and `next_tool_urls`
-is empty. **Before applying**, save the preview's complete `retirement` JSON object in private consumer state
+`previous_host`, `previous_named_app_host`, `mailpit_url` and `previous_tool_urls`. Check that `next_host`
+and `next_named_app_host` are null and `next_tool_urls` is empty. **Before applying**, save the preview's complete `retirement` JSON object in private consumer state
 outside disposable source. Keep it with the original supplier, repository, checkout, binding and runtime
 locator evidence. Do not reconstruct it from a hostname, Checkout UUID, plan filename or a later inventory.
 Run `./bin/local-domain apply /absolute/path/printed/by/plan.json` with the exact plan just reviewed. One

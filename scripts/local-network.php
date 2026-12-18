@@ -14,7 +14,7 @@ $usage = [
             'plan [--primary|--task TASK-NNNNN|--remove] [--mailpit on|off | --tool NAME --tool-state on|off]',
             '[--namespace NAME] [--project-root PATH] [--worktree SELECTOR]'
         ]),
-        'plan --app-slug SLUG [--project-root ZONE_OWNER_PATH] [--app-project-root APP_PATH]',
+        'plan --app-slug SLUG [--project-root ZONE_OWNER_PATH] [--app-project-root APP_PATH | --same-checkout]',
         'ensure [--project-root PATH] [--worktree SELECTOR] [--task TASK-NNNNN]',
         'apply PLAN | initialize | status [--expect-registry UUID] | install',
         'retirement PROOF | with-retirement PROOF registered|removed -- /absolute/guarded-command [ARGS...]'

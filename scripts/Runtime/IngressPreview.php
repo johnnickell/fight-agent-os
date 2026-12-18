@@ -16,6 +16,7 @@ final class IngressPreview
 {
     private const string GATEWAY = 'fight-https-preview';
     private const string RELAY = 'fight-preview-relay';
+    private const string APP_SUFFIX = '-app';
     private const string INGRESS_NETWORK = 'fight-ingress';
 
     /**
@@ -25,13 +26,8 @@ final class IngressPreview
     {
         $target = IngressClient::target($root, $selector, preview: true);
         $project = $target->project;
-        $profile = IngressClient::profile($target->checkout)['https_preview'] ?? [];
-        $service = $profile['service'] ?? null;
-        $network = $profile['network'] ?? null;
-        $port = $profile['port'] ?? null;
-        Native::require(is_string($service) && preg_match('/^[a-z0-9][a-z0-9-]*$/D', $service) === 1
-            && is_string($network) && preg_match('/^[a-z0-9][a-z0-9-]*$/D', $network) === 1
-            && is_int($port) && $port >= 1 && $port <= 65535, 'Invalid project preview profile');
+        $profile = IngressClient::profile($target->checkout);
+        $website = self::backend($profile['https_preview'] ?? null);
         $recovery = '; run local-domain ensure again for the selected checkout';
         try {
             $binding = DomainBinding::current($target, $supplier);
@@ -46,21 +42,45 @@ final class IngressPreview
         Native::require($expectedBinding === null || $matches, 'Enrolled preview binding mismatch'.$recovery);
         Native::require($target->isolated || $binding !== null, 'Enroll the primary domain before preview');
         $host = $binding['host'] ?? $project.'.localhost';
-        IngressSupplier::https(
-            static fn () => Ingress::ready($supplier),
-            static fn (): string => Ingress::checkLeaf($supplier, $host),
-            static fn (string $leaf) => self::deploy(
-                $target,
-                $service,
-                $network,
-                $port,
-                $host,
-                $binding['id'] ?? '',
-                $leaf
-            ),
-            static fn () => Ingress::live($supplier, $host, preview: true)
-        );
-        echo 'Project preview ready: https://'.$host."\n";
+        $routes = [$host => [$website, '']];
+        $named = $binding['named_app'] ?? null;
+        if ($named !== null) {
+            $declaration = $profile['https_named_app'] ?? null;
+            Native::require(is_array($declaration) && ($declaration['slug'] ?? null) === $named['slug'],
+                'Declare the assigned named app in the selected checkout');
+            $backend = self::backend($declaration);
+            Native::require($backend[0] !== $website[0], 'Named app requires its own Compose backend service');
+            $routes[$named['host']] = [$backend, self::APP_SUFFIX];
+        }
+        foreach ($routes as $name => [[$service, $network, $port], $suffix]) {
+            IngressSupplier::https(
+                static fn () => Ingress::ready($supplier),
+                static fn (): string => Ingress::checkLeaf($supplier, $name),
+                static fn (string $leaf) => self::deploy(
+                    $target, $service, $network, $port, $name, $binding['id'] ?? '', $leaf, $suffix
+                ),
+                static fn () => Ingress::live($supplier, $name, preview: true)
+            );
+            echo 'Project preview ready: https://'.$name."\n";
+        }
+    }
+
+    /**
+     * Reads a Compose service, private network and port from the checkout profile
+     *
+     * @return array{string,string,int}
+     */
+    private static function backend(mixed $profile): array
+    {
+        Native::require(is_array($profile), 'Missing project preview profile');
+        $service = $profile['service'] ?? null;
+        $network = $profile['network'] ?? null;
+        $port = $profile['port'] ?? null;
+        Native::require(is_string($service) && preg_match('/^[a-z0-9][a-z0-9-]*$/D', $service) === 1
+            && is_string($network) && preg_match('/^[a-z0-9][a-z0-9-]*$/D', $network) === 1
+            && is_int($port) && $port >= 1 && $port <= 65535, 'Invalid project preview profile');
+
+        return [$service, $network, $port];
     }
 
     /**
@@ -73,7 +93,8 @@ final class IngressPreview
         int $port,
         string $host,
         string $bindingId,
-        string $certificateDirectory
+        string $certificateDirectory,
+        string $suffix
     ): void {
         $checkout = $target->checkout;
         $project = $target->project;
@@ -83,7 +104,7 @@ final class IngressPreview
         // Include inactive services: Compose can merge their keys before applying profiles.
         $model = Native::query([...$command, '--profile', '*', 'config', '--format=json'], $checkout);
         $services = $model['services'] ?? [];
-        foreach ([self::GATEWAY, self::RELAY] as $key) {
+        foreach ([self::GATEWAY, self::RELAY, self::GATEWAY.self::APP_SUFFIX, self::RELAY.self::APP_SUFFIX] as $key) {
             Native::require(!array_key_exists($key, $services), 'Preview service key is already in use: '.$key);
         }
         Native::require(
@@ -131,7 +152,9 @@ final class IngressPreview
         );
         $state = $target->isolated ? $target->state() : $checkout.'/var/worktrees/'.$project;
         Native::require(is_dir($state) && Native::canonical($state) === $state, 'Missing or aliased consumer state');
-        $gateway = $state.'/ingress-preview';
+        $gateway = $state.'/ingress-preview'.$suffix;
+        $gatewayService = self::GATEWAY.$suffix;
+        $relayService = self::RELAY.$suffix;
         $config = $gateway.'/config';
         $socket = $gateway.'/socket';
         Native::require(
@@ -205,7 +228,7 @@ final class IngressPreview
             SH;
         Native::writePrivate($overlay, Native::json([
             'services' => [
-                self::GATEWAY => $common + [
+                $gatewayService => $common + [
                     'entrypoint'  => ['nginx'],
                     'command'     => ['-c', '/etc/fight-preview/nginx.conf', '-g', 'daemon off;'],
                     'environment' => [
@@ -222,7 +245,7 @@ final class IngressPreview
                         Ingress::mount($socket, '/run/fight-preview')
                     ]
                 ],
-                self::RELAY   => $common + [
+                $relayService   => $common + [
                     'entrypoint' => ['sh', '-ec'],
                     'command'    => [$relayCommand],
                     'networks'   => [$network],
@@ -241,14 +264,14 @@ final class IngressPreview
         self::checkIngressNetwork($effective['networks'][self::INGRESS_NETWORK] ?? []);
         $private = $effective['networks'][$network] ?? [];
         Native::require(
-            array_keys($effective['services'][self::GATEWAY]['networks'] ?? []) === [self::INGRESS_NETWORK]
-            && array_keys($effective['services'][self::RELAY]['networks'] ?? []) === [$network]
+            array_keys($effective['services'][$gatewayService]['networks'] ?? []) === [self::INGRESS_NETWORK]
+            && array_keys($effective['services'][$relayService]['networks'] ?? []) === [$network]
             && ($private['name'] ?? null) === $privateNetwork
             && ($private['external'] ?? false) === false,
             'Preview requires the gateway on shared ingress and the relay on the selected private bridge only'
         );
         Native::run(
-            [...$preview, 'up', '--detach', '--no-deps', '--force-recreate', self::RELAY, self::GATEWAY],
+            [...$preview, 'up', '--detach', '--no-deps', '--force-recreate', $relayService, $gatewayService],
             $checkout
         );
     }

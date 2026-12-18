@@ -111,11 +111,15 @@ final class DomainCommand
             $toolUrl = 'https://'.DomainTool::host($choice['name'], $host);
             $effects = [$toolState === 'on' ? 'Authorize the selected browser tool' : 'Withdraw tool authorization'];
         }
+        $slug = $data['projects'][$target->main]['named_app'] ?? null;
         echo Native::json([
             'plan'                       => $path,
             'checkout'                   => $target->checkout,
             'previous_host'              => $current['host'] ?? null,
             'next_host'                  => $desired['host'] ?? null,
+            'previous_named_app_host'    => $current['named_app']['host'] ?? null,
+            'next_named_app_host'        => $desired === null || $slug === null ? null
+                : DomainBinding::namedHost($zone, $desired, $slug),
             'mailpit_url'                => $inbox === null ? null : 'https://'.$inbox,
             'mailpit_previously_enabled' => $wasEnabled,
             'mailpit_enabled'            => $willBeEnabled,
@@ -130,16 +134,28 @@ final class DomainCommand
     /**
      * Writes an assignment or reservation preview from the enrolled zone owner
      */
-    public static function planApp(string $supplier, Installation $owner, string $slug, ?string $appRoot): void
-    {
+    public static function planApp(
+        string $supplier,
+        Installation $owner,
+        string $slug,
+        ?string $appRoot,
+        bool $sameCheckout
+    ): void {
         $data = DomainBinding::inventory($supplier);
         $app = $appRoot === null ? null : IngressClient::target($appRoot);
         $appRepositoryId = $app === null ? null : (DomainBinding::native($app)[2] ?? Native::uuid());
-        DomainBinding::withApp($data, $owner, $slug, $app, $appRepositoryId);
-        $zone = $data['projects'][$owner->main]['namespace'];
+        DomainBinding::withApp($data, $owner, $slug, $app, $appRepositoryId, $sameCheckout);
+        $project = $data['projects'][$owner->main];
+        $zone = $project['namespace'];
+        $names = [];
+        if ($sameCheckout) {
+            foreach ($project['bindings'] as $binding) {
+                $names[$binding['host']] = DomainBinding::namedHost($zone, $binding, $slug);
+            }
+        }
         $path = self::plans($supplier).'/'.Native::uuid().'.json';
         Native::writePrivate($path, Native::json([
-            'version'    => 2,
+            'version'    => $sameCheckout ? 3 : 2,
             'owner'      => $supplier,
             'zone_owner' => self::identity($owner),
             'namespace'  => $zone,
@@ -152,11 +168,13 @@ final class DomainCommand
             'plan'             => $path,
             'zone_owner'       => $owner->main,
             'namespace'        => $zone,
-            'app_project_root' => $app?->main,
+            'app_project_root' => $sameCheckout ? $owner->main : $app?->main,
             'app_slug'         => $slug,
             'primary_name'     => $slug.'.'.$zone,
             'worktree_name'    => '{wt-slug}-'.$slug.'.'.$zone,
-            'effect'           => $app === null ? 'Reserve an unbound name' : 'Enroll app without a checkout binding'
+            'checkout_names'   => (object) $names,
+            'effect'           => $sameCheckout ? 'Assign an app to the zone owner’s existing checkout bindings'
+                : ($app === null ? 'Reserve an unbound name' : 'Enroll app without a checkout binding')
         ], JSON_PRETTY_PRINT)."\n";
     }
 
@@ -172,10 +190,10 @@ final class DomainCommand
         DomainBinding::locked($supplier, static function () use ($supplier, $path): void {
             $proposal = json_decode(Native::read($path), true, flags: JSON_THROW_ON_ERROR);
             Native::require(
-                in_array($proposal['version'] ?? null, [1, 2], true) && ($proposal['owner'] ?? null) === $supplier,
+                in_array($proposal['version'] ?? null, [1, 2, 3], true) && ($proposal['owner'] ?? null) === $supplier,
                 'Foreign or unknown proposal'
             );
-            if ($proposal['version'] === 2) {
+            if ($proposal['version'] !== 1) {
                 $owner = IngressClient::target($proposal['zone_owner']['root']);
                 $app = $proposal['app'] === null ? null : IngressClient::target($proposal['app']['root']);
                 $data = DomainBinding::inventory($supplier);
@@ -187,7 +205,14 @@ final class DomainCommand
                     'Registrations or checkout changed since preview; prepare a fresh plan'
                 );
                 $appRepositoryId = $proposal['app_id'] ?? null;
-                $next = DomainBinding::withApp($data, $owner, $proposal['slug'], $app, $appRepositoryId);
+                $next = DomainBinding::withApp(
+                    $data,
+                    $owner,
+                    $proposal['slug'],
+                    $app,
+                    $appRepositoryId,
+                    $proposal['version'] === 3
+                );
                 if ($app !== null && $appRepositoryId !== null) {
                     [, $marker, $previous] = DomainBinding::native($app);
                     DomainBinding::claim($marker, $previous, $appRepositoryId);

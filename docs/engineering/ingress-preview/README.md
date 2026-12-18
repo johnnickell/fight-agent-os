@@ -27,6 +27,12 @@ origin or without the expectation. When deliberately previewing an unbound linke
 
 ## Request path
 
+[Same-checkout named apps](../LOCAL_DOMAINS.md#assign-a-named-app-in-the-zone-owners-checkout) use this
+request path twice in the same Compose project. The supplier matches the named hostname to the zone owner's
+existing binding and the dedicated `fight-https-preview-app` service. The two gateways have different sockets,
+and each relay connects to its own inspected backend. The diagram shows one request path, not registry assignment
+or the two-pair startup order.
+
 ![HTTPS passes through shared ingress and the TLS gateway; only the private relay connects to the backend](preview-flow.png)
 
 [Editable diagram](preview-flow.py). The diagram shows the implementation at
