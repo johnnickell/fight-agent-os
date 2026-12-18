@@ -463,7 +463,9 @@ Run `./bin/planning-check --setup` if you use the Docker fallback. The old Plann
 Check the selected services with `./bin/exec php --version`, `./bin/exec php-fpm --version` (the browser
 smoke copy), and `./bin/runtime docker compose exec -T https_php php-fpm --version`. Confirm the startup
 URL and run `./bin/planning-check` and `./bin/verify --base refs/heads/develop` with the appropriate base ref.
-This refresh does not replace the separate [host bootstrap](RESOURCE_LIFECYCLE.md#host-php-bootstrap).
+The separate [host bootstrap](RESOURCE_LIFECYCLE.md#host-php-bootstrap) selects its current pin on
+its next invocation. Run `sh scripts/runtime-php --version` to prepare it explicitly and check the
+host version. The interim host pin is not the patched Docker PHP.
 
 ## Runner-native CI setup
 

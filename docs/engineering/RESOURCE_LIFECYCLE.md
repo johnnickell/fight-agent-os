@@ -101,12 +101,14 @@ only `PROJECT_BASE` from the invoking checkout or its environment; it does not s
 The first invocation on macOS or Linux (arm64 or x86-64) uses Git, curl, tar and a SHA-256 tool
 (`sha256sum` or `shasum`) to download and verify the pinned StaticPHP CLI archive. It caches the executable
 under the repository's Git common directory (`fight-runtime-php/`), shared by its registered checkouts.
-Later invocations use the executable for that archive's checksum without downloading it. Docker image
-updates do not change this cache. The host bootstrap still pins PHP 8.5.8: StaticPHP has not supplied
-verified 8.5.14 archives for the supported platforms. Do not substitute system PHP or treat the host
-launcher as evidence of the patched application runtime. Docker, Git, Worktrunk and other native
-tools remain prerequisites of the operations that call them. The CLI runs on the host so it sees native
-Git registration, filesystem ownership, ACLs and active source consumers.
+Later invocations use the executable for that archive's checksum without downloading it. A new pin
+uses a separate cache entry; no cache deletion is needed. Docker image updates do not change this cache.
+The interim host CLI is PHP 8.5.13 on Apple silicon and on Linux arm64 and x86-64. Intel Macs retain
+PHP 8.5.8 because no verified 8.5.13 archive is available. Neither host pin includes the 8.5.14 security
+fix. Do not substitute system PHP or treat the host launcher as evidence of the patched application
+runtime. Docker, Git, Worktrunk and other native tools remain prerequisites of the operations that call
+them. The CLI runs on the host so it sees native Git registration, filesystem ownership, ACLs and active
+source consumers.
 
 `bin/https`, `bin/local-domain`, `bin/local-dns`, `bin/ingress` and `bin/qa` use that same pinned PHP CLI.
 [Human QA](HUMAN_QA.md) uses the shared installation, ingress, teardown and source removal code. Unlike the
