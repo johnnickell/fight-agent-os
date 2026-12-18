@@ -947,7 +947,7 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
       }
     }
     const reopening = entries.findLast(entry => reopeningEntry(entry) && entry.data.task === anchor.task)?.data;
-    const { holds: activeRefusals, noStarts, heldAtDispatch, publicationRefusal } = admissions ?? buildAdmissions(entries, anchor.task, reopening);
+    const { holds: activeRefusals, noStarts, heldAtDispatch } = admissions ?? buildAdmissions(entries, anchor.task, reopening);
     for (let i = startIndex + 1; i < attempts.length; i++) {
       const start = attempts[i], dispatch = start.data;
       const refusal = heldAtDispatch.get(dispatch);
@@ -1031,9 +1031,11 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
     const candidate = !removed && readCandidate(anchor.checkout);
     if (candidate && candidate.branch !== anchor.branch) throw Error('The original draft branch changed');
     let actual, publicationIssue;
+    // An outage holds hosted effects, not evidence on a verified local subject. Preflight may leave no refusal row.
     const offlineDraft = error => {
-      if (!(error instanceof ForgeUnavailable) || !publicationRefusal || !candidate || unread) throw error;
+      if (!(error instanceof ForgeUnavailable) || !published.draft || !candidate || unread) throw error;
       verifyOriginHead(anchor, published);
+      if (revisionEdits(anchor.checkout)) throw Error('The retained Land checkout is not clean');
       publicationIssue = error.message;
       return published;
     };
@@ -1046,7 +1048,7 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
         if (!live.head || live.head !== published.head && live.head !== supplied) throw Error('The exact open PR head changed');
         actual = live;
       } catch (error) {
-        if (publicationRefusal && error instanceof ForgeUnavailable) actual = offlineDraft(error);
+        if (error instanceof ForgeUnavailable) actual = offlineDraft(error);
         else {
           if (!allowMissing) throw error;
           return { retryWarning: `Hold Land on ${published.pr}: ${error.message}` };

@@ -709,7 +709,7 @@ const verifyPublishedLand = async (retained = false, coordinator, loseRetiredCap
   const heldDraft = firstLand === 'retained-draft' || advancedDraft;
   const loseRead = firstLand && firstLand !== 'unchanged-captured' && !heldDraft && !capturedReady && !lateFirst;
   const keepCheckout = unchanged || capturedReady || heldDraft || lateFirst;
-  const task = workRefusal ? firstLand === 'work-first' ? 'TASK-00776' : 'TASK-00779' : advancedDraft ? 'TASK-00728' : capturedReady ? 'TASK-00727' : unchanged ? firstLand === 'unchanged-lost' ? 'TASK-00726' : 'TASK-00725' : heldDraft ? 'TASK-00723' : keepCheckout ? 'TASK-00724' : coordinator ? 'TASK-00720' : retained ? 'TASK-00718' : firstLand === 'no-pr' ? 'TASK-00722' :
+  const task = workRefusal ? { 'work-first': 'TASK-00776', 'qa-first': 'TASK-00779', 'preflight-first': 'TASK-00780' }[firstLand] : advancedDraft ? 'TASK-00728' : capturedReady ? 'TASK-00727' : unchanged ? firstLand === 'unchanged-lost' ? 'TASK-00726' : 'TASK-00725' : heldDraft ? 'TASK-00723' : keepCheckout ? 'TASK-00724' : coordinator ? 'TASK-00720' : retained ? 'TASK-00718' : firstLand === 'no-pr' ? 'TASK-00722' :
     firstLand ? 'TASK-00721' : loseRetiredCapture ? 'TASK-00719' : 'TASK-00716';
   const branch = `feature/publication-${task.toLowerCase()}`;
   const checkout = join(fixture, `land-checkout-${task}`), bin = join(fixture, `land-bin-${task}`);
@@ -908,6 +908,38 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
         };
         const pin = await interruptStartup(prepare('land', 'pin-draft', 'Observe this exact draft; do not mark ready.'), loseForge(false));
         assert.equal(pin.landAdmission.pr, pr);
+        if (firstLand === 'preflight-first') {
+          const reportsBefore = [readFileSync(reviewPath), readFileSync(qaPath)];
+          writeFileSync(offline, 'Scripted forge unavailable before Work preflight');
+          const work = prepare('engineer', 'work-preflight-held', 'Verify the exact existing draft without changes.');
+          const before = starts;
+          await refused(owner, work, /could not be read/, 'Work needs a live forge');
+          assert.equal(starts, before);
+          assert.equal(existsSync(join(work.attempt, 'dispatch.lock')), false);
+          assert.equal(owner.sessionManager.getEntries().some(entry => entry.data?.attempt === work.attempt), false);
+          const local = label => execute(prepare('qa', label, 'No push. Collect local evidence and leave hosted proof pending.'), model => {
+            assert.match(JSON.stringify(model.messages.findLast(message => message.role === 'user')), /Local evidence only.*hosted evidence as pending/);
+            return shell(`test "$(git rev-parse HEAD)" = ${a} && test -z "$(git status --porcelain)"`);
+          });
+          await local('qa-preflight-outage');
+          await owner.reload();
+          const recovered = await recover();
+          assert.match(recovered.publicationIssue, /could not be read/);
+          assert.deepEqual([recovered.deliveryHead, recovered.repairsUsed], [a, 0]);
+          await local('qa-preflight-outage-after-reload');
+          unlinkSync(offline);
+          await execute(prepare('engineer', 'work-preflight-retry', 'Verify the exact draft; do not push, edit or mark ready.'), model => {
+            assert.match(JSON.stringify(model.messages.findLast(message => message.role === 'user')), /Same-head prerequisite only/);
+            return shell(list);
+          });
+          assert.deepEqual([readFileSync(reviewPath), readFileSync(qaPath)], reportsBefore);
+          assert.equal(git('--git-dir', remote, 'rev-parse', remoteRef), a);
+          assert.equal(readFileSync(draft, 'utf8'), a);
+          assert.equal(existsSync(`${draft}-ready`), false);
+          assert.throws(() => execFileSync(join(bin, 'gh'), ['run', 'watch', a], { stdio: 'pipe' }));
+          console.log('PASS: Work preflight refusal without a receipt; local QA before and after reload; unchanged reports, draft and zero repairs');
+          return;
+        }
         const qa = prepare('qa', 'qa-held', 'No push. Local evidence only while hosted checks are pending.');
         const backup = join(qa.attempt, 'prior-report.md');
         const holdQA = async () => {
@@ -2657,6 +2689,7 @@ async function qualifyScopeBuild(task, increase, remainingEngineering = false) {
 }
 
 if (workRefusal) {
+  await verifyPublishedLand(false, undefined, false, 'preflight-first');
   await verifyPublishedLand(false, undefined, false, 'work-first');
   await verifyPublishedLand(false, undefined, false, 'qa-first');
 } else {
