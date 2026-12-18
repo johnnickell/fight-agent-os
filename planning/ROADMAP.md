@@ -77,20 +77,17 @@ removing superseded tooling. Include Fight Common and Fight AccessControl in Doc
 from checkout selection and startup through verified teardown and recovery. Preserve each library's data
 and consumer protections. The other PHP command migrations apply to starters.
 
-The next priority is finishing an isolated worktree without interrupting another project or leaving a running
-stack behind. Keep the existing order of the remaining work. The [Board](tasks/BOARD.md) shows which parts can
-start.
+Carry the verified isolated-worktree cleanup into the installed PHP provider before the starter pilot.
+Keep the existing order of the remaining work. The [Board](tasks/BOARD.md) shows which parts can start.
 
 Use the [interrupted cleanup procedure](../docs/engineering/LOCAL_TOOLING.md#resume-interrupted-agent-os-cleanup)
 to recover the selected allocation without writing generated configuration. In trusted local development, follow the
 [configured mount checks](../docs/engineering/RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task).
 
-1. [Finish beside running OrbStack projects](tasks/00779-TASK.md). Verify stock finish on the shared engine
-   with unrelated configured mounts and check that overlapping or unresolved mounts still hold removal.
-2. [Ship the shared PHP tools and verified retirement](tasks/00771-TASK.md) in Agent OS. Verify selected Docker teardown
+1. [Ship the shared PHP tools and verified retirement](tasks/00771-TASK.md) in Agent OS. Verify selected Docker teardown
    before removing source. When the configured mount checks hold removal, keep the checkout, Git registration
    and recovery state while completing safe shutdown. Recheck native ownership on resume.
-3. [Pilot Symfony and Laravel](tasks/00772-TASK.md), then [adopt in the remaining five projects](tasks/00773-TASK.md).
+2. [Pilot Symfony and Laravel](tasks/00772-TASK.md), then [adopt in the remaining five projects](tasks/00773-TASK.md).
    Agent OS supplies versioned local tooling. Each repository owns its wrappers, storage policy, review and
    rollout. Compare time, holds and interventions while protecting peer data.
 
