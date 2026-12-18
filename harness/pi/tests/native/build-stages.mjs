@@ -176,14 +176,15 @@ if (accountingOnly) {
       'A supplier check is missing. These withdrawn markers are examples, not findings:',
       '> - Confirmed defect: QA-QUOTED',
       '',
+      '<!--', '- Confirmed defect: QA-COMMENT', '-->',
       '```markdown', '- Confirmed defect: QA-OLD', '```',
       '  ~~~~markdown', '~~~', '- Confirmed defect: QA-LONG-FENCE', '  ~~~~',
       '```markdown', '- Confirmed defect: QA-UNCLOSED',
     ].join('\n'));
-    for (const id of ['QA-OLD', 'QA-QUOTED', 'QA-LONG-FENCE', 'QA-UNCLOSED']) {
+    for (const id of ['QA-COMMENT', 'QA-OLD', 'QA-QUOTED', 'QA-LONG-FENCE', 'QA-UNCLOSED']) {
       faux.setResponses([ai.fauxAssistantMessage('Controlled attempt to repair a withdrawn finding.')]);
       await refused(owner, assignment(fresh(`repair-${id}`, 'engineer', 1, true), `- Repair findings: qa:${id}`),
-        /repair-evidence/, 'quoted and fenced examples cannot spend a repair');
+        /repair-evidence/, 'hidden, quoted and fenced examples cannot spend a repair');
     }
     await status(0);
     await dispatch(fresh('collect-evidence'));
@@ -206,7 +207,13 @@ if (accountingOnly) {
     assert.deepEqual(reviewRepair.repairEvidence[0].findings, ['SP-01', 'SP-02']);
     await refused(owner, assignment(fresh('stale-finding', 'engineer', 2, true), named), /repair-evidence/, 'changed head needs fresh assessment');
     await assess('fresh-review', 1);
-    await qa('negative-qa', 1, 'FAIL', '```markdown\n- Confirmed defect: QA-EXAMPLE\n```\n\n- Confirmed defect: QA-01');
+    await qa('negative-qa', 1, 'FAIL', [
+      '```markdown', '<!--', '- Confirmed defect: QA-EXAMPLE', '```', '',
+      'Withdrawn example: <!--', '- Confirmed defect: QA-WITHDRAWN', '-->', '',
+      '- Confirmed defect: QA-01',
+    ].join('\n'));
+    await refused(owner, assignment(fresh('withdrawn-qa', 'engineer', 2, true), '- Repair findings: qa:QA-WITHDRAWN'),
+      /repair-evidence/, 'a genuine declaration after a comment does not make the commented ID eligible');
     const originalQA = readFileSync(qaReport, 'utf8');
     writeFileSync(qaReport, originalQA.replace('TASK-00561', 'TASK-99999'));
     await refused(owner, assignment(fresh('foreign-report', 'engineer', 2, true), '- Repair findings: qa:QA-01'),
@@ -264,15 +271,14 @@ if (accountingOnly) {
         if (mixed && i === 4) await assess(null, null, { request: { ...make('advisory-only', 3, { role: 'reviewer' }), reviewBase } });
         const request = make(`implementation-${i}`, i, { repair: true });
         if (mixed && i === 1) assignment(request, 'Continue as discussed.');
+        if (i === 3) assignment(request, '- Independent work: Finish remaining implementation.');
         if (i === 4) assignment(request, 'Finish remaining implementation from the original request; no independent defect correction.\nOnly update the help text for the supplier command.');
         historical.push(await dispatch(request));
       }
       if (mixed) {
         await assess(null, null, { finding: true, request: { ...make('review-with-defects', 4, { role: 'reviewer' }), reviewBase } });
-        await dispatch(assignment(make('actual-repair', 5, { repair: true }), [
-          'Finish remaining implementation from the original request; no independent defect correction.',
-          'Fix both confirmed Review findings on this candidate.',
-        ].join('\n')));
+        await dispatch(assignment(make('actual-repair', 5, { repair: true }),
+          'Fix both confirmed Review findings on this candidate; no independent defect correction.'));
         writeFileSync(join(historical[0].attempt, 'request.md'), 'Different request from the one dispatched.');
       }
       const originalReceipts = historical.map(row => readFileSync(join(row.attempt, 'sdk-outcome.json'), 'utf8'));

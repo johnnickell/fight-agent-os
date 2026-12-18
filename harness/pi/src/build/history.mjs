@@ -238,17 +238,15 @@ const evidenceDigest = bytes => createHash('sha256').update(bytes).digest('hex')
 const sameRun = (left, right) => ['task', 'parent', 'context', 'base'].every(key => left[key] === right[key]);
 
 const independentScope = assignment => printable(assignment.trim()) && /^- Independent work: \S/.test(assignment.trim());
-// The original assignment must declare exclusive ordinary scope, not merely mention it later.
+// Credit requires a recognized ordinary scope, not a label or exclusion attached to arbitrary prose.
 function ordinaryAssignment(assignment) {
   if (typeof assignment !== 'string') return false;
-  if (independentScope(assignment)) return true;
-  const [scope, ...details] = assignment.trim().split(/\r?\n/);
-  const ordinary = /^([^;]+); no independent defect correction\.$/i.exec(scope)?.[1];
-  if (!ordinary || !printable(scope) || scope.startsWith('- Repair findings:')) return false;
-  if (!details.length) return true;
-  // New multiline proof is deliberately narrow. Leave mixed or assessment-related scope to the operator.
-  return [ordinary, ...details].every(line => /^ *$/.test(line) || printable(line) &&
-    /^[\p{L}\p{N}]/u.test(line) && !/\b(?:review(?:er)?|qa|repair|defect|finding)s?\b/i.test(line));
+  const [scope, ...details] = assignment.trimEnd().split(/\r?\n/);
+  const explicit = /^(?:- Independent work: (.+)\.|(.+); no independent defect correction\.)$/i.exec(scope);
+  const implementation = /^(?:Finish|Complete|Continue|Resume) (?:the )?(?:remaining|initial|original) implementation(?: from the original request)?$/i;
+  if (!explicit || !implementation.test(explicit[1] ?? explicit[2])) return false;
+  return details.every(line => /^ *$/.test(line) || explicit[2] &&
+    /^Only update the help text(?: for the (?:supplier )?command)?\.$/i.test(line));
 }
 
 // First verify that the original dispatch and bound result record a new reservation.
@@ -294,18 +292,19 @@ export function buildRepairCount(entries, task) {
   return count && approval !== null ? { used: count.used, limit: approval ?? count.limit } : null;
 }
 
-// Recognize the report's plain, unindented declarations, not Markdown examples.
+// Only whole, unindented declaration lines outside fences and comments can supply evidence.
 function reportLines(text) {
   const lines = [];
-  let fence;
+  let fence, comment = false;
   for (const line of text.split(/\r?\n/)) {
     const [, marker, suffix] = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line) ?? [];
     if (fence) {
       if (marker?.[0] === fence[0] && marker.length >= fence.length && /^[ \t]*$/.test(suffix)) fence = undefined;
-    } else if (marker && (marker[0] === '~' || !suffix.includes('`'))) {
+    } else if (!comment && marker && (marker[0] === '~' || !suffix.includes('`'))) {
       fence = marker;
     } else {
-      lines.push(line);
+      if (!comment && !line.includes('<!--')) lines.push(line);
+      for (const [delimiter] of line.matchAll(/<!--|-->/g)) comment = delimiter === '<!--';
     }
   }
   return lines;
