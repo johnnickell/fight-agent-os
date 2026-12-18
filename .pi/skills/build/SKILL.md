@@ -318,13 +318,14 @@ one final full gate for changed implementation, independent focused probes, no r
 Run `./bin/build` normally for automatic receipt validation and reuse; use `--force` for deliberate fresh
 execution. Report the original receipt separately from fresh evidence.
 
-Start with **five shared repair cycles** across Review and QA unless the operator selects a positive starting
-allowance up to ten. Debit one cycle before an Engineer repair; initial implementation is not a repair.
+Start with **five shared repair cycles** across Review and QA unless the operator sets a different total at
+startup, for example, “Allow 15 repairs.” Use a positive safe integer (1 through 9,007,199,254,740,991).
+Reject an invalid choice rather than replacing or rounding it. Debit one cycle before an Engineer repair; initial
+implementation is not a repair.
 New processes, QA failures and resumes never reset usage. After the last cycle, allow Review, QA and Land if
 passing; if findings still require repair, wait for the operator. The operator can [raise the approved total](../../../harness/pi/SUBAGENTS.md#dispatch-one-stage)
 with `/fight-repair-limit TASK-NNNNN TOTAL` in the owning Pi Build session. If it is closed, open it by TASK ID
-before asking for a higher total. The starting
-maximum does not cap this increase. Preserve all approvals and usage in the existing ledger. Approval starts no
+before asking for a higher total. Preserve all approvals and usage in the existing ledger. Approval starts no
 worker and consumes no repair. Debit one cycle on the next Engineer repair, then obtain fresh independent Review
 and applicable QA. Evidence recovery consumes no repair, but unchanged holds are not unlimited retries.
 
