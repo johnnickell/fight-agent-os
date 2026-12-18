@@ -408,7 +408,7 @@ test('Simplify resumes a completed local candidate without resetting the Build o
   await pi.input('/skill:ask'); // Another interactive turn cannot spend the earlier request.
   await assert.rejects(pi.call('fight_continue_simplify'), /No matching interactive Simplify request/);
   await pi.input('/skill:simplify');
-  writeFileSync(ledgerPath, prose + '- Publication: Keep this local.\n');
+  writeFileSync(ledgerPath, prose + '- Operator limit: no push\n');
   await assert.rejects(pi.call('fight_continue_simplify'), /changed during interpretation/);
   assert.deepEqual(pi.entries, prior);
   assert.equal(existsSync(join(run, '../active')), false);
@@ -465,11 +465,8 @@ test('Simplify resumes a completed local candidate without resetting the Build o
   assert.throws(land, /recorded operator authority is unresolved/);
   const readingDecision = '- Operator request: Keep the language plain.';
   for (const limitation of [
-    '- Publication: Keep this cleanup local; do not push.',
-    '- Land handoff: land.md. Keep this cleanup local; do not push.',
-    '- Repairs: 0 used of 5. Engineer settled and Work handed off; do not push.',
-    '- Repairs: 0 used of 5. Engineer settled and Work handed off; publication is prohibited.',
-    '## Publication: Keep this cleanup local; do not push.',
+    '- Operator limit: Keep this cleanup local; do not push.',
+    '- Operator request: Engineer can prepare a local commit, but publication is prohibited.',
   ]) {
     writeFileSync(ledgerPath, `${prepared}${readingDecision}\n${unrelatedDecision(readingDecision)}${limitation}\n`);
     assert.throws(land, /recorded operator authority is unresolved/);
@@ -575,6 +572,20 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
       assert.equal(result.action, 'transform', pi.notices.at(-1));
       assert.match(result.text, /use a linked follow-up, not a reopening/);
       assert.ok(result.text.includes(pr));
+      const ledger = join(run, 'ledger.md'), original = readFileSync(ledger, 'utf8');
+      const history = original.replace(/^- Request: .*$/m,
+        `- Original request: ${command}. Run Work, independent Review and QA, and Land a ready PR after acceptance. No merge, release or deployment.`) +
+        `- Stage 01 Engineer settled; clean candidate \`${head}\`. Work records the checks.\n` +
+        `- Stage 04 Land settled, published [the ready PR](${pr}). Land retired the checkout. No merge, release or deployment.\n` +
+        '- Operator limit: no push\n';
+      writeFileSync(ledger, history);
+      assert.match((await pi.input(`/skill:simplify ${pr}`)).text, /call fight_continue_simplify now/);
+      const continued = (await pi.call('fight_continue_simplify')).content[0].text;
+      assert.match(continued, /use a linked follow-up, not a reopening/);
+      assert.match(continued, /Publication is excluded/);
+      assert.ok(continued.includes(pr));
+      assert.equal(readFileSync(ledger, 'utf8'), history);
+      writeFileSync(ledger, original);
     }
     assert.deepEqual(pi.entries, before);
     assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), registrations);
@@ -586,10 +597,8 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
   pi.ui.confirm = async () => assert.fail('Must not ask for generic confirmation to override a retained limit');
   for (const decision of [
     '- Operator request: Keep the source retired; don’t bring back the old worktree.',
-    '- Checkout: Keep the source retired; do not restore the checkout.',
-    '- Repairs: 0 used of 5. Engineer settled and Work handed off; restoring the worktree is prohibited.',
+    '- Operator limit: Keep the source retired; do not restore the checkout.',
     '- Operator limit: Review only; do not push.',
-    'Do not bring back the old worktree.',
     '- Operator request: Keep the source retired; do not restore the checkout.\n' +
       unrelatedDecision('- Operator request: Keep the source retired; do not restore the checkout.').trimEnd(),
   ]) {

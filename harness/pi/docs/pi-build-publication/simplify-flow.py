@@ -14,7 +14,7 @@ with Diagram(
     edge_attr={"fontname": "DejaVu Sans", "fontsize": "10", "style": "dotted"},
 ):
     intake = Node("1. New Simplify request | Pi workflow-extension.ts\nVerify original Build, candidate and any exact PR", nodeid="intake")
-    limits = Node("2. Check complete fact rows and operator limits\nrepair-owner.mjs + simplify.mjs", nodeid="limits")
+    limits = Node("2. Check operator decisions and separate limits\nrepair-owner.mjs + simplify.mjs", nodeid="limits")
     hold = Node("Hold effects with unresolved scope\nA ledger citation cannot release the hold", nodeid="hold")
     interpret = Node("Build coordinator checks the original operator decision\nSame-turn native continuation, no repeat approval", nodeid="interpret")
     audit = Node("Keep the review-only or checkout limit\nNo disallowed effects", nodeid="audit")
@@ -24,10 +24,11 @@ with Diagram(
     assess = Node("Fresh independent Review and applicable QA\nLand only if authorized; keep the same open PR if any", nodeid="assess")
 
     intake >> Edge(label="Read-only checks") >> limits
-    limits >> Edge(label="Unresolved limit or extra prose") >> hold
-    limits >> Edge(label="Sole prose Request row;\nverified native intake") >> interpret
+    limits >> Edge(label="Unresolved decision") >> hold
+    limits >> Edge(label="Sole original request in prose;\nverified native intake") >> interpret
     interpret >> Edge(label="Conflict or doubt") >> hold
-    interpret >> Edge(label="Same scope verified;\nrecheck exact subject and limits") >> engineer
+    interpret >> Edge(label="Subject and limits rechecked;\nlocal or same-PR cleanup") >> engineer
+    interpret >> Edge(label="Subject and limits rechecked;\nmerge verified") >> follow
     limits >> Edge(label="Review only or required\ncheckout effect excluded") >> audit
     limits >> Edge(label="Verified merge; follow-up allowed") >> follow
     limits >> Edge(label="Verified unpublished or open PR;\nlocal work allowed") >> engineer

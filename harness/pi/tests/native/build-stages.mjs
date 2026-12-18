@@ -1278,14 +1278,6 @@ if (list('${linkedBranch}')) {
       console.log('PASS: bare and normalized matching-checkout status stayed read-only; different registered path and unsupported scope rejected; one revision started one fresh Engineer in the original Build; live owner and stale PR refused, remote refs unchanged');
     }
     const revisionOwner = revisionHost?.session ?? owner;
-    if (revisionHost) {
-      // Completion notifications can wake the switched coordinator between direct tool calls.
-      // Give those turns their own responses so they cannot take the bound worker's script.
-      const notices = ai.fauxProvider({ provider: 'faux-notifications', models: [{ id: 'coordinator', reasoning: true }] });
-      runtime.registerNativeProvider(notices.provider);
-      notices.setResponses(reports.map(() => ai.fauxAssistantMessage('Controlled coordinator notification.')));
-      await revisionOwner.setModel(notices.getModel('coordinator'));
-    }
     for (const [role, path] of reports) {
       const original = Buffer.from(reportText(role, a)), next = reportText(role, revised);
       if (role === 'reviewer') {
@@ -1295,12 +1287,21 @@ if (list('${linkedBranch}')) {
         writeFileSync(path, original);
       }
       const request = revision(role, revised);
-      faux.setResponses([
-        () => ai.fauxAssistantMessage([ai.fauxToolCall('write', { path, content: next })], { stopReason: 'toolUse' }),
-        () => ai.fauxAssistantMessage('Controlled fresh report; not acceptance.'),
-      ]);
+      let workerTurns = 0;
+      // Route by the model used for this turn. A coordinator notification cannot consume an assessor response.
+      const respond = (_context, _options, _state, model) => {
+        faux.appendResponses([respond]);
+        if (model.id === 'coordinator') return ai.fauxAssistantMessage('Controlled coordinator notification.');
+        assert.equal(model.id, role);
+        const binding = stageBinding(globalThis[Symbol.for('pi-subagents:manager')].getRecord(currentId).session.sessionManager);
+        assert.deepEqual([binding.parent, binding.role, binding.head], [parent, role, revised]);
+        if (++workerTurns === 1) return ai.fauxAssistantMessage([ai.fauxToolCall('write', { path, content: next })], { stopReason: 'toolUse' });
+        return ai.fauxAssistantMessage('Controlled fresh report; not acceptance.');
+      };
+      faux.setResponses([respond]);
       const result = await call(revisionOwner, 'fight_build_stage', request);
       assert.equal(result.isError, false, text(result));
+      assert.equal(workerTurns, 2);
       const row = JSON.parse(text(result));
       assert.deepEqual(readFileSync(row.priorReport.path), original);
       assert.deepEqual([row.priorReport.digest, row.reportObservation.changed, row.reportObservation.candidate, row.acceptance],

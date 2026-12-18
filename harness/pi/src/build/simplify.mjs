@@ -23,43 +23,33 @@ export function activeSimplify(entries, task) {
 }
 
 const knownLimits = new Map([['no push', 'noPush'], ['do not restore a checkout', 'noCheckout'], ['review only', 'reviewOnly']]);
-const routineFact = [
-  /^Prepared start: \{[^{}]*\}$/, // Identity is checked against the original dispatch by repair-owner.
-  /^Base: `[^`]+`; `refs\/heads\/[\w./-]+` and live `origin\/[\w./-]+` at the prepared HEAD\. Publication base: `[\w./-]+`; repository: `[\w./-]+`\. No remote feature branch or PR found at intake\.$/,
-  /^Publication base: [\w./-]+\.$/,
-  /^TASK is ready-for-agent, standalone(?: and |, )unblocked(?:\.|; native reservation belongs to this run\. No canonical Review or QA report yet\.)$/,
-  /^(?:Team Lead, )?Engineer, Reviewer, QA and Land pins: (?:configured (?:fixture )?models?, (?:off|minimal|low|medium|high|xhigh)\.|`[\w./:-]+`, `[\w-]+`; verified installed Pi [\w.-]+ lists model with thinking\. Provider attestation unavailable\.)$/,
-  /^(?:Canonical Work\/Land handoffs: (?:work\.md and land\.md\.|`\.runs\/tasks\/[\w./-]+` under base\. Independent reports: `\.runs\/reviews\/[\w./-]+` and `\.runs\/qa\/[\w./-]+` under base\.)|Land handoff: land\.md|\[(?:Work|Review|QA|Land) handoff\]\([^()\s]+\))$/,
-  /^Engineer settled with cleanup; (?:checks|verification) (?:are|is) in work\.md\.$/,
-  /^Repairs: \d+ used of \d+\.(?: Engineer settled and Work handed off; no publication\.)?$/,
-];
 
-const fingerprint = text => createHash('sha256').update(text).digest('hex');
-
-// Complete legacy fact rows can be skipped, but prose is not an authority record. Only the
-// original native intake and a new interactive request can admit coordinator interpretation.
+// Only decision rows describe operator authority. Build verifies target and stage facts from native history and receipts.
 export function simplifyLimits(ledger, task, { native = false, interpreted } = {}) {
   const limits = { unresolved: false, noPush: false, noCheckout: false, reviewOnly: false };
-  const unknown = [], requests = [];
-  const command = `/skill:build ${task}`;
-  for (const line of ledger.split(/\r?\n/).map(line => line.trim())) {
-    if (!line || line === `# Build ${task}`) continue;
-    const note = line.replace(/^[-*] /, '');
-    const limit = note.startsWith('Operator limit: ') ? knownLimits.get(note.slice('Operator limit: '.length)) : undefined;
-    if (limit) { limits[limit] = true; continue; }
-    if (note.startsWith('Request: ')) {
+  const requests = [];
+  for (const line of ledger.split(/\r?\n/)) {
+    const note = line.trim().replace(/^[-*] /, '');
+    const limit = /^Operator limit:\s*(.*)$/.exec(note);
+    if (limit) {
+      const key = knownLimits.get(limit[1]);
+      if (key) limits[key] = true;
+      else limits.unresolved = true;
+    } else if (/^(?:Request|Original request|Operator request):/.test(note)) {
       requests.push(note);
-      const legacy = `Request: \`${command}\`. Implement the approved TASK and deliver one ready PR after independent Review and applicable QA. No merge, force push, release`;
-      if ([`Request: ${command}`, `Request: \`${command}\``, `${legacy} or deployment.`, `${legacy}, deployment or unrelated work.`].includes(note)) continue;
-    } else if (routineFact.some(pattern => pattern.test(note))) continue;
-    unknown.push(note);
+    }
   }
-  const prose = native && requests.length === 1 && unknown.length === 1 && unknown[0] === requests[0] ? requests[0] : undefined;
-  if (unknown.length && (!prose || fingerprint(prose) !== interpreted)) {
-    limits.unresolved = true;
-    if (prose) limits.originalRequest = { text: prose, digest: fingerprint(prose) };
+  const [original] = requests;
+  if (requests.length !== 1 || limits.unresolved) return { ...limits, unresolved: true };
+  const command = `/skill:build ${task}`;
+  const legacy = `Request: \`${command}\`. Implement the approved TASK and deliver one ready PR after independent Review and applicable QA. No merge, force push, release`;
+  if ([`Request: ${command}`, `Request: \`${command}\``, `${legacy} or deployment.`, `${legacy}, deployment or unrelated work.`].includes(original)) return limits;
+  if (native && /^(?:Request|Original request):\s*\S/.test(original)) {
+    const digest = createHash('sha256').update(original).digest('hex');
+    if (digest === interpreted) return limits;
+    limits.originalRequest = { text: original, digest };
   }
-  return limits;
+  return { ...limits, unresolved: true };
 }
 
 export function checkSimplifyStage(entries, request, checkClean, closeout, limits = () => ({})) {

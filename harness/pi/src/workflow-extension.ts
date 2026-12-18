@@ -475,17 +475,31 @@ export default function installWorkflow(pi: ExtensionAPI) {
             }
             const authorityHeld = (simplify || run.simplification && !run.cleanNoOp) && run.limits?.unresolved;
             const original = authorityHeld ? run.limits.originalRequest : undefined;
-            const interpretable = simplify && !merged && !run.simplification && original && !run.limits.reviewOnly &&
-              !(restorationPath(run) && run.limits.noCheckout);
+            const interpretable = simplify && !run.reopening && !run.simplification && original && !run.limits.reviewOnly &&
+              !((merged || restorationPath(run)) && run.limits.noCheckout);
             const hold = () => ({ action: 'transform' as const, text: `/skill:simplify ${task}\n\nOperator request: ${text}\nThe recorded operator authority needs read-only resolution by the Build coordinator. Read the original Build ledger at ${run.ledger} and check the disputed effect against the actual operator decision in the owning conversation (${run.file}). Do not claim the run, change source, dispatch or publish through this hold. A ledger label, citation or coordinator summary cannot clear it. Preserve the original decisions and ask only about an effect that remains uncertain. No native writes or dispatch occurred.${interpretable ? `\nPi verified the original interactive Build intake. If the sole flagged Request row ${JSON.stringify(original.text)} just restates that decision and adds no restriction, call fight_continue_simplify now to carry out this operator request; do not ask for repeat approval. If the row contains a restriction or is unclear, do not call it.` : ''}` });
+            const afterInterpretation = (proceed: (digest: string) => string | Promise<string>) => {
+              interpretRequest = { manager, continue: async () => {
+                const current = await locate();
+                if (!isDeepStrictEqual(current, run) || manager.getSessionId() !== sessionId) {
+                  throw Error('The original Build, operator notes or exact publication changed during interpretation. No work started.');
+                }
+                return proceed(original.digest);
+              } };
+              return hold();
+            };
             if (authorityHeld && !interpretable) return hold();
             if ((simplify || run.simplification && !run.cleanNoOp) && run.limits?.reviewOnly) {
               return { action: 'transform' as const, text: `/skill:audit-simplify ${task}\n\nThe recorded review-only limit permits findings, not checkout changes, cleanup stages or publication. Leave the current assignment and files alone.` };
             }
             if (simplify && merged && !run.reopening) {
               if (run.limits?.noCheckout) throw Error('The recorded checkout limit holds follow-up preparation. Resolve the specific limit before allocating source.');
-              const limit = simplify.noPush || run.limits?.noPush ? ' Publication is excluded. Do not dispatch Land or push.' : '';
-              return { action: 'transform' as const, text: `/skill:simplify ${task}\n\nOperator request: ${text}\nVerified original merge: ${JSON.stringify(merged)}. Read the simplify skill and use a linked follow-up, not a reopening of ${task}.${limit}` };
+              const followUp = () => {
+                checkBuildOwner(run.taskDir, sessionId);
+                const limit = simplify.noPush || run.limits?.noPush ? ' Publication is excluded. Do not dispatch Land or push.' : '';
+                return `/skill:simplify ${task}\n\nOperator request: ${text}\nVerified original merge: ${JSON.stringify(merged)}. Read the simplify skill and use a linked follow-up, not a reopening of ${task}.${limit}`;
+              };
+              return interpretable ? afterInterpretation(followUp) : { action: 'transform' as const, text: followUp() };
             }
             if (run.cleanNoOp && run.retirementPending) {
               return { action: 'transform' as const, text: `No cleanup commit for ${task}. Verify and finish only eligible guarded retirement of ${run.previous.checkout}, restored solely for that cleanup. Do not start another stage or publish. ${simplify || revision ? `After retirement, reconsider this request without replaying the no-op: ${JSON.stringify(text)}.` : ''}` };
@@ -584,16 +598,11 @@ export default function installWorkflow(pi: ExtensionAPI) {
                 return { action: 'handled' as const };
               };
               if (!interpretable) return await recover();
-              interpretRequest = { manager, continue: async () => {
-                const current = await locate();
-                if (!isDeepStrictEqual(current, run) || manager.getSessionId() !== sessionId) {
-                  throw Error('The original Build, operator notes or exact publication changed during interpretation. No work started.');
-                }
-                const result = await recover(original.digest);
+              return afterInterpretation(async digest => {
+                const result = await recover(digest);
                 return result.text ?? (pendingBuild ? 'Pi will switch to the owning Build session after this turn. Do not dispatch here.' :
                   'Pi did not select a checkout or dispatch work. Check the native notice.');
-              } };
-              return hold();
+              });
             }
             checkBuildOwner(run.taskDir, sessionId);
             const base = agentOsBase(ctx.cwd);
