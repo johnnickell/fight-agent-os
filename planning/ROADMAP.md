@@ -88,7 +88,6 @@ Keep source when the live backing or its relationship to a protected directory c
 
 1. [Finish beside running OrbStack projects](tasks/00779-TASK.md). Verify live separation on the shared
    engine with ordinary host binds and preserve a reader of the original directory after path replacement.
-   Run alongside the [PHP security update](tasks/00778-TASK.md).
 2. [Ship the shared PHP tools and verified retirement](tasks/00771-TASK.md) in Agent OS. Verify selected Docker teardown
    before removing source. When live separation is unknown, keep the checkout, Git registration and recovery
    state while completing safe shutdown. Recheck native ownership on resume.

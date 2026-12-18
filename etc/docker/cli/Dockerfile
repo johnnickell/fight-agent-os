@@ -1,11 +1,11 @@
 # Acceptance tooling is installed only during explicit image setup, never by bin/build.
 FROM node@sha256:55fb5f5a527ea2c5c4a95f963e48ef90aa38c7b346054fdc8ee9957a2b55d205 AS node
 FROM mcr.microsoft.com/playwright@sha256:57b65fdc9ceabe0ef613124c7bbe2babcf9362c4d85e382fe3b03604e84b428a AS browser
-FROM php:8.5.12-fpm-bookworm@sha256:d3db5340c7ecfb1e3a26af5d3d9de8b4e160cdd75692a830b5cb74b0b85db2cf AS fpm
+FROM php:8.5.14-fpm-bookworm@sha256:8d7da055fe7a7992630ce226c5b8845000a465c602a5170cbe0064345a9109d1 AS fpm
 # Git 2.56.1 fixes the November 2026 Git security advisories. Debian's older
 # packages are still affected; build the verified upstream release on the same
 # base as the runtime so its HTTPS helper uses compatible shared libraries.
-FROM php:8.5.12-cli-bookworm@sha256:d4f6e10eb393de7e3a7a88e8b88e139072dd3ae297f6a5dada8257e6fe32c585 AS git-build
+FROM php:8.5.14-cli-bookworm@sha256:4628c0a657a88435942b7bdc416dbffa1eca7f541b6bb8248dafec190ef0963d AS git-build
 RUN apt-get update \
     && apt-get install --no-install-recommends --yes \
         build-essential ca-certificates curl libcurl4-openssl-dev libexpat1-dev \
@@ -27,7 +27,7 @@ RUN apt-get update \
     && apt-get install --no-install-recommends --yes libcurl4 libexpat1 libpcre2-8-0 perl php-cli \
     && rm -rf /var/lib/apt/lists/*
 
-FROM php:8.5.12-cli-bookworm@sha256:d4f6e10eb393de7e3a7a88e8b88e139072dd3ae297f6a5dada8257e6fe32c585
+FROM php:8.5.14-cli-bookworm@sha256:4628c0a657a88435942b7bdc416dbffa1eca7f541b6bb8248dafec190ef0963d
 
 COPY --from=git-build /opt/git/usr/local/ /usr/local/
 

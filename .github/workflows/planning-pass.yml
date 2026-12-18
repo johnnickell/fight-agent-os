@@ -34,4 +34,7 @@ jobs:
           fail-fast: true
       - name: Validate planning records and generated views read-only
         if: steps.scope.outputs.selected == 'true'
-        run: php -n scripts/planning_portfolio.php
+        run: |
+          php -n --version
+          php -n -r 'if (PHP_VERSION_ID < 80514 || PHP_VERSION_ID >= 80600) { fwrite(STDERR, "Expected PHP 8.5.14 or a newer 8.5 patch.\n"); exit(1); }'
+          php -n scripts/planning_portfolio.php
