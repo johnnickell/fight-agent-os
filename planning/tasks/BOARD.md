@@ -27,11 +27,12 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 1 | [TASK-00776](00776-TASK.md) | Let the Build coordinator choose work from verified facts | — (standalone chore) | ready-for-agent | — | — |
-| 1 | [TASK-00791](00791-TASK.md) | Charge Build repairs only for confirmed defects | — (standalone bug) | ready-for-agent | — | — |
-| 1 | [TASK-00793](00793-TASK.md) | Expose an exact-checkout ingress lookup and plan v3 adoption | — (standalone chore) | ready-for-agent | — | — |
-| 2 | [TASK-00772](00772-TASK.md) | Pilot the shared PHP toolchain with Symfony and Laravel | — (standalone chore) | ready-for-agent | — | — |
-| 2 | [TASK-00789](00789-TASK.md) | Verify an isolated TASK without the shared ingress registry | — (standalone chore) | ready-for-agent | — | — |
+| 1 | [TASK-00795](00795-TASK.md) | Recover independent Review after an interrupted Engineer advances HEAD | — (standalone bug) | ready-for-agent | — | — |
+| 2 | [TASK-00776](00776-TASK.md) | Let the Build coordinator choose work from verified facts | — (standalone chore) | ready-for-agent | — | — |
+| 2 | [TASK-00791](00791-TASK.md) | Charge Build repairs only for confirmed defects | — (standalone bug) | ready-for-agent | — | — |
+| 2 | [TASK-00793](00793-TASK.md) | Expose an exact-checkout ingress lookup and plan v3 adoption | — (standalone chore) | ready-for-agent | — | — |
+| 3 | [TASK-00772](00772-TASK.md) | Pilot the shared PHP toolchain with Symfony and Laravel | — (standalone chore) | ready-for-agent | — | — |
+| 3 | [TASK-00789](00789-TASK.md) | Verify an isolated TASK without the shared ingress registry | — (standalone chore) | ready-for-agent | — | — |
 | 4 | [TASK-00759](00759-TASK.md) | Apply a repair increase from the operator’s own words | — (standalone chore) | ready-for-agent | — | — |
 | 5 | [TASK-00760](00760-TASK.md) | Continue a refused Build stage once its prerequisite is verified | — (standalone chore) | ready-for-agent | — | — |
 | 8 | [TASK-00086](00086-TASK.md) | Complete Wayfinder decisions and handoff readiness | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
@@ -58,8 +59,8 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 1 | [TASK-00777](00777-TASK.md) | Resume only unfinished publication and cleanup work | — (standalone chore) | ready-for-agent | [TASK-00776](00776-TASK.md) | — |
-| 2 | [TASK-00773](00773-TASK.md) | Roll out shared cleanup and align the remaining starters on PHP | — (standalone chore) | ready-for-agent | [TASK-00772](00772-TASK.md) | — |
+| 2 | [TASK-00777](00777-TASK.md) | Resume only unfinished publication and cleanup work | — (standalone chore) | ready-for-agent | [TASK-00776](00776-TASK.md) | — |
+| 3 | [TASK-00773](00773-TASK.md) | Roll out shared cleanup and align the remaining starters on PHP | — (standalone chore) | ready-for-agent | [TASK-00772](00772-TASK.md) | — |
 | 12 | [TASK-00498](00498-TASK.md) | Grant and revoke Project access for Users and Agents | [TICKET-00024 — Register Projects and designated checkouts](../tickets/00024-TICKET.md) | ready-for-agent | [TASK-00242](00242-TASK.md) | — |
 | 15 | [TASK-00089](00089-TASK.md) | Create and revise implementation TASK artifacts | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | [TASK-00088](00088-TASK.md) | — |
 | 21 | [TASK-00523](00523-TASK.md) | Build and deliver the exact production candidate through GitHub CI | [TICKET-00121 — Build an immutable production application artifact](../tickets/00121-TICKET.md) | ready-for-agent | [TASK-00522](00522-TASK.md) | — |
