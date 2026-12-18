@@ -117,10 +117,10 @@ leave one or both pairs running. After replacing a backend, rerun preview. For e
 front doors, qualify or render both exact names before advertising them.
 
 For a TASK, use the consumer's `bin/down --worktree "$checkout"`; its scoped teardown must remove Compose
-orphans (both preview pairs). Use the two hosts from `ensure` on the bound checkout, or from a read-only
-`plan --remove` preview, to verify both routes are gone. Down leaves the binding intact. To retire it,
-follow [the same retirement procedure](#retire-a-worktree-binding), checking `previous_host` and
-`previous_named_app_host`. Retirement keeps the zone assignment and every peer binding.
+orphans (both preview pairs). Use [lookup](#look-up-one-existing-checkout-binding) for the exact checkout
+and read `binding.host` and `binding.named_app.host` from the bound result to verify both routes are gone.
+Down leaves the binding intact. To retire it, follow [the retirement procedure](#retire-a-worktree-binding),
+checking `previous_host` and `previous_named_app_host`. Retirement keeps the zone assignment and every peer binding.
 
 #### Upgrade and hold
 
@@ -197,14 +197,21 @@ setup and diagnosis](LOCAL_INGRESS.md#named-browser-tools).
 
 ### Look up one existing checkout binding
 
-Use the configured ingress supplier's `bin/local-domain --help` and look for the `lookup` usage line.
-Check the other operations you need in `bin/local-domain --help` and `bin/ingress --help`, including
-`--expect-binding` for enrolled preview and both retirement commands for cleanup. For a no-write probe
-against an older supplier too, set `FIGHT_RUNTIME_PHP_PREPARED_ONLY=1` for the help commands. If the
-pinned PHP CLI is not prepared, prepare it separately in that supplier with
-`sh scripts/runtime-php --version`; help and lookup on this supplier do not install it. No running app,
-Docker, DNS or gateway is needed for lookup. PHP tooling API 1 and registry format v3 are not command
-capability checks. Qualify the exact configured supplier on disposable state before adoption.
+On this supplier, `bin/local-domain --help` and `bin/local-domain lookup` require prepared PHP by default.
+Plain `bin/ingress --help` can install PHP. Use the prepared-only flag for companion help on a supplier
+whose bootstrap is known to honor it:
+
+```sh
+"$supplier/bin/local-domain" --help
+FIGHT_RUNTIME_PHP_PREPARED_ONLY=1 "$supplier/bin/ingress" --help
+```
+
+Look for `lookup`, `retirement` and `with-retirement` in local-domain help and `--expect-binding` in ingress
+help. These invocations refuse without installing if PHP is not prepared. If preparation is intended,
+run `sh scripts/runtime-php --version` separately from the supplier checkout. For an older supplier, verify
+its bootstrap and help behavior before treating either help command as read-only; do not assume it honors the flag.
+No running app, Docker, DNS or gateway is needed for lookup. PHP tooling API 1 and registry format v3 are not
+command capability checks. Qualify the exact configured supplier on disposable state before adoption.
 
 ```sh
 "$supplier/bin/local-domain" lookup --project-root /absolute/canonical/project
