@@ -5,11 +5,16 @@ import { syncBuiltinESMExports } from 'node:module';
 import { randomUUID } from 'node:crypto';
 import { appendFileSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, realpathSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { adoptScope, claimBuild, checkBuildOwner, checkPublicationStage, checkScopeStage, intakeRun, pendingRevision, prepareReopening, recoveredPublications, releaseBuilds, resolveBuild } from '../src/build/repair-owner.mjs';
 import { stageHistory } from '../src/build/history.mjs';
+import { prepareStage, runStage } from '../src/build/stages.mjs';
+import { taskEvidenceDir } from '../src/build/target.mjs';
 import { publishWorkflow } from '../src/build/authority.mjs';
-import { capturePublication, publicationDiff, recoverPublication, reopenedTask } from '../src/build/publication.mjs';
+import { capturePublication, initialPublication, landOutputHead, publicationDiff, recoverPublication, reopenedTask } from '../src/build/publication.mjs';
+
+const readiness = (attempt, { pr, baseBranch, head }) => ({ attempt, pr, baseBranch, head,
+  action: 'mark-ready-attempted', hosted: { status: 'passed', runs: [{ url: 'https://github.com/fixture/target/actions/runs/1', head }] } });
 
 function fixture(t) {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'build recovery ')));
@@ -558,11 +563,11 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   git('init', '--bare', 'remote.git');
   const remote = join(row.base, 'remote.git'), ref = `refs/heads/${row.branch}`;
   const setRemoteHead = head => git(`--git-dir=${remote}`, 'update-ref', ...(head ? [ref, head] : ['-d', ref]));
-  let rows, remoteUnavailable = false;
+  let rows, remoteUnavailable = false, draftRemote;
   const execute = execFileSync;
   const mock = t.mock.method(childProcess, 'execFileSync', (command, args, ...options) => {
     if (command === 'git' && args[2] === 'ls-remote') {
-      return execute(command, args.map(arg => arg === 'origin' ? remoteUnavailable ? `${remote}.unavailable` : remote : arg), ...options);
+      return execute(command, args.map(arg => arg === 'origin' ? draftRemote ?? (remoteUnavailable ? `${remote}.unavailable` : remote) : arg), ...options);
     }
     if (command !== 'gh') return execute(command, args, ...options);
     assert.ok(['open', 'all'].includes(args[3]));
@@ -588,7 +593,7 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   const ctx = { cwd: row.base, sessionManager: { getSessionId: () => row.parent } };
   const request = { ...row, role: 'engineer', head: b, repair: false };
   assert.throws(() => checkPublicationStage(ctx, request, [entry]), /pending edits/i);
-  assert.throws(() => checkPublicationStage(ctx, { ...request, role: 'land' }, [entry]), /Only a fresh Engineer/);
+  assert.throws(() => checkPublicationStage(ctx, { ...request, role: 'land' }, [entry]), /retained Land checkout is not clean/);
   assert.throws(() => checkPublicationStage(ctx, { ...request, repair: true }, [entry]), /without a repair debit/);
   const native = { ...ctx, mode: 'tui' };
   publishWorkflow(native.sessionManager, { skill: 'build', launcher: null });
@@ -662,6 +667,490 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   writeHistory();
   setPR();
   const publication = capturePublication(row, { pr, baseBranch: 'develop' });
+  await t.test('a settled closeout draft holds readiness, not evidence or an authorized repair', async t => {
+    setPR({ isDraft: true });
+    try {
+      const draft = capturePublication(row, { pr, baseBranch: 'develop' });
+      writeHistory({ ...row, publication: draft, provider: 'fixture', model: 'land', thinking: 'medium' });
+      const remote = join(recovered.run, 'disposable.git');
+      git('init', '--bare', remote);
+      draftRemote = remote;
+      const push = head => git('push', remote, `${head}:refs/heads/${row.branch}`);
+      push(b);
+      const run = await resolve();
+      assert.equal(run.revisionReady, false);
+      assert.equal(run.publication.draft, true);
+      assert.equal(run.publication.head, b);
+      const deliver = { ...request, role: 'land' };
+      for (const path of paths) writeFileSync(join(checkout, path), git('-C', checkout, 'show', `${b}:${path}`) + '\n');
+      checkPublicationStage(ctx, deliver, [entry]).check();
+      assert.throws(() => checkPublicationStage(ctx, { ...deliver, head: a }, [entry]), /exact.*PR|draft/i);
+      const anchor = entry, attempts = [anchor], created = [];
+      const record = ({ role, head, repair, repairsUsed }, extra = {}, observed = draft) => {
+        const attempt = join(recovered.run, `draft-continuation-${attempts.length}`);
+        mkdirSync(attempt); created.push(attempt);
+        const { workflow, parent, task, base, context, branch, repairLimit } = row;
+        const identity = { workflow, parent, task, base, context, branch, checkout, repairLimit,
+          role, head, repair, repairsUsed, attempt, deliveryPublication: observed, publicationBase: observed.baseBranch, route: 'upstream-sdk-stage',
+          provider: 'fixture', model: role, thinking: 'medium', requestDigest: 'd'.repeat(64) };
+        const outcome = { ...identity, admitted: true, executionSettled: true, state: 'completed', upstreamStatus: 'completed',
+          id: randomUUID(), session: randomUUID(), reason: null, acceptance: false,
+          effective: { provider: identity.provider, model: identity.model, thinking: identity.thinking },
+          ...(typeof extra === 'function' ? extra(identity) : extra) };
+        if (outcome.state !== 'not-started') attempts.push(attemptEntry({ ...identity, executionSettled: false }));
+        attempts.push(attemptEntry(outcome));
+        writeFileSync(join(attempt, 'sdk-outcome.json'), JSON.stringify(outcome));
+        writeFileSync(file, [{ type: 'session', id: row.parent, cwd: checkout }, ...attempts]
+          .map(item => JSON.stringify(item) + '\n').join(''));
+        return outcome;
+      };
+      const admit = spec => {
+        const pinned = { ...spec, provider: 'fixture', model: spec.role, thinking: 'medium' };
+        let binding;
+        const publication = () => binding ??= checkPublicationStage(ctx, pinned, attempts);
+        stageHistory(attempts, pinned, row.parent, () => publication()?.publication);
+        return publication();
+      };
+      const qa = { ...request, role: 'qa' };
+      const repair = { ...request, repair: true, repairsUsed: 2 };
+      const product = join(checkout, 'product.mjs');
+      const mustStayDraft = /must stay in draft until Land verifies readiness/;
+      const expectUnexpectedReadyHeld = async (delivery = admit(deliver)) => {
+        setPR({ isDraft: false });
+        try {
+          const held = await resolve();
+          assert.match(held.readinessHold, mustStayDraft);
+          assert.deepEqual([held.publication.pr, held.deliveryHead, held.repairsUsed], [pr, b, 1]);
+          for (const role of ['qa', 'reviewer']) admit({ ...qa, role }).check();
+          assert.throws(() => admit({ ...qa, head: a }), /clean settled candidate/);
+          for (const spec of [deliver, repair, { ...qa, role: 'engineer' }]) assert.throws(() => admit(spec), mustStayDraft);
+          assert.throws(delivery.check, mustStayDraft);
+          const dirty = join(checkout, 'untracked-ready');
+          writeFileSync(dirty, 'Unrelated source');
+          try {
+            await assert.rejects(resolve, /checkout is not clean/);
+            assert.throws(() => admit(qa), /checkout is not clean/);
+          } finally { rmSync(dirty); }
+        } finally { setPR({ isDraft: true }); }
+      };
+      let repaired;
+      try {
+        await expectUnexpectedReadyHeld();
+        await t.test('a captured draft with a QA backup refusal admits same-head Engineer', async () => {
+          const before = readFileSync(file);
+          const engineer = { ...qa, role: 'engineer' };
+          const blocked = record(qa, { state: 'not-started', admitted: false, id: null, upstreamStatus: null,
+            session: null, effective: null, reason: 'stage-report-retention-unverified', reportRetentionCode: 'EEXIST',
+            priorReportExpected: { path: join(row.base, '.runs/qa', row.task, 'qa.md'), digest: null } });
+          writeFileSync(join(blocked.attempt, 'prior-report.md'), 'Keep original QA backup');
+          try {
+            const stopped = record(engineer, { state: 'error', upstreamStatus: 'error', admitted: false,
+              session: null, effective: null, reason: 'stage-hosted-prerequisite-needs-clean-checkout' });
+            const held = await resolve();
+            assert.deepEqual([held.deliveryHead, held.repairsUsed, held.refusals[0].attempt], [b, 1, blocked.attempt]);
+            assert.deepEqual(held.previous, stopped);
+            admit(engineer).check();
+            setPR({ isDraft: false });
+            try {
+              assert.match((await resolve()).readinessHold, mustStayDraft);
+              admit({ ...qa, role: 'reviewer' }).check();
+              assert.throws(() => admit(engineer), mustStayDraft);
+            } finally { setPR({ isDraft: true }); }
+            record(engineer, { settledCandidate: { head: b, branch: row.branch } });
+            assert.deepEqual([(await resolve()).deliveryHead, (await resolve()).repairsUsed], [b, 1]);
+            assert.throws(() => admit(repair), /fresh qa attempt/);
+          } finally {
+            writeFileSync(file, before);
+            attempts.splice(1);
+            for (const path of created.splice(0)) rmSync(path, { recursive: true });
+          }
+        });
+        await t.test('a verified Land no-start survives restart and same-head assessment', async t => {
+          const before = readFileSync(file);
+          const refused = record(deliver, { admitted: false, state: 'error', upstreamStatus: 'error',
+            session: null, effective: null, reason: 'stage-fight-extensions-unavailable' });
+          const refusalPath = join(refused.attempt, 'sdk-outcome.json'), original = readFileSync(refusalPath);
+          const fresh = join(recovered.run, 'fresh-continuation');
+          mkdirSync(fresh); created.push(fresh);
+          writeFileSync(join(fresh, 'request.md'), 'Verify the retained same-head subject.');
+          mkdirSync(taskEvidenceDir(row.base, row.task, recovered.run), { recursive: true });
+          let checks = 0;
+          const registry = { capabilities: { beforeSessionStart: true, boundRootSession: true },
+            hasRunning: () => false, getRecord: () => undefined, spawn: () => assert.fail('No worker should spawn here'),
+            backgroundCapacity: () => 2,
+            checkExtensions: () => { checks++; throw Error('Controlled Land prerequisite still unavailable'); } };
+          const stageContext = { ...ctx, sessionManager: { ...ctx.sessionManager, getEntries: () => attempts },
+            modelRegistry: { find: (provider, id) => ({ provider, id, reasoning: true }) }, getSystemPrompt: () => 'Project rules' };
+          const stage = role => ({ ...qa, role, provider: 'fixture', model: role, thinking: 'medium',
+            attempt: fresh, record: join(checkout, taskPath), timeout: 10, ...(role === 'reviewer' && { reviewBase: b }) });
+          const prepare = role => prepareStage(stageContext, stage(role), { registry });
+          try {
+            setPR({ isDraft: false });
+            assert.match((await resolve()).readinessHold, mustStayDraft);
+            writeFileSync(refusalPath, JSON.stringify({ ...refused, executionSettled: false }));
+            await assert.rejects(resolve, /saved stage outcomes disagree|verify.*settled/i);
+            assert.throws(() => prepare('qa'), /settle|original SDK outcome|fresh land attempt/i);
+            writeFileSync(refusalPath, original);
+            for (const role of ['qa', 'reviewer']) prepare(role).publication.check();
+            assert.throws(() => prepare('land'), mustStayDraft);
+            assert.throws(() => prepare('engineer'), mustStayDraft);
+            setPR({ isDraft: true });
+            prepare('qa').publication.check();
+            assert.match(prepare('engineer').prompt, /Same-head prerequisite only/);
+            const blockedQA = record(qa, { state: 'not-started', admitted: false, id: null, upstreamStatus: null,
+              session: null, effective: null, reason: 'stage-report-retention-unverified', reportRetentionCode: 'EEXIST',
+              priorReportExpected: { path: join(row.base, '.runs/qa', row.task, 'qa.md'), digest: null } });
+            writeFileSync(join(blockedQA.attempt, 'prior-report.md'), 'Preserve the blocked destination');
+            prepare('reviewer').publication.check();
+            record({ ...qa, role: 'reviewer' });
+            const settled = await resolve();
+            assert.deepEqual([settled.deliveryHead, settled.repairsUsed, settled.landRefusal], [b, 1, refused]);
+            await assert.rejects(runStage({}, stageContext, stage('qa'), { registry }), /backup.*occupied/i);
+            await assert.rejects(runStage({}, stageContext, stage('land'), { registry }), /extensions/i);
+            assert.equal(checks, 1);
+            assert.deepEqual(readFileSync(refusalPath), original);
+            const occupied = (stage, priorReportExpected) => record(stage, { state: 'not-started', admitted: false,
+              id: null, upstreamStatus: null, session: null, effective: null, reason: 'stage-report-retention-unverified',
+              reportRetentionCode: 'EEXIST', priorReportExpected });
+            const laterLand = occupied(deliver, null);
+            const landBackup = join(laterLand.attempt, 'prior-report.md');
+            writeFileSync(landBackup, 'Preserve the Land slot');
+            await t.test('every captured draft needs the exact live Git ref', async () => {
+              const admitted = ['reviewer', 'qa', 'land'].map(role => prepare(role).publication);
+              const ref = `refs/heads/${row.branch}`;
+              git('--git-dir', remote, 'update-ref', ref, a, b);
+              try {
+                await assert.rejects(resolve, /PR head disagrees with the exact origin branch/);
+                for (const role of ['reviewer', 'qa', 'land']) assert.throws(() => prepare(role), /PR head disagrees with the exact origin branch/);
+                for (const binding of admitted) assert.throws(binding.check, /PR head disagrees with the exact origin branch/);
+              } finally { git('--git-dir', remote, 'update-ref', ref, b, a); }
+              draftRemote = join(remote, 'unreadable');
+              try {
+                await assert.rejects(resolve, /Could not verify origin/);
+                for (const role of ['reviewer', 'qa', 'land']) assert.throws(() => prepare(role), /Could not verify origin/);
+                for (const binding of admitted) assert.throws(binding.check, /Could not verify origin/);
+              } finally { draftRemote = remote; }
+              for (const binding of admitted) binding.check();
+            });
+            await t.test('ordered role refusals preserve the original QA report snapshot and retention gate', async () => {
+              const later = await resolve();
+              assert.deepEqual([later.deliveryHead, later.repairsUsed, later.landRefusal], [b, 1, laterLand]);
+              const qaReceipt = join(blockedQA.attempt, 'sdk-outcome.json');
+              const saved = readFileSync(qaReceipt);
+              const qaBackup = join(blockedQA.attempt, 'prior-report.md');
+              const backup = readFileSync(qaBackup);
+              await assert.rejects(runStage({}, stageContext, stage('land'), { registry }), /backup.*occupied/i);
+              assert.equal(prepare('reviewer').refusal, undefined);
+              assert.equal(prepare('qa').refusal, blockedQA);
+              await assert.rejects(runStage({}, stageContext, stage('qa'), { registry }), /backup.*occupied/i);
+              const qaPath = blockedQA.priorReportExpected.path;
+              mkdirSync(dirname(qaPath), { recursive: true });
+              writeFileSync(qaPath, 'Changed bytes after the refused QA pinned an absent report');
+              try {
+                assert.throws(() => prepare('qa'), /cannot verify the prior canonical report/);
+                prepare('reviewer').publication.check();
+              } finally { rmSync(qaPath); }
+              assert.deepEqual(readFileSync(qaReceipt), saved);
+              assert.deepEqual(readFileSync(qaBackup), backup);
+              rmSync(qaBackup); // Restore QA's own prerequisite, independently of Land.
+              record(qa);
+              assert.equal(prepare('qa').refusal, undefined, 'settled QA ends only its own refusal');
+              assert.equal(prepare('land').refusal, laterLand);
+            });
+            const reviewer = { ...qa, role: 'reviewer' };
+            const blockedReview = occupied(reviewer, { path: join(row.base, '.runs/reviews', row.task, 'review.md'), digest: null });
+            rmSync(landBackup);
+            record(deliver, { publication: draft }); // Land settles at the same draft; Review still never started.
+            assert.equal((await resolve()).landRefusal, undefined);
+            assert.equal(prepare('reviewer').refusal, blockedReview);
+            assert.equal(prepare('qa').refusal, undefined);
+            record(reviewer, { admitted: false, state: 'error', upstreamStatus: 'error', session: null, effective: null,
+              reason: 'unexplained-sdk-result' });
+            await assert.rejects(resolve, /reconcile the reviewer SDK attempt/i);
+            assert.throws(() => prepare('qa'), /reconcile the reviewer SDK attempt/i);
+          } finally {
+            setPR({ isDraft: true });
+            writeFileSync(file, before);
+            attempts.splice(1);
+            for (const path of created.splice(0)) rmSync(path, { recursive: true });
+          }
+        });
+        const beforePending = readFileSync(file);
+        try {
+          const delivery = admit(deliver);
+          rows = undefined;
+          let publicationError;
+          assert.throws(() => capturePublication(deliver, draft, b), error => {
+            publicationError = error.message;
+            return /could not be read/.test(publicationError);
+          });
+          record(deliver, { state: 'error', reason: 'stage-publication-unverified', publicationError });
+          setPR({ isDraft: true });
+          assert.equal((await resolve()).publication.draft, true);
+          assert.equal(admit(deliver).cleanupOnly, false);
+          // The flag changes externally. Land stopped without a readiness attempt.
+          await expectUnexpectedReadyHeld(delivery);
+          setPR({ isDraft: false });
+          const { attempt } = attempts.at(-1).data;
+          const valid = readiness(attempt, draft);
+          for (const invalid of [undefined, { ...valid, attempt: anchor.data.attempt }, { ...valid, pr: `${pr}1` },
+            { ...valid, baseBranch: 'delivery' }, { ...valid, action: undefined },
+            { ...valid, hosted: { status: 'pending' } }, { ...valid, hosted: { status: 'failed' } },
+            { ...valid, hosted: { status: 'passed', runs: [{ ...valid.hosted.runs[0], head: a }] } }]) {
+            assert.throws(() => capturePublication({ ...deliver, attempt, landReadiness: invalid }, draft, b), mustStayDraft);
+          }
+        } finally {
+          setPR({ isDraft: true });
+          writeFileSync(file, beforePending);
+          attempts.splice(-2);
+          rmSync(created.pop(), { recursive: true });
+        }
+        admit(qa).check();
+        record(qa);
+        assert.deepEqual([(await resolve()).publication.head, (await resolve()).repairsUsed], [b, 1]);
+        await expectUnexpectedReadyHeld();
+        record(deliver, { state: 'error', admitted: false, upstreamStatus: 'error', id: 'fixture-refused',
+          session: null, effective: null, reason: 'stage-publication-changed', publicationAdmissionError: 'Controlled lookup failure' });
+        await expectUnexpectedReadyHeld();
+        assert.throws(() => admit({ ...repair, repairsUsed: 1 }), /repair-accounting-changed/);
+        admit(repair).check();
+        writeFileSync(product, 'export const repaired = true;\n');
+        repaired = commit('Repair the confirmed product defect');
+        record(repair, { settledCandidate: { head: repaired, branch: row.branch } });
+        const resumed = await resolve();
+        assert.deepEqual([resumed.publication.head, resumed.previous.settledCandidate.head, resumed.repairsUsed], [b, repaired, 2]);
+        const revised = { ...deliver, head: repaired, repairsUsed: 2 };
+        assert.throws(() => admit(revised), /fresh independent Review/);
+        const review = { ...revised, role: 'reviewer' };
+        admit(review).check();
+        record(review);
+        const prerequisite = { ...review, role: 'engineer' };
+        const hostedQA = { ...review, role: 'qa' };
+        const blockedHostedQA = record(hostedQA, { state: 'not-started', admitted: false, id: null, upstreamStatus: null,
+          session: null, effective: null, reason: 'stage-report-retention-unverified', reportRetentionCode: 'EEXIST',
+          priorReportExpected: { path: join(row.base, '.runs/qa', row.task, 'qa.md'), digest: null } });
+        writeFileSync(join(blockedHostedQA.attempt, 'prior-report.md'), 'Keep the occupied QA backup');
+        admit(prerequisite).check();
+        const stopped = record(prerequisite, { state: 'error', upstreamStatus: 'error', reason: 'lost-acknowledgement' });
+        setPR({ isDraft: true, headRefOid: repaired });
+        await assert.rejects(resolve, /PR head disagrees with the exact origin branch/);
+        assert.throws(() => admit(hostedQA), /PR head disagrees with the exact origin branch/);
+        push(repaired);
+        const advanced = { ...draft, head: repaired };
+        const resumedQA = await resolve();
+        assert.deepEqual([resumedQA.delivery, resumedQA.publication, resumedQA.repairsUsed], [draft, { ...advanced, removed: false }, 2]);
+        const qaBinding = admit(hostedQA);
+        assert.deepEqual(qaBinding.publication, advanced);
+        qaBinding.check();
+        const beforeReview = readFileSync(file);
+        try {
+          record(review, {}, advanced);
+          const held = await resolve();
+          assert.deepEqual([held.refusals, held.publication.head, held.repairsUsed], [[blockedHostedQA], repaired, 2]);
+          admit(hostedQA).check();
+        } finally {
+          writeFileSync(file, beforeReview);
+          attempts.splice(-2);
+          rmSync(created.pop(), { recursive: true });
+        }
+        setPR({ isDraft: true, headRefOid: repaired, url: 'https://github.com/fixture/target/pull/50' });
+        await assert.rejects(resolve, /competing open PR/);
+        setPR({ isDraft: false, headRefOid: repaired });
+        assert.match((await resolve()).readinessHold, mustStayDraft);
+        admit(hostedQA).check();
+        assert.throws(() => admit(revised), mustStayDraft);
+        setPR({ isDraft: true, headRefOid: b });
+        await assert.rejects(resolve, /PR head disagrees with the exact origin branch/);
+        rows = undefined; // The forge lookup returns no usable result, not authoritative absence.
+        await assert.rejects(resolve, /could not be read/);
+        rows = [];
+        await assert.rejects(resolve, /no longer the open PR/);
+        setPR({ isDraft: true, headRefOid: repaired });
+        draftRemote = join(remote, 'unavailable');
+        await assert.rejects(resolve, /could not verify origin/i);
+        draftRemote = remote;
+        const prerequisiteReceipt = join(stopped.attempt, 'sdk-outcome.json');
+        writeFileSync(prerequisiteReceipt, JSON.stringify({ ...stopped, executionSettled: false }));
+        await assert.rejects(resolve, /cannot verify.*engineer.*settled/i);
+        writeFileSync(prerequisiteReceipt, JSON.stringify(stopped));
+        rmSync(join(blockedHostedQA.attempt, 'prior-report.md'));
+        record(hostedQA, {}, advanced);
+        const revisedDelivery = admit(revised);
+        assert.deepEqual(revisedDelivery.publication, advanced);
+        revisedDelivery.check();
+        const tracking = `refs/remotes/origin/${row.branch}`;
+        const setReady = changes => setPR({ isDraft: false, headRefOid: repaired, ...changes });
+        const savedBeforeLand = readFileSync(file, 'utf8');
+        const unresolvedPublication = { state: 'error', reason: 'stage-publication-unverified', publicationError: undefined };
+        rows = undefined;
+        assert.throws(() => capturePublication(revised, advanced, repaired), error => {
+          unresolvedPublication.publicationError = error.message;
+          return /could not be read/.test(error.message);
+        });
+        await t.test('reconciles the original unavailable readiness evidence without replay', async () => {
+          const handoff = join(taskEvidenceDir(row.base, row.task, recovered.run), 'land.md');
+          mkdirSync(taskEvidenceDir(row.base, row.task, recovered.run), { recursive: true });
+          const lost = record(revised, unresolvedPublication, advanced);
+          const receipt = join(lost.attempt, 'sdk-outcome.json');
+          const original = readFileSync(receipt);
+          const valid = readiness(lost.attempt, advanced);
+          const restore = (...proof) => writeFileSync(handoff, proof.map(row => `Readiness: ${JSON.stringify(row)}\n`).join(''));
+          try {
+            // An exact Land anchor and a subsequent no-start receipt survive missing readiness proof.
+            setPR({ isDraft: true, headRefOid: repaired });
+            const refused = record(revised, { state: 'error', admitted: false, upstreamStatus: 'error',
+              session: null, effective: null, reason: 'stage-fight-extensions-unavailable' }, advanced);
+            setReady();
+            const qaBinding = admit(hostedQA);
+            qaBinding.check();
+            assert.match((await resolve()).readinessHold, mustStayDraft);
+            assert.throws(() => admit({ ...hostedQA, head: b }), /clean settled candidate|original Build candidate/);
+            const dirty = join(checkout, 'evidence-untracked');
+            writeFileSync(dirty, 'Keep untracked changes');
+            try {
+              await assert.rejects(resolve, /checkout is not clean/);
+              assert.throws(qaBinding.check, /checkout is not clean/);
+            } finally { rmSync(dirty); }
+            record(hostedQA, {}, advanced);
+            record(revised, { state: 'error', admitted: false, upstreamStatus: 'error', id: 'fixture-refused',
+              session: null, effective: null, reason: 'stage-publication-changed', publicationAdmissionError: 'Controlled lookup failure' }, advanced);
+            const history = readFileSync(file);
+            for (const proof of [[], [valid, valid], [{ ...valid, attempt: attempts.at(-1).data.attempt }],
+              [{ ...valid, hosted: { status: 'failed' } }], [{ ...valid, head: b }]]) {
+              restore(...proof);
+              const held = await resolve();
+              assert.match(held.readinessHold, mustStayDraft);
+              assert.deepEqual([held.previous.checkout, held.publication.removed, held.deliveryHead, held.repairsUsed, held.landRefusal],
+                [checkout, false, repaired, 2, refused]);
+              assert.throws(() => admit(revised), mustStayDraft);
+              assert.throws(() => admit({ ...hostedQA, role: 'engineer' }), mustStayDraft);
+              for (const role of ['qa', 'reviewer']) admit({ ...hostedQA, role }).check();
+            }
+            restore(valid);
+            const next = await resolve();
+            assert.deepEqual([next.publication.pr, next.publication.head, next.publication.draft, next.repairsUsed], [pr, repaired, undefined, 2]);
+            assert.equal(admit(revised).cleanupOnly, true);
+            assert.deepEqual(readFileSync(receipt), original);
+            assert.deepEqual(readFileSync(file), history);
+          } finally {
+            rmSync(handoff, { force: true });
+            for (const path of created.splice(-4)) rmSync(path, { recursive: true });
+            attempts.splice(-8);
+            writeFileSync(file, savedBeforeLand);
+          }
+        });
+        const lost = record(revised, ({ attempt }) => ({ ...unresolvedPublication, landReadiness: readiness(attempt, advanced) }), advanced);
+        setReady();
+        const stillLocal = await resolve();
+        assert.deepEqual([stillLocal.revisionReady, stillLocal.publication.draft], [false, undefined]);
+        const cleanupAfterLostRead = admit(revised);
+        assert.equal(cleanupAfterLostRead.cleanupOnly, true);
+        cleanupAfterLostRead.check();
+        const mismatched = [...attempts];
+        mismatched[mismatched.length - 2] = attemptEntry({ ...attempts.at(-2).data, publicationBase: 'delivery' });
+        assert.throws(() => checkPublicationStage(ctx, revised, mismatched), /does not match the original draft/);
+        setReady({ headRefOid: b });
+        await assert.rejects(resolve, /head changed/);
+        assert.throws(cleanupAfterLostRead.check, /head changed/);
+        setReady();
+        git('update-ref', tracking, repaired);
+        git('worktree', 'remove', checkout);
+        git('branch', '-D', row.branch);
+        const history = readFileSync(file, 'utf8');
+        const [header, ...lines] = history.split('\n');
+        const canonicalHistory = [JSON.stringify({ ...JSON.parse(header), cwd: row.base }), ...lines].join('\n');
+        const fromRoot = cwd => resolveBuild({ cwd: row.base, task: row.task, current: row.parent,
+          find: (root, id) => root === cwd && id === row.parent ? file : undefined });
+        const expectRecovered = async recover => {
+          const next = await recover();
+          assert.deepEqual([next.parent, next.previous, next.checkout, next.publication, next.repairsUsed],
+            [row.parent, lost, undefined, { pr, baseBranch: 'develop', branch: row.branch, head: repaired, removed: true }, 2]);
+        };
+        try {
+          assert.throws(() => checkPublicationStage(ctx, revised, attempts.slice(0, -2)), /disappeared before a verified delivery settlement/);
+          const ref = `refs/heads/${row.branch}`;
+          git('--git-dir', remote, 'update-ref', ref, b, repaired);
+          setPR({ isDraft: false });
+          try {
+            for (const spec of [qa, deliver]) assert.throws(() => checkPublicationStage(ctx, spec, [anchor]), mustStayDraft);
+          } finally {
+            git('--git-dir', remote, 'update-ref', ref, repaired, b);
+            setReady();
+          }
+          await t.test('recovers retired ready delivery from canonical-root history', async () => {
+            writeFileSync(file, canonicalHistory);
+            await expectRecovered(() => fromRoot(row.base));
+          });
+          writeFileSync(file, history);
+          await t.test('recovers retired ready delivery from the original checkout history', async () => {
+            await expectRecovered(() => fromRoot(checkout));
+            rows = undefined;
+            await assert.rejects(() => fromRoot(checkout), /could not be read/);
+            setReady({ isDraft: true });
+            await assert.rejects(() => fromRoot(checkout), /still a draft|before a verified delivery settlement/);
+            setReady({ baseRefName: 'delivery' });
+            await assert.rejects(() => fromRoot(checkout), /base.*changed/);
+            setReady({ url: 'https://github.com/fixture/target/pull/50' });
+            await assert.rejects(() => fromRoot(checkout), /competing open PR/);
+            setReady({ headRefOid: b });
+            await assert.rejects(() => fromRoot(checkout), /head changed|origin-tracking ref/);
+            setReady();
+            git('update-ref', '-d', tracking);
+            await assert.rejects(() => fromRoot(checkout), /origin-tracking ref/);
+            git('update-ref', tracking, repaired);
+            git('--git-dir', remote, 'update-ref', `refs/heads/${row.branch}`, b, repaired);
+            await assert.rejects(() => fromRoot(checkout), /PR head disagrees with the exact origin branch/);
+            push(repaired);
+            const receiptPath = join(lost.attempt, 'sdk-outcome.json');
+            writeFileSync(receiptPath, JSON.stringify({ ...lost, executionSettled: false }));
+            await assert.rejects(() => fromRoot(checkout), /cannot locate Pi session/);
+            writeFileSync(file, canonicalHistory);
+            await assert.rejects(() => fromRoot(row.base), /cannot verify.*land.*settled/i);
+            writeFileSync(receiptPath, JSON.stringify(lost));
+            writeFileSync(file, history);
+            await expectRecovered(() => fromRoot(checkout));
+            assert.equal(readFileSync(file, 'utf8'), history);
+            assert.deepEqual(JSON.parse(readFileSync(receiptPath, 'utf8')), lost);
+          });
+        } finally {
+          git('worktree', 'add', '-b', row.branch, checkout, repaired);
+          git('update-ref', '-d', tracking);
+          rmSync(created.pop(), { recursive: true });
+          attempts.splice(-2);
+          writeFileSync(file, savedBeforeLand);
+        }
+        push(repaired);
+        setReady();
+        const captured = record(revised, identity => {
+          const landReadiness = readiness(identity.attempt, advanced);
+          return { landReadiness, publication: capturePublication({ ...identity, landReadiness }, revisedDelivery.publication) };
+        }, advanced);
+        const ready = captured.publication;
+        const next = await resolve();
+        assert.deepEqual([next.revisionReady, next.publication.pr, next.publication.head, next.publication.draft, next.repairsUsed],
+          [true, pr, repaired, undefined, 2]);
+        const cleanup = admit(revised);
+        assert.equal(cleanup.cleanupOnly, true);
+        assert.deepEqual(cleanup.publication, ready);
+        setReady({ isDraft: true });
+        assert.throws(cleanup.check, /draft/);
+        setReady();
+        cleanup.check();
+      } finally {
+        if (repaired) {
+          git('-C', checkout, 'update-ref', 'HEAD', b, repaired);
+          git('-C', checkout, 'reset', '--', 'product.mjs');
+          rmSync(product);
+        }
+        for (const attempt of created) rmSync(attempt, { recursive: true });
+        draftRemote = undefined;
+        rmSync(remote, { recursive: true });
+      }
+    } finally {
+      for (const [index, path] of paths.entries()) writeFileSync(join(checkout, path), original[2][index]);
+      setPR(); writeHistory();
+    }
+  });
   const c = git('-C', checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
     'commit-tree', tree, '-p', b, '-m', 'Engineer revision');
   git('-C', checkout, 'update-ref', 'HEAD', c, b);
@@ -675,14 +1164,17 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   git('-C', checkout, 'update-ref', 'HEAD', b, c);
   writeHistory();
   const landEntry = entry, landBytes = readFileSync(receipt, 'utf8');
-  const refusal = { ...request, attempt: join(recovered.run, '25-engineer'), state: 'error', upstreamStatus: 'failed',
+  const refusal = { ...request, attempt: join(recovered.run, '25-engineer'), state: 'error', upstreamStatus: 'error',
+    route: 'upstream-sdk-stage', provider: 'faux', model: 'engineer', thinking: 'medium',
+    id: 'refused-worker', requestDigest: 'd'.repeat(64), acceptance: false,
     executionSettled: true, admitted: false, session: null, effective: null, reason: 'stage-publication-changed',
     publicationAdmissionError: 'Historical admission conflict', revisionPublication: publication };
   mkdirSync(refusal.attempt);
   const refusalReceipt = join(refusal.attempt, 'sdk-outcome.json');
   const dispatch = ({ workflow, parent, task, base, checkout, branch, head, context, role, attempt,
-    repair, repairsUsed, repairLimit, revisionPublication } = refusal) => attemptEntry({ workflow, parent, task, base, checkout,
-    branch, head, context, role, attempt, repair, repairsUsed, repairLimit, revisionPublication, executionSettled: false });
+    repair, repairsUsed, repairLimit, revisionPublication, route, provider, model, thinking, requestDigest } = refusal) =>
+    attemptEntry({ workflow, parent, task, base, checkout, branch, head, context, role, attempt, repair, repairsUsed, repairLimit,
+      revisionPublication, route, provider, model, thinking, requestDigest, executionSettled: false });
   const started = dispatch();
   const saveRefusal = (data = refusal, start = dispatch(data)) => {
     const failed = attemptEntry(data);
@@ -729,7 +1221,7 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   await assert.rejects(resolve, /outcomes disagree/);
   for (const [patch, reason] of [
     [{ executionSettled: false }, /cannot verify.*attempt.*settled.*original Pi session/i],
-    [{ admitted: true }, /no matching completed Land/],
+    [{ admitted: true }, /Reconcile the engineer SDK attempt/],
     [{ reason: 'timeout' }, /no matching completed Land/],
     [{ revisionPublication: { ...publication, head: a } }, /original publication/],
   ]) {
@@ -820,7 +1312,7 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
     assert.equal(draft.publication, undefined);
     assert.deepEqual([draft.closeout.pr, draft.closeout.remoteHead, draft.closeout.isDraft, draft.repairsUsed, draft.limit],
       [pr, b, true, 1, 5]);
-    assert.ok(recoverPublication(entry.data, { head: b }, false).isDraft);
+    assert.equal(recoverPublication(entry.data, { head: b }, false).draft, true);
     assert.throws(() => checkPublicationStage(ctx, { ...readyRequest, role: 'engineer' }, [entry]), /draft/i);
     const land = checkPublicationStage(ctx, readyRequest, [entry]);
     land.check();
@@ -958,21 +1450,28 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
   const conflict = /competing open PR https:\/\/github\.com\/fixture\/target\/pull\/50/;
   const ref = `refs/heads/${row.branch}`, locator = `origin/${ref}`;
   let state = 'MERGED', remote = merge, oldBranchOpen = false, oldRemote, remoteUnavailable = false;
+  let replacementRemote, replacementPR, replacementUnavailable = false;
+  const replacementRef = `refs/heads/feature/${row.task.toLowerCase()}-after-pr-49`;
   const mock = t.mock.method(childProcess, 'execFileSync', (command, args, ...options) => {
     if (command === 'git' && args[2] === 'fetch') return execute('git', ['-C', row.base, 'update-ref', 'refs/remotes/origin/develop', remote], ...options);
     if (command === 'git' && args[2] === 'ls-remote') {
       if (remoteUnavailable) throw Error('fixture remote unavailable');
-      return `${remote}\trefs/heads/develop\n` + (args.includes(ref) && oldRemote ? `${oldRemote}\t${ref}\n` : '');
+      if (args.at(-1) === replacementRef && args.at(-2) === 'origin') return replacementRemote?.() ?? '';
+      return `${remote}\trefs/heads/develop\n` + (args.includes(ref) && oldRemote ? `${oldRemote}\t${ref}\n` : '') +
+        (args.includes(replacementRef) ? replacementRemote?.() ?? '' : '');
     }
     if (command !== 'gh') return execute(command, args, ...options);
     assert.equal(args[args.indexOf('--repo') + 1], 'github.com/fixture/target');
-    const publication = { url: pr, state, title: `${row.task} fixture`, isCrossRepository: false,
-      headRefName: row.branch, headRefOid: c, baseRefName: 'develop', isDraft: false, mergeCommit: { oid: merge } };
+    const publication = { url: pr, state, title: `${row.task} fixture`, isCrossRepository: false, isDraft: false,
+      headRefName: row.branch, headRefOid: c, baseRefName: 'develop', mergeCommit: { oid: merge } };
     if (args[1] === 'view') {
       assert.equal(args[2], pr);
       return JSON.stringify(publication);
     }
-    if (args[args.indexOf('--head') + 1] !== row.branch) return '[]';
+    if (args[args.indexOf('--head') + 1] !== row.branch) {
+      if (replacementUnavailable) throw Error('fixture lookup unavailable');
+      return JSON.stringify(replacementPR ? [replacementPR] : []);
+    }
     if (args.includes('merged')) return JSON.stringify(state === 'MERGED' ? [publication] : []);
     return JSON.stringify(oldBranchOpen ? [{ ...publication, url: openPR, state: 'OPEN', headRefOid: later }] : []);
   });
@@ -1078,8 +1577,9 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
       assert.equal(git('worktree', 'list', '--porcelain').includes('after-pr-49'), false);
     } finally { rmSync(declaration); }
   });
-  entry.data = recorded;
   const dispatchIdentity = { route: 'upstream-sdk-stage', provider: 'fixture', model: 'fixture', thinking: 'medium', requestDigest: 'a'.repeat(64) };
+  Object.assign(recorded, dispatchIdentity);
+  entry.data = recorded;
   const first = { ...entry, id: randomUUID(), data: { ...row, ...dispatchIdentity, role: 'engineer', repairsUsed: 0, attempt: join(run, '01-engineer') } };
   mkdirSync(first.data.attempt);
   writeFileSync(join(first.data.attempt, 'sdk-outcome.json'), JSON.stringify(first.data));
@@ -1169,7 +1669,7 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
       context: row.context, checkout: data.checkout, branch: data.branch, head: data.onto, attempt,
       role: 'engineer', repair: false, repairsUsed: 1, repairLimit: 5, executionSettled: false };
     const refused = { ...dispatched, executionSettled: true, admitted: false, acceptance: false, effective: null,
-      session: null, state: 'error', reason: 'stage-publication-changed', publicationAdmissionError: 'Historical competing PR' };
+      session: null, id: 'fixture-worker', state: 'error', upstreamStatus: 'error', reason: 'stage-publication-changed', publicationAdmissionError: 'Historical competing PR' };
     const dispatchEntry = { ...entry, id: randomUUID(), data: dispatched };
     const outcomeEntry = { ...entry, id: randomUUID(), data: refused };
     writeFileSync(receipt, JSON.stringify(refused));
@@ -1241,6 +1741,502 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
   const review = { ...request, role: 'reviewer', head: candidate };
   const reviewBinding = checkPublicationStage(ctx, review, replacementEntries);
   reviewBinding.check();
+  await t.test('a prerequisite-only Engineer handoff preserves Review on the same replacement candidate', () => {
+    const settled = (request, extra = {}) => ({ ...entry, id: randomUUID(), data: {
+      ...request, admitted: true, state: 'completed', executionSettled: true, ...extra,
+    } });
+    const reviewed = [...replacementEntries, settled(review)];
+    const prerequisite = { ...review, role: 'engineer', repair: false };
+    checkPublicationStage(ctx, prerequisite, reviewed).check();
+    const supplied = settled(prerequisite, { settledCandidate: { branch: data.branch, head: candidate } });
+    const qa = { ...review, role: 'qa' }, land = { ...review, role: 'land' };
+    checkPublicationStage(ctx, qa, [...replacementEntries, supplied]).check(); // QA may gather evidence before acceptance.
+    checkPublicationStage(ctx, land, [...reviewed, supplied]).check();
+    assert.throws(() => checkPublicationStage(ctx, land, [...replacementEntries, supplied]), /needs fresh independent Review/);
+  });
+  await t.test('a reopened Build recovers the exact pushed ref and draft against its settled candidate', async t => {
+    const bare = `${data.checkout}-remote.git`, before = readFileSync(file, 'utf8');
+    git('init', '--bare', bare);
+    const remoteGit = (...args) => git('--git-dir', bare, ...args);
+    replacementRemote = () => remoteGit('ls-remote', '--refs', bare, replacementRef);
+    const saved = [];
+    const settle = (label, changes = {}) => {
+      const attempt = join(resumed.run, label);
+      const row = JSON.parse(JSON.stringify({ ...engineer.data, reason: null, acceptance: false,
+        ...(typeof changes === 'function' ? changes(attempt) : changes), attempt }));
+      const result = { ...engineer, id: randomUUID(), data: row };
+      mkdirSync(attempt); saved.push(attempt);
+      writeFileSync(join(attempt, 'sdk-outcome.json'), JSON.stringify(row));
+      const { settledCandidate, state, executionSettled, admitted, reason, acceptance, id, session, effective, upstreamStatus,
+        publicationError, publicationAdmissionError, landHead, landReadiness, priorReportError, reportRetentionError, priorReportExpected, ...identity } = row;
+      const dispatch = { ...result, id: randomUUID(), data: { ...identity, executionSettled: false } };
+      const pair = row.state === 'not-started' ? [result] : [dispatch, result];
+      appendFileSync(file, pair.map(value => JSON.stringify(value) + '\n').join(''));
+      return pair;
+    };
+    try {
+      // Restart reads the same settlement receipts and Pi history, not the preceding API objects.
+      const implemented = settle('replacement-candidate');
+      const reviewed = settle('replacement-review', { ...review, settledCandidate: undefined });
+      await t.test('a post-Review Work no-start preserves the replacement for Work and QA', async () => {
+        const prior = [...entries, ...implemented, ...reviewed];
+        const savedHistory = readFileSync(file, 'utf8');
+        const work = { ...review, role: 'engineer', repair: false };
+        const admission = checkPublicationStage(ctx, work, prior);
+        replacementUnavailable = true;
+        let issue;
+        try { assert.throws(admission.check, error => { issue = error.message; return /could not be read/i.test(issue); }); }
+        finally { replacementUnavailable = false; }
+        const stop = settle('post-review-work-refused', {
+          ...work, id: 'fixture-worker', executionSettled: true, admitted: false, state: 'error', upstreamStatus: 'error',
+          session: null, effective: null, settledCandidate: undefined,
+          reason: 'stage-publication-changed', publicationAdmissionError: issue,
+        });
+        try {
+          const dirty = join(data.checkout, 'unexplained.txt');
+          writeFileSync(dirty, 'Preserve this untracked file');
+          try {
+            await assert.rejects(resolve, /replacement checkout is not clean/);
+            assert.throws(() => checkPublicationStage(ctx, work, [...prior, ...stop]), /replacement checkout is not clean/);
+          } finally { rmSync(dirty); }
+          const recovered = await resolve();
+          assert.deepEqual([recovered.previous, recovered.repairsUsed], [stop.at(-1).data, 1]);
+          for (const request of [work, { ...review, role: 'qa' }]) {
+            stageHistory([...prior, ...stop], request, row.parent, undefined, data);
+            checkPublicationStage(ctx, request, [...prior, ...stop]).check();
+          }
+          assert.equal(git('-C', data.checkout, 'rev-parse', 'HEAD'), candidate);
+          assert.equal(remoteGit('for-each-ref'), '');
+        } finally {
+          writeFileSync(file, savedHistory);
+          rmSync(saved.pop(), { recursive: true });
+        }
+      });
+      const effectsError = { head: candidate, state: 'error', reason: 'controlled-error', settledCandidate: undefined,
+        id: 'fixture-worker', upstreamStatus: 'error', session: randomUUID(), effective: {
+          provider: request.provider, model: request.model, thinking: request.thinking,
+        } };
+      const qa = { ...review, role: 'qa' }, push = settle('replacement-push', effectsError);
+      const afterPush = [...entries, ...implemented, ...reviewed, ...push];
+      git('-C', data.checkout, 'push', bare, `HEAD:${replacementRef}`);
+      assert.throws(() => prepareReopening(resumed, assert.fail, entries), /replacement branch changed/i);
+      checkPublicationStage(ctx, review, replacementEntries).check(); // The coordinator can supply the exact ref directly.
+      const recovered = await resolve();
+      assert.deepEqual([recovered.previous.attempt, recovered.repairsUsed], [push.at(-1).data.attempt, 1]);
+      checkPublicationStage(ctx, { ...review, role: 'engineer' }, afterPush).check();
+      const conflict = join(data.checkout, 'unexplained.txt');
+      writeFileSync(conflict, 'not verified\n');
+      try {
+        await assert.rejects(resolve, /reconcile.*checkout|checkout.*changed/i);
+        assert.throws(() => checkPublicationStage(ctx, qa, afterPush), /reconcile.*checkout|checkout.*changed/i);
+      } finally { rmSync(conflict); }
+      assert.throws(() => checkPublicationStage(ctx, qa, afterPush.slice(0, -1)), /settled|unreconciled/i);
+      const moved = git('-C', data.checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+        'commit-tree', `${candidate}^{tree}`, '-p', candidate, '-m', 'Unverified local commit');
+      git('-C', data.checkout, 'update-ref', 'HEAD', moved, candidate);
+      try { await assert.rejects(resolve, /checkout changed/i); }
+      finally { git('-C', data.checkout, 'update-ref', 'HEAD', candidate, moved); }
+      replacementUnavailable = true;
+      assert.throws(() => checkPublicationStage(ctx, qa, afterPush), /could not be read/);
+      replacementUnavailable = false;
+      replacementPR = { url: openPR, state: 'OPEN', title: `${row.task} fixture`, isCrossRepository: false,
+        isDraft: true, baseRefName: 'develop', headRefName: data.branch, headRefOid: candidate };
+      const draft = settle('replacement-draft', { ...effectsError, replacementPublication: { head: candidate } });
+      assert.equal((await resolve()).previous.attempt, draft.at(-1).data.attempt);
+      const binding = checkPublicationStage(ctx, qa, [...afterPush, ...draft]);
+      binding.check();
+      checkPublicationStage(ctx, { ...review, role: 'land' }, [...afterPush, ...draft]).check();
+      replacementPR = { ...replacementPR, url: 'https://github.com/fixture/target/pull/51' };
+      assert.throws(binding.check, /publication changed/i);
+      replacementPR = { ...replacementPR, headRefOid: data.onto };
+      assert.throws(() => checkPublicationStage(ctx, qa, afterPush), /replacement.*head|PR head disagrees/i);
+
+      await t.test('a lost first Land read allows QA and the missing closeout on the same replacement draft', async t => {
+        replacementPR = { ...replacementPR, url: openPR, headRefOid: candidate };
+        const land = { ...review, role: 'land', publicationBase: 'develop' };
+        const history = [...afterPush, ...draft];
+        const admission = initialPublication(land, 'develop', path, data.merged.pr, undefined, openPR);
+        checkPublicationStage(ctx, land, history).check();
+        const lostLand = (label, extra, observedReadiness) => {
+          const input = { ...land, ...extra };
+          replacementUnavailable = true;
+          let publicationError;
+          assert.throws(() => capturePublication(input, admission), error => {
+            publicationError = error.message;
+            return /could not be read from GitHub/.test(publicationError);
+          });
+          const landHead = landOutputHead(input);
+          replacementUnavailable = false;
+          return settle(label, attempt => ({ ...input, settledCandidate: undefined, landRecord: path, landAdmission: admission,
+            landHead, publicationError,
+            ...(observedReadiness && { landReadiness: { ...readiness(attempt, { ...admission, head: landHead }), ...observedReadiness } }),
+            state: 'error', reason: 'stage-publication-unverified', id: 'fixture-land', upstreamStatus: 'completed', session: randomUUID(),
+            effective: { provider: land.provider, model: land.model, thinking: land.thinking } }));
+        };
+        const lost = lostLand('replacement-first-land-lost');
+        history.push(...lost);
+        const outcome = join(lost.at(-1).data.attempt, 'sdk-outcome.json');
+        const receiptBytes = readFileSync(outcome);
+        const expectDraft = async (head, closeout) => {
+          const resumed = await resolve();
+          assert.deepEqual([resumed.publication.pr, resumed.publication.draft, resumed.deliveryHead, resumed.closeoutHead,
+            resumed.repairsUsed], [openPR, true, head, closeout, 1]);
+          const binding = checkPublicationStage(ctx, { ...qa, head }, history);
+          binding.check();
+          assert.equal(binding.closeoutHead, closeout);
+          return binding;
+        };
+        const evidence = await expectDraft(candidate, undefined);
+        replacementPR = { ...replacementPR, isDraft: false };
+        assert.match((await resolve()).readinessHold, /without a verified TASK closeout/i);
+        checkPublicationStage(ctx, qa, history).check();
+        assert.throws(() => checkPublicationStage(ctx, land, history), /without a verified TASK closeout/i);
+        assert.throws(evidence.check, /changed since dispatch preflight/i);
+        replacementPR = { ...replacementPR, isDraft: true };
+        writeFileSync(outcome, JSON.stringify({ ...lost.at(-1).data, landHead: data.onto }));
+        try {
+          await assert.rejects(resolve, /outcomes disagree with Pi history/i);
+          assert.throws(evidence.check, /outcome disagrees with Pi history/i);
+        } finally { writeFileSync(outcome, receiptBytes); }
+        history.push(...settle('replacement-evidence-qa', { ...qa, settledCandidate: undefined, deliveryPublication: evidence.publication }));
+        const followup = checkPublicationStage(ctx, land, history);
+        followup.check();
+        assert.equal(followup.publication.pr, openPR);
+        assert.equal(followup.closeoutHead, undefined);
+        // Only the missing closeout changes the draft's head; the prior reports/usage are not replaced.
+        const record = join(data.checkout, path);
+        const original = readFileSync(record, 'utf8');
+        writeFileSync(record, original.replace(/^status: .+$/m, 'status: done').replace(/^pr: *$/m, `pr: ${openPR}`));
+        git('-C', data.checkout, 'add', path);
+        git('-C', data.checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'Close exact draft');
+        const closed = git('-C', data.checkout, 'rev-parse', 'HEAD');
+        try {
+          git('-C', data.checkout, 'push', bare, `HEAD:${replacementRef}`);
+          replacementPR = { ...replacementPR, headRefOid: closed };
+          const beforeCapture = readFileSync(file);
+          const input = { ...land, landRecord: path, deliveryPublication: followup.publication };
+          const captured = settle('replacement-closeout-captured', { ...input, settledCandidate: undefined,
+            publication: capturePublication(input, followup.publication), id: 'fixture-captured-draft',
+            session: randomUUID(), upstreamStatus: 'completed', effective: { provider: land.provider, model: land.model, thinking: land.thinking } });
+          const atCloseout = { ...land, head: closed };
+          try {
+            const admit = () => checkPublicationStage(ctx, atCloseout, [...history, ...captured]);
+            const binding = admit();
+            assert.equal(binding.cleanupOnly, false);
+            assert.equal((await resolve()).publication.draft, true);
+            const beforeQA = readFileSync(file);
+            const blocked = settle('replacement-draft-qa-backup', { ...qa, head: closed, deliveryPublication: binding.publication,
+              publicationBase: 'develop', settledCandidate: undefined, state: 'not-started', admitted: false, id: null,
+              upstreamStatus: null, session: null, effective: null, reason: 'stage-report-retention-unverified',
+              reportRetentionCode: 'EEXIST', priorReportExpected: { path: join(row.base, '.runs/qa', row.task, 'qa.md'), digest: null } });
+            writeFileSync(join(blocked[0].data.attempt, 'prior-report.md'), 'Keep the occupied QA backup');
+            try {
+              const rows = [...history, ...captured, ...blocked];
+              const engineer = { ...request, head: closed };
+              const publication = () => checkPublicationStage(ctx, engineer, rows);
+              assert.equal(stageHistory(rows, engineer, row.parent, undefined, data), undefined);
+              publication().check();
+              assert.deepEqual((await resolve()).refusals, [blocked[0].data]);
+              state = 'CLOSED';
+              try { assert.throws(publication, /original merged publication changed/i); }
+              finally { state = 'MERGED'; }
+            } finally {
+              writeFileSync(file, beforeQA);
+              rmSync(saved.pop(), { recursive: true });
+            }
+            const refused = settle('replacement-draft-land-extensions', { ...atCloseout, landRecord: path,
+              deliveryPublication: binding.publication, settledCandidate: undefined, state: 'error', admitted: false,
+              id: 'fixture-land-refused', upstreamStatus: 'error', session: null, effective: null,
+              reason: 'stage-fight-extensions-unavailable' });
+            replacementPR = { ...replacementPR, isDraft: false };
+            const held = await resolve();
+            assert.match(held.readinessHold, /must stay in draft until Land verifies readiness/);
+            assert.deepEqual(held.landRefusal, refused.at(-1).data);
+            const attempts = [...history, ...captured, ...refused];
+            const assessor = { ...qa, head: closed };
+            const evidenceQA = checkPublicationStage(ctx, assessor, attempts);
+            assert.equal(stageHistory(attempts, assessor, row.parent, undefined, data), undefined);
+            evidenceQA.check();
+            assert.throws(admit, /must stay in draft until Land verifies readiness/);
+            assert.throws(binding.check, /must stay in draft until Land verifies readiness/);
+            state = 'CLOSED';
+            try {
+              await assert.rejects(resolve, /original merged publication changed/i);
+              assert.throws(evidenceQA.check, /original merged publication changed/i);
+            } finally { state = 'MERGED'; }
+          } finally {
+            replacementPR = { ...replacementPR, isDraft: true };
+            writeFileSync(file, beforeCapture);
+            for (const attempt of saved.splice(-2)) rmSync(attempt, { recursive: true });
+          }
+          const beforeLost = readFileSync(file);
+          history.push(...lostLand('replacement-closeout-lost', { deliveryPublication: followup.publication }));
+          const pending = await expectDraft(closed, closed);
+          for (const [patch, pattern] of [[{ url: `${openPR}1` }, /competing open PR/i],
+            [{ headRefOid: candidate }, /head changed/i], [{ baseRefName: 'other' }, /base.*changed/i]]) {
+            replacementPR = { ...replacementPR, ...patch };
+            await assert.rejects(resolve, pattern);
+            assert.throws(pending.check, pattern);
+            replacementPR = { ...replacementPR, url: openPR, headRefOid: closed, baseRefName: 'develop' };
+          }
+          replacementUnavailable = true;
+          await assert.rejects(resolve, /could not be read/i);
+          assert.throws(pending.check, /could not be read/i);
+          replacementUnavailable = false;
+          remoteGit('update-ref', replacementRef, candidate, closed);
+          try {
+            await assert.rejects(resolve, /PR head disagrees with the exact origin branch/i);
+            assert.throws(pending.check, /PR head disagrees with the exact origin branch/i);
+          } finally { remoteGit('update-ref', replacementRef, closed, candidate); }
+          state = 'CLOSED';
+          await assert.rejects(resolve, /original merged publication changed/i);
+          assert.throws(pending.check, /original merged publication changed/i);
+          state = 'MERGED';
+          replacementPR = { ...replacementPR, isDraft: false };
+          assert.match((await resolve()).readinessHold, /must stay in draft until Land verifies readiness/);
+          assert.throws(pending.check, /changed since dispatch preflight/);
+          // Compare a different settlement of this exact closeout: Land actually attempted readiness.
+          history.splice(-2);
+          writeFileSync(file, beforeLost);
+          rmSync(saved.pop(), { recursive: true });
+          const evidenceDir = taskEvidenceDir(row.base, row.task, recovered.run);
+          const handoff = join(evidenceDir, 'land.md');
+          mkdirSync(evidenceDir, { recursive: true });
+          try {
+            const conflicting = lostLand('replacement-readiness-conflict', { deliveryPublication: followup.publication }, { hosted: { status: 'pending' } });
+            const proof = readiness(conflicting.at(-1).data.attempt, { ...admission, head: closed });
+            writeFileSync(handoff, `Readiness: ${JSON.stringify(proof)}\n`);
+            assert.match((await resolve()).readinessHold, /required proof/);
+            assert.throws(() => checkPublicationStage(ctx, atCloseout, [...history, ...conflicting]), /required proof/);
+          } finally {
+            writeFileSync(file, beforeLost);
+            rmSync(saved.pop(), { recursive: true });
+            rmSync(handoff, { force: true });
+          }
+          history.push(...lostLand('replacement-closeout-ready-lost', { deliveryPublication: followup.publication }));
+          const late = history.at(-1).data;
+          assert.match((await resolve()).readinessHold, /Read-only:.*land\.md/);
+          const evidenceQA = { ...atCloseout, role: 'qa' };
+          const evidenceBinding = checkPublicationStage(ctx, evidenceQA, history);
+          evidenceBinding.check();
+          state = 'CLOSED';
+          try {
+            await assert.rejects(resolve, /original merged publication changed/i);
+            assert.throws(evidenceBinding.check, /original merged publication changed/i);
+          } finally { state = 'MERGED'; }
+          writeFileSync(handoff, `Readiness: ${JSON.stringify(readiness(late.attempt, { ...admission, head: closed }))}\n`);
+          assert.equal((await resolve()).publication.draft, undefined);
+          const recoveredBinding = checkPublicationStage(ctx, atCloseout, history);
+          assert.equal(recoveredBinding.closeoutHead, closed);
+          recoveredBinding.check();
+          await t.test('a refused cleanup cannot replace lost readiness proof', async () => {
+            const previousHistory = readFileSync(file);
+            const originalProof = readFileSync(handoff);
+            const deliveryPublication = { ...recoveredBinding.publication, draft: true };
+            const refusedCleanup = settle('replacement-cleanup-lost-proof', { ...atCloseout, landRecord: path,
+              cleanupOnly: true, landAdmission: recoveredBinding.publication, deliveryPublication,
+              settledCandidate: undefined, state: 'error', admitted: false, upstreamStatus: 'error',
+              reason: 'stage-publication-changed', publicationAdmissionError: 'Controlled loss at admission',
+              id: 'fixture-no-cleanup', session: null, effective: null });
+            const attempts = [...history, ...refusedCleanup];
+            const savedBeforeQA = saved.length;
+            const receipt = join(refusedCleanup.at(-1).data.attempt, 'sdk-outcome.json');
+            const original = readFileSync(receipt);
+            rmSync(handoff);
+            try {
+              assert.match((await resolve()).readinessHold, /Hold delivery and cleanup/);
+              assert.throws(() => checkPublicationStage(ctx, atCloseout, attempts), /Hold delivery and cleanup/);
+              checkPublicationStage(ctx, evidenceQA, attempts).check();
+              attempts.push(...settle('replacement-qa-after-cleanup-refusal', { ...evidenceQA, deliveryPublication,
+                settledCandidate: undefined, state: 'completed', id: 'fixture-qa', session: randomUUID(),
+                upstreamStatus: 'completed', effective: { provider: qa.provider, model: qa.model, thinking: qa.thinking } }));
+              assert.match((await resolve()).readinessHold, /Hold delivery and cleanup/);
+              assert.throws(() => checkPublicationStage(ctx, atCloseout, attempts), /Hold delivery and cleanup/);
+              writeFileSync(handoff, originalProof);
+              assert.equal((await resolve()).readinessHold, undefined);
+              assert.equal(checkPublicationStage(ctx, atCloseout, attempts).cleanupOnly, true);
+              assert.deepEqual(readFileSync(receipt), original);
+            } finally {
+              writeFileSync(handoff, originalProof);
+              writeFileSync(file, previousHistory);
+              for (const attempt of saved.splice(savedBeforeQA - 1)) rmSync(attempt, { recursive: true, force: true });
+            }
+          });
+          await t.test('captured readiness allows authorized cleanup on the exact replacement', async () => {
+            const beforeReady = readFileSync(file);
+            const settledReady = settle('replacement-ready-captured', attempt => {
+              const deliveryPublication = { ...recoveredBinding.publication, draft: true };
+              const landReadiness = readiness(attempt, deliveryPublication);
+              const publication = capturePublication({ ...atCloseout, attempt, deliveryPublication, landReadiness }, deliveryPublication, closed);
+              return { ...atCloseout, landRecord: path, settledCandidate: undefined, publication, deliveryPublication, landReadiness,
+                state: 'completed', reason: null, id: 'fixture-ready', upstreamStatus: 'completed', session: randomUUID(),
+                effective: { provider: land.provider, model: land.model, thinking: land.thinking } };
+            });
+            const ready = settledReady.at(-1).data.publication;
+            try {
+              const start = () => checkPublicationStage(ctx, atCloseout, [...history, ...settledReady]);
+              assert.equal((await resolve()).publication.head, closed);
+              const binding = start();
+              assert.equal(binding.cleanupOnly, true);
+              assert.deepEqual(binding.publication, ready);
+              binding.check();
+              state = 'CLOSED';
+              await assert.rejects(resolve, /original merged publication changed/i);
+              assert.throws(binding.check, /original merged publication changed/i);
+              state = 'MERGED';
+              const retryHistory = [...history, ...settledReady];
+              let retry = binding;
+              const publicationRefusal = { reason: 'stage-publication-changed' };
+              const refusals = [publicationRefusal, { reason: 'stage-fight-extensions-unavailable' },
+                { reason: 'stage-report-retention-unverified', state: 'not-started', upstreamStatus: null, id: null,
+                  reportRetentionError: 'Controlled preflight collision', priorReportExpected: { path: null, digest: null } },
+                { reason: 'stage-report-retention-unverified', reportRetentionError: 'Controlled retention refusal' },
+                { reason: 'stage-prior-report-unverified', priorReportError: 'Cannot read the prior canonical report; recover the original bytes before replacing it' },
+                { reason: 'stage-prior-report-unverified', reportRetentionError: 'Historical retention failure' }, publicationRefusal];
+              for (const [number, result] of refusals.entries()) {
+                let publicationAdmissionError;
+                if (result === publicationRefusal) {
+                  replacementUnavailable = true;
+                  assert.throws(retry.check, error => {
+                    publicationAdmissionError = error.message;
+                    return /could not be read/i.test(error.message);
+                  });
+                  replacementUnavailable = false;
+                } else retry.check();
+                const refusal = settle(`replacement-cleanup-refused-${number}`, { ...atCloseout, landRecord: path,
+                  cleanupOnly: true, landAdmission: ready, settledCandidate: undefined, state: 'error',
+                  upstreamStatus: 'error', admitted: false, publicationAdmissionError,
+                  id: `fixture-refused-${number}`, session: null, effective: null, ...result });
+                retryHistory.push(...refusal);
+                const preflight = (patch = {}, entries = retryHistory) => checkPublicationStage(ctx, { ...atCloseout, ...patch }, entries);
+                replacementUnavailable = false;
+                const recovered = await resolve();
+                assert.deepEqual([recovered.publication, recovered.previous, recovered.repairsUsed, recovered.limit],
+                  [{ ...ready, removed: false }, refusal.at(-1).data, 1, 5]);
+                retry = preflight();
+                assert.deepEqual([retry.cleanupOnly, retry.publication], [true, ready]);
+                retry.check();
+                assert.throws(() => preflight({ role: 'engineer' }), /only cleanup/i);
+                assert.throws(() => preflight({ head: candidate }), /only cleanup/i);
+                if (refusal.length === 2) {
+                  assert.throws(() => preflight({}, retryHistory.slice(0, -1)), /cannot verify.*settled/i);
+                }
+                assert.throws(() => preflight({}, [...entries, ...implemented, ...reviewed, ...retryHistory.slice(history.length + settledReady.length)]),
+                  /does not match the original ready publication/i);
+                replacementUnavailable = true;
+                await assert.rejects(resolve, /could not be read/i);
+                assert.throws(preflight, /could not be read/i);
+                replacementUnavailable = false;
+              }
+              // Missing or conflicting evidence in the middle of a mixed series cannot be skipped.
+              const extension = retryHistory.find(({ data }) => data.reason === 'stage-fight-extensions-unavailable');
+              const receipt = join(extension.data.attempt, 'sdk-outcome.json');
+              const bytes = readFileSync(receipt);
+              rmSync(receipt);
+              try {
+                await assert.rejects(resolve, /dispatch has no saved outcome|outcomes disagree with Pi history/i);
+                assert.throws(retry.check, /outcome is missing or unreadable/i);
+                writeFileSync(receipt, JSON.stringify({ ...extension.data, landAdmission: { ...ready, pr: `${openPR}1` } }));
+                await assert.rejects(resolve, /outcomes disagree with Pi history/i);
+                assert.throws(retry.check, /outcome disagrees with Pi history/i);
+              } finally { writeFileSync(receipt, bytes); }
+              const savedHistory = readFileSync(file);
+              const negative = async (index, patch, diagnostic) => {
+                const conflicting = [...retryHistory];
+                const entry = retryHistory[index];
+                const data = JSON.parse(JSON.stringify({ ...entry.data, ...patch }));
+                conflicting[index] = { ...entry, data };
+                const outcome = data.executionSettled === true && join(data.attempt, 'sdk-outcome.json');
+                const original = outcome && readFileSync(outcome);
+                if (outcome) writeFileSync(outcome, JSON.stringify(data));
+                const start = beforeReady.toString() + conflicting.slice(history.length).map(row => JSON.stringify(row) + '\n').join('');
+                writeFileSync(file, start);
+                try {
+                  await assert.rejects(resolve, diagnostic);
+                  assert.throws(() => checkPublicationStage(ctx, atCloseout, conflicting), diagnostic);
+                } finally {
+                  writeFileSync(file, savedHistory);
+                  if (outcome) writeFileSync(outcome, original);
+                }
+              };
+              await negative(retryHistory.indexOf(extension) - 1, { requestDigest: '0'.repeat(64) }, /Reconcile the land SDK attempt/i);
+              await negative(retryHistory.indexOf(extension), { reason: 'unknown-pre-bind-error' }, /cannot verify.*settled/i);
+              await negative(retryHistory.length - 1, { admitted: true }, /cannot verify.*settled/i);
+              await negative(retryHistory.length - 1, { admitted: undefined }, /cannot verify.*settled/i);
+              const dirty = join(data.checkout, 'cleanup-untracked');
+              writeFileSync(dirty, 'Preserve untracked work');
+              try {
+                await assert.rejects(resolve, /checkout is not clean/i);
+                assert.throws(retry.check, /checkout is not clean/i);
+              } finally { rmSync(dirty); }
+              state = 'CLOSED';
+              await assert.rejects(resolve, /original merged publication changed/i);
+              assert.throws(retry.check, /original merged publication changed/i);
+            } finally {
+              state = 'MERGED';
+              replacementUnavailable = false;
+              writeFileSync(file, beforeReady);
+              while (saved.at(-1) !== settledReady.at(-1).data.attempt) rmSync(saved.pop(), { recursive: true, force: true });
+              rmSync(saved.pop(), { recursive: true, force: true });
+            }
+          });
+          git('worktree', 'remove', data.checkout);
+          const exactHandoff = readFileSync(handoff);
+          rmSync(handoff);
+          try {
+            const held = await resolve();
+            assert.match(held.readinessHold, /Read-only:.*land\.md/);
+            assert.deepEqual([held.checkout, held.publication.removed, held.repairsUsed], [undefined, true, 1]);
+            assert.throws(() => checkPublicationStage(ctx, evidenceQA, history), /Hold delivery and cleanup/);
+            state = 'CLOSED';
+            await assert.rejects(resolve, /original merged publication changed/i);
+          } finally {
+            state = 'MERGED';
+            writeFileSync(handoff, exactHandoff);
+          }
+          await t.test('retired follow-up with a lost read rechecks the original merged publication', async () => {
+            const beforeCleanup = readFileSync(file);
+            settle('replacement-cleanup-lost', { ...atCloseout, landRecord: path, settledCandidate: undefined,
+              cleanupOnly: true, landAdmission: recoveredBinding.publication,
+              publicationError: 'Publication could not be read from GitHub', state: 'error', reason: 'stage-publication-unverified',
+              id: 'fixture-cleanup', upstreamStatus: 'completed', session: randomUUID(),
+              effective: { provider: land.provider, model: land.model, thinking: land.thinking } });
+            try {
+              const recovered = await resolve();
+              assert.deepEqual(recovered.publication, { pr: openPR, baseBranch: 'develop', branch: data.branch, head: closed, removed: true });
+              assert.equal(recovered.repairsUsed, 1);
+              state = 'CLOSED';
+              await assert.rejects(resolve, /original merged publication changed/i);
+            } finally {
+              state = 'MERGED';
+              writeFileSync(file, beforeCleanup);
+              rmSync(saved.pop(), { recursive: true, force: true });
+            }
+          });
+          replacementPR = { ...replacementPR, isDraft: true };
+          await assert.rejects(resolve, /retired while delivery was still a draft/i);
+          replacementPR = { ...replacementPR, isDraft: false };
+          assert.deepEqual((await resolve()).publication, { pr: openPR, baseBranch: 'develop', branch: data.branch, head: closed, removed: true });
+          assert.throws(() => checkPublicationStage(ctx, { ...land, head: closed }, history), /clean settled candidate/);
+          assert.deepEqual(readFileSync(outcome), receiptBytes);
+        } finally {
+          state = 'MERGED';
+          if (!childProcess.execFileSync('git', ['-C', row.base, 'worktree', 'list', '--porcelain'], { encoding: 'utf8' }).includes(`worktree ${data.checkout}\n`)) {
+            git('worktree', 'add', data.checkout, data.branch);
+          }
+          git('-C', data.checkout, 'update-ref', 'HEAD', candidate, closed);
+          writeFileSync(record, original);
+          git('-C', data.checkout, 'add', path);
+        }
+      });
+    } finally {
+      replacementRemote = replacementPR = undefined;
+      replacementUnavailable = false;
+      writeFileSync(file, before);
+      for (const attempt of saved) rmSync(attempt, { recursive: true });
+      rmSync(bare, { recursive: true });
+    }
+  });
   for (const role of ['reviewer', 'qa']) await t.test(`a refused replacement ${role} resumes on the settled Engineer candidate`, async t => {
     const before = readFileSync(file, 'utf8');
     const engineerAttempt = join(resumed.run, 'replacement-work');
@@ -1250,8 +2246,8 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
       context: row.context, checkout: data.checkout, branch: data.branch, head: candidate, attempt,
       role, repair: false, repairsUsed: 1, repairLimit: 5, executionSettled: false };
     const refused = { ...dispatched, executionSettled: true, admitted: false, acceptance: false,
-      effective: null, session: null, state: 'error', reason: 'stage-publication-changed',
-      publicationAdmissionError: 'Historical competing PR' };
+      effective: null, session: null, id: 'fixture-worker', state: 'error', upstreamStatus: 'error',
+      reason: 'stage-publication-changed', publicationAdmissionError: 'Historical competing PR' };
     const stageEntry = data => ({ ...entry, id: randomUUID(), data });
     const prior = [worked];
     if (role === 'qa') {
@@ -1282,7 +2278,7 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
       const again = checkPublicationStage(ctx, retryRequest, retry);
       again.check();
       const wrongRole = role === 'qa' ? 'land' : 'qa';
-      assert.throws(() => checkPublicationStage(ctx, { ...retryRequest, role: wrongRole }, retry), /retry the refused replacement stage/i);
+      checkPublicationStage(ctx, { ...retryRequest, role: wrongRole }, retry).check();
       oldBranchOpen = true;
       await assert.rejects(resolve, conflict);
       assert.throws(again.check, conflict);
@@ -1327,7 +2323,7 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
         assert.deepEqual([recoveredAgain.previous, recoveredAgain.repairsUsed, recoveredAgain.limit], [refused, 1, 5]);
         const onRestart = checkPublicationStage(ctx, retryRequest, [...entries, ...alternating]);
         onRestart.check();
-        assert.throws(() => checkPublicationStage(ctx, { ...retryRequest, role: 'land' }, [...entries, ...alternating]), /retry the refused replacement stage/i);
+        checkPublicationStage(ctx, { ...retryRequest, role: 'land' }, [...entries, ...alternating]).check();
         oldBranchOpen = true;
         await assert.rejects(resolve, conflict);
         assert.throws(onRestart.check, conflict);
@@ -1346,7 +2342,7 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
         assert.deepEqual([resumedQa.previous, resumedQa.repairsUsed, resumedQa.limit], [refused, 1, 5]);
         const preflightAfterCancellation = [...entries, ...afterCancellation];
         checkPublicationStage(ctx, retryRequest, preflightAfterCancellation).check();
-        assert.throws(() => checkPublicationStage(ctx, { ...retryRequest, role: 'land' }, preflightAfterCancellation), /retry the refused replacement stage/i);
+        checkPublicationStage(ctx, { ...retryRequest, role: 'land' }, preflightAfterCancellation).check();
         assert.equal(readFileSync(receiptPath(cancelled), 'utf8'), JSON.stringify(cancelled.data));
 
         const strayDispatch = stageEntry({ ...failedDispatch.data, attempt: cancelled.data.attempt });
@@ -1380,7 +2376,7 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
             assert.deepEqual([result.previous, result.repairsUsed, result.limit], [refused, 1, 5]);
             const preflight = checkPublicationStage(ctx, retryRequest, requestHistory);
             preflight.check();
-            assert.throws(() => checkPublicationStage(ctx, { ...retryRequest, role: 'land' }, requestHistory), /retry the refused replacement stage/i);
+            checkPublicationStage(ctx, { ...retryRequest, role: 'land' }, requestHistory).check();
             oldBranchOpen = true;
             await assert.rejects(resolve, conflict);
             assert.throws(preflight.check, conflict);

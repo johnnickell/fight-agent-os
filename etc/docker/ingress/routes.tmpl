@@ -2,6 +2,7 @@
 {{ $registry := fromJson (include "/run/fight-ingress/hosts.json") }}
 {{ $zonePattern := "local\\.([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}" }}
 {{ $label := "[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?" }}
+{{ $knownRegistry := and (kindIs "map" $registry) (has (toString $registry.version) (list "1" "2" "3")) (kindIs "map" $registry.projects) }}
 {{ $claims := groupBy (where $ "Env.FIGHT_LOCAL_INGRESS" "1") "Env.VIRTUAL_HOST" }}
 {{ $toolRoutes := dict }}{{ $toolCounts := dict }}
 {{ range $host, $containers := $claims }}
@@ -17,16 +18,22 @@
 {{ $shared := false }}{{ $allowed := false }}{{ $inbox := false }}{{ $matches := 0 }}
 {{ $tools := dict }}
 {{ $compose := index $gateway.Labels "com.docker.compose.project" }}
-{{ if and $localDomain (kindIs "map" $registry) (or (eq ($registry.version | toString) "1") (eq ($registry.version | toString) "2")) (kindIs "map" $registry.projects) }}
-{{ $checkout := index $gateway.Labels "com.docker.compose.project.working_dir" }}
 {{ $service := index $gateway.Labels "com.docker.compose.service" }}
+{{ if and $localDomain $knownRegistry }}
+{{ $checkout := index $gateway.Labels "com.docker.compose.project.working_dir" }}
 {{ $mailClaim := $gateway.Env.FIGHT_MAILPIT_CHECKOUT }}
 {{ $claim := coalesce $gateway.Env.FIGHT_LOCAL_CHECKOUT $mailClaim "" }}
 {{ range $root, $project := $registry.projects }}
 {{ if and (kindIs "map" $project) (eq $project.namespace $certHost) }}
 {{ $suffix := "" }}
 {{ $primary := $certHost }}
-{{ $sharedProject := or (hasKey $project "app") (hasKey $project "reserved") }}
+{{ $named := "" }}
+{{ if and (eq (toString $registry.version) "3") (not (hasKey $project "app")) (kindIs "string" $project.named_app)
+    (regexMatch "^[a-z0-9]([a-z0-9-]{0,39}[a-z0-9])?$" $project.named_app)
+    (not (regexMatch "^(local$|mail(-|$)|task-[0-9]{5}-[a-f0-9]{10}(-|$))" $project.named_app)) }}
+{{ $named = $project.named_app }}
+{{ end }}
+{{ $sharedProject := or (hasKey $project "app") (hasKey $project "reserved") (hasKey $project "named_app") }}
 {{ if $sharedProject }}{{ $shared = true }}{{ end }}
 {{ if hasKey $project "app" }}
 {{ $suffix = printf "-%s" $project.app }}
@@ -34,17 +41,25 @@
 {{ end }}
 {{ if kindIs "map" $project.bindings }}
 {{ range $key, $binding := $project.bindings }}
-{{ if and (kindIs "map" $binding) (or (eq $binding.host $host) (and $claim (eq $binding.id $claim))) }}
+{{ if kindIs "map" $binding }}
+{{ $namedHost := "" }}
+{{ if $named }}
+{{ if eq $key "." }}{{ $namedHost = printf "%s.%s" $named $certHost }}
+{{ else }}{{ $namedHost = printf "%s-%s.%s" (regexReplaceAll "\\..*$" (toString $binding.host) "") $named $certHost }}{{ end }}
+{{ end }}
+{{ if or (eq $binding.host $host) (eq $namedHost $host) (and $claim (eq $binding.id $claim)) }}
 {{ $matches = add1 $matches }}
-{{ if and (eq $binding.host $host) (eq $binding.id $claim) (regexMatch "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$" $claim)
-    (or (eq $service "https") (eq $service "fight-https-preview"))
+{{ $namedRoute := and (eq $namedHost $host) (eq $service "fight-https-preview-app")
+    (eq (index $gateway.Labels "io.fight.checkout") $checkout) }}
+{{ $standardRoute := and (eq $binding.host $host) (or (eq $service "https") (eq $service "fight-https-preview")) }}
+{{ if and (or $namedRoute $standardRoute) (eq $binding.id $claim) (regexMatch "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$" $claim)
     (hasPrefix "/" $root) (hasPrefix "/" $checkout) (eq (clean $root) $root) (eq (clean $checkout) $checkout) }}
 {{ $primaryRuntime := or (not $sharedProject) (and (kindIs "string" $project.primary_project)
     (eq $project.primary_project $compose) (eq $project.repository_id $claim)) }}
-{{ $main := and (eq $key ".") (hasKey $binding "task") (kindIs "invalid" $binding.task) (eq $checkout $root) (eq $host $primary) $primaryRuntime }}
+{{ $main := and (eq $key ".") (hasKey $binding "task") (kindIs "invalid" $binding.task) (eq $checkout $root) (eq $binding.host $primary) $primaryRuntime }}
 {{ $task := and (regexMatch "^worktrees/[^/]+$" $key) (ne $key "worktrees/.") (ne $key "worktrees/..")
     (kindIs "string" $binding.task) (regexMatch "^TASK-[0-9]{5}$" $binding.task) (ne $root $checkout)
-    (eq $host (printf "%s-%s%s.%s" (lower $binding.task) (trunc 10 (sha256sum $claim)) $suffix $certHost))
+    (eq $binding.host (printf "%s-%s%s.%s" (lower $binding.task) (trunc 10 (sha256sum $claim)) $suffix $certHost))
     (eq $compose (printf "fight-wt-%s" (trunc 12 (sha256sum (printf "%s%c%s" $root 0 $checkout))))) }}
 {{ if or $main $task }}
 {{ $allowed = true }}
@@ -60,7 +75,9 @@
 {{ end }}
 {{ end }}
 {{ end }}
-{{ if or (not $localDomain) (and $legacy (not $shared)) (and $allowed (eq $matches 1)) }}
+{{ end }}
+{{ $fallback := and (ne $service "fight-https-preview-app") (or (not $localDomain) (and $knownRegistry $legacy (not $shared))) }}
+{{ if or $fallback (and $allowed (eq $matches 1)) }}
 {{ range $network := $gateway.Networks }}
 {{ if and (eq $network.Name "fight-local-ingress") $network.IP }}
 server {

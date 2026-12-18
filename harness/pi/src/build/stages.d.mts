@@ -18,6 +18,5 @@ export type StageOutcome = {
   route: string; id: string | null; parent: string; task: string; attempt: string;
   state: string; reason: string | null; acceptance: false; admitted?: boolean; executionSettled?: boolean;
 };
-export declare function checkAdmissionRecovery(ctx: ExtensionContext, task: string, registry: unknown): Promise<unknown>;
 export declare function prepareStage(ctx: ExtensionContext, request: StageRequest, options: StageOptions): unknown;
 export declare function runStage(pi: ExtensionAPI, ctx: ExtensionContext, request: StageRequest, options: StageOptions): Promise<StageOutcome>;

@@ -104,8 +104,6 @@ Apply that rule to the follow-ups below and reassess which changes the simpler h
 gaps. The operator can choose to preview a result. No task depends on the operator testing it, submitting
 proof or granting a waiver.
 
-- [Let the coordinator choose the next skill](tasks/00766-TASK.md) and keep going while authorized work
-  remains. For example, an Engineer can open a reviewed draft when QA needs a hosted run.
 - [Finish unpublished delivery](tasks/00763-TASK.md) when Land left local commits and an upstream planning
   change interrupted publication. Preserve completed work and continue only the steps that remain.
 - [Accept repair increases in ordinary language](tasks/00759-TASK.md). Keep five as the default
@@ -115,7 +113,7 @@ proof or granting a waiver.
 
 Use the [Board](tasks/BOARD.md) to select the remaining work.
 
-**High priority after [flexible sequencing](tasks/00766-TASK.md).** Give the coordinator
+**High-priority follow-ups.** Give the coordinator
 [one consistent set of facts for choosing work](tasks/00776-TASK.md), then
 [resume only unfinished publication and cleanup](tasks/00777-TASK.md). A temporary failure should
 delay only the actions that depend on it. Preserve independent verification, protection of unique work

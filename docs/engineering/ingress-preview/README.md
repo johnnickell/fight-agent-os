@@ -27,18 +27,22 @@ origin or without the expectation. When deliberately previewing an unbound linke
 
 ## Request path
 
-![HTTPS passes through shared ingress and the TLS gateway; only the private relay connects to the backend](preview-flow.png)
+[Same-checkout named apps](../LOCAL_DOMAINS.md#assign-a-named-app-in-the-zone-owners-checkout) use this
+request path twice in the same Compose project. One existing checkout binding supplies both names. Each gateway
+uses a different socket, and each relay connects to its own inspected backend. There is no alternate upstream.
 
-[Editable diagram](preview-flow.py). The diagram shows the implementation at
-`7d01545c1bca3f1fe258e650b36f6a0e78448aa6`, not startup or certificate provisioning. The front-door supplier
-is compressed into step 1. Local curl and Docker inspections exercised this path with OrbStack Docker 29.8.2,
-Compose 5.5.0 and Nginx 1.30.7; other suppliers and frameworks were not qualified here.
+![Shared ingress sends the website and named-app hostnames through separate gateways, sockets, and relays](preview-flow.png)
+
+[Editable diagram](preview-flow.py). This is the request path at `f007932f856efdce0ae270f3089e6b23cb4cca56`.
+Step 1 compresses the front door. The view omits assignment, preview startup order, and certificate provisioning.
+[TASK-00775](../../../planning/tasks/00775-TASK.md) records the disposable HTTPS checks; the diagram does not qualify a live rollout.
 
 | Step | Source | What it does |
 |---|---|---|
-| 1–2 | [Shared ingress runbook](../LOCAL_INGRESS.md#start-applications-not-infrastructure), [`Ingress`](../../../scripts/Runtime/Ingress.php) | Routes the exact hostname and verifies TLS to the selected gateway. |
-| 3 | [`IngressPreview::up()`](../../../scripts/Runtime/IngressPreview.php), `nginx.conf` and `compose.json` templates | Checks TLS server name and HTTP Host. The only HTTP upstream is a checkout-local Unix socket, mounted read-only in the shared gateway. |
-| 4 | Same method, `relay.conf` and `compose.json` templates | The relay joins only the validated Compose bridge and resolves the selected container's Docker ID alias. Unresolved names have no working external resolver, and there is no alternate upstream. |
+| 1 | [Shared ingress runbook](../LOCAL_INGRESS.md#start-applications-not-infrastructure) | The client reaches the shared ingress through the configured front door. |
+| 2 | [`DomainBinding::current()`](../../../scripts/Runtime/DomainBinding.php), [`routes.tmpl`](../../../etc/docker/ingress/routes.tmpl) | The renderer matches the exact hostname, checkout binding, project and permitted gateway service, then verifies TLS to that gateway. The named app requires `fight-https-preview-app`. |
+| 3 | [`IngressPreview::up()` and `deploy()`](../../../scripts/Runtime/IngressPreview.php), `nginx.conf` and `compose.json` templates | Each gateway checks TLS server name and HTTP Host and forwards HTTP through its own checkout-local Unix socket. |
+| 4 | [`IngressPreview::deploy()`](../../../scripts/Runtime/IngressPreview.php), `relay.conf` and `compose.json` templates | Only the relay joins the validated Compose bridge. It resolves its own inspected backend by Docker ID alias, with no alternate upstream. |
 
 Before writing preview files, [`IngressPreview::up()`](../../../scripts/Runtime/IngressPreview.php) rejects
 reserved service keys (including inactive profiles) and any `fight-ingress` key visible in the base Compose

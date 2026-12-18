@@ -29,7 +29,8 @@ The image/render is context, not acceptance proof or authority to publish. -->
 | `git diff --check` | Not yet recorded |
 | `./bin/build` | Not yet recorded |
 
-<!-- Record independent post-review behavioral QA separately from technical review/build results. Include
+<!-- List each local pass excluded by operator and the behavior left untested. An exclusion is not a pass.
+Record independent post-review behavioral QA separately from technical review/build results. Include
 selected scenarios, disposition, subject and accessible evidence (requests, outputs, state checks or captures).
 Non-UI changes still need applicable behavioral QA. For no behavioral consequence, give specific N/A reasons. -->
 
