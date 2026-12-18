@@ -6,6 +6,7 @@ import { isSdkSession } from './authority.mjs';
 import { canonical, legacyWorktreeRoot, readCandidate, requireRegisteredCheckout, siblingWorktreeRoot } from './target.mjs';
 import { completedLand, recoverableCloseout, recoverPublication, settledLand } from './publication.mjs';
 import { reportFindings } from './report-findings.mjs';
+import { revisionSnapshot } from './revision-edits.mjs';
 
 export const attemptEntry = entry => entry.type === 'custom' && entry.customType === 'fight-build-sdk-attempt-v1';
 export const scopeType = 'fight-build-task-scope-v1';
@@ -314,8 +315,6 @@ export function buildRepairCount(entries, task) {
 // verdict, advisory, or a missing check is not a defect declaration.
 export function engineerRepairEvidence(entries, request, parent, assignment, refusal) {
   if (request.workflow !== 'build' || request.role !== 'engineer') return;
-  // Preserve an already verified no-start reservation made by an older harness.
-  if (refusal?.repair && !refusal.repairEvidence) return;
   const markers = [...assignment.matchAll(/^- Repair findings:[ \t]*(.*)$/gm)];
   const IDs = markers.length ? markers[0][1].split(',').map(id => id.trim()) : [];
   const hasIndependentScope = /^- Independent work:/m.test(assignment);
@@ -340,7 +339,10 @@ export function engineerRepairEvidence(entries, request, parent, assignment, ref
           reportReceipt(row);
           const bytes = evidenceBytes(report);
           digest = evidenceDigest(bytes);
-          if (digest === observed.digest) findings = reportFindings(bytes.toString('utf8'), role, request);
+          const snapshot = role === 'reviewer' ? row.reviewSubject?.snapshot : observed.snapshot;
+          if (digest === observed.digest && snapshot !== undefined && snapshot === revisionSnapshot(request.checkout).digest) {
+            findings = reportFindings(bytes.toString('utf8'), role, request);
+          }
         } catch { /* Missing, changed or invalid declarations cannot prove a defect. */ }
       }
     }
@@ -352,7 +354,7 @@ export function engineerRepairEvidence(entries, request, parent, assignment, ref
   }
   // The request digest still binds this exact assignment. A current bound report can
   // reconfirm its findings; the old report's bytes and owning attempt may have changed.
-  if (refusal?.repair && !isDeepStrictEqual(evidence.map(item => item.findings), refusal.repairEvidence.map(item => item.findings))) {
+  if (refusal?.repairEvidence && !isDeepStrictEqual(evidence.map(item => item.findings), refusal.repairEvidence.map(item => item.findings))) {
     throw Error('stage-repair-evidence: the confirmed findings no longer match the original reserved assignment');
   }
   return evidence.length ? evidence : undefined;

@@ -184,11 +184,14 @@ if (accountingOnly) {
     }
     await assess('advisory-review', 0);
     const qaReport = join(root, '.runs/qa/TASK-00561/qa.md');
-    const qa = (name, used, disposition, body, ids = []) => {
+    const qa = (name, used, disposition, body, ids = [], afterReport = () => {}) => {
       const request = fresh(name, 'qa', used);
       return dispatch(request, () => ai.fauxAssistantMessage([ai.fauxToolCall('write', { path: qaReport,
         content: `# QA report: TASK-00561\n- QA disposition: ${disposition}\n- Candidate: ${request.head}\n- Confirmed defects: ${JSON.stringify(ids)}\n\n${body}\n` })],
-      { stopReason: 'toolUse' }), ai.fauxAssistantMessage('Controlled QA submitted.'));
+      { stopReason: 'toolUse' }), () => {
+        afterReport();
+        return ai.fauxAssistantMessage('Controlled QA submitted.');
+      });
     };
     await qa('incomplete-qa', 0, 'INCOMPLETE', [
       'A supplier check is missing. These withdrawn markers are examples, not findings:',
@@ -208,8 +211,20 @@ if (accountingOnly) {
     }
     await status(0);
     await dispatch(fresh('collect-evidence'));
-    await assess('negative-review', 0, { finding: true });
+    const input = join(root, 'work-items/assigned.md'), original = readFileSync(input, 'utf8');
+    const dirty = `${original}\nControlled defect only in this working tree.\n`;
+    writeFileSync(input, dirty);
+    const dirtyReview = await assess('negative-review', 0, { finding: true });
+    assert.ok(dirtyReview.reviewSubject.snapshot);
     const named = '- Repair findings: reviewer:SP-01, reviewer:SP-02\nFix both confirmed findings.';
+    git('restore', '--', 'work-items/assigned.md');
+    assert.equal(git('status', '--porcelain=v1'), '');
+    const staleReview = assignment(fresh('same-head-stale-review', 'engineer', 1, true), named);
+    assert.equal(staleReview.head, dirtyReview.head);
+    faux.setResponses([ai.fauxAssistantMessage('The defect is already absent.')]);
+    await refused(owner, staleReview, /verify the current independent reviewer report/, 'cleaned checkout cannot spend a dirty Review finding');
+    await status(0);
+    writeFileSync(input, dirty);
     await refused(owner, assignment(fresh('review-example', 'engineer', 1, true), '- Repair findings: reviewer:SP-EXAMPLE'),
       /repair-evidence/, 'a fenced example in the paired Review cannot spend a repair');
     await refused(owner, assignment(fresh('free-repair'), named), /repair-evidence/, 'cannot call corrective work free');
@@ -223,11 +238,20 @@ if (accountingOnly) {
     await dispatch(assignment(fresh('unrelated'), '- Independent work: Collect missing QA evidence.'));
     await refused(owner, assignment(fresh('foreign-finding', 'engineer', 1, true), '- Repair findings: qa:SP-01'),
       /repair-evidence/, 'an ID from a different report is not evidence');
-    const reviewRepair = await dispatch(assignment(fresh('review-repair', 'engineer', 1, true), named), commit);
+    const reviewRepair = await dispatch(assignment(fresh('review-repair', 'engineer', 1, true), named), () => {
+      git('restore', '--', 'work-items/assigned.md');
+      return commit();
+    });
     assert.deepEqual(reviewRepair.repairEvidence[0].findings, ['SP-01', 'SP-02']);
     await refused(owner, assignment(fresh('stale-finding', 'engineer', 2, true), named), /repair-evidence/, 'changed head needs fresh assessment');
     await assess('fresh-review', 1);
-    await qa('negative-qa', 1, 'FAIL', [
+    const qaFix = name => assignment(fresh(name, 'engineer', 2, true), '- Repair findings: qa:QA-01');
+    await qa('changed-during-qa', 1, 'FAIL', 'QA-01: checkout changed after the report.', ['QA-01'], () => writeFileSync(input, dirty));
+    faux.setResponses([ai.fauxAssistantMessage('This report did not cover the changed checkout.')]);
+    await refused(owner, qaFix('repair-qa-drift'), /verify the current independent qa report/,
+      'QA drift between binding and settlement leaves no repair evidence');
+    await status(1);
+    const dirtyQA = await qa('negative-qa', 1, 'FAIL', [
       '```markdown', '<!--', '- Confirmed defect: QA-EXAMPLE', '```', '',
       'Withdrawn example: <!--', '- Confirmed defect: QA-WITHDRAWN', '-->', '',
       'Replay includes the literal delimiter `<!--`.', '', 'QA-01: controlled defect.',
@@ -239,17 +263,32 @@ if (accountingOnly) {
     await refused(owner, assignment(fresh('foreign-report', 'engineer', 2, true), '- Repair findings: qa:QA-01'),
       /repair-evidence/, 'copied foreign report bytes cannot authorize a debit');
     writeFileSync(qaReport, originalQA);
-    const qaFix = name => assignment(fresh(name, 'engineer', 2, true), '- Repair findings: qa:QA-01');
+    git('restore', '--', 'work-items/assigned.md');
+    const staleQA = qaFix('same-head-stale-qa');
+    assert.equal(staleQA.head, dirtyQA.head);
+    faux.setResponses([ai.fauxAssistantMessage('The QA defect is already absent.')]);
+    await refused(owner, staleQA, /verify the current independent qa report/, 'cleaned checkout cannot spend a dirty QA finding');
+    await status(1);
+    writeFileSync(input, dirty);
     const reserve = qaFix('qa-repair-no-start');
     const noStart = await withoutWorkerExtensions(() => call(owner, 'fight_build_stage', reserve));
     assert.equal(noStart.repairsUsed, 2);
     const originalReceipt = readFileSync(join(reserve.attempt, 'sdk-outcome.json'), 'utf8');
+    git('restore', '--', 'work-items/assigned.md');
     await restart();
+    await refused(owner, qaFix('retry-stale-dirty-qa'), /verify the current independent qa report/,
+      'a no-start reservation cannot reuse a stale dirty QA finding after restart');
+    await status(2);
     await qa('withdrawn-after-reservation', 2, 'FAIL', 'QA-02: controlled defect.', ['QA-02']);
     await refused(owner, qaFix('retry-withdrawn'), /verify the current independent qa report/,
       'the latest bound report no longer confirms the reserved finding');
     const refresh = await qa('negative-qa-refreshed', 2, 'FAIL', 'New evidence on the same head for QA-01.', ['QA-01']);
     await restart();
+    writeFileSync(input, dirty);
+    await refused(owner, qaFix('retry-stale-clean-qa'), /verify the current independent qa report/,
+      'a clean reconfirmation cannot authorize a retry on changed working-tree contents');
+    await status(2);
+    git('restore', '--', 'work-items/assigned.md');
     const currentQA = readFileSync(qaReport, 'utf8');
     writeFileSync(qaReport, currentQA.replace('TASK-00561', 'TASK-99999'));
     await refused(owner, qaFix('retry-foreign'), /verify the current independent qa report/, 'foreign report cannot reconfirm a reservation');
