@@ -125,8 +125,10 @@ function dispatch(string $tool, string $action, array $arguments, Closure $showH
                     isset($parsedOptions['--same-checkout'])
                 );
             } elseif ($action === 'plan') {
-                Native::require(!isset($parsedOptions['--app-project-root']) && !isset($parsedOptions['--same-checkout']),
-                    'An app assignment requires --app-slug');
+                Native::require(
+                    !isset($parsedOptions['--app-project-root']) && !isset($parsedOptions['--same-checkout']),
+                    'An app assignment requires --app-slug'
+                );
                 DomainCommand::plan(
                     $supplier,
                     $target,

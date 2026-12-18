@@ -112,14 +112,14 @@ final class DomainCommand
             $effects = [$toolState === 'on' ? 'Authorize the selected browser tool' : 'Withdraw tool authorization'];
         }
         $slug = $data['projects'][$target->main]['named_app'] ?? null;
+        $nextNamedHost = $desired === null || $slug === null ? null : DomainBinding::namedHost($zone, $desired, $slug);
         echo Native::json([
             'plan'                       => $path,
             'checkout'                   => $target->checkout,
             'previous_host'              => $current['host'] ?? null,
             'next_host'                  => $desired['host'] ?? null,
             'previous_named_app_host'    => $current['named_app']['host'] ?? null,
-            'next_named_app_host'        => $desired === null || $slug === null ? null
-                : DomainBinding::namedHost($zone, $desired, $slug),
+            'next_named_app_host'        => $nextNamedHost,
             'mailpit_url'                => $inbox === null ? null : 'https://'.$inbox,
             'mailpit_previously_enabled' => $wasEnabled,
             'mailpit_enabled'            => $willBeEnabled,
@@ -164,6 +164,8 @@ final class DomainCommand
             'slug'       => $slug,
             'previous'   => hash('sha256', DomainBinding::document($data))
         ], JSON_PRETTY_PRINT)."\n");
+        $otherEffect = $app === null ? 'Reserve an unbound name' : 'Enroll app without a checkout binding';
+        $effect = $sameCheckout ? 'Assign an app to the zone owner’s existing checkout bindings' : $otherEffect;
         echo Native::json([
             'plan'             => $path,
             'zone_owner'       => $owner->main,
@@ -173,8 +175,7 @@ final class DomainCommand
             'primary_name'     => $slug.'.'.$zone,
             'worktree_name'    => '{wt-slug}-'.$slug.'.'.$zone,
             'checkout_names'   => (object) $names,
-            'effect'           => $sameCheckout ? 'Assign an app to the zone owner’s existing checkout bindings'
-                : ($app === null ? 'Reserve an unbound name' : 'Enroll app without a checkout binding')
+            'effect'           => $effect
         ], JSON_PRETTY_PRINT)."\n";
     }
 

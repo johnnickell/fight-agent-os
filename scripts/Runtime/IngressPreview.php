@@ -46,8 +46,10 @@ final class IngressPreview
         $named = $binding['named_app'] ?? null;
         if ($named !== null) {
             $declaration = $profile['https_named_app'] ?? null;
-            Native::require(is_array($declaration) && ($declaration['slug'] ?? null) === $named['slug'],
-                'Declare the assigned named app in the selected checkout');
+            Native::require(
+                is_array($declaration) && ($declaration['slug'] ?? null) === $named['slug'],
+                'Declare the assigned named app in the selected checkout'
+            );
             $backend = self::backend($declaration);
             Native::require($backend[0] !== $website[0], 'Named app requires its own Compose backend service');
             $routes[$named['host']] = [$backend, self::APP_SUFFIX];
@@ -57,7 +59,14 @@ final class IngressPreview
                 static fn () => Ingress::ready($supplier),
                 static fn (): string => Ingress::checkLeaf($supplier, $name),
                 static fn (string $leaf) => self::deploy(
-                    $target, $service, $network, $port, $name, $binding['id'] ?? '', $leaf, $suffix
+                    $target,
+                    $service,
+                    $network,
+                    $port,
+                    $name,
+                    $binding['id'] ?? '',
+                    $leaf,
+                    $suffix
                 ),
                 static fn () => Ingress::live($supplier, $name, preview: true)
             );

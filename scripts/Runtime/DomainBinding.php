@@ -555,8 +555,10 @@ final class DomainBinding
         Native::require($appRoot === null || !isset($data['projects'][$appRoot]), 'App repository already enrolled');
         Native::require(!in_array($slug, $project['reserved'] ?? [], true), 'App slug is reserved');
         Native::require(($project['named_app'] ?? null) !== $slug, 'App slug already assigned');
-        Native::require(!$sameCheckout || ($app === null && !isset($project['named_app'])),
-            'The zone owner already has a named app or another repository was selected');
+        Native::require(
+            !$sameCheckout || ($app === null && !isset($project['named_app'])),
+            'The zone owner already has a named app or another repository was selected'
+        );
         foreach ($data['projects'] as $peer) {
             Native::require(
                 $peer['namespace'] !== $zone || ($peer['app'] ?? null) !== $slug,
