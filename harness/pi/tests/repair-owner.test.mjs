@@ -1855,6 +1855,36 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
       const binding = checkPublicationStage(ctx, qa, [...afterPush, ...draft]);
       binding.check();
       checkPublicationStage(ctx, { ...review, role: 'land' }, [...afterPush, ...draft]).check();
+      await t.test('a retained replacement draft admits local QA without a Work refusal receipt', async () => {
+        const savedHistory = readFileSync(file, 'utf8');
+        const online = settle('replacement-online-qa', { ...qa, ...effectsError, state: 'completed', upstreamStatus: 'completed',
+          reason: null, replacementPublication: binding.replacementPublication });
+        const history = [...afterPush, ...draft, ...online];
+        const work = { ...review, role: 'engineer', repair: false };
+        const receipt = join(online.at(-1).data.attempt, 'sdk-outcome.json');
+        replacementUnavailable = true;
+        try {
+          assert.throws(() => checkPublicationStage(ctx, work, history), /could not be read/);
+          const local = checkPublicationStage(ctx, qa, history);
+          local.check();
+          const recovered = await resolve();
+          assert.match(recovered.publicationIssue, /could not be read/);
+          assert.equal(local.publicationIssue, recovered.publicationIssue);
+          assert.equal(local.replacementPublication, undefined, 'retained proof is not a fresh hosted observation');
+          assert.deepEqual([recovered.refusals, recovered.repairsUsed], [undefined, 1]);
+          writeFileSync(receipt, '{}');
+          assert.throws(local.check, /outcome disagrees with Pi history/);
+          writeFileSync(receipt, JSON.stringify(online.at(-1).data));
+          remoteGit('update-ref', replacementRef, data.onto);
+          assert.throws(local.check, /replacement branch changed/);
+          remoteGit('update-ref', replacementRef, candidate);
+        } finally {
+          replacementUnavailable = false;
+          writeFileSync(file, savedHistory);
+          rmSync(saved.pop(), { recursive: true });
+        }
+        checkPublicationStage(ctx, work, [...afterPush, ...draft]).check();
+      });
       replacementPR = { ...replacementPR, url: 'https://github.com/fixture/target/pull/51' };
       assert.throws(binding.check, /publication changed/i);
       replacementPR = { ...replacementPR, headRefOid: data.onto };

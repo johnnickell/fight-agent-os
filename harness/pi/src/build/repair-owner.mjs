@@ -857,6 +857,12 @@ function checkCleanupRefusal(entries, outcome, dispatch) {
   return start;
 }
 
+// Retained draft evidence supports local work only while Git still names the exact subject.
+function verifyRetainedDraft(row, draft, dirtyMessage) {
+  verifyOriginHead(row, draft);
+  if (revisionEdits(row.checkout)) throw Error(dirtyMessage);
+}
+
 function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}, allowMissing = false, restoration, restoredPublication, admissions } = {}) {
   const previous = attempts.at(-1).data;
   if (cleanupAttempt(attempts)) {
@@ -1034,8 +1040,7 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
     // An outage holds hosted effects, not evidence on a verified local subject. Preflight may leave no refusal row.
     const offlineDraft = error => {
       if (!(error instanceof ForgeUnavailable) || !published.draft || !candidate || unread) throw error;
-      verifyOriginHead(anchor, published);
-      if (revisionEdits(anchor.checkout)) throw Error('The retained Land checkout is not clean');
+      verifyRetainedDraft(anchor, published, 'The retained Land checkout is not clean');
       publicationIssue = error.message;
       return published;
     };
@@ -1318,13 +1323,13 @@ function verifyReplacementRemote(row, data, onto, { prior, supplied, exact = fal
   return head && { head, ...(open?.pr && { pr: open.pr }) };
 }
 
-function verifyReplacement(land, reopening, progress, onUnavailable) {
+function verifyReplacement(land, reopening, progress, onUnavailable, onMergedUnavailable) {
   if (!checkoutRemoved(land)) throw Error('The original merged publication changed');
   try {
     if (!isDeepStrictEqual(observeMerged(land), reopening.merged)) throw Error('The original merged publication changed');
   } catch (error) {
-    if (!(error instanceof ForgeUnavailable) || !onUnavailable) throw error;
-    onUnavailable(error);
+    if (!(error instanceof ForgeUnavailable) || !onMergedUnavailable) throw error;
+    onMergedUnavailable(error);
   }
   // Approval comes from origin/develop, not evidence written on the replacement branch.
   const proof = reopenedTask(land, reopening.merged);
@@ -1342,7 +1347,7 @@ function verifyReplacementPublication(attempts, reopening, publication, checkOri
     throw Error('The original merged publication or replacement branch is unverified');
   }
   checkOriginal(old);
-  verifyReplacement(old, reopening, { prior: publication, exact: true }, onUnavailable);
+  verifyReplacement(old, reopening, { prior: publication, exact: true }, onUnavailable, onUnavailable);
 }
 
 export function prepareReopening(run, append, entries = [], authorizeCheckout) {
@@ -1437,10 +1442,24 @@ function replacementCheckpoint(attempts, entries, reopening, admissions, request
     checkReplacementRefusals(attempts, entries, reopening, checkOutcomeReceipt).warning;
   const engineer = replacementEngineer(stages, reopening);
   if (admissions.publicationRefusal && revisionEdits(reopening.checkout)) throw Error('The replacement checkout is not clean');
+  const progress = replacementProgress(stages, reopening, engineer);
   let publicationIssue;
-  const onUnavailable = admissions.publicationRefusal && engineer && (!request || independentEvidence(request)) ?
-    error => { publicationIssue = error.message; } : undefined;
-  const replacementPublication = verifyReplacement(old, reopening, replacementProgress(stages, reopening, engineer), onUnavailable);
+  const onUnavailable = engineer && (!request || independentEvidence(request)) ? error => {
+    const { prior, supplied } = progress;
+    if (prior?.pr) {
+      // A later no-start may repeat this binding but cannot establish it.
+      const index = stages.findLastIndex(row => boundSettlement(row) && sdkTerminalStatus(row.upstreamStatus) &&
+        isDeepStrictEqual(row.replacementPublication, prior));
+      if (index < 0 || !matchesDispatch(stages[index - 1], stages[index]) || prior.head !== supplied) throw error;
+      checkOutcomeReceipt(stages[index]);
+      requireRegisteredCheckout(old.base, { base: old.base, checkout: reopening.checkout });
+      const current = readCandidate(reopening.checkout);
+      if (current.branch !== reopening.branch || current.head !== supplied) throw Error('The replacement candidate changed');
+      verifyRetainedDraft({ ...old, checkout: reopening.checkout, branch: reopening.branch }, prior, 'The replacement checkout is not clean');
+    } else if (!admissions.publicationRefusal) throw error;
+    publicationIssue = error.message;
+  } : undefined;
+  const replacementPublication = verifyReplacement(old, reopening, progress, onUnavailable);
   if (request) {
     if (!engineer) {
       if (request.role !== 'engineer' || request.repair || request.head !== reopening.onto || revisionEdits(request.checkout)) {

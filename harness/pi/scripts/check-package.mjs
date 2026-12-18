@@ -26,6 +26,7 @@ try {
     'README.md', 'SUBAGENTS.md', 'WORKFLOW.md', 'WORKFLOW_RULE.md', 'WORKSPACE.md',
     'docs/audit-runs/README.md', 'docs/audit-runs/audit-report-flow.png',
     'docs/pi-build-publication/README.md', 'docs/pi-build-publication/publication-flow.png',
+    'build-admission-recovery/README.md', 'build-admission-recovery/draft-admission.png', 'build-admission-recovery/refused-stage.png',
     'COMPACTION.md', 'TOOL_POLICY.md', 'src/observation/session-file-birth.php', 'src/observation/process-birth.php',
     'src/observation/run-stage.php', 'src/observation/stage-observation.php', 'src/observation/stage-discovery.php',
     ...['StageChild', 'StageProgress', 'PassiveStageDiscovery', 'PassiveStageObservation', 'SocketStageObservation',
