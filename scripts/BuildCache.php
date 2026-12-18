@@ -85,7 +85,9 @@ final class BuildCache
         foreach (['var/openapi', 'var/validations'] as $path) {
             $generated[$path] = $this->tree($this->root.'/'.$path);
         }
+        require_once __DIR__.'/tooling.php';
         $this->components = [
+            'tooling'   => \Fight\Tooling\Provider::fingerprint(),
             'project'   => $this->projectFingerprint(),
             'generated' => hash('sha256', json_encode($generated, JSON_THROW_ON_ERROR))
         ];
@@ -155,12 +157,8 @@ final class BuildCache
             }
             $receipt = $this->json($path);
             $this->missReason = 'Original receipt does not certify stable successful inputs';
-            if (
-                ($receipt['result'] ?? null) !== 'pass' || ($receipt['exit'] ?? null) !== 0 ||
-                ($receipt['source_unchanged'] ?? null) !== true ||
-                ($receipt['input_fingerprint'] ?? null) !== $fingerprint ||
-                ($receipt['inputs_unchanged'] ?? null) !== true || empty($receipt['phases'])
-            ) {
+            require_once __DIR__.'/tooling.php';
+            if (!\Fight\Tooling\BuildPhases::qualifies($receipt, 2, $fingerprint) || empty($receipt['phases'])) {
                 return null;
             }
             $this->missReason = 'Original receipt contains an unsuccessful phase';

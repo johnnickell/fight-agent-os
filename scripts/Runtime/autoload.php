@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+require_once dirname(__DIR__).'/tooling.php';
+\Fight\Tooling\Provider::require(1, ['runtime', 'retirement', 'ingress']);
+
 // These host tools run before Composer dependencies or application containers exist.
 spl_autoload_register(static function (string $class): void {
     $prefix = 'Fight\\Runtime\\';

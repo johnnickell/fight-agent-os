@@ -1,4 +1,4 @@
 #!/usr/bin/env sh
 set -eu
 cd "$(dirname "$0")/.."
-exec sh scripts/runtime-php scripts/local-network.php ingress "$@"
+exec sh scripts/runtime-php scripts/tooling-run.php ingress "$@"
