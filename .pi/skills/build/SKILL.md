@@ -208,12 +208,17 @@ Land handoffs there and link them from the ledger; independent Review/QA retain 
 Reuse these locations on resume, even when the original checkout is gone.
 Keep active coordinator/session protected. No duplicate resource registry or permanent local source archive.
 Use the target's resolved runtime/resource procedure; do not import application services into a library.
-For Agent OS, give Work the selected checkout and verification goal. Have Work [prepare the isolated stack](../../../docs/engineering/RESOURCE_LIFECYCLE.md#build-and-browse-an-isolated-agent-os-checkout)
-and, for browser work, exercise the requested action at the verified ingress URL. Review and QA reuse
-that project. Main up/down and registered `--worktree` up/down are separate;
+For Agent OS, give Work the selected checkout, comparison ref and verification goal. Use the
+[selected gate runbook](../../../docs/engineering/BUILD.md#run-the-local-verification-passes): resolve the
+original selection, apply any applicable operator decision, then prepare only missing prerequisites for the
+remaining checks. With PHP, Frontend and HTTPS smoke excluded, prepare only the standalone Planning and
+Pi Harness prerequisites when selected; do not run application setup. Use the
+[full isolated app and browser procedure](../../../docs/engineering/RESOURCE_LIFECYCLE.md#build-and-browse-an-isolated-agent-os-checkout)
+only when a remaining obligation needs it. For browser work, exercise the requested action at the verified
+URL. Review and QA reuse the project if needed. Main up/down and registered `--worktree` up/down are separate;
 Docker lifecycle has no receipt/PID/worker-registration gate. Inspect actual handoffs/native resources, not
 per-stage proof trees. Missing browser prerequisites hold affected advancement, not explicit task teardown.
-For shared HTTPS, carry [scoped ingress preparation/retirement](../../../docs/engineering/LOCAL_INGRESS.md#scoped-task-preparation-and-retirement)
+When a remaining check needs shared HTTPS, carry [scoped ingress preparation/retirement](../../../docs/engineering/LOCAL_INGRESS.md#scoped-task-preparation-and-retirement)
 in the child request: exact checkout/name, existing supplier mode/port, leaf/include ownership/digests and peer
 references. Have Work use supported tools/existing privilege for explicit task setup, including planned-name
 rendering before QA allocation. On explicitly authorized macOS hosts, use the runbook's native administrator
@@ -347,9 +352,11 @@ independent disposition. Carry the excluded scenario, untested behavior and sepa
 
 Match TASK/branch/base/head/status, independence, findings and limitations before advancement. Never select an
 older PASS over newer failure. [Qualify gate reuse](../../../docs/engineering/EXECUTION.md#gate-evidence-reuse):
-one final full gate for changed implementation, independent focused probes, no repeat for role/commit/metadata.
-Run `./bin/build` normally for automatic receipt validation and reuse; use `--force` for deliberate fresh
-execution. Report the original receipt separately from fresh evidence.
+one final target gate for changed implementation, independent focused probes, no repeat for role/commit/metadata.
+For Agent OS, use `./bin/verify --base refs/heads/develop` (or the approved comparison ref), with only
+applicable `--exclude=PASS` flags. Use `--full` when the work requires all passes, and a compatible `--force`
+option only for deliberate fresh execution. For other targets, use their resolved gate. Report the original
+receipt separately from fresh evidence.
 
 Start with **five shared repair cycles** across Review and QA unless the operator sets a different total at
 startup, for example, “Allow 15 repairs.” Use a positive safe integer (1 through 9,007,199,254,740,991).

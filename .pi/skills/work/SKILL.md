@@ -37,13 +37,18 @@ in the Work handoff without taking on later effects.
    Before setup, reconcile any [bound local exclusions](../../../docs/engineering/EXECUTION.md#operator-directed-local-verification-exclusions).
    Prepare only the remaining checks' prerequisites. Recheck applicability against the actual implementation
    diff and report what stayed untested.
-   For Agent OS, follow the **explicit [isolated setup and browser procedure](../../../docs/engineering/RESOURCE_LIFECYCLE.md#build-and-browse-an-isolated-agent-os-checkout)**.
-   `bin/up`/`bin/down` select main; `--worktree SELECTOR` selects a registered disposable project. Reuse that
-   project across roles/repairs. No resource receipt, branch/PID or worker-registration gate. Keep active-role
+   For Agent OS, use the [selected gate runbook](../../../docs/engineering/BUILD.md#run-the-local-verification-passes)
+   to resolve the original selection for the approved comparison ref and find the owning prerequisites.
+   If only Planning and Pi Harness remain, use their standalone setup on a miss; no application or HTTPS
+   setup is needed. When just a subset of app checks remains, use its owning setup, including any required
+   smoke prerequisites even if Frontend checks are excluded. Use the
+   [full isolated app and browser procedure](../../../docs/engineering/RESOURCE_LIFECYCLE.md#build-and-browse-an-isolated-agent-os-checkout)
+   only when a remaining obligation needs it. `bin/up`/`bin/down` select main; `--worktree SELECTOR` selects a
+   registered disposable project. Reuse that project across roles/repairs when needed. No resource receipt, branch/PID or worker-registration gate. Keep active-role
    evidence, not permanent source copies; source/Git holds cannot suppress explicit Docker teardown. Use the
    shared guarded Worktrunk remover for owned fixtures too: the exact repository down hook runs unattended
    after effective-hook inspection, without persistent approval. Unknown/user/changed hooks retain source only.
-   For shared HTTPS, follow [scoped ingress preparation/retirement](../../../docs/engineering/LOCAL_INGRESS.md#scoped-task-preparation-and-retirement):
+   When a remaining check needs shared HTTPS, follow [scoped ingress preparation/retirement](../../../docs/engineering/LOCAL_INGRESS.md#scoped-task-preparation-and-retirement):
    reuse the existing supplier, explicitly prepare exact leaves with its CA, render planned QA paths before
    allocation, preserve peer blocks and use supported full-test/graceful-reload tools with existing privilege.
    Routine authorized setup is not blanket human-only; no implicit trust/DNS/settings or shared-service restart.
