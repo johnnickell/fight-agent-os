@@ -128,6 +128,23 @@ if (accountingOnly) {
     };
     return dispatch(request, respond, respond, respond, respond);
   };
+  const withoutWorkerExtensions = async callback => {
+    const registry = globalThis[Symbol.for('pi-subagents:manager')], spawn = registry.spawn;
+    registry.spawn = function (pi, ctx, agent, prompt, options) {
+      return spawn.call(this, pi, ctx, agent, prompt, { ...options, beforeSessionStart(child, signal) {
+        const loader = child.resourceLoader, get = loader.getExtensions;
+        loader.getExtensions = () => ({ ...get.call(loader), extensions: [] });
+        try { return options.beforeSessionStart(child, signal); } finally { loader.getExtensions = get; }
+      } });
+    };
+    try {
+      const result = await callback();
+      assert.equal(result.isError, true);
+      const row = JSON.parse(text(result));
+      assert.deepEqual([row.reason, row.admitted, row.executionSettled], ['stage-fight-extensions-unavailable', false, true]);
+      return row;
+    } finally { registry.spawn = spawn; }
+  };
   const restart = async () => {
     await owner.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); owner.dispose();
     ({ session: owner } = await create(sdk.SessionManager.open(file, settingsData.sessionDir)));
@@ -220,24 +237,30 @@ if (accountingOnly) {
       /repair-evidence/, 'copied foreign report bytes cannot authorize a debit');
     writeFileSync(qaReport, originalQA);
     const qaFix = name => assignment(fresh(name, 'engineer', 2, true), '- Repair findings: qa:QA-01');
-    const registry = globalThis[Symbol.for('pi-subagents:manager')], spawn = registry.spawn;
-    registry.spawn = function (pi, ctx, agent, prompt, options) {
-      return spawn.call(this, pi, ctx, agent, prompt, { ...options, beforeSessionStart(child, signal) {
-        const loader = child.resourceLoader, get = loader.getExtensions;
-        loader.getExtensions = () => ({ ...get.call(loader), extensions: [] });
-        try { return options.beforeSessionStart(child, signal); } finally { loader.getExtensions = get; }
-      } });
-    };
-    try {
-      const result = await call(owner, 'fight_build_stage', qaFix('qa-repair-no-start'));
-      assert.equal(result.isError, true);
-      const row = JSON.parse(text(result));
-      assert.deepEqual([row.reason, row.admitted, row.executionSettled, row.repairsUsed],
-        ['stage-fight-extensions-unavailable', false, true, 2]);
-    } finally { registry.spawn = spawn; }
+    const reserve = qaFix('qa-repair-no-start');
+    const noStart = await withoutWorkerExtensions(() => call(owner, 'fight_build_stage', reserve));
+    assert.equal(noStart.repairsUsed, 2);
+    const originalReceipt = readFileSync(join(reserve.attempt, 'sdk-outcome.json'), 'utf8');
     await restart();
+    await qa('withdrawn-after-reservation', 2, 'FAIL', '- Confirmed defect: QA-02');
+    await refused(owner, qaFix('retry-withdrawn'), /verify the current independent qa report/,
+      'the latest bound report no longer confirms the reserved finding');
+    const refresh = await qa('negative-qa-refreshed', 2, 'FAIL', 'New evidence on the same head.\n\n- Confirmed defect: QA-01');
+    await restart();
+    const currentQA = readFileSync(qaReport, 'utf8');
+    writeFileSync(qaReport, currentQA.replace('TASK-00561', 'TASK-99999'));
+    await refused(owner, qaFix('retry-foreign'), /verify the current independent qa report/, 'foreign report cannot reconfirm a reservation');
+    renameSync(qaReport, `${qaReport}.saved`);
+    await refused(owner, qaFix('retry-missing'), /verify the current independent qa report/, 'missing report cannot reconfirm a reservation');
+    renameSync(`${qaReport}.saved`, qaReport);
+    writeFileSync(qaReport, currentQA);
+    await refused(owner, assignment(qaFix('changed-assignment'), '- Repair findings: qa:QA-01\nDifferent instructions.'),
+      /original reserved repair assignment/, 'refresh does not authorize changing the reserved assignment');
+    await status(2);
     const qaRepair = await dispatch(qaFix('qa-repair-retry'), commit);
-    assert.deepEqual(qaRepair.repairEvidence[0].findings, ['QA-01']);
+    assert.deepEqual(qaRepair.repairEvidence, [{ attempt: refresh.attempt, digest: refresh.reportObservation.digest, findings: ['QA-01'] }]);
+    assert.notEqual(noStart.repairEvidence[0].digest, qaRepair.repairEvidence[0].digest);
+    assert.equal(readFileSync(join(reserve.attempt, 'sdk-outcome.json'), 'utf8'), originalReceipt);
     await restart();
     await status(2);
     console.log(`PASS: Pi ${sdk.VERSION} current Build repair accounting; controlled SDK workers, Review pair and QA`);
@@ -248,7 +271,9 @@ if (accountingOnly) {
     const close = async () => { await owner.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); owner.dispose(); };
     for (const [task, mixed] of [['TASK-00562', false], ['TASK-00563', true]]) {
       selectPackage(legacy);
-      ({ session: owner } = await create());
+      const notices = [];
+      const ui = { mode: 'tui', notify: message => notices.push(message) };
+      ({ session: owner } = await create(undefined, ui));
       const history = owner.sessionManager.getSessionFile(), branch = git('branch', '--show-current');
       const run = join(root, '.runs/build', task, 'historic'), context = join(run, 'context.md');
       const record = join(root, `work-items/${task}.md`);
@@ -267,12 +292,28 @@ if (accountingOnly) {
       await owner.prompt('Retain this disposable original Pi session.');
       await dispatch(make('initial', 0));
       const historical = [];
+      let reserved;
       for (const i of [1, 2, 3, 4]) {
         if (mixed && i === 4) await assess(null, null, { request: { ...make('advisory-only', 3, { role: 'reviewer' }), reviewBase } });
         const request = make(`implementation-${i}`, i, { repair: true });
         if (mixed && i === 1) assignment(request, 'Continue as discussed.');
         if (i === 3) assignment(request, '- Independent work: Finish remaining implementation.');
         if (i === 4) assignment(request, 'Finish remaining implementation from the original request; no independent defect correction.\nOnly update the help text for the supplier command.');
+        if (i === 2) {
+          reserved = await withoutWorkerExtensions(() => call(owner, 'fight_build_stage', make('implementation-reserved', i, { repair: true })));
+          assert.equal(reserved.repairsUsed, i);
+          if (mixed) {
+            await close(); selectPackage(harness);
+            ({ session: owner } = await create(sdk.SessionManager.open(history, settingsData.sessionDir), ui));
+            const before = starts;
+            await owner.prompt(`/fight-repair-correct ${task} implementation-reserved Do not credit unresolved work.`);
+            assert.match(notices.at(-1), /Settle the outstanding admission prerequisite/);
+            assert.equal(starts, before);
+            await close(); selectPackage(legacy);
+            ({ session: owner } = await create(sdk.SessionManager.open(history, settingsData.sessionDir), ui));
+            await assess(null, null, { request: { ...make('advisory-during-hold', i, { role: 'reviewer' }), reviewBase } });
+          }
+        }
         historical.push(await dispatch(request));
       }
       if (mixed) {
@@ -281,12 +322,10 @@ if (accountingOnly) {
           'Fix both confirmed Review findings on this candidate; no independent defect correction.'));
         writeFileSync(join(historical[0].attempt, 'request.md'), 'Different request from the one dispatched.');
       }
-      const originalReceipts = historical.map(row => readFileSync(join(row.attempt, 'sdk-outcome.json'), 'utf8'));
+      const receipt = row => join(row.attempt, 'sdk-outcome.json');
+      const originalReceipts = [reserved, ...historical].map(row => readFileSync(receipt(row), 'utf8'));
       await close(); selectPackage(harness);
-      const notices = [];
-      ({ session: owner } = await create(sdk.SessionManager.open(history, settingsData.sessionDir), {
-        mode: 'tui', notify: message => notices.push(message),
-      }));
+      ({ session: owner } = await create(sdk.SessionManager.open(history, settingsData.sessionDir), ui));
       const counts = async (used, limit) => assert.deepEqual(
         JSON.parse(text(await call(owner, 'fight_workflow_status', { task }))).recordedBuild.repairs, { used, limit });
       let startsBefore = starts;
@@ -309,19 +348,45 @@ if (accountingOnly) {
           await counts(5, 7);
           startsBefore = starts;
         }
+        const alias = mixed ? 'implementation-reserved' : 'implementation-2';
+        const otherAlias = mixed ? 'implementation-2' : 'implementation-reserved';
+        if (mixed) {
+          writeFileSync(receipt(reserved), originalReceipts[2]);
+          await owner.prompt(`/fight-repair-correct ${task} ${alias} Wrong original receipt.`);
+          assert.match(notices.at(-1), /original SDK outcome disagrees/);
+          writeFileSync(receipt(reserved), originalReceipts[0]);
+          const retryRequest = join(historical[1].attempt, 'request.md');
+          const originalRequest = readFileSync(retryRequest);
+          writeFileSync(retryRequest, 'Unrelated retry assignment.');
+          await owner.prompt(`/fight-repair-correct ${task} ${otherAlias} Changed retry assignment.`);
+          assert.match(notices.at(-1), /assignment changed/);
+          writeFileSync(retryRequest, originalRequest);
+          await counts(5, 7);
+        }
         for (let i = mixed ? 2 : 1; i <= 4; i++) {
-          await owner.prompt(`/fight-repair-correct ${task} implementation-${i} Original request explicitly excludes independent defect correction; the original SDK outcome confirms it ran.`);
+          await owner.prompt(`/fight-repair-correct ${task} ${i === 2 ? alias : `implementation-${i}`} Original request explicitly excludes independent defect correction; the original SDK outcome confirms it ran.`);
           assert.match(notices.at(-1), /No stage started/);
         }
+        const corrected = owner.sessionManager.getEntries().filter(entry => entry.customType === 'fight-build-repair-correction-v1');
+        const original = owner.sessionManager.getEntries().find(entry => entry.data?.attempt === reserved.attempt && entry.data.executionSettled);
+        assert.equal(corrected.filter(entry => entry.data.attempt === original.id).length, 1);
+        await owner.prompt(`/fight-repair-correct ${task} ${otherAlias} Cannot credit the same reservation through its other alias.`);
+        assert.match(notices.at(-1), /not an uncorrected/);
         await owner.prompt(`/fight-repair-correct ${task} implementation-4 Repeat correction.`);
         assert.match(notices.at(-1), /not an uncorrected/);
         await counts(mixed ? 2 : 0, mixed ? 7 : 5);
         assert.equal(starts, startsBefore);
-        assert.deepEqual(historical.map(row => readFileSync(join(row.attempt, 'sdk-outcome.json'), 'utf8')), originalReceipts);
+        assert.deepEqual([reserved, ...historical].map(row => readFileSync(receipt(row), 'utf8')), originalReceipts);
       } finally { await close(); }
-      ({ session: owner } = await create(sdk.SessionManager.open(history, settingsData.sessionDir)));
+      ({ session: owner } = await create(sdk.SessionManager.open(history, settingsData.sessionDir), ui));
       try {
         const used = mixed ? 2 : 0, limit = mixed ? 7 : 5;
+        const before = starts;
+        for (const alias of ['implementation-reserved', 'implementation-2']) {
+          await owner.prompt(`/fight-repair-correct ${task} ${alias} Do not credit either alias again after restart.`);
+          assert.match(notices.at(-1), /not an uncorrected/);
+        }
+        assert.equal(starts, before);
         await counts(used, limit);
         const { resolveBuild, checkSyncRepairAccounting } = await load(join(harness, 'src/build/repair-owner.mjs'));
         const find = () => history;

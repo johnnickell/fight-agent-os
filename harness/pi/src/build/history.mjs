@@ -249,16 +249,33 @@ function ordinaryAssignment(assignment) {
     /^Only update the help text(?: for the (?:supplier )?command)?\.$/i.test(line));
 }
 
-// First verify that the original dispatch and bound result record a new reservation.
+// A legacy debit can complete on its original dispatch or across verified no-start retries.
+// Use the first settlement's ID for either alias, so one reservation can only be credited once.
 function legacyDebit(attempts, target) {
-  const index = attempts.indexOf(target), row = target?.data, dispatch = attempts[index - 1];
-  if (!row || index < 2 || row.role !== 'engineer' || !row.repair || row.repairEvidence ||
-      !boundSettlement(row) || row.state !== 'completed' || row.upstreamStatus !== 'completed' || row.reason ||
-      !matchesDispatch(dispatch?.data, row) || !attempts[index - 2]?.data.executionSettled ||
-      row.repairsUsed !== attempts[index - 2].data.repairsUsed + 1 ||
-      attempts.slice(0, index).some(({ data }) => !sameRun(data, row) ||
-        data.checkout !== row.checkout || data.branch !== row.branch)) return;
-  return row;
+  if (!target?.data.repair || target.data.repairEvidence) return;
+  let proof = [];
+  for (let i = 2; i < attempts.length; i++) {
+    const entry = attempts[i], row = entry.data, original = proof[0]?.data;
+    if (!row.executionSettled) continue;
+    if (original && !sameCandidate(original, row.repair ? row : historyCandidate(row), row)) proof = [];
+    if (!row.repair) continue;
+    const previous = attempts[i - 2].data;
+    const debit = previous.executionSettled && row.repairsUsed === previous.repairsUsed + 1 &&
+      attempts.slice(0, i).every(({ data }) => sameRun(data, row) && data.checkout === row.checkout && data.branch === row.branch);
+    if (row.role !== 'engineer' || row.repairEvidence || !dispatchIdentity(row) || !matchesDispatch(attempts[i - 1].data, row) ||
+        !debit && (!proof.length || !sameRefusalAssignment(original, row))) {
+      proof = [];
+      continue;
+    }
+    if (debit) proof = [];
+    proof.push(entry);
+    if (boundSettlement(row) && row.state === 'completed' && row.upstreamStatus === 'completed' && !row.reason && proof.includes(target)) {
+      return proof;
+    }
+    try { if (admissionRefusal(attempts, i)) continue; }
+    catch { /* A malformed refusal cannot link a debit to a completion. */ }
+    proof = [];
+  }
 }
 
 // The last attempt carries the count at dispatch. Only corrections after that
@@ -280,8 +297,8 @@ export function buildRepairCount(entries, task) {
     } else if (correctionEntry(entry)) {
       const { afterEntry, attempt, assignment, reason, repairsUsed, repairLimit } = entry.data;
       const latest = attempts.at(-1), target = attempts.find(row => row.id === attempt);
-      const row = legacyDebit(attempts, target);
-      if (!count || latest.id !== afterEntry || !row || corrected.has(attempt) || !ordinaryAssignment(assignment) ||
+      const original = legacyDebit(attempts, target)?.[0], row = original?.data;
+      if (!count || latest.id !== afterEntry || !row || original.id !== attempt || corrected.has(attempt) || !ordinaryAssignment(assignment) ||
           evidenceDigest(assignment) !== row.requestDigest ||
           !printable(reason) || !sameRun(row, latest.data) || repairsUsed !== count.used - 1 || repairsUsed < 0 ||
           approval === null || repairLimit !== (approval ?? count.limit)) return null;
@@ -359,8 +376,10 @@ export function engineerRepairEvidence(entries, request, parent, assignment, ref
       throw Error('stage-repair-evidence: name the confirmed findings for corrective work, or state the separate task under Independent work');
     }
   }
-  if (refusal?.repair && !isDeepStrictEqual(evidence, refusal.repairEvidence)) {
-    throw Error('stage-repair-evidence: the reports no longer match the original reserved assignment');
+  // The request digest still binds this exact assignment. A current bound report can
+  // reconfirm its findings; the old report's bytes and owning attempt may have changed.
+  if (refusal?.repair && !isDeepStrictEqual(evidence.map(item => item.findings), refusal.repairEvidence.map(item => item.findings))) {
+    throw Error('stage-repair-evidence: the confirmed findings no longer match the original reserved assignment');
   }
   return evidence.length ? evidence : undefined;
 }
@@ -396,21 +415,24 @@ export function repairCorrection(ctx, task, attemptName, reason) {
   }
   const target = attempts.find(item => item.data.executionSettled === true &&
     item.data.attempt === join(run, attemptName));
-  const row = legacyDebit(attempts, target), count = buildRepairCount(entries, task);
-  if (!row || !count?.used || !printable(reason) || !sameRun(row, previous) ||
-      entries.some(item => correctionEntry(item) && item.data.attempt === target.id)) {
+  const proof = legacyDebit(attempts, target), original = proof?.[0], count = buildRepairCount(entries, task);
+  if (!original || !count?.used || !printable(reason) || !sameRun(original.data, previous) ||
+      entries.some(item => correctionEntry(item) && item.data.attempt === original.id)) {
     throw Error('No correction recorded. This is not an uncorrected, settled legacy repair debit. Keep ambiguous charges intact.');
   }
-  reportReceipt(row);
-  const bytes = evidenceBytes(join(row.attempt, 'request.md'));
-  const assignment = bytes.toString('utf8');
-  if (evidenceDigest(bytes) !== row.requestDigest || evidenceDigest(assignment) !== row.requestDigest) {
-    throw Error('The original Engineer assignment changed or could not be read. No correction recorded.');
+  let assignment;
+  for (const { data: row } of proof) {
+    reportReceipt(row);
+    const bytes = evidenceBytes(join(row.attempt, 'request.md'));
+    assignment = bytes.toString('utf8');
+    if (evidenceDigest(bytes) !== row.requestDigest || evidenceDigest(assignment) !== row.requestDigest) {
+      throw Error('The original Engineer assignment changed or could not be read. No correction recorded.');
+    }
   }
   if (!ordinaryAssignment(assignment)) {
     throw Error('The original assignment scope is not explicitly limited to independent work. No correction recorded.');
   }
-  const data = { task, afterEntry: entry.id, attempt: target.id, assignment, reason,
+  const data = { task, afterEntry: entry.id, attempt: original.id, assignment, reason,
     repairsUsed: count.used - 1, repairLimit: count.limit };
   return { run, data };
 }
