@@ -37,6 +37,23 @@ The arrows show ordered effects and continuations, not necessarily direct calls.
 host tooling source; it is not a runtime observation. It omits the application request path, shared ingress
 supply, main runtime, runtime-free fixtures, and detailed filesystem, publication and consumer guards.
 
+## Standalone Harness build admission
+
+![Admission, refusal and exact image ownership for standalone Harness setup](harness-admission.png)
+
+**Existing implementation at `587415c423804aaa9e319042d3a34189808f8348`.**
+[Editable Python](harness-admission.py) · [Recovery procedure](../LOCAL_TOOLING.md#resume-interrupted-agent-os-cleanup).
+
+| Steps | Source trace |
+|---|---|
+| 1 | [`bin/harness-check setup`](../../../bin/harness-check) sends the selected project's Harness tag to [`RuntimeCommand::docker`](../../../scripts/Runtime/RuntimeCommand.php). Only that single stock tag opts into standalone registration. |
+| 2a–2c | [`Recovery::change/canRegister`](../../../scripts/Runtime/Recovery.php) reads the record under the recovery lock. Without a record, surviving output, unproven native resources or retained application configuration stop admission. Eligible tooling-only state uses [`Installation::writeLocator`](../../../scripts/Runtime/Installation.php) and the existing recovery identity. An existing record must pass reconciliation and cannot be preparing or cleaning up. |
+| 3–4 | `Recovery::change` saves the exact normalized tag and pending build identity before Docker runs. `Recovery::reconcile` matches the allocation and either the previously observed image identity or the exact pending tag and build label. A matching name alone does not qualify. |
+| 5 | Later application setup calls `Recovery::register`; [`Teardown::down`](../../../scripts/Runtime/Teardown.php) retires observed resources through `Recovery::cleanup`. Neither path needs a second allocation for the standalone image. |
+
+This is an ordered source trace, not live verification. It omits main checkout dispatch, application
+preparation, and legacy and interrupted cleanup details.
+
 ## Registered cleanup after interruption
 
 ![Private recovery intent, observed Docker resources, and independent output retirement](cleanup-recovery.png)
