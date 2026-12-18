@@ -331,7 +331,7 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
   const restoration = activeRestoration(checkpoints, task);
   const retiredLand = restoration && related.find(entry => entry.id === restoration.afterEntry)?.data;
   const settledNoOp = simplification?.noOp && simplification.engineer === previous;
-  let publication, revisionReady, legacyInput, delivery, deliveryHead, closeoutHead, retryWarning, readinessHold, landRefusal, retiredNoOp, retirementPending;
+  let publication, revisionReady, legacyInput, delivery, deliveryHead, closeoutHead, retryWarning, readinessHold, landRefusal, retiredNoOp, retirementPending, retirementHold;
   try {
     retiredNoOp = !!(settledNoOp && restoration && checkoutRemoved({ base, checkout: restoration.checkout }));
     retirementPending = !!(settledNoOp && restoration && !retiredNoOp && simplification.scope.restoredForCleanup);
@@ -348,7 +348,10 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
       const checkpoint = publicationCheckpoint(related, saved.evidence, cwd, { allowMissing: true,
         simplify, restoration, verifyRestoration, retiredNoOp, retirementPending, settledNoOp,
         ...(restoration || settledNoOp || firstLandAdmission(related, previous) ? { checkReceipt: checkOutcomeReceipt } : {}) });
-      if (checkpoint.merged) return { ...withStart, merged: checkpoint.merged, latest: latest.id, cleanNoOp: true, retirementPending };
+      if (retirementPending) retirementHold = restoredRetirementHold(base, restoration.checkout);
+      if (checkpoint.merged) {
+        return { ...withStart, merged: checkpoint.merged, latest: latest.id, cleanNoOp: true, retirementPending, retirementHold };
+      }
       ({ publication, revisionReady, legacyInput, delivery, deliveryHead, closeoutHead, readinessHold, landRefusal, retryWarning } = checkpoint);
       if (active && publication) {
         verifyReplacementPublication(related, active.data, publication, old => checkPriorLand(run, old, saved.evidence, active.data.prepared));
@@ -402,7 +405,7 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
   const reviewHead = !adopting && !needsScopeCheckpoint && !refusals.length &&
     (legacyEngineer || approval && approvalRequiresReview(previous, candidate.head)) ? candidate.head : undefined;
   const cleanNoOp = settledNoOp && candidate.head === simplification.scope.head && !revisionEdits(previous.checkout);
-  return { ...recovery, ...(cleanNoOp && { cleanNoOp, retirementPending }),
+  return { ...recovery, ...(cleanNoOp && { cleanNoOp, retirementPending, retirementHold }),
     limit: refusals.length || reviewHead ? repairLimit : approval?.limit ?? repairLimit, ...(reviewHead && { reviewHead }),
     ...((prepared || publication) && { prepared }),
     ...(publication && { publication, revisionReady: revisionReady && (!restoration || cleanNoOp), legacyInput,
@@ -1135,7 +1138,6 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
       checkReceipt(row);
       index = start - 1;
     }
-    if (!retiredNoOp && revisionEdits(restoration.checkout)) throw Error('The restored checkout is not clean');
     if (index === anchor) {
       if (previous.head !== publication.head || !retiredNoOp && readCandidate(restoration.checkout).head !== publication.head ||
           attempts.slice(anchor + 1).some(({ data }) => data.role !== 'engineer' || data.repair)) throw mismatch();
@@ -1147,8 +1149,9 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
         const open = verifyRestoration();
         if (!isDeepStrictEqual(open, publication)) throw mismatch();
       }
-      return { publication: { ...publication, removed: retiredNoOp }, revisionReady: true };
     }
+    if (!retiredNoOp && revisionEdits(restoration.checkout)) throw Error('The restored checkout is not clean');
+    if (index === anchor) return { publication: { ...publication, removed: retiredNoOp }, revisionReady: true };
     const preceding = attempts[index].data;
     const { head, branch } = historyCandidate(preceding);
     if (preceding.executionSettled !== true || preceding.admitted !== true || preceding.state !== 'completed' ||
@@ -1211,7 +1214,7 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
     row.head === publication.head && isDeepStrictEqual(row.revisionPublication, publication));
   // A new request can outlive the PR, whether the no-op left source behind or not.
   if (simplify && settledNoOp && retries.length && matchesPublication(land.publication) &&
-      (removed || candidate.head === land.publication.head && !revisionEdits(target.checkout))) {
+      (removed || candidate.head === land.publication.head)) {
     if (restoration && !checkoutRemoved(land)) throw Error('The original checkout is not retired');
     const merged = observeMerged(land, { exactCheckout: target.checkout });
     if (merged) return { merged };
@@ -1429,6 +1432,17 @@ function checkPriorLand(run, land, entries, prepared) {
 export const recoveredPublications = new WeakMap();
 export const revisionEdits = checkout => gitOutput(checkout, '--no-optional-locks', '-c', 'core.quotePath=true', 'status', '--porcelain=v1',
   '--untracked-files=all', '--ignore-submodules=none').trimEnd();
+
+function restoredRetirementHold(base, checkout) {
+  try {
+    const registration = gitOutput(base, 'worktree', 'list', '--porcelain', '-z').split('\0\0')
+      .map(block => block.split('\0')).find(fields => fields[0] === `worktree ${checkout}`);
+    if (!registration || registration.some(field => /^(locked|prunable)( |$)/.test(field))) {
+      return 'The restored checkout is locked or its registration is no longer usable';
+    }
+    cleanLandCheckout(checkout);
+  } catch (error) { return error.message; }
+}
 
 // Only the last admitted, settled Engineer on this unchanged publication can leave resumable edits.
 export function pendingRevision(previous) {

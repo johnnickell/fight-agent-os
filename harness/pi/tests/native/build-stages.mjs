@@ -2100,6 +2100,14 @@ console.log(JSON.stringify(view ? row : mode === 'all' || row.state === 'OPEN' ?
           const open = await recover(cleanupResume, true);
           assert.deepEqual([open.cleanNoOp, open.publication.pr, open.publication.head], [true, pr, head]);
           assert.equal(open.retirementPending, !retainNoOp);
+          const dirty = join(restored, 'unrelated-untracked.txt');
+          const unrelated = 'Do not change unrelated work.';
+          writeFileSync(dirty, unrelated);
+          if (!retainNoOp) {
+            for (const simplify of [false, true]) {
+              await assert.rejects(recover(cleanupResume, simplify), /restored checkout is not clean/);
+            }
+          }
           writeFileSync(mergeFile, '');
           await assert.rejects(recover(cleanupResume, true), /closed without a verified merge|no longer the open PR/);
           git(`--git-dir=${remote}`, 'update-ref', 'refs/heads/develop', head, a);
@@ -2110,13 +2118,11 @@ console.log(JSON.stringify(view ? row : mode === 'all' || row.state === 'OPEN' ?
           const wrongBase = join(bin, 'wrong-base'); writeFileSync(wrongBase, 'scripted retarget');
           await assert.rejects(recover(cleanupResume, true), /merged PR.*base/i);
           unlinkSync(wrongBase);
-          if (retainNoOp) {
-            const dirty = join(checkout, 'unrelated-untracked.txt');
-            writeFileSync(dirty, 'Do not change unrelated work.');
-            await assert.rejects(recover(cleanupResume, true), /revision attempt disagrees with the original publication/);
-            assert.equal(readFileSync(dirty, 'utf8'), 'Do not change unrelated work.');
-            unlinkSync(dirty);
-          }
+          const dirtyMerge = await recover(cleanupResume, true);
+          assert.deepEqual(dirtyMerge.merged, { pr, branch, head, merge: head, baseBranch });
+          assert.equal(readFileSync(dirty, 'utf8'), unrelated);
+          if (!retainNoOp) assert.match(dirtyMerge.retirementHold, /uncommitted changes/);
+          unlinkSync(dirty);
           const merged = await recover(cleanupResume, true);
           assert.deepEqual([merged.merged, merged.cleanNoOp, merged.repairsUsed, merged.limit],
             [{ pr, branch, head, merge: head, baseBranch }, true, 0, 5]);
@@ -2134,18 +2140,42 @@ console.log(JSON.stringify(view ? row : mode === 'all' || row.state === 'OPEN' ?
             assert.doesNotMatch(retirementPrompt, /use a linked follow-up/);
           }
           let linkedOffers = 0;
-          const expectLinkedOffer = pending => ctx => {
+          const expectLinkedOffer = (pending, hold) => ctx => {
             const input = ctx.messages.at(-1).content[0].text;
             assert.ok(input.includes(`Verified original merge: ${JSON.stringify(merged.merged)}`));
             assert.match(input, /use a linked follow-up, not a reopening.*Publication is excluded/);
             assert.equal(input.includes('finish only eligible guarded retirement'), pending);
-            if (pending) assert.ok(input.includes(restored));
+            if (pending || hold) assert.ok(input.includes(restored));
+            if (hold) assert.match(input, hold);
             linkedOffers += 1;
             return ai.fauxAssistantMessage('Controlled linked handoff; no writes.');
           };
           faux.setResponses([expectLinkedOffer(!retainNoOp)]);
           await cleanupResume.prompt(`Simplify this merged PR (${task}); no push.`);
           assert.equal(linkedOffers, 1);
+          if (!retainNoOp) {
+            const checkHold = async hold => {
+              faux.setResponses([ctx => {
+                const input = ctx.messages.at(-1).content[0].text;
+                assert.match(input, hold);
+                assert.ok(input.includes(restored));
+                assert.doesNotMatch(input, /finish only eligible guarded retirement|use a linked follow-up/);
+                return ai.fauxAssistantMessage('Controlled retirement hold; no writes.');
+              }]);
+              await cleanupResume.prompt(`/skill:build ${task}`);
+              faux.setResponses([expectLinkedOffer(false, hold)]);
+              await cleanupResume.prompt(`/skill:simplify ${task} --no-push`);
+            };
+            writeFileSync(dirty, unrelated);
+            await checkHold(/Retirement held.*uncommitted changes/);
+            assert.equal(readFileSync(dirty, 'utf8'), unrelated);
+            unlinkSync(dirty);
+            git('worktree', 'lock', '--reason', 'fixture retirement protection', restored);
+            await checkHold(/Retirement held.*locked/);
+            assert.match(git('worktree', 'list', '--porcelain'), /locked fixture retirement protection/);
+            git('worktree', 'unlock', restored);
+            assert.equal(linkedOffers, 3);
+          }
           assert.equal(starts, startsAfterNoOp);
           assert.equal(existsSync(restored), true);
           if (retainNoOp) {
@@ -2171,7 +2201,7 @@ console.log(JSON.stringify(view ? row : mode === 'all' || row.state === 'OPEN' ?
           assert.match(cleanupNotices.at(-1), /no stage or publication to replay/i);
           faux.setResponses([expectLinkedOffer(false)]);
           await cleanupResume.prompt(`Simplify this merged PR (${task}); no push.`);
-          assert.equal(linkedOffers, 2);
+          assert.equal(linkedOffers, 4);
           assert.equal(starts, startsAfterNoOp);
           assert.equal(existsSync(restored), false);
           console.log('PASS: after fixture retirement, both routes verified the no-op without offering retirement again');

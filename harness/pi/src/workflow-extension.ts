@@ -558,8 +558,12 @@ export default function installWorkflow(pi: ExtensionAPI) {
             if ((simplify || run.simplification && !run.cleanNoOp) && run.limits?.reviewOnly) {
               return { action: 'transform' as const, text: `/skill:audit-simplify ${task}\n\nThe recorded review-only limit permits findings, not checkout changes, cleanup stages or publication. Leave the current assignment and files alone.` };
             }
+            const retirementHold = run.retirementHold ?? ((run.limits?.unresolved || run.limits?.reviewOnly || run.limits?.noCheckout)
+              ? 'The recorded operator authority does not allow checkout changes' : undefined);
             const retirement = run.cleanNoOp && run.retirementPending
-              ? `No cleanup commit for ${task}. Verify and finish only eligible guarded retirement of ${run.previous.checkout}, restored solely for that cleanup. Do not replay a stage or publish for the original cleanup.` : '';
+              ? `No cleanup commit for ${task}. ${retirementHold
+                ? `Retirement held for ${run.previous.checkout}: ${retirementHold}. Leave that checkout and its branch untouched.`
+                : `Verify and finish only eligible guarded retirement of ${run.previous.checkout}, restored solely for that cleanup.`} Do not replay a stage or publish for the original cleanup.` : '';
             if (simplify && merged && !run.reopening) {
               if (run.limits?.noCheckout) throw Error('The recorded checkout limit holds follow-up preparation. Resolve the specific limit before allocating source.');
               const followUp = () => {
@@ -570,7 +574,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
               return interpretable ? afterInterpretation(followUp) : { action: 'transform' as const, text: followUp() };
             }
             if (retirement) {
-              return { action: 'transform' as const, text: `${retirement}${simplify ? ` After retirement, reconsider this request without replaying the no-op: ${JSON.stringify(text)}.` : ''}` };
+              return { action: 'transform' as const, text: `${retirement}${simplify && !retirementHold ? ` After retirement, reconsider this request without replaying the no-op: ${JSON.stringify(text)}.` : ''}` };
             }
             if (run.cleanNoOp && (!simplify || simplify.text === run.simplification?.scope.text)) {
               ctx.ui.notify(`${task}: No cleanup commit. The checkout outcome was verified; no stage or publication to replay.`, 'info');
