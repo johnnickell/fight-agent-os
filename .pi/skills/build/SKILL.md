@@ -107,8 +107,10 @@ Pi uses the open PR just inspected or the unambiguous Build in this session. To 
 ordinary request, add it in parentheses. Only short, unqualified requests about PR copy are recognized
 without a command. To give a full change request, use `/skill:build TASK-NNNNN --revise <request>` with
 all instructions and limits, including local-only work. Clearly quoted replacement text is part of the edit,
-not a checkout limit. Discuss status, proposals and conflicting checkout limits separately without claiming
-the Build or restoring source. Before claiming the Build for an ordinary request, or for a revision that
+not a checkout limit. Pi holds recognized checkout prohibitions before asking for confirmation; a separate
+no-push limit still permits local work when confirmed. Pi checks common wording, not every paraphrase.
+Discuss status, proposals and conflicting checkout limits separately without claiming the Build or restoring
+source. Before claiming the Build for an ordinary request, or for a revision that
 restores or reuses a checkout, Pi shows the full request and exact PR. The prompt names the local action,
 including restoration or reuse when needed. Decline if that action conflicts with a limit and resolve the
 conflict separately. Confirmation does not withdraw a limit or authorize publication. Pi rechecks the PR,

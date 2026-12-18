@@ -426,6 +426,10 @@ test('A full explicit revision restores a retired open-PR checkout in the same B
     revise(`${change}. Do not bring back the retired checkout.`),
     revise(`${change} without restoring the checkout.`),
     revise(`${change} without bringing back the worktree.`),
+    revise(`${change}. Do not, under any circumstances, restore or use the checkout.`),
+    revise(`${change}. Never automatically create, restore, or reuse a retired worktree.`),
+    revise(`${change} without (even temporarily) using the checkout.`),
+    revise(`${change}. Do not push or restore the checkout.`),
     revise(`${change}. The checkout must stay retired.`),
     revise(`${quotedChange} The worktree should remain retired.`),
     revise(`${quotedChange} Don't restore the checkout.`),
@@ -475,8 +479,15 @@ test('A full explicit revision restores a retired open-PR checkout in the same B
     assert.ok(message.includes(`Restore the published head in an isolated checkout on ${branch}.`));
     assert.equal(existsSync(join(run, '../active')), false);
   };
+  const separateLimits = [
+    'Do not push. Restore the checkout and replace the public properties with accessors.',
+    `${change}. Do not push, but use the local checkout.`,
+    'Update the hint in the checkout, but do not use the word “properties” in the hint.',
+  ];
   for (const revision of [
     fullRevision, change, 'Set the confirmation dialog title to: Are you sure?', quotedChange, multilineChange,
+    ...separateLimits,
+    'Change the warning to “Do not, under any circumstances, restore or use the checkout.”',
     `Change the label to 'Don't restore the checkout.'`,
     'Change the banner to “No changes yet.” and the hint to `Keep the worktree retired.`',
     'Replace the warning text with “Do not restore the checkout.\nContact support instead.”',
@@ -571,7 +582,7 @@ test('A full explicit revision restores a retired open-PR checkout in the same B
   const localRevision = `${fullRevision} Make the change locally, but do not push.`;
   const shortcut = revise(localRevision);
   const reuseSelection = (await resumed.status()).workflow;
-  for (const revision of [multilineChange, localRevision]) {
+  for (const revision of [multilineChange, localRevision, ...separateLimits]) {
     resumed.ui.confirm = async (title, message) => {
       checkReuse(title, message, revision);
       return false;

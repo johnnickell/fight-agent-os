@@ -40,6 +40,20 @@ function instruction(path: string | URL, optional = false) {
   } finally { if (fd !== undefined) closeSync(fd); }
 }
 
+const checkoutAction = String.raw`(?:(?:allocat|restor|(?:re)?(?:creat|us))(?:e|ing)|add(?:ing)?|bring(?:ing)?\s+back|work(?:ing)?\s+(?:in|from))`;
+const checkoutProhibition = new RegExp(
+  String.raw`\b(?:do\s+not|don['’]t|must\s+not|should\s+not|never|without)` +
+  String.raw`(?:\s+(?:[\w-]+ly|even|ever)\b|\s*(?:,[^,]+,|\([^()]+\)))*\s+` +
+  String.raw`(?:(?:push|publish)\s+(?:or|nor)\s+)?` +
+  String.raw`(?:${checkoutAction}(?:\s*,\s*(?:(?:and|or|nor)\s+)?|\s+(?:and|or|nor)\s+))*` +
+  String.raw`${checkoutAction}\s+(?:(?!(?:and|or|nor|but|in|on|at|to|from|for|with)\b)[\w-]+\s+)*(?:worktree|checkout)s?\b`, 'i');
+
+/** Check for a direct checkout prohibition within one sentence or clause */
+function forbidsCheckout(text: string) {
+  // Do not carry a publication limit into a separate checkout instruction.
+  return text.split(/[.!?;\r\n]+/).some(clause => checkoutProhibition.test(clause));
+}
+
 /** Preserve session-local workflow authority independently of providers and file tools */
 export default function installWorkflow(pi: ExtensionAPI) {
   installStatusFooter(pi);
@@ -349,11 +363,10 @@ export default function installWorkflow(pi: ExtensionAPI) {
         if (revise && revision) {
           // Check explicit holds outside complete quoted spans; keep the original request for consent and Work.
           const unquoted = revision.replace(/"(?:\\[\s\S]|[^"\\])*"|“[^”]*”|(?<![\w\\])'(?:\\.|[^'\\\r\n]|'(?=\w))*'(?!\w)|‘(?:[^’\r\n]|’(?=\w))*’|`[^`\r\n]+`/g, '""');
-          const checkoutLimit = /\b(?:do not|don['’]t|never|without)\s+(?:creat(?:e|ing)|allocat(?:e|ing)|restor(?:e|ing)|add(?:ing)?|recreat(?:e|ing)|bring(?:ing)?\s+back)\b[^.!?;\n]*\b(?:worktree|checkout)\b|\b(?:leave|keep)\b[^.!?;\n]*\b(?:worktree|checkout)\s+retired\b|\bif (?:an? |the )?(?:checkout|worktree) already exists\b/i;
-          const retiredLimit = /\b(?:checkout|worktree)\s+(?:(?:must|should|has to|needs to)\s+(?:stay|remain)\s+retired|(?:stays|remains)\s+retired|must not be (?:restored|recreated))\b/i;
+          const retiredLimit = /\b(?:leave|keep)\b[^.!?;\n]*\b(?:worktree|checkout)\s+retired\b|\bif (?:an? |the )?(?:checkout|worktree) already exists\b|\b(?:checkout|worktree)\s+(?:(?:must|should|has to|needs to)\s+(?:stay|remain)\s+retired|(?:stays|remains)\s+retired|must not be (?:restored|recreated|used|reused))\b/i;
           const readOnly = /^(?:please\s+)?(?:(?:just|only)\s+)?(?:propose|what|which|where|when|why|how|who|is|are|has|did|does)\b|\b(?:just|only)\s+(?:tell|explain|describe)\b|\b(?:as a proposal|no changes yet)\b/i;
           const restoreOnly = /^(?:please\s+)?restore (?:the )?(?:retired )?(?:worktree|checkout)(?: only)?[.!]?$|\b(?:just|only)\s+restore (?:the )?(?:retired )?(?:worktree|checkout)\b/i;
-          if ([checkoutLimit, retiredLimit, readOnly, restoreOnly].some(hold => hold.test(unquoted))) {
+          if (forbidsCheckout(unquoted) || [retiredLimit, readOnly, restoreOnly].some(hold => hold.test(unquoted))) {
             ctx.ui.notify('No Build work started. Discuss status, proposals or checkout limits separately from a --revise change request.', 'info');
             return { action: 'handled' as const };
           }
