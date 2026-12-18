@@ -179,9 +179,10 @@ Exit 0 means they match. Exit 1 means the selected installation differs. Exit 2 
 or installation failed. On a reported lock, check for a concurrent installer or Pi settings writer
 before retrying. If interrupted, inspect the exact reported path before clearing an abandoned lock.
 
-On upgrade, the installer removes the old `fight-workspace` symlink only if it leads to an intact,
-installer-sealed release that shipped the command. It leaves other files with that name, earlier release
-contents and running sessions alone. Use `pi` directly after upgrading.
+On upgrade, the installer removes the old `fight-workspace` symlink only if it uses the exact absolute
+path the installer wrote and resolves directly to the executable in an intact, installer-sealed release.
+It leaves relative links, redirects, other files with that name, earlier release contents and running
+sessions alone. Use `pi` directly after upgrading.
 
 ### Update, remove and recover the installation
 
@@ -219,7 +220,10 @@ The manifest loads capability-named `*-extension.ts` entries exactly once, inclu
 The retired `jev-extension.ts`, `file-screening-integration.ts`, `screening-bootstrap.mjs`, enrollment UI and
 `src/jev/` have no compatibility shim. Replace any explicit retired entry/filter with the complete package or
 `workflow-extension.ts` in the intended scope only. A broad `src/*.ts` glob is unsupported. Header-only loading
-uses `src/header-extension.ts`, not the old `src/extension.ts`. See [safe-boundary adoption](WORKFLOW.md#safe-boundary-adoption).
+uses `src/header-extension.ts`, not the old `src/extension.ts`. If an explicit entry or filter names
+`src/native-observation-extension.ts`, remove it or replace it with `src/bash-stage-renderer-extension.ts`
+if you still want Bash stage rows. Use the complete package for the bundled subagent streams. After changing
+an explicit entry or filter, start a new Pi process at a [safe boundary](WORKFLOW.md#safe-boundary-adoption).
 
 ## Appearance
 

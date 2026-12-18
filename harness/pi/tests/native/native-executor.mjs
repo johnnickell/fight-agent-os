@@ -1,4 +1,4 @@
-// Owning installed-SDK regression: observation must preserve actual custom bash execution.
+// Owning installed-SDK regression: rendering must preserve actual custom Bash execution.
 // Run explicitly with <installed node_modules> <task evidence directory>; no provider or monitor.
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
@@ -17,9 +17,9 @@ const runtime = await sdk.ModelRuntime.create({ authPath: join(agentDir, 'auth.j
 let credentialReads = 0, providerRequests = 0;
 runtime.getApiKeyForProvider = async () => { credentialReads++; throw new Error('Unexpected credential resolution'); };
 const model = runtime.getModel('openai-codex', 'gpt-6.1-sol'); assert.ok(model);
-const observer = resolve(dirname(fileURLToPath(import.meta.url)), '../../src/native-observation-extension.ts');
+const renderer = resolve(dirname(fileURLToPath(import.meta.url)), '../../src/bash-stage-renderer-extension.ts');
 const refusal = 'NATIVE_EXECUTOR_CUSTOM_REFUSAL', scenarios = [];
-for (const order of ['observer-first', 'custom-first', 'observer-absent']) {
+for (const order of ['renderer-first', 'custom-first', 'renderer-absent']) {
   for (const timing of ['initial', 'session_start', 'command']) {
     const name = `${order}-${timing}`, callsFile = join(fixture, `${name}.calls.json`), stateFile = join(fixture, `${name}.state.json`);
     writeFileSync(callsFile, '[]');
@@ -45,7 +45,7 @@ export default function (pi) {
 }
 `);
     const settings = sdk.SettingsManager.inMemory({ compaction: { enabled: false }, retry: { enabled: false } });
-    const paths = order === 'observer-first' ? [observer, custom] : order === 'custom-first' ? [custom, observer] : [custom];
+    const paths = order === 'renderer-first' ? [renderer, custom] : order === 'custom-first' ? [custom, renderer] : [custom];
     const loader = new sdk.DefaultResourceLoader({ cwd: root, agentDir, settingsManager: settings,
       noExtensions: true, noSkills: true, noPromptTemplates: true, noThemes: true, noContextFiles: true,
       additionalExtensionPaths: paths });
@@ -84,4 +84,4 @@ const summary = { result: failed.length ? 'failed' : 'passed', sdk: sdk.VERSION,
   boundary: 'Actual SDK selected-tool execution in both extension orders and absent controls; no provider, credentials, custodian, monitor or origin-attestation claim' };
 writeFileSync(join(evidence, 'summary.json'), JSON.stringify(summary, null, 2) + '\n');
 console.log(JSON.stringify(summary, null, 2));
-assert.equal(failed.length, 0, 'Observation must preserve the custom executor at every supported registration timing and load order');
+assert.equal(failed.length, 0, 'Rendering must preserve the custom executor at every supported registration timing and load order');

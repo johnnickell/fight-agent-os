@@ -2,13 +2,23 @@
 
 ![Pi's bundled SDK engine provides live child sessions to the native list and viewer](streams.png)
 
-The [subagent list](../../../harness/pi/vendor/pi-subagents/src/ui/fleet-list.ts) selects a session from the
-[bundled SDK engine](../../../harness/pi/vendor/pi-subagents/src/index.ts). The
-[viewer](../../../harness/pi/vendor/pi-subagents/src/ui/conversation-viewer.ts) displays that session's live
-updates until it closes, even if the worker completes first. It does not read a log file or create a process.
-[Build and Sync](../../../harness/pi/src/build/stages.mjs) still own stage checks and records separately from
-what is visible in the viewer. See [TASK-00792](../../../planning/tasks/00792-TASK.md) and the
-[editable diagram](streams.py); render with `./bin/diagrams render docs/engineering/native-workflow/streams.py`.
+**Existing implementation source: `17838e1e818b99fedbb8e3c2935c11526f6abadb`.** The repair does not change
+these runtime paths. [Editable Python](streams.py); render with
+`./bin/diagrams render docs/engineering/native-workflow/streams.py`.
+
+**Legend:** dotted arrows show runtime calls or data flow. A–B trace stage dispatch and return; 1–3 trace
+opening and following a child session once it is available. The two paths can overlap.
+
+| Arrow | Source at the revision above | What happens |
+|---|---|---|
+| A–B. Stage tool → engine and coordinator | [`runStage`](../../../harness/pi/src/build/stages.mjs), [`spawnTopLevel`](../../../harness/pi/vendor/pi-subagents/src/index.ts) | `runStage` uses the engine registry to start a bound worker. It observes settlement and returns stage outcome and evidence metadata to the coordinator. Neither the engine nor the viewer decides acceptance. |
+| 1. Session and status → list | [`new FleetList`](../../../harness/pi/vendor/pi-subagents/src/index.ts), [`FleetList.roster`](../../../harness/pi/vendor/pi-subagents/src/ui/fleet-list.ts) | The list uses the engine's records, including ordinary `Agent` delegation and stage workers. |
+| 2. List → viewer | [`FleetList.openSelected`](../../../harness/pi/vendor/pi-subagents/src/ui/fleet-list.ts) | Enter passes the selected record and session to the overlay, or reports that the session is not ready. |
+| 3. Session → viewer | [`ConversationViewer` subscription and input handler](../../../harness/pi/vendor/pi-subagents/src/ui/conversation-viewer.ts) | The viewer receives SDK session events without starting a process or reading logs. It can stay open through completion; Esc closes the viewer, not the worker. |
+
+This source trace covers viewing, not the separate controls for steering or stopping a worker. It leaves out
+stage authorization, report checks and failure recovery. It is not a runtime result or acceptance evidence.
+Retrieve exact files with `git show REVISION:PATH`; see [TASK-00792](../../../planning/tasks/00792-TASK.md).
 
 ## Historical local Build SDK and retained Sync process flow
 
@@ -50,8 +60,8 @@ relative links provide navigation, not immutable source identity. For the later 
 | Outcome → SAME Build | [`runStage`](../../../harness/pi/src/build/stages.mjs), [attempt checkpoints](../../../harness/pi/src/build-stages-extension.ts) | Identity/lifecycle/outcome only; acceptance always false. Finite timeout/cancel/reload grace requires original run promise/controller/start identity plus non-streaming session settlement. Unknown/replaced execution holds replacement and requires external-effect reconciliation; no old assessor reuse or blind publication replay. |
 | S2 / S3. Sync → process owner | [Sync owning process protocol](../../../.pi/skills/sync/SKILL.md#sdk-request-and-recovery), provider launcher `.pi/skills/build/scripts/run-stage.py`, package monitor `harness/pi/src/observation/run-stage.py`, [workflow extension](../../../harness/pi/src/workflow-extension.ts) | Same demonstrated process path for fresh accepted-work Engineer then fresh Land. Native inventory/trust/package injection and launcher role/TASK/checkout remain. No evaluator preflight. Exact live PR, original acceptance and intent-preserving integration are owning Sync obligations; it cannot use the Build-only SDK tool. |
 | Process handoff → SAME Sync | [Sync progression/reconciliation](../../../.pi/skills/sync/SKILL.md), [Work integration assignment](../../../.pi/skills/sync/references/integration.md) | Observe actual exit, committed handoff and required checks before next owner. Engineer never dispatches Land. Unknown liveness/effects holds retry. Existing [Sync diagram](../sync/README.md) remains explicitly revision-pinned historical source evidence; this update does not relabel it. |
-| SDK/process → shared observation | [`SubagentObserver`](https://github.com/johnnickell/fight-agent-os/blob/1039cb9b71be27378d9a020bb8a2799cfb6ce1d2/harness/pi/src/observation/subagents.mjs), [native bridge](../../../harness/pi/src/native-observation-extension.ts), process observation `harness/pi/src/observation/automatic_observation.py`, [custodian](https://github.com/johnnickell/fight-agent-os/blob/1039cb9b71be27378d9a020bb8a2799cfb6ce1d2/harness/pi/src/observation/custodian.mjs) | Compressed indirect hops emit bounded activity to existing passive custody. Stable native root/record/session and ancestry are required. No transcript-file ingestion, reasoning, tool arguments/results or execution substitution. Shared `harness/pi/src/observation/session-file-birth.py` also serves native parent custody, not only the process path. |
-| Observation → companions/viewer | [`RegisteredChildren`](https://github.com/johnnickell/fight-agent-os/blob/1039cb9b71be27378d9a020bb8a2799cfb6ce1d2/harness/pi/src/workspace/registered-children.mjs), [Herdr activity](https://github.com/johnnickell/fight-agent-os/blob/1039cb9b71be27378d9a020bb8a2799cfb6ce1d2/harness/pi/src/herdr/activity.mjs), [workspace contract](https://github.com/johnnickell/fight-agent-os/blob/1039cb9b71be27378d9a020bb8a2799cfb6ce1d2/harness/pi/WORKSPACE.md) | Existing parent/panes follow verified siblings and exact registered worktree/log context. Explicit history/pins remain passive; close or lost custody withdraws source authority. Logs use separately verified existing stack identities. No body/log output enters model context and display failure cannot replay a worker. |
+| SDK/process → shared observation | [`SubagentObserver`](https://github.com/johnnickell/fight-agent-os/blob/00c89f6339920da15505ed4d7a604faf91dc5125/harness/pi/src/observation/subagents.mjs), [native bridge](https://github.com/johnnickell/fight-agent-os/blob/00c89f6339920da15505ed4d7a604faf91dc5125/harness/pi/src/native-observation-extension.ts), process observation `harness/pi/src/observation/automatic_observation.py`, [custodian](https://github.com/johnnickell/fight-agent-os/blob/00c89f6339920da15505ed4d7a604faf91dc5125/harness/pi/src/observation/custodian.mjs) | Compressed indirect hops emit bounded activity to existing passive custody. Stable native root/record/session and ancestry are required. No transcript-file ingestion, reasoning, tool arguments/results or execution substitution. Shared `harness/pi/src/observation/session-file-birth.py` also serves native parent custody, not only the process path. |
+| Observation → companions/viewer | [`RegisteredChildren`](https://github.com/johnnickell/fight-agent-os/blob/00c89f6339920da15505ed4d7a604faf91dc5125/harness/pi/src/workspace/registered-children.mjs), [Herdr activity](https://github.com/johnnickell/fight-agent-os/blob/00c89f6339920da15505ed4d7a604faf91dc5125/harness/pi/src/herdr/activity.mjs), [workspace contract](https://github.com/johnnickell/fight-agent-os/blob/00c89f6339920da15505ed4d7a604faf91dc5125/harness/pi/WORKSPACE.md) | Existing parent/panes follow verified siblings and exact registered worktree/log context. Explicit history/pins remain passive; close or lost custody withdraws source authority. Logs use separately verified existing stack identities. No body/log output enters model context and display failure cannot replay a worker. |
 
 ## Scope, history and remaining evidence
 

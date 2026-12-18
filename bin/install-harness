@@ -133,16 +133,19 @@ function verified(dir) {
 // A legacy npm link, foreign link, file or unverifiable release is not ours to remove.
 function retiredLauncher() {
   const link = join(launchers, retiredCommand);
-  const s = stat(link);
-  if (!s?.isSymbolicLink() || s.uid !== process.getuid()) return;
-  const previous = fs.readlinkSync(link);
-  const target = resolve(launchers, previous);
-  const dir = dirname(dirname(target));
-  if (!managed(dir) || target !== join(dir, 'bin', retiredCommand)) return;
   try {
-    if (verified(dir) && stat(target)?.isFile() &&
-        json(join(dir, 'package.json')).bin?.[retiredCommand] === 'bin/' + retiredCommand)
-      return { link, previous };
+    const s = stat(link);
+    if (!s?.isSymbolicLink() || s.uid !== process.getuid()) return;
+    const previous = fs.readlinkSync(link);
+    const dir = dirname(dirname(previous));
+    // The installer writes an exact absolute path. Do not normalize aliases or redirects.
+    if (!managed(dir) || previous !== join(dir, 'bin', retiredCommand) ||
+        fs.realpathSync.native(link) !== previous) return;
+    const executable = stat(previous);
+    if (!executable?.isFile() || executable.uid !== process.getuid() || !verified(dir) ||
+        json(join(dir, 'package.json')).bin?.[retiredCommand] !== 'bin/' + retiredCommand) return;
+    fs.accessSync(link, fs.constants.X_OK);
+    return { link, previous };
   } catch { /* Preserve ambiguous or modified installations. */ }
 }
 
