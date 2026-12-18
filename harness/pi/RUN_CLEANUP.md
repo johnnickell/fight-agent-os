@@ -1,6 +1,6 @@
 # Inspect and recover historical run cleanup
 
-Use `fight-run-cleanup` from the [installed Harness](README.md#install-the-global-workspace-command). It
+Use `fight-run-cleanup` from the [installed Harness](README.md#managed-personal-installation). It
 requires Python 3.11+, Git, and a normal user account. Inventory does not require Docker or `lsof`.
 This is local maintenance, not part of Land. The command never deletes data, moves registered source,
 opens transcript bodies for analysis, changes Git, or touches another repository. Keep its output and

@@ -20,11 +20,11 @@ RUN apt-get update \
         NO_RUST=YesPlease NO_GETTEXT=YesPlease NO_TCLTK=YesPlease USE_LIBPCRE2=YesPlease \
         DESTDIR=/opt/git install
 
-# Standalone Harness verification needs Node, Git and PHP CLI with FFI, not the application image.
+# Standalone Harness verification needs Node and Git, not the application image.
 FROM node AS pi-harness
 COPY --from=git-build /opt/git/usr/local/ /usr/local/
 RUN apt-get update \
-    && apt-get install --no-install-recommends --yes libcurl4 libexpat1 libpcre2-8-0 perl php-cli \
+    && apt-get install --no-install-recommends --yes libcurl4 libexpat1 libpcre2-8-0 perl \
     && rm -rf /var/lib/apt/lists/*
 
 FROM php:8.5.14-cli-bookworm@sha256:4628c0a657a88435942b7bdc416dbffa1eca7f541b6bb8248dafec190ef0963d

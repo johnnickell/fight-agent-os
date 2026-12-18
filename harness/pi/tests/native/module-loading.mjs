@@ -13,7 +13,7 @@ for (const path of [home, root, agentDir]) mkdirSync(path, { recursive: true, mo
 // Select the disposable HOME before importing any SDK or harness module with default operator paths.
 process.env.HOME = home; process.env.PI_CODING_AGENT_DIR = agentDir; process.env.PI_OFFLINE = '1';
 process.chdir(root);
-for (const key of ['FIGHT_SCREENING_PHASE', 'FIGHT_SCREENING_TASK', 'FIGHT_SCREENING_CHECKOUT', 'FIGHT_PI_HEADER', 'NO_COLOR', 'HERDR_ENV', 'HERDR_SOCKET_PATH', 'HERDR_PANE_ID', 'HERDR_TAB_ID', 'HERDR_WORKSPACE_ID']) delete process.env[key];
+for (const key of ['FIGHT_SCREENING_PHASE', 'FIGHT_SCREENING_TASK', 'FIGHT_SCREENING_CHECKOUT', 'FIGHT_PI_HEADER', 'NO_COLOR']) delete process.env[key];
 process.env.TERM = 'xterm-256color';
 const provider = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const harness = process.env.FIGHT_QUALIFICATION_HARNESS ? resolve(process.env.FIGHT_QUALIFICATION_HARNESS) : join(provider, 'harness/pi');
@@ -27,10 +27,10 @@ const runtime = await sdk.ModelRuntime.create({ authPath: join(agentDir, 'auth.j
 let credentialReads = 0;
 runtime.getApiKeyForProvider = async () => { credentialReads++; throw new Error('Unexpected credential resolution'); };
 const model = runtime.getModel('openai-codex', 'gpt-6.1-sol'); assert.ok(model);
-const expectedCommands = ['fight-agents', 'fight-audit-runs', 'fight-build-resume-session', 'fight-compact-at-idle', 'fight-header',
-  'fight-policy', 'fight-repair-limit', 'fight-retry-repair', 'fight-subagents', 'fight-workflow', 'fight-workspace'];
+const expectedCommands = ['fight-audit-runs', 'fight-build-resume-session', 'fight-compact-at-idle', 'fight-header',
+  'fight-policy', 'fight-repair-limit', 'fight-retry-repair', 'fight-workflow'];
 const expectedFlags = ['fight-header', 'fight-tool-policy'];
-const expectedTools = ['fight_build_stage', 'fight_compaction_question', 'fight_compaction_timing',
+const expectedTools = ['fight_build_revise', 'fight_build_stage', 'fight_compaction_question', 'fight_compaction_timing',
   'fight_resume_repair', 'fight_workflow_status'];
 const scenarios = [], headers = {};
 let outcomes = 0;
@@ -104,7 +104,6 @@ for (const [name, paths, mode] of [
       if (!headerOnly) {
         await session.prompt('/fight-workflow'); assert.match(notices.at(-1), /workflow/); outcomes++;
         await session.prompt('/fight-policy'); assert.match(notices.at(-1), /not-selected/); outcomes++;
-        await session.prompt('/fight-workspace'); assert.match(notices.at(-1), /Requires native Pi inside Herdr/); outcomes++;
       }
     } else { assert.equal(headerCalls, 0); outcomes++; }
     assert.deepEqual(errors, []); assert.equal(session.model.id, model.id); outcomes += 2;

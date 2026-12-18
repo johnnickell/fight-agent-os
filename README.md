@@ -295,8 +295,8 @@ work, independent acceptance or source repairs. See the [skill boundary and adop
 
 The optional [Pi package](harness/pi/README.md) adds Fight's terminal interface and workflow tools.
 Follow its prerequisites, installation and profile-migration instructions before enabling it.
-The [workspace guide](harness/pi/WORKSPACE.md) covers Herdr panes and Docker logs; ordinary Pi remains
-available without the workspace integration.
+Start `pi` directly in your checkout. [Follow subagents in the same window](harness/pi/README.md#follow-a-subagent-in-pi)
+and [choose a saved Pi and agnoster palette](harness/pi/README.md#save-matching-pi-and-agnoster-themes).
 
 ## Documentation
 
