@@ -39,7 +39,9 @@ Include required release scenarios and return to that coordinator; TASK routing 
    For stale or missing evidence, run fresh focused checks yourself or use an Engineering fixture you can verify. [Qualify gate reuse](../../../docs/engineering/EXECUTION.md#gate-evidence-reuse) while still
    running independent focused probes. Use the target's
    [verification command](../../../docs/engineering/EXECUTION.md#verification-and-evidence) and distinguish
-   fresh, reused and unaffected checks. Disposable probes, aliases,
+   fresh, reused, unaffected, failed and excluded checks. For an [operator-directed local pass exclusion](../../../docs/engineering/EXECUTION.md#operator-directed-local-verification-exclusions),
+   do not prepare or rerun that pass; report what it left untested. This does not exclude a QA scenario. Exercise
+   the remaining independently required behavior, and name any conflict rather than claiming a pass. Disposable probes, aliases,
    endpoints and sessions have finite `finally`
    teardown; keep necessary evidence outside disposable source only while roles need it. For visual work follow
    the standards and [terminal capture procedure](../../../docs/engineering/TERMINAL_CAPTURE.md), preflight the
@@ -47,6 +49,11 @@ Include required release scenarios and return to that coordinator; TASK routing 
    never fabricated evidence or a request for the user to manually take every screenshot. Logs stay human-only
    unless separately supplied for this authorized investigation. QA owns verification, including interactive
    probes in a disposable terminal. Report missing capabilities as INCOMPLETE rather than handing tests to the operator.
+   When the target requires hosted results, use `gh` to identify and watch the required run for the exact
+   candidate. Verify the workflow, event, tested checkout (including any synthetic merge revision), relevant
+   jobs and result under target policy. A prior green run or the PR's aggregate status is not proof. If the
+   head changes, reconcile the subject before deciding. Return a missing draft, access or run to the coordinator
+   as a prerequisite, not a product defect or permission to publish.
 4. **Judge without repairing.** Confirm defects; distinguish product failures from environment/tool prerequisites.
    Use PASS/FAIL/INCOMPLETE/criterion-specific N/A accurately. Count authorized skips separately and disclose
    untested behavior in the handoff. Give findings stable IDs, severity, criterion,

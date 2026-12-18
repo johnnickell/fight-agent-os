@@ -1,4 +1,55 @@
 #!/usr/bin/env sh
 set -eu
+passes='planning php frontend browser_smoke pi_harness'
+usage() {
+    printf 'Usage: ./bin/verify (--base REF | --full) [--exclude=PASS ...] [--force[=PASS]]\nPASS: %s\n' "$passes"
+}
+reject() {
+    printf '%s\n' "$1" >&2
+    usage >&2
+    exit 2
+}
+known_pass() {
+    for pass in $passes; do
+        [ "$pass" != "$1" ] || return 0
+    done
+    return 1
+}
+
+# Validate before the pinned PHP bootstrap can download or create its cache.
+base= force=
+case "${1:-}" in
+    --help|-h) if [ "$#" -eq 1 ]; then usage; exit 0; fi; reject 'Choose --base REF or --full' ;;
+    --full) shift ;;
+    --base)
+        case "${2:-}" in ''|-*) reject 'Choose --base REF or --full' ;; esac
+        base=$2
+        shift 2 ;;
+    *) reject 'Choose --base REF or --full' ;;
+esac
+invalid='Unknown option or pass, or repeated --force'
+# Consume the original options; append only validated exclusion names.
+for option do
+    shift
+    case "$option" in
+        --exclude=*)
+            name=${option#*=}
+            known_pass "$name" || reject "$invalid"
+            set -- "$@" "$name" ;;
+        --force|--force=*)
+            [ -z "$force" ] || reject "$invalid"
+            case "$option" in
+                --force) force=all ;;
+                *) force=${option#*=}; known_pass "$force" || reject "$invalid" ;;
+            esac ;;
+        *) reject "$invalid" ;;
+    esac
+done
+for excluded do
+    if [ "$force" = all ] || [ "$force" = "$excluded" ]; then
+        reject 'Cannot force an excluded pass'
+    fi
+done
+
 cd "$(dirname "$0")/.."
-exec sh scripts/runtime-php scripts/local_verification.php "$@"
+exec sh scripts/runtime-php scripts/local_verification.php "$base" "$force" "$@"

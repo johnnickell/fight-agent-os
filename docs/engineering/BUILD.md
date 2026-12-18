@@ -21,8 +21,10 @@ and untracked inputs. It also selects checks for Git-ignored Markdown found by P
 by the PHP owner, and ignored source in the mounted client and Harness trees. Those files have no Git
 baseline. The working-tree selection excludes installed dependencies and build outputs from these source
 scans. With `--head`, it ignores checkout changes. Both paths of a rename count.
-A deleted `.md` path (including the old path of a rename) or a `.md` path whose file type changes also
-selects Planning: a planning record may link to that file. Content-only edits keep their usual owners.
+A deleted `.md` path (including the old path of a rename), a `.md` path whose file type changes, or a
+committed retarget of a `.md` symlink also selects Planning: a planning record may link to that path.
+The committed comparison uses Git's file modes, not the checkout, to detect symlinks. Content-only
+edits to regular files keep their usual owners.
 Before marking Planning unaffected in a working tree, the selector uses the Planning owner's link rules.
 A missing local Markdown destination selects Planning even if Git cannot see the deletion. Unchanged valid
 links do not select it.
@@ -31,12 +33,24 @@ Each key in `passes` (`php`, `frontend`, `pi_harness`, `planning`) has a `select
 `passes.frontend.browser_smoke` is one separate decision in the same format, even if both sides changed.
 PHP application inputs select PHP and Frontend with browser smoke; PHP test-only inputs select PHP alone.
 Frontend inputs that can affect the journeys select Frontend with browser smoke. Test/catalog-only changes
-select Frontend without smoke. Content edits to `ARCHITECTURE.md` and `docs/engineering/REVIEW.md`
-select Pi Harness: agents read the architecture at intake and the review skill uses the Review standards.
-Both files count toward the Pi Harness receipt. Planning checks whether other records' links to these
-files still resolve; deleting, renaming or changing the file type of either also selects Planning.
-For example, editing both documents along with a Pi worker, a skill and a TASK selects only Pi Harness
-and Planning. Shared verification inputs, including the selector itself, select all passes.
+select Frontend without smoke.
+
+| Guidance or control | Passes for a content edit | Why |
+|---|---|---|
+| `ARCHITECTURE.md` and Markdown under `docs/engineering/` and `docs/design/`, including nested guides, templates and indexes | Pi Harness, except for the shared controls below | Pi intake and skills use these as instructions or source references. For example, Simplify reads `QUALITY.md`, Work and Review use `STANDARDS.md`, and Design Review reads the design standards. The Harness receipt tracks these inputs; the check does not parse every guide or exercise the application it describes. |
+| `AGENTS.md`, `README.md`, `BUILD.md`, `EXECUTION.md`, `LOCAL_TOOLING.md`, `RESOURCE_LIFECYCLE.md` and the `docs/engineering/planning-validation/` walkthrough and its assets | All passes, including smoke | These are shared instructions for invoking, preparing or validating the gates across owners. Changing a shared control (including the selector itself) also invalidates every pass's receipt. |
+| Planning Markdown | Planning | The validator reads the records and checks their structure, generated views and link destinations. It does not read the contents of guides linked from a record. |
+
+For example, changing a Simplify worker, its skill, a TASK and the quality guide selects Pi Harness and
+Planning only. No web stack or browser fixture is needed. Adding application changes takes the union of
+owners and can add smoke, once.
+
+When adding or moving a guide, check who reads, packages or executes it. Keep ordinary agent guidance
+in an owned Markdown location. If a guide becomes a shared control or a tool starts consuming its contents,
+put the specific rule before the guidance rule in [the shared selector](../../scripts/VerificationScope.php).
+Use the selector to check the new path and, for a move, the old one too. Do not extend the prose rule to
+scripts, configuration or generated assets alongside a guide. Those keep their own rules or select all
+passes as unknown inputs. Local receipts use the same ownership rules; there is no separate CI list.
 
 Invalid invocation exits 2. A valid selection exits 0; this only means a decision was returned, not that
 any check passed. Missing or ambiguous history, an untrustworthy path list, or an unknown path yields a
@@ -50,19 +64,28 @@ The hosted workflows use it before preparing pass tools.
 ./bin/verify --base refs/heads/develop
 ./bin/verify --full
 ./bin/verify --base refs/heads/develop --force=frontend
+./bin/verify --base refs/heads/develop --exclude=php --exclude=frontend --exclude=browser_smoke
 ./bin/verify --full --force
 ```
 
 Use the task's actual comparison ref. The first command includes the current staged, unstaged and untracked
 changes. `--full` selects all four passes and HTTPS smoke; it still reuses verified evidence. `--force`
-invalidates the selected receipts before running, and `--force=planning|php|frontend|pi_harness` forces only
-that selected pass, including smoke if selected with Frontend. Neither option forces an unaffected check.
-Unknown selector scope selects everything; a runner error fails the command rather than skipping checks.
+invalidates selected receipts before running. `--force=PASS` forces only that selected pass, including smoke
+when forcing Frontend and smoke is still selected. Neither option forces an unaffected check. Unknown
+selector scope selects everything; a runner error fails the command rather than skipping checks.
+
+With an [operator decision](EXECUTION.md#operator-directed-local-verification-exclusions), repeat `--exclude=PASS`
+for each named pass: `planning`, `php`, `frontend`, `browser_smoke` or `pi_harness`. This affects only this
+invocation. The runner prints the original selection before reporting each selected exclusion; an unselected
+check remains “not affected.” Exclusions never probe prerequisites, invalidate old receipts, reuse them or
+write new ones. Unknown names, `--force` with any exclusion and forcing a named excluded pass are errors.
+A zero exit applies only to the remaining selection, not to any excluded check.
 
 Each selected pass runs its owning command: `./bin/planning-check`, `./bin/php-pass`, `./bin/client check`,
-or `./bin/harness-check`. Frontend also runs `./bin/browser-smoke all` when smoke is selected and its client
-checks succeeded or have verified evidence. Smoke has separate evidence so a client-only success never counts
-as an HTTPS result. Prepare only the selected owners' prerequisites explicitly; the runner never starts
+or `./bin/harness-check`. The runner separately runs `./bin/browser-smoke all` when smoke is selected and
+selected Frontend checks did not fail. Excluding Frontend does not exclude smoke: smoke still needs the
+checked production bundle, client dependencies and its own HTTPS setup. Excluding smoke leaves selected
+Frontend checks in place. A client-only success never counts as an HTTPS result. Prepare only the selected owners' prerequisites explicitly; the runner never starts
 services or installs application dependencies. The runner and Planning wrapper use the pinned
 host PHP CLI (`./bin/planning-check --setup`). The Planning receipt identifies both the interpreter
 and the loaded provider, so a change to either requires a fresh check.

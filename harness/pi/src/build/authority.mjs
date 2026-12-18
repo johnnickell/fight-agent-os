@@ -20,7 +20,12 @@ const syncEffects = {
 
 export function stageDefinition(workflow, role, action) {
   const definition = stageDefinitions[role];
-  if (workflow === 'build' || workflow === 'review' && role === 'reviewer') return definition;
+  if (workflow === 'build') {
+    if (action === undefined) return definition;
+    if (role === 'land' && action === 'cleanup-only') return { ...definition, effects: ['checks', 'owned-cleanup', 'task-handoff'] };
+    return undefined;
+  }
+  if (workflow === 'review' && role === 'reviewer' && action === undefined) return definition;
   if (workflow !== 'sync' || !Object.hasOwn(syncEffects, action) ||
       (['integrate', 'verify-integration'].includes(action) ? role !== 'engineer' : role !== 'land')) return undefined;
   return { ...definition, effects: syncEffects[action] };
@@ -46,8 +51,9 @@ export function checkStageExtensions(loaded, requiredExtensions) {
 }
 
 /** Bind one actual fresh stage before upstream initializes its extensions */
-export function bindStageSession(session, assignment) {
-  const manager = session.sessionManager, definition = stageDefinition(assignment.workflow ?? 'build', assignment.role, assignment.sync?.action);
+export function bindStageSession(session, assignment, beforeBind) {
+  const manager = session.sessionManager;
+  const definition = stageDefinition(assignment.workflow ?? 'build', assignment.role, assignment.cleanupOnly ? 'cleanup-only' : assignment.sync?.action);
   if (!manager || state.stages.has(manager) || session.messages?.length !== 0 ||
       manager.getEntries().some(entry => ['message', 'custom_message'].includes(entry.type))) fail('stage-session-not-fresh');
   if (assignment.reviewPass && (assignment.role !== 'reviewer' || !['standards', 'spec'].includes(assignment.reviewPass) || assignment.report !== null)) {
@@ -67,6 +73,7 @@ export function bindStageSession(session, assignment) {
       !session.extensionRunner?.hasHandlers('session_start')) fail('stage-session-api-unavailable');
   checkStageExtensions(session.resourceLoader.getExtensions(), assignment.requiredExtensions);
   if (!assignment.instructions.every(content => content && session.systemPrompt.includes(content))) fail('stage-governing-context-missing');
+  beforeBind?.();
   rememberSdkSession(manager);
   const binding = { ...assignment, sessionId: manager.getSessionId(), live: true };
   state.stages.set(manager, binding);

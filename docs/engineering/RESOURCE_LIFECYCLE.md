@@ -58,8 +58,10 @@ with the existing public CA. Teardown uses the same scoped `bin/down --worktree`
 
 ### Build and browse an isolated Agent OS checkout
 
-Work prepares the selected checkout and hands the same URL and project to Review and QA. Fresh isolated
-Agent OS source and private runtime go in the [sibling layout](LOCAL_TOOLING.md#worktree-layout-support);
+Use this full procedure only when a remaining check or browser exercise needs the full application and HTTPS.
+For local verification, [prepare only the remaining passes' prerequisites](BUILD.md#run-the-local-verification-passes).
+When the full stack is needed, Work prepares the selected checkout and hands the same URL and project to Review
+and QA. Fresh isolated Agent OS source and private runtime go in the [sibling layout](LOCAL_TOOLING.md#worktree-layout-support);
 keep existing registrations and runtime locators in place. Run the following
 from the linked checkout. For an enrolled project, use the existing binding or a branch named for the actual TASK.
 For other branch names, [bind the checkout to its TASK](LOCAL_DOMAINS.md#repository-startup-and-worktree-environments) before setup. If the work has no TASK, apply

@@ -44,8 +44,10 @@ final class LocalVerification
 
     /**
      * Runs the selected checks and reports each pass independently
+     *
+     * @phpstan-param list<string> $excluded
      */
-    public function run(?string $base, ?string $force): int
+    public function run(?string $base, ?string $force, array $excluded): int
     {
         Native::mkdir($this->evidence);
         Native::require(Native::canonical($this->evidence) === $this->evidence, 'Aliased verification directory');
@@ -67,6 +69,10 @@ final class LocalVerification
                     $selected[$pass] ? 'selected' : 'not affected',
                     $decisions[$pass]['reason'] ?? 'Explicit full selection'
                 );
+                if ($selected[$pass] && in_array($pass, $excluded, true)) {
+                    printf("%s: excluded by operator — not checked\n", self::label($pass));
+                    $selected[$pass] = false;
+                }
             }
             Native::require(
                 $force === null || $force === 'all' || ($selected[$force] ?? false),
@@ -117,6 +123,13 @@ final class LocalVerification
                 }
             }
 
+            if ($excluded !== []) {
+                printf(
+                    "Local verification %s for the remaining selection only; exclusions are not passing evidence.\n",
+                    $success ? 'completed' : 'failed'
+                );
+            }
+
             return $success ? 0 : 1;
         } finally {
             fclose($lock);
@@ -162,6 +175,12 @@ final class LocalVerification
             }
         }
         ksort($records, SORT_STRING);
+        if ($pass === 'browser_smoke') {
+            Native::require(
+                is_file($this->path('var/client/check/production/manifest.json')),
+                'HTTPS smoke needs the checked Frontend bundle: var/client/check/production/manifest.json'
+            );
+        }
         [$tool, $cacheable] = match ($pass) {
             'planning' => [Native::text(['./bin/planning-check', '--identity'], $root), true],
             'pi_harness' => [$this->dockerImage($this->installation->project.'-pi-harness'), true],
@@ -417,8 +436,10 @@ final class LocalVerification
      */
     private function browserRuntime(): array
     {
+        $envelope = $this->path('var/browser-smoke/envelope.json');
+        Native::require(is_file($envelope), 'Missing HTTPS smoke setup; see docs/engineering/BROWSER_SMOKE.md');
         $metadata = json_decode(
-            Native::read($this->path('var/browser-smoke/envelope.json')),
+            Native::read($envelope),
             true,
             flags: JSON_THROW_ON_ERROR
         );
