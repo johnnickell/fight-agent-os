@@ -27,9 +27,11 @@ with Diagram(
         merged = Node("3d. Merged PR, reopened TASK\nVerify merge, runnable TASK and refs\nClaim original Build; save replacement path\nbefore creating one worktree", nodeid="merged")
         admission = Node("history.mjs + repair-owner.mjs + stages.mjs\n4b. Recheck proof at preflight and worker binding\nKeep the verified checkout change in stage history,\nwith the original model choices and repair counts\nOpen PR: fresh Engineer, then independent assessment\nLand can update only the same open PR", nodeid="admission")
         hold = Node("Hold on changed proof or competing ownership\nVerify the no-start and current proof before retrying its assignment.\nSame-head Work and a reserved repair keep separate holds.\nContinue independent work under its own checks.", nodeid="hold")
-        archive = Node("5. For revised Review or QA, retain\nand verify prior canonical report bytes", nodeid="archive")
-
-    sdk = Node("Bundled SDK\nFresh bound worker, not acceptance", nodeid="sdk")
+    sdk = Node("5. Bundled Pi SDK\nSet up the fresh session", nodeid="sdk")
+    with Cluster("Fight admission | beforeSessionStart"):
+        extensions = Node("6. authority.mjs\nVerify required loaded extensions\nand governing instructions", nodeid="extensions")
+        archive = Node("7. stages.mjs\nVerify and retain prior report bytes\nwhen required", nodeid="archive")
+        binding = Node("8. authority.mjs\nBind the trusted assignment\nWorker binding is not acceptance", nodeid="binding")
 
     intake >> Edge(label="Not a plain ordinary revision") >> conversation
     intake >> Edge(label="Check original Build") >> check
@@ -53,6 +55,8 @@ with Diagram(
     restore >> Edge(label="One verified replacement") >> admission
     merged >> Edge(label="One verified replacement") >> admission
     admission >> Edge(label="Mismatch or refusal") >> hold
-    admission >> Edge(label="Revised assessor") >> archive
-    archive >> Edge(label="Verified copy") >> sdk
-    admission >> Edge(label="Engineer or Land") >> sdk
+    admission >> Edge(label="Dispatch the stage") >> sdk
+    sdk >> Edge(label="Call admission before startup") >> extensions
+    extensions >> Edge(label="Checks pass; retention required") >> archive
+    extensions >> Edge(label="Checks pass; no retention required") >> binding
+    archive >> Edge(label="Retention succeeds") >> binding

@@ -167,10 +167,12 @@ operations or widen its delivery scope.
 
 Build prepares and reads back a fresh canonical `.runs/build/<TASK-ID>/<run>/<attempt>/request.md` under its
 [owning request rules](../../.pi/skills/build/SKILL.md). Every request names absolute target/skill/context/evidence
-paths, exact candidate, permitted effects, pinned model and existing runtime. The tool executes one assigned
-worker; the coordinator chooses the next action from the actual result. A prerequisite assignment reuses its
-owning role without a repair debit or replacement acceptance. Review/QA never inherit Engineer conversation. Land receives current independent acceptance and the original invocation's exact publication or
-cleanup-only scope. Advice-only helpers are not substitutions for these fresh owners.
+paths, exact candidate, permitted effects, pinned model and existing runtime. Each call executes one logical
+stage. A fresh Review runs separate Standards and Spec workers concurrently; the other roles use one worker.
+The coordinator chooses the next action from the settled result. A prerequisite assignment reuses its owning
+role without a repair debit or replacement acceptance. Review and QA never inherit Engineer conversation.
+Land receives current independent acceptance and the original invocation's exact publication or cleanup-only
+scope. Advice-only helpers are not substitutions for these fresh owners.
 
 Call `fight_build_stage` with:
 
