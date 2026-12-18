@@ -70,7 +70,10 @@ Discovery is read-only and needs no Git checkout, Docker or network. It emits JS
 `capabilities`, `provider_sha256`, `platform`, `php`, `cli_archive_sha256` and `cli_sha256`. Pass `-` to ask
 only for API compatibility. Require the exact capabilities used by the action, not just API 1. For configured
 mount retirement, for example, require `retirement,consumer-recheck,configured-mounts` in addition to the
-capabilities used by the rest of the wrapper. A missing API, capability or pair exits nonzero with a diagnostic.
+capabilities used by the rest of the wrapper. When a recovery file survives the runtime directory, pass that
+exact file to `MountGuard::check` and also require `protected-files`. Older API 1 pairs can still serve
+operations that only protect directories; they cannot qualify exact-file cleanup. A missing API, capability
+or pair exits nonzero with a diagnostic.
 
 Read `pair` from the JSON. Use it, not `active`, to start the project's PHP entry on the host:
 
@@ -153,7 +156,12 @@ to a container. A returned resource holds removal; it does not authorize another
 rechecks the source, ref, locator and finish proof before deleting a human QA cache or invoking Worktrunk. It
 rechecks the expected Git and filesystem outcomes and both proofs before deleting saved state. Before removing
 each dependency install, it also rechecks that tree's inventory and native protections. These are snapshots,
-not an atomic check and delete. See the
+not an atomic check and delete. Exact-file checks admit only canonical existing regular files. They hold on a
+configured bind of the file, a detectable hard-link alias, a parent mount or a change observed during the
+check. A proven disjoint sibling mount does not hold the file; do not pass the shared parent as a substitute.
+These checks cannot detect an old object still mounted after its configured path was replaced. Stop affected
+containers before relocating mount sources, as required by the
+[trusted-local contract](../../planning/tasks/00779-TASK.md). See the
 [runtime ownership trace](resource-lifecycle/README.md#shared-tooling-at-the-removal-boundary).
 
 The existing wrapper arguments still apply. Runtime usage is in `./bin/runtime --help`; an invalid or
