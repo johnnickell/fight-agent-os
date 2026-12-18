@@ -3,7 +3,7 @@ from pathlib import Path
 
 from diagrams import Diagram, Edge, Node
 
-SOURCE = '2a38f26fd4275892e5f7c20abafce1ba36835299'
+SOURCE = 'a529d33cc443212e0639f7756b148ac7a9d46cda'
 
 with Diagram(
     'How Build charges and corrects repairs\nExisting implementation · ' + SOURCE,
@@ -22,9 +22,9 @@ with Diagram(
     count = Node('buildRepairCount · history.mjs\nCompute usage and approved total', nodeid='count')
     readers = Node('Dispatch checks, status, resume and Sync\nUse the same count', nodeid='readers')
     stage >> Edge(label='D1. Submit bounded assignment', style='dotted') >> admission
-    report >> Edge(label='D2. Check declared findings, not examples', style='dotted') >> admission
+    report >> Edge(label='D2. Check visible finding declarations\nIgnore commented, quoted and fenced examples', style='dotted') >> admission
     admission >> Edge(label='D3. Record dispatch before worker binding\nReserve once for a repair; record the outcome\nVerified no-start keeps the reservation', style='dotted') >> history
-    correction >> Edge(label='C1. Append only after matching\nexplicit original scope and receipt', style='dotted') >> history
+    correction >> Edge(label='C1. Require recognized ordinary scope\nand a matching original receipt', style='dotted') >> history
     history >> Edge(label='R1. Read settled attempts and count changes', style='dotted') >> count
     count >> Edge(label='R2. Apply the projected count', style='dotted') >> readers
     Node('Legend: dotted arrow = runtime interaction or data flow.', nodeid='legend', shape='note')
