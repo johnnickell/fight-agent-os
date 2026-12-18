@@ -61,7 +61,7 @@ console.log(JSON.stringify({url:'${repo}/pull/'+number,state:'OPEN',title:'${tas
       return context;
     };
     let sync, candidate, request, pushes;
-    const budgets = candidateScope ? [[0, 5, 27]] : [[0, 5, 27], [4, 5, 28], [5, 5, 29], [11, 15, 30]];
+    const budgets = candidateScope ? [[legacyUnpublished ? 5 : 0, 5, 27]] : [[0, 5, 27], [4, 5, 28], [5, 5, 29], [11, 15, 30]];
     for (const [repairsUsed, repairLimit, number] of budgets) {
       const pr = `${repo}/pull/${number}`;
       const publishedHead = commit('policy', `accepted policy ${number}\n`);
@@ -191,27 +191,62 @@ console.log(JSON.stringify({url:'${repo}/pull/'+number,state:'OPEN',title:'${tas
         console.log('Upgraded Engineer bound and settled after a response error without changing Git or the handoff');
 
         await stop(session); session = await start(task, candidateHarness);
+        const peer = join(fixture, 'base-writer');
+        git('worktree', 'add', '--detach', peer, nextBase);
+        writeFileSync(join(peer, 'work-items/later-planning.md'), 'Another planning edit.\n');
+        git('-C', peer, 'add', 'work-items/later-planning.md');
+        git('-C', peer, 'commit', '-m', 'Second planning advance');
+        const laterBase = git('-C', peer, 'rev-parse', 'HEAD');
+        const hold = `- Accepted base: ${common}\n- Published: ${publishedHead}\n- Retained handoff: ${legacy}\n- Retained receipt: ${receipt}\n- Bound input: ${candidate}\n- Bound base: ${nextBase}\n- Observed live base: ${laterBase}\n- PR: ${pr}\nHeld: develop changed before merge. Engineer made no Git or publication change.\n`;
+        respond([() => {
+          git('-C', peer, 'push', 'fixture', 'HEAD:refs/heads/develop');
+          return shell(`test "$(git ls-remote --heads origin refs/heads/develop)" = "$(printf '${laterBase}\\trefs/heads/develop')" && mkdir -p ${JSON.stringify(dir)} && printf %b ${JSON.stringify(hold)} > ${JSON.stringify(scopedHandoff)}`)();
+        }, done()]);
+        const holdRequest = request('sync-after-response-loss', 'engineer');
+        const heldAttempt = await dispatch(session, holdRequest);
+        carried(heldAttempt);
+        assert.deepEqual([heldAttempt.admitted, heldAttempt.executionSettled, heldAttempt.sync.action, heldAttempt.sync.handoff],
+          [true, true, 'integrate', scopedHandoff]);
+        const holdReceipt = join(holdRequest.attempt, 'sdk-outcome.json'), holdDigest = digest(holdReceipt);
+        assert.equal(git('rev-parse', 'HEAD'), candidate);
+        assert.equal(readFileSync(scopedHandoff, 'utf8'), hold);
+        assert.equal(remoteHead(branch), publishedHead);
+        assert.equal(remoteHead('develop'), laterBase);
+        git('branch', '-f', 'develop', laterBase);
+        git('worktree', 'remove', peer);
+        sync = { ...sync, baseHead: laterBase };
+        console.log(`Recorded a settled pre-merge hold at ${candidate}: bound base ${nextBase}, live base ${laterBase}, ${repairsUsed}/${repairLimit}; no feature-ref write`);
+
+        await stop(session); session = await start(task, candidateHarness);
         respond([shell('git merge --no-edit develop'), done()]);
-        const retried = await dispatch(session, request('sync-after-response-loss', 'engineer'));
+        const retried = await dispatch(session, request('sync-after-recorded-hold', 'engineer'));
         carried(retried);
         assert.deepEqual([retried.admitted, retried.executionSettled, retried.sync.action, retried.sync.handoff],
           [true, true, 'integrate', scopedHandoff]);
         const next = git('rev-parse', 'HEAD');
-        assert.equal(git('rev-list', '--parents', '-n1', next), `${next} ${candidate} ${nextBase}`);
-        assert.equal(existsSync(scopedHandoff), false);
+        assert.equal(git('rev-list', '--parents', '-n1', next), `${next} ${candidate} ${laterBase}`);
+        assert.equal(readFileSync(join(root, 'policy'), 'utf8'), `retain upstream policy\naccepted policy ${number}\n`);
+        assert.equal(readFileSync(scopedHandoff, 'utf8'), hold);
         assert.equal(readFileSync(legacy, 'utf8'), held);
-        // Even an exact match to the new receipt and Git parents would be foreign evidence here.
-        appendFileSync(legacy, `- New base: ${nextBase}\n- Integration commit: ${next}\n`);
+        // Even a verification line for the exact upgraded candidate is foreign in the old file.
+        const stamp = `Sync verified: ${next} ${laterBase} ${pr}\n`;
+        appendFileSync(legacy, `- New base: ${laterBase}\n- Integration commit: ${next}\n${stamp}`);
         await refuse(session, request('sync-new-merge-legacy-only', 'engineer'), /sync-integration-unverified/,
           'a task-wide handoff cannot explain work assigned a run-scoped handoff');
+        await refuse(session, request('sync-new-verification-legacy-only', 'land'), /sync-verified-handoff-required/,
+          'the scoped hold cannot be bypassed with a verification line in a task-wide handoff');
         writeFileSync(legacy, held);
+        appendFileSync(scopedHandoff, stamp);
+        const landScope = candidateScope(request('sync-new-verified', 'land'), dir);
+        assert.deepEqual([landScope.action, landScope.pr, landScope.handoff], ['update-pr', pr, scopedHandoff]);
         assert.equal(digest(receipt), before);
         assert.equal(digest(failedReceipt), failedDigest);
+        assert.equal(digest(holdReceipt), holdDigest);
         assert.deepEqual(reports.map(digest), reportDigests);
         assert.deepEqual(originalEvidence.map(digest), originalDigests);
         assert.equal(remoteHead(branch), publishedHead);
-        assert.equal(remoteHead('develop'), nextBase);
-        console.log(`PASS: repeat Sync integrated ${next} (${candidate}, ${nextBase}) in the same run; new work still requires the run-scoped handoff, with no publication`);
+        assert.equal(remoteHead('develop'), laterBase);
+        console.log(`PASS: repeat Sync integrated ${next} (${candidate}, ${laterBase}) in the same run; scoped verification qualified only that PR, with no publication`);
         return;
       }
       if (!repairsUsed && !candidateScope) {

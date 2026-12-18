@@ -42,44 +42,35 @@ function syncAttempts(request) {
   });
 }
 
-function integrationHandoff(request, evidenceDir, engineers) {
-  let path = join(evidenceDir, 'sync-integration.md');
-  try { return { path, text: readEvidence(path), engineers }; }
+function readHandoff(path) {
+  try { return readEvidence(path); }
   catch (error) { if (error.code !== 'ENOENT') throw new Error('sync-integration-handoff-unreadable'); }
-  // A newer receipt can name a destination without writing it. The task-wide handoff
-  // can still prove retained work, but only against assignments that used that handoff.
-  const legacyEngineers = engineers.filter(row => !Object.hasOwn(row.sync, 'handoff'));
-  if (request.head !== request.sync.publishedHead && legacyEngineers.some(row => row.sync.action === 'integrate')) {
-    const legacy = join(request.base, '.runs/tasks', request.task, 'runs/sync-integration.md');
-    try {
-      const text = readEvidence(legacy);
-      return { path: request.role === 'land' ? legacy : path, text, engineers: legacyEngineers };
-    } catch (error) { if (error.code !== 'ENOENT') throw new Error('sync-integration-handoff-unreadable'); }
-  }
-  return { path, text: '', engineers };
 }
 
-function retainedIntegration(request, attempts, engineers, text, git, ancestor) {
+function retainedIntegration(request, attempts, evidence, git, ancestor) {
   const { sync, head } = request;
   const hold = () => { throw new Error('sync-integration-unverified: the clean HEAD is not explained by the settled Engineer merges and run handoff'); };
-  const recorded = new Set(text.match(/\b[0-9a-f]{40}\b/g));
-  const inputs = engineers.filter(row => row.sync.action === 'integrate');
   if (attempts.some(row => row.admitted && !ancestor(row.head, head))) hold();
 
-  // Legacy receipts record the input, not the output. Use the exact commits named by the handoff,
-  // including an incomplete handoff, and join them to their assignments by actual Git parents.
+  // Match each step to its own handoff and actual Git parents. A scoped hold does not
+  // erase an older step, and the task-wide file cannot prove work assigned to the scoped file.
   const integrations = new Map();
-  for (const candidate of recorded) {
-    const fastForward = inputs.filter(row => row.head !== candidate && row.sync.baseHead === candidate && ancestor(row.head, candidate));
-    let parents;
-    try { parents = git('rev-list', '--parents', '-n1', candidate); }
-    catch { continue; } // The handoff can mention other OIDs, such as an older report subject.
-    const matches = inputs.filter(row => recorded.has(row.sync.baseHead) && parents === `${candidate} ${row.head} ${row.sync.baseHead}`);
-    const possible = matches.length ? matches : fastForward;
-    if (!possible.length) continue;
-    const [row] = possible;
-    if (possible.some(other => other.head !== row.head || other.sync.baseHead !== row.sync.baseHead) || !ancestor(candidate, head)) hold();
-    integrations.set(candidate, row);
+  for (const [text, inputs] of evidence) {
+    const recorded = new Set(text?.match(/\b[0-9a-f]{40}\b/g));
+    for (const candidate of recorded) {
+      const fastForward = inputs.filter(row => row.head !== candidate && row.sync.baseHead === candidate && ancestor(row.head, candidate));
+      let parents;
+      try { parents = git('rev-list', '--parents', '-n1', candidate); }
+      catch { continue; } // The handoff can mention other OIDs, such as an older report subject.
+      const matches = inputs.filter(row => recorded.has(row.sync.baseHead) && parents === `${candidate} ${row.head} ${row.sync.baseHead}`);
+      const possible = matches.length ? matches : fastForward;
+      if (!possible.length) continue;
+      const earlier = integrations.get(candidate);
+      if (earlier) possible.push(earlier);
+      const [row] = possible;
+      if (possible.some(other => other.head !== row.head || other.sync.baseHead !== row.sync.baseHead) || !ancestor(candidate, head)) hold();
+      integrations.set(candidate, row);
+    }
   }
   let current = head, laterBase = sync.baseHead;
   while (current !== sync.publishedHead) {
@@ -130,19 +121,26 @@ export function syncScope(request, evidenceDir) {
   if (!attempts.every(row => !row.admitted || ancestor(row.sync.baseHead, sync.baseHead))) {
     throw new Error('sync-base-not-forward: the live base does not descend from an admitted Sync base');
   }
-  const settledEngineers = attempts.filter(row => row.role === 'engineer' && boundSettlement(row) &&
-    sdkTerminalStatus(row.state) && sdkTerminalStatus(row.upstreamStatus));
-  const { path: handoff, text, engineers } = integrationHandoff(request, evidenceDir, settledEngineers);
+  const inputs = attempts.filter(row => row.role === 'engineer' && row.sync.action === 'integrate' &&
+    boundSettlement(row) && sdkTerminalStatus(row.state) && sdkTerminalStatus(row.upstreamStatus));
+  const scopedPath = join(evidenceDir, 'sync-integration.md');
+  const scoped = readHandoff(scopedPath);
+  const legacyInputs = inputs.filter(row => !Object.hasOwn(row.sync, 'handoff'));
+  const legacyPath = join(request.base, '.runs/tasks', request.task, 'runs/sync-integration.md');
+  const legacy = head !== sync.publishedHead && legacyInputs.length ? readHandoff(legacyPath) : undefined;
+  const evidence = [[scoped, inputs.filter(row => row.sync.handoff === scopedPath)], [legacy, legacyInputs]];
   const published = pr.headRefOid === head;
   if (attempts.some(row => row.role === 'land' && row.admitted && row.sync.action === 'verify-published' && row.head !== pr.headRefOid)) {
     throw new Error('sync-pr-subject-changed');
   }
   if (role === 'engineer' && head !== sync.publishedHead && published) throw new Error('sync-candidate-already-published');
   if (role === 'engineer') {
-    retainedIntegration(request, attempts, engineers, text, history, ancestor);
-    return { ...sync, handoff, action: head !== sync.publishedHead && ancestor(sync.baseHead, head) ? 'verify-integration' : 'integrate' };
+    retainedIntegration(request, attempts, evidence, history, ancestor);
+    return { ...sync, handoff: scopedPath, action: head !== sync.publishedHead && ancestor(sync.baseHead, head) ? 'verify-integration' : 'integrate' };
   }
-  const verified = text.trimEnd().split('\n').at(-1)?.split(' ');
+  // A scoped hold must not resurrect a historical verification stamp.
+  const handoff = scoped === undefined && legacy !== undefined ? legacyPath : scopedPath;
+  const verified = (scoped ?? legacy ?? '').trimEnd().split('\n').at(-1)?.split(' ');
   const verifiedBase = verified?.[3];
   const priorPush = published && attempts.some(row => row.role === 'land' && boundSettlement(row) &&
     row.head === head && row.sync.action === 'update-pr' && row.sync.baseHead === verifiedBase);
@@ -150,7 +148,7 @@ export function syncScope(request, evidenceDir) {
       !ancestor(verifiedBase, head) || verifiedBase !== sync.baseHead && !priorPush) {
     throw new Error('sync-verified-handoff-required');
   }
-  retainedIntegration(request, attempts, engineers, text, history, ancestor);
+  retainedIntegration(request, attempts, evidence, history, ancestor);
   return { ...sync, handoff, action: published ? 'verify-published' : 'update-pr',
     ...(verifiedBase !== sync.baseHead && { verifiedBase }) };
 }
