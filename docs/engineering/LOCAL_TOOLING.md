@@ -13,8 +13,10 @@ their local `docs/engineering/LOCAL_TOOLING.md`; their actual service sets and g
 
 Agent OS ships the provider under [`scripts/Tooling`](../../scripts/Tooling). The provider runs in CLI PHP
 8.4 or 8.5 with JSON, hash and `proc_open`; native runtime commands additionally need POSIX and ctype.
-The existing host bootstrap pins and verifies StaticPHP 8.5.8 for macOS and Linux on arm64 and x86-64
-([platform and archive pins](../../scripts/Tooling/host-php)). Git, Docker, Worktrunk and `lsof` are required
+Agent OS uses its [pinned standalone CLI](RESOURCE_LIFECYCLE.md#host-php-bootstrap).
+Other projects do not need that binary: prefer compatible system PHP, then a qualified PHP service for the
+exact checkout, then a one-off container from the project's approved image if needed. Keep native checkout
+and Docker lifecycle decisions independent of a running PHP service. Git, Docker, Worktrunk and `lsof` are required
 only where the operation uses them. Planning uses Git; it needs no application dependencies, Python,
 Docker or network after the bootstrap is prepared. `./bin/planning-check --setup` reports the API,
 capabilities and PHP version as JSON. Missing requirements stop the affected command without a fallback.
@@ -61,8 +63,9 @@ back, select the previous retained installation and check its capabilities. Do n
 registration, ingress proof or saved cleanup intent. An explicit bad pin fails; it does not select the bundled
 copy. Only the provider checkout defaults to bundled code. Distributing a published archive and adopting it
 in starters are separate actions. An older pin may still support offline Planning or checkout selection; commands
-that need the `runtime-workflow`, `ingress-workflow`, `build-workflow` or `consumer-recheck` capability stop
-when the pin does not advertise it. In particular, an older mount check cannot stand in for the host recheck.
+that need `runtime-workflow`, `ingress-workflow`, `build-workflow`, `consumer-recheck` or `configured-mounts`
+stop when the pin does not advertise the required capability. Before protected removal, Agent OS requires
+both `consumer-recheck` and `configured-mounts`.
 
 ### Command and effects boundary
 
@@ -199,10 +202,9 @@ Docker shutdown when an unsafe store has no evidence of a pending registration a
 independently verified as unversioned. Restore the original store before retrying the retained effects.
 An invalid legacy model keeps holding output even after Docker is empty; restore the original valid model
 before retrying. See [legacy retirement](RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task). Without
-matching evidence, retain surviving objects rather than sweeping by name. A stopped peer with a missing bind does not block cleanup if resolved
-path components prove it is outside the protected roots. A running peer with a missing bind holds deletion unless the engine or
-host can independently establish its live mount root. In that case, still retire eligible scoped Docker
-resources and report the retained paths and what would clear the hold. Verify stopped containers, volumes,
+matching evidence, retain surviving objects rather than sweeping by name. Apply the [configured mount checks](RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task)
+for trusted local development. An unresolved running host path holds the affected deletion; still retire eligible
+scoped Docker resources and report the retained paths and what would clear the hold. Verify stopped containers, volumes,
 networks, task image tags and builder resources, as well as source, Git registration and saved state. Do not
 stop a peer to clear a hold, recreate source, redirect by branch, prune, or fall back to direct Git removal.
 
@@ -228,22 +230,23 @@ This rollout uses isolated feature worktrees and existing engineering instructio
 It covers Common, Agent OS, AccessControl and the five starter projects. `epic-legacy` is excluded by the
 user's current scope. Implementation and direct qualification do not establish independent Review/QA acceptance.
 
-### Qualify a live Docker mount on OrbStack
+<a id="qualify-a-live-docker-mount-on-orbstack"></a>
+
+### Historical OrbStack mount experiment
+
+This experiment documents the risk accepted in [TASK-00779](../../planning/tasks/00779-TASK.md). It is not
+an acceptance test, a removal prerequisite, or permission to inspect peers. Follow the current configured
+mount checks in the [resource lifecycle guide](RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task).
 
 **The configured path can point to the wrong directory even when it exists.** On macOS 26.6.2 arm64,
 OrbStack 2.2.5 and Docker Engine 29.8.2 (Linux arm64), an independent observer distinguished the two
 controlled live backings for both direct binds and `local` volumes bound to a host directory. This is
 fixture evidence, not a new cleanup check or permission to probe peers or remove source.
 
-The production [mount guard](../../scripts/Tooling/MountGuard.php) inventories stopped and running
-containers and inspects the local driver options of referenced volumes. It treats a plain Docker-managed
-local volume separately from a host-backed volume. Running direct and host-backed bindings hold when the
-engine cannot prove the live backing; this includes an ordinary, disjoint-looking configured path. The
-experiment below did not qualify arbitrary peers or a read-only attachment procedure that the production
-command can use unattended. It does not exec in peers or start observer containers. An exited mount with
-no active process can pass for a disjoint, accessible path or a proven missing component, but aliases,
-unreadable paths, ambiguous volume drivers and changed inventory hold. Host readers and the other source
-and Git guards still apply. These holds never authorize stopping peers to finish cleanup.
+This experiment predates the [trusted-local configured mount contract](RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task).
+The production [mount guard](../../scripts/Tooling/MountGuard.php) checks configured direct binds and
+host-backed volumes against the current physical paths. It does not attempt the live-backing experiment
+below, start observers or execute code in peers. Stop affected containers before relocating a mount.
 
 #### Repeat the fixture qualification
 
@@ -305,21 +308,16 @@ not give a stable host identity or prove separation. The `/proc` observation als
 access to the correct process and on a verified mapping from the live filesystem to macOS. This method
 has not been qualified for arbitrary peers, other users, mount namespaces, drivers or platforms.
 
-| Observation | Decision for that mount |
+| Observation | Experimental classification, not cleanup policy |
 |---|---|
 | Live object independently matched the unrelated fixture and all visible backing paths were physically outside both roots, with aliases and descendants accounted for | **Separate** in the controlled fixture. A different root inode alone does not rule out protected descendants, nested mounts or hard links. |
 | Live object matched the original moved inside either protected root, even though the configured path was replaced or missing | **Overlapping**. Retain the protected paths. |
 | The live root independently matched the real parent and the protected child was verified visible under that mount | **Overlapping**. Resolve aliases by identity. If the child's relationship to the parent or its visibility is not established, classify as **unknown** and retain the protected paths. |
 | The live file independently matched a surviving protected hard link | **Overlapping**. Retain the protected paths. |
-| Exited fixture had no running mount, and an absent source or `local` device was proven disjoint by its resolved ancestors | **Separate** for that stopped fixture, not for any other consumer of the same volume. The existing guard's exception covers direct binds only. |
+| Exited fixture had no running mount, and an absent source or `local` device was proven disjoint by its resolved ancestors | **Separate** for that stopped fixture, not for any other consumer of the same volume. The guard at the time only applied this exception to direct binds. |
 | Unreadable or unsearchable ancestor, dangling alias, `//deleted` without independent identity, unaccounted hard links or mounts, or missing/inconsistent view | **Unknown**. Retain the protected paths; continue independently eligible scoped Docker teardown. |
 
-Recheck the entire comparison immediately before any authorized removal: selected daemon, inventory of
-running and stopped containers, exact container and start identity, mount namespace, destination, mount
-record and backing identities, aliases and protected roots. In the rename control the container, namespace,
-mount ID and backing inode stayed the same as the backing moved into a protected root. In the restart
-control the namespace number was reused. Compare the paths and physical relationships too; one unchanged
-ID or a successful repeat of `docker inspect` proves neither. Treat a changed or incomplete observation
-as **unknown** until requalified. A repeat is not a lock against subsequent changes; if stability through
-removal cannot be established, retain source. [Shared retirement](../../planning/tasks/00771-TASK.md) owns
-production behavior and carries this boundary to the [Symfony and Laravel pilot](../../planning/tasks/00772-TASK.md).
+In the rename control, the container, namespace, mount ID and backing inode stayed the same as the backing
+moved into a protected root. In the restart control, the namespace number was reused. These observations
+explain why a repeat of Docker inspection cannot uncover every backing change. They do not add a live-object
+check to the current trusted-local removal contract.

@@ -105,8 +105,7 @@ final class SourceProtection
      */
     public static function checkRoots(string $main, array $roots, ?callable $verify = null): void
     {
-        // An older pin would ignore a positional callback and omit the host checks.
-        Provider::require(1, ['consumer-recheck']);
+        Provider::require(1, ['consumer-recheck', 'configured-mounts']);
         MountGuard::check($main, $roots, checkHost: static function () use ($main, $roots): void {
             foreach ($roots as $root) {
                 self::checkHostConsumers($main, $root);

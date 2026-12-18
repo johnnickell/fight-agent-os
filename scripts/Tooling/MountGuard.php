@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace Fight\Tooling;
 
 use Fight\Runtime\Native;
+use FilesystemIterator;
 use RuntimeException;
 
 /**
  * Class MountGuard
  *
- * Qualifies native Docker consumers without stopping or executing code in peers
+ * Qualifies configured Docker mounts on a trusted local host without executing code in peers
  *
  * @phpstan-type Ancestors non-empty-array<string,string>
  * @phpstan-type PathProof array{?string,Ancestors}
@@ -59,7 +60,7 @@ final class MountGuard
     }
 
     /**
-     * Checks the reported mounts and returns the observed stopped backing paths
+     * Checks the configured host paths and returns their observed physical identities
      *
      * @phpstan-param Inventory $inventory
      * @phpstan-param list<Ancestors> $protected
@@ -72,34 +73,26 @@ final class MountGuard
             $id = substr($container['Id'], 0, 12);
             foreach ($container['Mounts'] as $mount) {
                 $type = $mount['Type'] ?? null;
-                $source = $mount['Source'] ?? null;
                 if ($type === 'tmpfs') {
                     continue;
                 }
-                if ($type === 'volume') {
-                    $volume = $inventory['volumes'][$mount['Name']];
-                    $options = $volume['Options'];
-                    if ($options === null || $options === []) {
-                        // The native local driver without options does not use a caller-selected host backing.
-                        continue;
-                    }
-                    $flags = is_string($options['o'] ?? null) ? explode(',', $options['o']) : [];
-                    Native::require(
-                        ($options['type'] ?? null) === 'none'
-                        && (in_array('bind', $flags, true) || in_array('rbind', $flags, true)),
-                        'Unknown Docker volume backing: '.$id
-                    );
-                    $source = $options['device'] ?? null;
-                } else {
-                    Native::require($type === 'bind', 'Unknown Docker mount type: '.$id);
+                $source = match ($type) {
+                    'bind' => $mount['Source'] ?? null,
+                    'volume' => self::volumeSource($mount, $inventory['volumes'][$mount['Name']]),
+                    default => throw new RuntimeException('Unknown Docker mount storage ownership: '.$id)
+                };
+                if ($type === 'volume' && $source === false) {
+                    continue;
                 }
-                $paths[] = self::checkConfiguredPath($source, $protected, $id);
-                // Existing and missing names alike can describe a different object from the live mount.
-                Native::require(
-                    !$container['State']['Running'] && !$container['State']['Restarting']
-                    && $container['State']['Pid'] === 0,
-                    'Docker mount has no qualified engine/host live root: '.$id
-                );
+                $path = self::checkConfiguredPath($source, $protected, $id);
+                if ($path[0] !== null) {
+                    Native::require(
+                        !$container['State']['Running'] && !$container['State']['Restarting']
+                        && $container['State']['Pid'] === 0,
+                        'Unresolved running Docker mount source: '.$id
+                    );
+                }
+                $paths[] = $path;
             }
         }
 
@@ -147,23 +140,63 @@ final class MountGuard
                     is_string($name) && preg_match('/^[A-Za-z0-9][A-Za-z0-9_.-]*$/D', $name) === 1,
                     'Docker volume name unavailable'
                 );
-                if (isset($volumes[$name])) {
-                    continue;
-                }
-                $result = Native::query(['docker', 'volume', 'inspect', '--', $name], $root);
-                $volume = $result[0] ?? [];
-                Native::require(
-                    count($result) === 1 && ($volume['Name'] ?? null) === $name
-                    && ($volume['Driver'] ?? null) === 'local' && ($volume['Scope'] ?? null) === 'local'
-                    && ($mount['Driver'] ?? null) === 'local' && array_key_exists('Options', $volume)
-                    && ($volume['Options'] === null || is_array($volume['Options'])),
-                    'Unknown Docker volume driver or backing: '.$name
-                );
-                $volumes[$name] = $volume;
+                $volumes[$name] = $name;
             }
+        }
+        if ($volumes !== []) {
+            $names = array_values($volumes);
+            $inventory = Native::query(['docker', 'volume', 'inspect', '--', ...$names], $root);
+            Native::require(
+                array_is_list($inventory) && array_column($inventory, 'Name') === $names,
+                'Docker volume inventory changed or is incomplete'
+            );
+            $volumes = array_column($inventory, null, 'Name');
         }
 
         return compact('socket', 'daemon', 'containers', 'volumes');
+    }
+
+    /**
+     * Returns a configured host path or false for ordinary Docker-managed storage
+     *
+     * @param array<string,mixed> $mount
+     * @param array<string,mixed> $volume
+     */
+    private static function volumeSource(array $mount, array $volume): string|false
+    {
+        $unknown = 'Unknown Docker volume storage ownership: '.$volume['Name'];
+        Native::require(
+            ($mount['Driver'] ?? null) === 'local' && ($volume['Driver'] ?? null) === 'local'
+            && ($volume['Scope'] ?? null) === 'local' && array_key_exists('Options', $volume)
+            && is_string($volume['Mountpoint'] ?? null) && str_starts_with($volume['Mountpoint'], '/')
+            && ($mount['Source'] ?? null) === $volume['Mountpoint'],
+            $unknown
+        );
+        $options = $volume['Options'];
+        if ($options === null || $options === []) {
+            return false;
+        }
+        Native::require(
+            is_array($options) && count($options) === 3
+            && in_array($options['type'] ?? null, ['none', 'bind'], true)
+            && is_string($options['device'] ?? null) && is_string($options['o'] ?? null),
+            $unknown
+        );
+        $flags = explode(',', $options['o']);
+        // These Moby flags do not replace the initial bind device; explicit remount is not admitted.
+        Native::require(
+            array_intersect($flags, ['bind', 'rbind']) !== []
+            && array_diff($flags, [
+                'bind', 'rbind', 'defaults',
+                'ro', 'rw', 'dev', 'nodev', 'exec', 'noexec', 'suid', 'nosuid',
+                'sync', 'async', 'dirsync', 'mand', 'nomand',
+                'atime', 'noatime', 'diratime', 'nodiratime', 'relatime', 'norelatime', 'strictatime', 'nostrictatime',
+                'private', 'rprivate', 'shared', 'rshared', 'slave', 'rslave', 'unbindable', 'runbindable'
+            ]) === [],
+            $unknown
+        );
+
+        return $options['device'];
     }
 
     /**
@@ -197,6 +230,8 @@ final class MountGuard
         $parts = $source === '/' ? [] : explode('/', trim($source, '/'));
         Native::require(array_intersect($parts, ['', '.', '..']) === [], $unknown);
         clearstatcache(true);
+        $physical = realpath($source);
+        $throughLink = false;
         $parent = '/';
         foreach ($parts as $part) {
             Native::require(is_dir($parent) && posix_access($parent, POSIX_R_OK | POSIX_X_OK), $unknown);
@@ -204,7 +239,8 @@ final class MountGuard
             $resolved = realpath($entry);
             if ($resolved === false) {
                 Native::require(
-                    @lstat($entry) === false && !posix_access($entry) && posix_get_last_error() === 2,
+                    $physical === false && !$throughLink
+                    && @lstat($entry) === false && !posix_access($entry) && posix_get_last_error() === 2,
                     $unknown
                 );
                 $ancestors = self::ancestors($parent);
@@ -217,19 +253,20 @@ final class MountGuard
 
                 return [$entry, $ancestors];
             }
-            // Do not infer a missing component is separate through an alias that can change its target.
-            Native::require(!is_link($entry), $unknown);
+            $throughLink = $throughLink || is_link($entry);
             $parent = $resolved;
         }
+        Native::require($parent === $physical, $unknown);
         $stat = @stat($parent);
-        if (is_dir($parent)) {
-            $accessible = posix_access($parent, POSIX_R_OK | POSIX_X_OK);
-        } else {
-            $accessible = is_array($stat) && $stat['nlink'] === 1 && posix_access($parent, POSIX_R_OK);
-        }
-        Native::require(is_array($stat) && $accessible, $unknown);
+        $access = is_dir($parent) ? POSIX_R_OK | POSIX_X_OK : POSIX_R_OK;
+        Native::require(is_array($stat) && posix_access($parent, $access), $unknown);
         $ancestors = self::ancestors($parent);
         self::requireDisjoint($ancestors, $protected, $id);
+        if (($stat['mode'] & 0170000) !== 0040000 && $stat['nlink'] > 1) {
+            foreach ($protected as $root) {
+                self::checkFileAlias(reset($root), array_key_first($ancestors), $id);
+            }
+        }
 
         return [null, $ancestors];
     }
@@ -243,8 +280,34 @@ final class MountGuard
     private static function requireDisjoint(array $ancestors, array $protected, string $id): void
     {
         foreach ($protected as $root) {
-            if (isset($ancestors[array_key_first($root)]) || isset($root[array_key_first($ancestors)])) {
-                throw new RuntimeException('Docker mount overlaps a protected directory: '.$id);
+            Native::require(
+                !isset($ancestors[array_key_first($root)]),
+                'Docker mount overlaps a protected directory: '.$id
+            );
+            // The upstream parent probe needs docker exec. This provider must not execute in peers.
+            Native::require(
+                !isset($root[array_key_first($ancestors)]),
+                'Parent Docker mount visibility unavailable without executing in a peer: '.$id
+            );
+        }
+    }
+
+    /**
+     * Checks a multiply linked mount source against a protected tree without following symlinks
+     */
+    private static function checkFileAlias(string $directory, string $identity, string $id): void
+    {
+        foreach (new FilesystemIterator($directory) as $file) {
+            $path = $file->getPathname();
+            clearstatcache(true, $path);
+            $entry = @lstat($path);
+            Native::require(is_array($entry), 'Docker bind alias check unavailable: '.$id);
+            Native::require(
+                $entry['dev'].':'.$entry['ino'] !== $identity,
+                'Docker bind aliases the protected directory contents: '.$id
+            );
+            if (($entry['mode'] & 0170000) === 0040000) {
+                self::checkFileAlias($path, $identity, $id);
             }
         }
     }

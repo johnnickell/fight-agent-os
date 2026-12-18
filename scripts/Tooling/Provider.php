@@ -14,7 +14,7 @@ final class Provider
     public const int API = 1;
     public const array CAPABILITIES = [
         'runtime', 'retirement', 'ingress', 'build', 'planning', 'archive',
-        'runtime-workflow', 'consumer-recheck', 'ingress-workflow', 'build-workflow'
+        'runtime-workflow', 'consumer-recheck', 'ingress-workflow', 'build-workflow', 'configured-mounts'
     ];
 
     /**
@@ -34,7 +34,8 @@ final class Provider
         }
         if (
             array_intersect($capabilities, [
-                'runtime', 'retirement', 'ingress', 'runtime-workflow', 'consumer-recheck', 'ingress-workflow'
+                'runtime', 'retirement', 'ingress', 'runtime-workflow', 'consumer-recheck', 'ingress-workflow',
+                'configured-mounts'
             ]) !== []
             && (!extension_loaded('posix') || !extension_loaded('ctype'))
         ) {

@@ -65,7 +65,7 @@ live backing mounts whose configured paths have changed.
 |---|---|
 | 1 | [`WorktreeRemoval::remove` and `Teardown::down`](../../../scripts/Runtime/WorktreeRemoval.php) select the exact Agent OS allocation and retain recovery intent through [`Recovery::cleanup`](../../../scripts/Runtime/Recovery.php). [`Teardown::registered`](../../../scripts/Runtime/Teardown.php) calls [`DockerRetirement::remove`](../../../scripts/Tooling/DockerRetirement.php) with admitted object identities. Docker cleanup does not require source removal to be eligible. |
 | 2 | Agent OS checks actual absence, handles output holds in `Teardown::registered`, and retains the distinct publication and QA checks in `WorktreeRemoval`. |
-| 3 | [`SourceProtection::checkRoots`](../../../scripts/Runtime/SourceProtection.php) supplies the exact paths and host checks to [`MountGuard::check`](../../../scripts/Tooling/MountGuard.php). Host checks run between the native Docker mount snapshots. After both snapshots qualify, Agent OS checks selected Docker absence separately, including unused networks and volumes, reserved builders and task image tags. A returned resource holds removal; the check does not remove it. A stopped bind is checked by physical ancestry; unknown live backing is a hold. |
+| 3 | [`SourceProtection::checkRoots`](../../../scripts/Runtime/SourceProtection.php) supplies the exact paths and host checks to [`MountGuard::check`](../../../scripts/Tooling/MountGuard.php). Host checks run between the native Docker mount snapshots. After both snapshots qualify, Agent OS checks selected Docker absence separately, including unused networks and volumes, reserved builders and task image tags. A returned resource holds removal; the check does not remove it. Both running and stopped configured paths are checked by physical ancestry. An unresolved running path, unknown volume storage, overlap or unqualified parent mount holds deletion. |
 | 4 | Before removing a human QA cache or invoking Worktrunk, `WorktreeRemoval` checks consumers, then rechecks the source, ref, pinned locator and exact finish proof. Before deleting the saved directory, it checks consumers and directory identity, then rechecks source absence, Git outcomes, the locator and the finish proof. A hold preserves the remaining state; it does not undo earlier effects. |
 
 Both output paths recheck directory identity and the locator after the consumer and absence checks. Registered
@@ -79,14 +79,17 @@ Docker, Git or the filesystem against changes before deletion.
 
 ![Guarded teardown, consumer checks, Worktrunk removal and saved-state retirement](guarded-finish.png)
 
-**Existing implementation at `f1ad08447dad9f13dd929dab1d15d2065383c96b`.**
+**Historical source trace at `f1ad08447dad9f13dd929dab1d15d2065383c96b`.** The diagram predates
+[TASK-00779's trusted-local mount contract](../RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task).
+The current guard checks configured host-backed local volumes as well as direct binds; it holds unresolved
+running paths and does not require a live root identity for valid disjoint paths.
 [Editable Python](guarded-finish.py) · [Retirement procedure](../RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task).
 
 | Step | Source trace at that revision |
 |---|---|
 | 1a | [`Teardown::down/requireAbsent`](../../../scripts/Runtime/Teardown.php) verifies native absence without sweeping when there is neither Git registration nor a valid locator. A recreated directory or remaining saved state also holds completion. |
 | 1b | [`Installation::resolve/initializeTeardownLocator/verifyTeardownIdentity`](../../../scripts/Runtime/Installation.php) pins validated locator bytes and runtime device/inode. Only an original registered checkout can create its first locator. `Teardown::down` rechecks before native effects and output removal. |
-| 2 | [`SourceProtection::checkBindConsumers`](../../../scripts/Runtime/SourceProtection.php) checks physical ancestry for running and stopped Docker binds. A missing running bind must not clear removal based on the configured pathname or output from the peer image. No engine/host live-root supplier is qualified here. |
+| 2 | The former `SourceProtection::checkBindConsumers` checks physical ancestry for running and stopped Docker binds. A missing running bind must not clear removal based on the configured pathname or output from the peer image. No engine/host live-root supplier is qualified here. |
 | 3–4 | [`WorktreeRemoval::remove`](../../../scripts/Runtime/WorktreeRemoval.php) rechecks source, native absence and runtime identity before writing finish proof and invoking Worktrunk. It checks actual source/ref/registration outcomes and repeats absence and identity checks before retiring saved state. A retry uses the original locator and exact finish proof for a surviving ref, not name discovery. |
 
 This is a source trace of the host cleanup boundary, not a live pass. It omits delivery and enrollment
