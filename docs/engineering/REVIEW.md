@@ -34,7 +34,7 @@ Once both assessments have settled on that subject, the designated Reviewer publ
 the bound dispatch. The publication preserves both assessments and their identities unchanged. A failure or evidence
 gap in either pass prevents acceptance. Missing or interrupted results cannot replace the canonical report. Preserve
 the valid peer's result on same-subject recovery; a changed subject requires both passes. Work supplies outcome
-evidence, not independent approval.
+evidence, not independent approval. See the [paired Review flow and source trace](review/review-pair-view.md).
 
 | Spec ID | Question to disprove |
 |---|---|
