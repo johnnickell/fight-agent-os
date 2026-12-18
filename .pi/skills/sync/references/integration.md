@@ -18,9 +18,12 @@ No new independent report, proof framework, requirement changes, unrelated repai
 
 ## Merge and inspect
 
-1. Record old accepted/current base/head and published OID, then `git fetch origin`. Bind to the target's verified
-   policy base (Agent OS: `develop`), inspect the fetched changes and merge current `origin/develop`, never rebase.
-   Use ordinary Git merge, retaining published ancestry. Do not stage unrelated work or rewrite existing commits.
+1. Read the bound Sync action, candidate and `baseHead`. Fetch the policy base (Agent OS: `origin/develop`)
+   and compare its actual tip and the live PR/ref to the binding. If either changed, return the exact hold;
+   never substitute a different base or PR in this attempt. On resume, verify the run handoff, settled
+   Engineer inputs, exact retained commits and actual parents. For `integrate`, merge the bound base into
+   that candidate with ordinary Git merge; preserve earlier resolutions and published ancestry. For
+   `verify-integration`, keep HEAD unchanged. Never reset, rebase, stage unrelated work or rewrite commits.
 2. Resolve meaningful code/configuration overlap by retaining both intended behaviors. Inspect relevant
    non-conflicting interactions too. Blind whole-side selection is prohibited. For authored planning conflicts,
    preserve independently authored intent/records; reconcile authored sections before using the target's owning
@@ -30,15 +33,18 @@ No new independent report, proof framework, requirement changes, unrelated repai
    report. A conflict alone is not a reason to request Review/QA. Stop for concrete incompatible intent (human
    decision), discovered defect (repair owner), new behavior (normal implementation/independent acceptance), or
    failed/unavailable required checks (check/evidence owner). Do not silently repair any of these within Sync.
-4. Commit only the owned integration. Run useful focused checks and the target's
-   [selected verification](../../../../docs/engineering/EXECUTION.md#run-and-report-the-checks) on that candidate.
-   For Agent OS, use `./bin/verify --base origin/develop` after confirming that ref is the bound fetched base.
-   Apply only exclusions that still cover the integration diff, using the
+4. Commit only the owned integration. Record the exact input, integrated commit, base and PR in this run's
+   handoff before starting checks, including when verification is still pending. Run useful focused checks and
+   the target's [selected verification](../../../../docs/engineering/EXECUTION.md#run-and-report-the-checks)
+   on that candidate, with eligible reuse. For Agent OS, use `./bin/verify --base origin/develop` after confirming
+   that ref is the bound fetched base. Apply only exclusions that still cover the integration diff, using the
    [operator-exclusion rules](../../../../docs/engineering/EXECUTION.md#operator-directed-local-verification-exclusions).
    If an independent requirement needs an excluded pass, name its source and hold the verified handoff, not the
    unrelated checks. Do not run the prohibited pass. Do not force a rerun just for a HEAD change or rerun Planning
    when the selected gate already validated it. Run `git diff --check`; verify clean status and accepted/published
    ancestry after commit. A no-op integration still needs candidate/gate validation but not an artificial commit.
+   Recheck the live base and PR/ref before reporting success. If they moved or the gate did not pass, preserve
+   the commit and end with the specific hold.
 
 ## Return to Sync
 

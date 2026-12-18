@@ -456,12 +456,6 @@ export function stageHistory(entries, request, parentSession, publication = () =
     }
   }
   const startingReopening = !restoration && reopening && latest?.id === reopening.afterEntry;
-  // Keep the original intake across stage retries in this Sync run.
-  const intake = same.find(entry => entry.workflow === 'sync' && entry.context === request.context);
-  if (request.workflow === 'sync' && intake &&
-      ['pr', 'baseBranch', 'baseHead', 'publishedHead'].some(key => intake.sync?.[key] !== request.sync?.[key])) {
-    throw new Error('sync-pr-subject-changed');
-  }
   if (!Number.isSafeInteger(request.repairLimit) || request.repairLimit < 1 ||
       !Number.isSafeInteger(request.repairsUsed) || request.repairsUsed < 0 || request.repairsUsed > request.repairLimit ||
       typeof request.repair !== 'boolean' || request.repair && request.role !== 'engineer') throw new Error('stage-repair-accounting-invalid');

@@ -358,7 +358,15 @@ def host_check(path, probe):
                 f'Host handle visibility unavailable: {path}')
 
 
-def docker_check(paths):
+def path_identities(path, existing):
+    ancestry = (existing, *existing.parents)
+    # Compare suffixes relative to the same filesystem object, even for vacant endpoints.
+    identities = {tuple(identity(parent.stat())): path.relative_to(parent) for parent in ancestry}
+    require(len(identities) == len(ancestry), 'Ambiguous Docker bind path ancestry')
+    return identities
+
+
+def docker_check(paths, tree):
     with timed('dockerMs'):
         require(not any(os.getenv(key) for key in ('DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_TLS_VERIFY')),
                 'Docker endpoint overrides leave local bind visibility unqualified')
@@ -377,20 +385,34 @@ def docker_check(paths):
         seen = []
         volumes = set()
 
+        protected = [path_identities(path, path if entry(path) else path.parent) for path in paths]
+        evidence = {tuple(row['id']) for row in tree.values()}
+
         def bind(source, live):
             path = Path(source)
-            require(path.is_absolute(), 'Incomplete Docker bind source')
-            physical = path.resolve()
-            require(not any(overlaps(candidate, target) for candidate in (path, physical) for target in paths),
+            require(path.anchor == '/' and '..' not in path.parts, 'Incomplete Docker bind source')
+            existing = path
+            while entry(existing) is None:
+                # A missing running source can still be mounted under its old identity.
+                require(not live, 'Unresolved Docker bind source')
+                existing = existing.parent
+            try:
+                physical = existing.resolve(strict=True)
+            except (OSError, RuntimeError) as error:
+                raise Hold('Unresolved Docker bind source') from error
+            require(existing == path or existing == physical, 'Unresolved Docker bind source')
+            for spelling in (existing, physical):
+                mode = os.R_OK | (os.X_OK if spelling.is_dir() else 0)
+                require(os.access(spelling, mode) and
+                        all(os.access(parent, os.R_OK | os.X_OK) for parent in spelling.parents),
+                        'Unobservable Docker bind source or ancestor')
+            resolved = physical / path.relative_to(existing)
+            ancestors = path_identities(resolved, physical)
+            require(not any(overlaps(candidate, target) for candidate in (path, resolved) for target in paths)
+                    and not evidence.intersection(ancestors)
+                    and not any(overlaps(suffix, target[node]) for target in protected
+                                for node, suffix in ancestors.items() if node in target),
                     'Docker bind overlaps selected evidence or destination')
-            require(not live or path == physical, 'Aliased live Docker bind source')
-            # In particular, a missing running source can still be mounted under its old identity.
-            if not entry(physical):
-                require(not live and path == physical, 'Unresolved Docker bind source')
-                parent = physical.parent
-                while entry(parent) is None:
-                    parent = parent.parent
-                require(os.access(parent, os.R_OK | os.X_OK), 'Unobservable Docker bind ancestor')
 
         for start in range(0, len(ids), 100):
             rows = docker('inspect', '--type', 'container', '--format',
@@ -525,7 +547,7 @@ def operate(project, batch, args):
             desired = 'parked' if args.command == 'apply' else 'pending'
             if args.command in ('apply', 'undo') and desired != current:
                 old, new = (source, dest) if current == 'pending' else (dest, source)
-                docker_check((source, dest))
+                docker_check((source, dest), item['tree'])
                 host_check(old, probe)
                 # Consumer checks take time: compare identity and digest again before the effect.
                 refreshed = Project(project.checkout)
@@ -546,7 +568,7 @@ def operate(project, batch, args):
                         exists, probe = True, manifest
                         persisted, probe_version = read_local(manifest, private=True)
                         require(persisted == raw, 'Recovery manifest changed after publication')
-                    docker_check((source, dest))
+                    docker_check((source, dest), item['tree'])
                     host_check(old, probe)
                     refreshed.recheck_git(source, dest, batch)
                     # Catch changes during the observations without reopening files or rehashing.

@@ -6,6 +6,7 @@
 - `ask/SKILL.md`
 - `audit-code/SKILL.md`
 - `audit-runs/SKILL.md`
+- `audit-simplify/SKILL.md`
 - `build/SKILL.md`
 - `ci/SKILL.md`
 - `compare/SKILL.md`

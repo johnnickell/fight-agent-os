@@ -782,7 +782,7 @@
 | [TASK-00777](00777-TASK.md) | Resume only unfinished publication and cleanup work | ready-for-agent | — |
 | [TASK-00778](00778-TASK.md) | Patch Agent OS PHP images and native tooling to 8.5.14 | done | — |
 | [TASK-00779](00779-TASK.md) | Finish a worktree on OrbStack while unrelated bind-mounted projects keep running | done | — |
-| [TASK-00780](00780-TASK.md) | Rename the assessment to audit-simplify and let simplify deliver cleanup after Build or Land | ready-for-agent | — |
+| [TASK-00780](00780-TASK.md) | Rename the assessment to audit-simplify and let simplify deliver cleanup after Build or Land | done | — |
 | [TASK-00781](00781-TASK.md) | Run Standards and Spec reviewers in parallel and require reproducible findings | done | — |
 | [TASK-00782](00782-TASK.md) | Patch the Agent OS standalone host PHP CLI to 8.5.14 or later | needs-info | — |
 | [TASK-00783](00783-TASK.md) | Register standalone Harness images before building them in an isolated checkout | done | — |
@@ -790,8 +790,11 @@
 | [TASK-00785](00785-TASK.md) | Restore a retired checkout for a full PR revision request | done | — |
 | [TASK-00786](00786-TASK.md) | Select verification by the consumers of all engineering guidance | done | — |
 | [TASK-00787](00787-TASK.md) | Honor operator-directed local verification exclusions through delivery | done | — |
-| [TASK-00788](00788-TASK.md) | Let fight-run-cleanup move evidence beside unrelated Docker bind aliases | ready-for-agent | — |
+| [TASK-00788](00788-TASK.md) | Let fight-run-cleanup move evidence beside unrelated Docker bind aliases | done | — |
 | [TASK-00789](00789-TASK.md) | Verify an isolated TASK without the shared ingress registry | ready-for-agent | — |
-| [TASK-00790](00790-TASK.md) | Resume Sync when develop advances after an unpublished merge | ready-for-agent | — |
+| [TASK-00790](00790-TASK.md) | Resume Sync when develop advances after an unpublished merge | done | — |
 | [TASK-00791](00791-TASK.md) | Charge Build repairs only for confirmed defects | ready-for-agent | — |
+| [TASK-00792](00792-TASK.md) | Retire fight-workspace and keep subagent streams in Pi | ready-for-agent | — |
+| [TASK-00793](00793-TASK.md) | Expose an exact-checkout ingress lookup and plan v3 adoption | ready-for-agent | — |
+| [TASK-00795](00795-TASK.md) | Recover independent Review after an interrupted Engineer advances HEAD | ready-for-agent | — |
 <!-- /planning:records -->
