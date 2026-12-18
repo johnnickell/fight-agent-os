@@ -37,7 +37,8 @@ if [ "$(sh "$check" sha256 "$stage/archive")" != "$digest" ]; then
     exit 1
 fi
 mkdir "$stage/provider"
-tar -xf "$stage/archive" -C "$stage/provider"
+# GNU tar preserves archive modes and owners by default when CI runs as root.
+tar --no-same-owner --no-same-permissions -xf "$stage/archive" -C "$stage/provider"
 if [ ! -f "$stage/provider/bootstrap.php" ] || [ ! -f "$stage/provider/host-php" ]; then
     echo 'Archive does not contain a Fight PHP tooling provider.' >&2
     exit 1
