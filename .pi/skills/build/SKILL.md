@@ -63,7 +63,10 @@ no-start preserves the candidate, model, `repair` flag and usage. Reverify the r
 prerequisite before retrying it. A separate assignment neither inherits nor clears that hold, even when the
 same role owns both assignments. For example, while QA reconciles its report backup, Work can supply
 the exact hosted subject without source changes or a repair debit. The no-start record grants no publication
-or cleanup authority. Do not replay a possibly started assignment.
+or cleanup authority. Do not replay a possibly started assignment. If a verified Work no-start leaves the
+forge lookup pending, keep collecting authorized local Review or QA evidence on the verified candidate.
+Do not treat the saved branch or PR details as a current forge result. When the lookup returns, verify the
+exact subject and use Work only for the missing hosted prerequisite; leave existing verdicts and repair usage intact.
 
 If Land stopped with an exact draft, use the TASK-only Build command to continue the original run.
 A ready flag alone does not establish delivery, even if Land previously captured the PR as a draft. If Build

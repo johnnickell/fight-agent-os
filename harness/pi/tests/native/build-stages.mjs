@@ -1,6 +1,6 @@
 // Real private copied engine/SDK initialization with controlled faux responses.
 // NOT genuine Build authority, independent acceptance, publication or Herdr evidence.
-// Usage: node build-stages.mjs PI_NODE_MODULES TASK_EVIDENCE INSTALLED_HARNESS [NEW_HARNESS_FOR_LEGACY_READ]
+// Usage: node build-stages.mjs PI_NODE_MODULES TASK_EVIDENCE INSTALLED_HARNESS [NEW_HARNESS_FOR_LEGACY_READ|--work-refusal]
 import { exerciseSync } from './sync-stages.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -19,7 +19,8 @@ delete process.env.PI_CODING_AGENT_SESSION_DIR;
 process.env.FIGHT_WORKFLOW_PHASE = 'build'; process.env.FIGHT_WORKFLOW_TASK = 'TASK-00561'; process.env.FIGHT_WORKFLOW_CHECKOUT = root;
 for (const key of Object.keys(process.env).filter(key => /^(HERDR_|FIGHT_WORKSPACE)/.test(key))) delete process.env[key];
 const load = path => import(pathToFileURL(path));
-const candidateScope = process.argv[5] && (await load(join(resolve(process.argv[5]), 'src/build/sync.mjs'))).syncScope;
+const workRefusal = process.argv[5] === '--work-refusal';
+const candidateScope = !workRefusal && process.argv[5] && (await load(join(resolve(process.argv[5]), 'src/build/sync.mjs'))).syncScope;
 const sdk = await load(join(modules, '@earendil-works/pi-coding-agent/dist/index.js'));
 const ai = await load(join(modules, '@earendil-works/pi-ai/dist/index.js'));
 const { runToolCall } = await load(join(modules, '@earendil-works/pi-agent-core/dist/index.js'));
@@ -86,8 +87,8 @@ async function refused(session, request, reason, label) {
   assert.equal(result.isError, true, label); assert.match(text(result), reason, label); assert.equal(starts, before, label);
   assert.equal(existsSync(join(request.attempt, 'dispatch.lock')), false, label); cases.push({ refused: label });
 }
-let { session, events } = await create();
-try {
+let { session, events } = workRefusal ? {} : await create();
+if (!workRefusal) try {
   const status = JSON.parse(text(await call(session, 'fight_workflow_status', {})));
   assert.equal(status.workflow.skill, 'build');
   const original = sessionWorkflow(session.sessionManager);
@@ -447,7 +448,7 @@ const repairs = async () => {
   } finally { await other.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); other.dispose(); }
   console.log('PASS: controlled repair command, legacy history, exact resume, stage accounting and authority');
 };
-await repairs();
+if (!workRefusal) await repairs();
 for (const key of ['FIGHT_WORKFLOW_PHASE', 'FIGHT_WORKFLOW_TASK', 'FIGHT_WORKFLOW_CHECKOUT']) delete process.env[key];
 
 // Pi dispatches the registered command and then projects the next user turn to a local faux model.
@@ -544,9 +545,9 @@ async function continuePausedBuild() {
   } finally { await stop(fork); }
   console.log('PASS: Pi command then plain continue launched one repair and settled at 6/6 without a turn-start repair hold');
 }
-await continuePausedBuild();
-({ session } = await create());
-try {
+if (!workRefusal) await continuePausedBuild();
+if (!workRefusal) ({ session } = await create());
+if (!workRefusal) try {
   assert.ok(session.getActiveToolNames().includes('fight_build_stage'));
   const task = 'TASK-00764', taskDir = join(root, '.runs/build', task), run = join(taskDir, 'unselected'),
     context = join(run, 'context.md'), record = join(run, 'record.md');
@@ -708,7 +709,7 @@ const verifyPublishedLand = async (retained = false, coordinator, loseRetiredCap
   const heldDraft = firstLand === 'retained-draft' || advancedDraft;
   const loseRead = firstLand && firstLand !== 'unchanged-captured' && !heldDraft && !capturedReady && !lateFirst;
   const keepCheckout = unchanged || capturedReady || heldDraft || lateFirst;
-  const task = advancedDraft ? 'TASK-00728' : capturedReady ? 'TASK-00727' : unchanged ? firstLand === 'unchanged-lost' ? 'TASK-00726' : 'TASK-00725' : heldDraft ? 'TASK-00723' : keepCheckout ? 'TASK-00724' : coordinator ? 'TASK-00720' : retained ? 'TASK-00718' : firstLand === 'no-pr' ? 'TASK-00722' :
+  const task = workRefusal ? firstLand === 'work-first' ? 'TASK-00776' : 'TASK-00779' : advancedDraft ? 'TASK-00728' : capturedReady ? 'TASK-00727' : unchanged ? firstLand === 'unchanged-lost' ? 'TASK-00726' : 'TASK-00725' : heldDraft ? 'TASK-00723' : keepCheckout ? 'TASK-00724' : coordinator ? 'TASK-00720' : retained ? 'TASK-00718' : firstLand === 'no-pr' ? 'TASK-00722' :
     firstLand ? 'TASK-00721' : loseRetiredCapture ? 'TASK-00719' : 'TASK-00716';
   const branch = `feature/publication-${task.toLowerCase()}`;
   const checkout = join(fixture, `land-checkout-${task}`), bin = join(fixture, `land-bin-${task}`);
@@ -766,7 +767,9 @@ const url = fs.existsSync(draft + '-competing') ? '${pr.replace(/48$/, '49')}' :
 console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRepository:false,
   baseRefName,headRefName:'${branch}',headRefOid,isDraft:${draftJourney} && (!fs.existsSync(ready) || fs.existsSync(draft + '-regressed'))}]));
 `, { mode: 0o700 });
-  const owner = coordinator ?? (await create(loseRetiredCapture ? sdk.SessionManager.create(checkout, settingsData.sessionDir) : undefined)).session;
+  const notices = [];
+  const owner = coordinator ?? (await create(loseRetiredCapture ? sdk.SessionManager.create(checkout, settingsData.sessionDir) : undefined,
+    workRefusal ? { mode: 'tui', notify: message => notices.push(message) } : undefined)).session;
   const parent = owner.sessionId, run = join(root, '.runs/build', task, `land-run-${retained}`), attempt = join(run, '01-land');
   let ownerStopped = false, revisionHost, statusHost, originalViewer;
   const stop = async session => {
@@ -860,6 +863,126 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
         return bytes.toString();
       };
       owner.setActiveToolsByName([...owner.getActiveToolNames(), 'fight_build_stage']);
+      const interruptStartup = async (request, interrupt) => {
+        const manager = globalThis[Symbol.for('pi-subagents:manager')], { spawn } = manager;
+        manager.spawn = function (pi, ctx, agent, prompt, options) {
+          return Reflect.apply(spawn, this, [pi, ctx, agent, prompt, { ...options, beforeSessionStart(child, signal) {
+            return interrupt(child, () => options.beforeSessionStart(child, signal));
+          } }]);
+        };
+        try {
+          faux.setResponses([() => assert.fail('A refused worker must not bind')]);
+          const outcome = await call(owner, 'fight_build_stage', request);
+          assert.equal(outcome.isError, true, text(outcome));
+          const row = JSON.parse(text(outcome));
+          assert.deepEqual([row.admitted, row.executionSettled, row.session, row.repairsUsed], [false, true, null, request.repairsUsed]);
+          return row;
+        } finally { manager.spawn = spawn; }
+      };
+      if (workRefusal) {
+        const execute = async (request, ...steps) => {
+          faux.setResponses([readSkill(request.role === 'engineer' ? 'work' : 'qa', child), ...steps, response]);
+          const result = await call(owner, 'fight_build_stage', request);
+          assert.equal(result.isError, false, text(result));
+          const row = JSON.parse(text(result));
+          assert.deepEqual([row.admitted, row.executionSettled, row.acceptance, row.repairsUsed, row.head], [true, true, false, 0, a]);
+          return row;
+        };
+        await execute(prepare('engineer', 'candidate', 'Keep the controlled candidate at this exact HEAD.'), () => shell(`test "$(git rev-parse HEAD)" = ${a}`));
+        // Seed the supported historical single-owner report format; the probe does not test paired Review.
+        const review = prepare('reviewer', 'review-fixture', 'Controlled prior Review of this exact local candidate.');
+        writeFileSync(reviewPath, reviewReport(a, 'accept', 'No fixture findings.'));
+        const reviewOwner = randomUUID();
+        const reviewed = { ...review, parent, workflow: 'build', admitted: true, executionSettled: true, acceptance: false,
+          state: 'completed', session: reviewOwner, reportObservation: { path: reviewPath, candidate: a, ownerSession: reviewOwner,
+            changed: true, digest: createHash('sha256').update(readFileSync(reviewPath)).digest('hex') } };
+        owner.sessionManager.appendCustomEntry('fight-build-sdk-attempt-v1', reviewed);
+        writeFileSync(join(review.attempt, 'sdk-outcome.json'), JSON.stringify(reviewed));
+        const remoteRef = `refs/heads/${branch}`;
+        git('-C', checkout, 'push', remote, `HEAD:${remoteRef}`);
+        execFileSync(join(bin, 'gh'), ['pr', 'create', '--draft', '--base', baseBranch, '--head', branch]);
+        const offline = `${draft}-offline`;
+        const loseForge = leaveOffline => (_child, start) => {
+          writeFileSync(offline, 'Scripted forge lookup failure');
+          try { return start(); } finally { if (!leaveOffline) unlinkSync(offline); }
+        };
+        const pin = await interruptStartup(prepare('land', 'pin-draft', 'Observe this exact draft; do not mark ready.'), loseForge(false));
+        assert.equal(pin.landAdmission.pr, pr);
+        const qa = prepare('qa', 'qa-held', 'No push. Local evidence only while hosted checks are pending.');
+        const backup = join(qa.attempt, 'prior-report.md');
+        const holdQA = async () => {
+          writeFileSync(backup, 'Preserve existing backup destination');
+          const outcome = JSON.parse(text(await call(owner, 'fight_build_stage', qa)));
+          assert.equal(outcome.reason, 'stage-report-retention-unverified');
+        };
+        if (firstLand !== 'work-first') await holdQA();
+        const work = prepare('engineer', 'work-held', 'Verify the hosted subject without edits, push or readiness.');
+        const blocked = await interruptStartup(work, loseForge(true));
+        assert.equal(blocked.reason, 'stage-publication-changed');
+        if (firstLand === 'work-first') await holdQA();
+        const expected = firstLand === 'work-first' ? [work.attempt, qa.attempt] : [qa.attempt, work.attempt];
+        const verifyHeld = async attempts => {
+          const recovered = await recover();
+          assert.deepEqual([recovered.deliveryHead, recovered.repairsUsed, recovered.refusals.map(row => row.attempt)], [a, 0, attempts]);
+          return recovered;
+        };
+        assert.match((await verifyHeld(expected)).publicationIssue, /could not be read/);
+        if (firstLand === 'work-first') {
+          const receipt = join(work.attempt, 'sdk-outcome.json'), bytes = readFileSync(receipt);
+          writeFileSync(receipt, JSON.stringify({ ...blocked, publicationAdmissionError: 'Conflicting receipt' }));
+          try {
+            await assert.rejects(() => recover(), /outcomes disagree with Pi history/);
+            await refused(owner, prepare('qa', 'conflicting-receipt', 'Do not bind against a conflicting receipt.'), /outcome disagrees/, 'conflicting receipt');
+          } finally { writeFileSync(receipt, bytes); }
+          const moved = git('--git-dir', remote, 'rev-parse', `refs/heads/${baseBranch}`);
+          git('--git-dir', remote, 'update-ref', remoteRef, moved, a);
+          try {
+            await assert.rejects(() => recover(), /PR head disagrees with the exact origin branch/);
+            await refused(owner, prepare('qa', 'conflicting-remote', 'Do not bind against a moved remote.'), /PR head disagrees/, 'moved remote');
+          } finally { git('--git-dir', remote, 'update-ref', remoteRef, a, moved); }
+        }
+        await owner.reload();
+        assert.match((await verifyHeld(expected)).publicationIssue, /could not be read/);
+        let continuation;
+        faux.setResponses([model => {
+          continuation = JSON.stringify(model.messages.findLast(message => message.role === 'user'));
+          return response();
+        }]);
+        await owner.prompt(`/skill:build ${task}`, { source: 'interactive' });
+        assert.ok(continuation?.includes('Hosted evidence is pending') && continuation.includes('independent evidence work'), notices.at(-1));
+        await refused(owner, prepare('engineer', 'forge-still-held', 'Do not retry while the forge is unavailable.'), /could not be read/, 'Work needs a live forge');
+        const reportsBefore = [readFileSync(reviewPath), readFileSync(qaPath)];
+        const local = async () => {
+          renameSync(backup, `${backup}.preserved`);
+          await execute(prepare('qa', 'local-qa', 'No push. Preserve the report and collect local evidence only.'), model => {
+            if (existsSync(offline)) assert.match(JSON.stringify(model.messages.findLast(message => message.role === 'user')), /Local evidence only.*hosted evidence as pending/);
+            return shell(`test "$(git rev-parse HEAD)" = ${a} && test -z "$(git status --porcelain)"`);
+          });
+        };
+        if (firstLand === 'work-first') {
+          await local();
+          await verifyHeld([work.attempt]);
+        }
+        unlinkSync(offline);
+        const retry = await execute(prepare('engineer', 'work-retry', 'Verify the exact existing draft. Do not push, edit or mark ready.'), model => {
+          assert.match(JSON.stringify(model.messages.findLast(message => message.role === 'user')), /Same-head prerequisite only/);
+          return shell(list);
+        });
+        assert.deepEqual(retry.settledCandidate, { head: a, branch });
+        if (firstLand !== 'work-first') {
+          await verifyHeld([qa.attempt]);
+          await local();
+        }
+        await owner.reload();
+        assert.equal((await recover()).refusals, undefined);
+        assert.deepEqual([readFileSync(reviewPath), readFileSync(qaPath)], reportsBefore);
+        assert.equal(git('--git-dir', remote, 'rev-parse', remoteRef), a);
+        assert.equal(readFileSync(draft, 'utf8'), a);
+        assert.equal(existsSync(`${draft}-ready`), false);
+        assert.throws(() => execFileSync(join(bin, 'gh'), ['run', 'watch', a], { stdio: 'pipe' }));
+        console.log(`PASS: ${firstLand} refusal order; restarted local QA, exact draft Work retry, unchanged reports and allowance; hosted proof still pending`);
+        return;
+      }
       const narrow = prepare('reviewer', 'review-only', 'Review only; no push or repair in this request.');
       const beforeNarrow = starts;
       const remoteRefs = () => execFileSync('git', ['--git-dir', remote, 'for-each-ref'], { encoding: 'utf8' });
@@ -1014,22 +1137,6 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
         assert.deepEqual(readFileSync(join(qaHeld.attempt, 'sdk-outcome.json')), qaReceipt);
         assert.deepEqual(readFileSync(qaPath), qaPrior);
         renameSync(qaBackup, `${qaBackup}.preserved`);
-        const interruptStartup = async (request, interrupt) => {
-          const manager = globalThis[Symbol.for('pi-subagents:manager')], { spawn } = manager;
-          manager.spawn = function (pi, ctx, agent, prompt, options) {
-            return Reflect.apply(spawn, this, [pi, ctx, agent, prompt, { ...options, beforeSessionStart(child, signal) {
-              return interrupt(child, () => options.beforeSessionStart(child, signal));
-            } }]);
-          };
-          try {
-            faux.setResponses([() => assert.fail('A refused worker must not bind')]);
-            const outcome = await call(owner, 'fight_build_stage', request);
-            assert.equal(outcome.isError, true, text(outcome));
-            const row = JSON.parse(text(outcome));
-            assert.deepEqual([row.admitted, row.executionSettled, row.session, row.repairsUsed], [false, true, null, request.repairsUsed]);
-            return row;
-          } finally { manager.spawn = spawn; }
-        };
         if (heldDraft) {
           const retry = prepare('qa', 'qa-backup-then-extensions', 'Retry hosted QA after restoring its report storage.');
           const blocked = await interruptStartup(retry, (child, start) => {
@@ -2260,7 +2367,7 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
     git('remote', 'remove', 'origin');
   }
 };
-if (!candidateScope) {
+if (!workRefusal && !candidateScope) {
   await verifyPublishedLand(false, undefined, true, 'unchanged-lost');
   await verifyPublishedLand(false, undefined, true, 'unchanged-captured');
 }
@@ -2549,6 +2656,10 @@ async function qualifyScopeBuild(task, increase, remainingEngineering = false) {
   } finally { await owner.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); owner.dispose(); }
 }
 
+if (workRefusal) {
+  await verifyPublishedLand(false, undefined, false, 'work-first');
+  await verifyPublishedLand(false, undefined, false, 'qa-first');
+} else {
 if (!candidateScope) {
   await recoverInterruptedBuild(owner => verifyPublishedLand(false, owner));
   await qualifyScopeBuild('TASK-00318', false);
@@ -2585,3 +2696,4 @@ await exerciseSync({
   done: () => () => ai.fauxAssistantMessage('Controlled fixture stage complete.'),
   interrupted: () => () => ai.fauxAssistantMessage([], { stopReason: 'error', errorMessage: 'Controlled acknowledgement loss' }),
 });
+}

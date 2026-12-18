@@ -1799,9 +1799,18 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
             await assert.rejects(resolve, /replacement checkout is not clean/);
             assert.throws(() => checkPublicationStage(ctx, work, [...prior, ...stop]), /replacement checkout is not clean/);
           } finally { rmSync(dirty); }
-          const recovered = await resolve();
-          assert.deepEqual([recovered.previous, recovered.repairsUsed], [stop.at(-1).data, 1]);
-          for (const request of [work, { ...review, role: 'qa' }]) {
+          const qa = { ...review, role: 'qa' };
+          replacementUnavailable = true;
+          try {
+            const recovered = await resolve();
+            assert.deepEqual([recovered.previous, recovered.repairsUsed, recovered.refusals], [stop.at(-1).data, 1, [stop.at(-1).data]]);
+            assert.match(recovered.publicationIssue, /could not be read/);
+            const local = checkPublicationStage(ctx, qa, [...prior, ...stop]);
+            assert.equal(local.publicationIssue, recovered.publicationIssue);
+            local.check();
+            assert.throws(() => checkPublicationStage(ctx, work, [...prior, ...stop]), /could not be read/);
+          } finally { replacementUnavailable = false; }
+          for (const request of [work, qa]) {
             stageHistory([...prior, ...stop], request, row.parent, undefined, data);
             checkPublicationStage(ctx, request, [...prior, ...stop]).check();
           }

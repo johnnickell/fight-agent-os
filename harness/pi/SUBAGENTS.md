@@ -340,7 +340,10 @@ before retrying. Once the retry settles, read its new result and continue the or
 For an exact verified draft with a clean retained candidate, a Land refusal before binding holds Land, not
 authorized independent Review or QA. Pi keeps the refused Land attempt in the same history while assessors
 run. A later Land retry still checks the original prerequisite and live PR custody. This does not change
-readiness, cleanup, replacement intake, or assessor report rules.
+readiness, cleanup, replacement intake, or assessor report rules. A verified Work no-start for a failed
+publication lookup can also leave independent local assessment available. When the forge cannot be read, Pi
+checks the retained checkout and the live Git ref separately. An unreadable forge result is not proof that a PR
+is absent, current or ready. Conflicting evidence or an uncertain start still needs reconciliation.
 See the [recovery flow and source trace](build-admission-recovery/README.md).
 
 A completed Build Land records the same-repository open GitHub PR URL, base branch, branch and published

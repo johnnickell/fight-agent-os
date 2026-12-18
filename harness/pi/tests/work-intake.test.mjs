@@ -375,8 +375,11 @@ test('A full explicit revision restores a retired open-PR checkout in the same B
   let advertised = head;
   const exec = execFileSync;
   const mock = t.mock.method(childProcess, 'execFileSync', (name, args, ...rest) => {
-    if (name === 'gh') return JSON.stringify([{ url: pr, title: task, state: 'OPEN', isCrossRepository: false,
-      headRefName: branch, headRefOid: advertised, baseRefName: 'develop', isDraft: false }]);
+    if (name === 'gh') {
+      if (advertised === undefined) throw Error('Controlled forge outage');
+      return JSON.stringify([{ url: pr, title: task, state: 'OPEN', isCrossRepository: false,
+        headRefName: branch, headRefOid: advertised, baseRefName: 'develop', isDraft: false }]);
+    }
     // GitHub identity is controlled; the Git transport uses the disposable bare remote.
     if (name === 'git' && args[2] === 'remote' && args[3] === 'get-url' && args.at(-1) === 'origin') return url + '\n';
     return exec(name, args, ...rest);
@@ -655,6 +658,16 @@ test('A full explicit revision restores a retired open-PR checkout in the same B
   rmSync(pending);
   await resumed.close();
   resumed = await adapter(cwd, resumed.entries, pi.sessionId);
+  advertised = undefined;
+  const local = await resumed.input(command);
+  assert.equal(local?.action, 'transform', resumed.notices.at(-1));
+  assert.match(local.text, /Hosted evidence is pending/);
+  const qa = { ...revision, role: 'qa', attempt: join(run, 'local-qa-during-outage') };
+  const qaBinding = checkPublicationStage(resumed.ctx, qa, resumed.entries);
+  assert.match(qaBinding.publicationIssue, /could not be read/);
+  qaBinding.check();
+  assert.throws(() => checkPublicationStage(resumed.ctx, revision, resumed.entries), /could not be read/);
+  advertised = head;
   const afterUnchanged = await resumed.input(command);
   assert.equal(afterUnchanged?.action, 'transform', resumed.notices.at(-1));
   assert.match(afterUnchanged.text, /0 used, 5 approved/);
@@ -664,12 +677,15 @@ test('A full explicit revision restores a retired open-PR checkout in the same B
   assert.throws(() => binding.check(), /candidate changed/);
   const settle = (role, fields, name = role) => {
     const attempt = join(run, name), row = { ...dispatch, ...fields, role, attempt, parent: pi.sessionId, executionSettled: true,
-      state: 'completed', admitted: true, revisionPublication: publication };
+      state: 'completed', upstreamStatus: 'completed', admitted: true, acceptance: false, revisionPublication: publication,
+      effective: { provider: dispatch.provider, model: dispatch.model, thinking: dispatch.thinking },
+      route: 'upstream-sdk-stage', requestDigest: 'a'.repeat(64) };
     mkdirSync(attempt);
     writeFileSync(join(attempt, 'sdk-outcome.json'), JSON.stringify(row));
+    resumed.append('fight-build-sdk-attempt-v1', { ...row, executionSettled: false });
     resumed.append('fight-build-sdk-attempt-v1', row);
   };
-  settle('engineer', { settledCandidate: { head: revised, branch } });
+  settle('engineer', { id: randomUUID(), session: randomUUID(), settledCandidate: { head: revised, branch } });
   const deliver = { ...dispatch, head: revised, role: 'land' };
   assert.throws(() => checkPublicationStage(resumed.ctx, deliver, resumed.entries), /fresh independent Review/);
   const review = { ...deliver, role: 'reviewer', reviewBase: head, attempt: join(run, 'review-refused') };
@@ -695,7 +711,7 @@ test('A full explicit revision restores a retired open-PR checkout in the same B
   advertised = head;
   const resumedReview = await reopened.input(command);
   assert.equal(resumedReview?.action, 'transform', reopened.notices.at(-1));
-  assert.match(resumedReview.text, /Choose the next unfinished step/);
+  assert.match(resumedReview.text, /Choose.*(?:authorized|unfinished)/i);
   assert.doesNotMatch(resumedReview.text, /reviewer attempt only/);
   assert.match(resumedReview.text, /0 used, 5 approved/);
   assert.equal(git(cwd, 'worktree', 'list', '--porcelain').replace(revised, head), after);
@@ -714,7 +730,7 @@ test('A full explicit revision restores a retired open-PR checkout in the same B
   assert.deepEqual(preparedRetry.publication.publication, publication);
   preparedRetry.publication.check();
   const reviewer = randomUUID();
-  settle('reviewer', { head: revised, session: reviewer,
+  settle('reviewer', { head: revised, id: randomUUID(), session: reviewer,
     reportObservation: { changed: true, candidate: revised, ownerSession: reviewer } });
   const delivery = checkPublicationStage(reopened.ctx, deliver, reopened.entries);
   assert.deepEqual(delivery.publication, publication);
@@ -722,7 +738,7 @@ test('A full explicit revision restores a retired open-PR checkout in the same B
   // A newer completed Land on the same branch ends the interrupted-restoration path.
   git(restored, 'push', 'origin', branch);
   advertised = revised;
-  settle('land', { head: revised, session: randomUUID(), upstreamStatus: 'completed', acceptance: false, reason: null,
+  settle('land', { head: revised, id: randomUUID(), session: randomUUID(), acceptance: false, reason: null,
     publication: { ...publication, head: revised } }, 'revised-land');
   await reopened.close();
   const retained = await adapter(cwd, reopened.entries, pi.sessionId);
