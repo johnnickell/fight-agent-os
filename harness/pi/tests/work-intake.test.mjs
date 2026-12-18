@@ -394,6 +394,7 @@ test('A full explicit revision restores a retired open-PR checkout in the same B
   const request = 'Revise the validation message on this PR';
   const change = 'Replace the public properties with accessors';
   const fullRevision = `${change} and update the callers. Keep the serialized fields unchanged.`;
+  const quotedChange = 'Replace the warning text with "Do not restore the checkout."';
   const revise = text => `${command} --revise ${text}`;
   pi.ui.confirm = async () => true;
   const occupied = join(dirname(cwd), '.worktrees/target/source', `${task.toLowerCase()}-pr-${head.slice(0, 12)}`);
@@ -422,6 +423,11 @@ test('A full explicit revision restores a retired open-PR checkout in the same B
     revise('What is the status of this PR?'),
     revise(`${fullRevision} Leave the checkout retired.`),
     revise(`${change}. Do not bring back the retired checkout.`),
+    revise(`${change}. The checkout must stay retired.`),
+    revise(`${quotedChange} The worktree should remain retired.`),
+    revise(`${quotedChange} Don't restore the checkout.`),
+    revise(`${change}. The checkout must not be restored.`),
+    revise(`${change}. "Do not restore the checkout.`),
     revise('Propose a refactor to replace the public properties with accessors.'),
     revise(`${change} only if a checkout already exists.`),
     revise('Restore the checkout.'),
@@ -452,18 +458,24 @@ test('A full explicit revision restores a retired open-PR checkout in the same B
     assert.equal(existsSync(occupied), false, input);
   }
   pi.ui.confirm = async (title, message) => {
-    assert.equal(title, 'Authorize local worktree restoration?');
-    assert.match(message, /Resolve any conflicting checkout limit separately/);
+    assert.equal(title, 'Restore the local checkout and start work?');
+    assert.match(message, /Decline and resolve any conflicting checkout limit separately/);
     return false;
   };
   assert.deepEqual(await pi.input(`Please change the error wording on this pull request (${task}).`), { action: 'handled' });
   const checkConfirmation = (title, message, revision) => {
-    assert.equal(title, 'Authorize local worktree restoration?');
+    assert.equal(title, 'Restore the local checkout and start work?');
     assert.ok(message.includes(`Request: ${revision}\n`));
     assert.ok(message.includes(pr));
+    assert.ok(message.includes(`Restore the published head in an isolated checkout on ${branch}.`));
     assert.equal(existsSync(join(run, '../active')), false);
   };
-  for (const revision of [fullRevision, change, 'Set the confirmation dialog title to: Are you sure?']) {
+  for (const revision of [
+    fullRevision, change, 'Set the confirmation dialog title to: Are you sure?', quotedChange,
+    `Change the label to 'Don't restore the checkout.'`,
+    'Change the banner to “No changes yet.” and the hint to `Keep the worktree retired.`',
+    String.raw`Set the hint to "Use \"Cancel\". Keep the checkout retired."`,
+  ]) {
     pi.ui.confirm = async (title, message) => {
       checkConfirmation(title, message, revision);
       return false;
@@ -542,25 +554,29 @@ test('A full explicit revision restores a retired open-PR checkout in the same B
     }
   };
   await assertReadOnlyShortcuts(resumed);
-  resumed.ui.confirm = async (title, message) => {
-    assert.equal(title, 'Start this PR revision?');
-    assert.ok(message.includes(restored));
+  const checkReuse = (title, message, revision) => {
+    assert.equal(title, 'Reuse the restored checkout and start work?');
+    assert.ok(message.includes(`Reuse the restored checkout at ${restored}.`));
+    assert.ok(message.includes(pr));
+    assert.ok(message.includes(`Request: ${revision}\n`));
+    assert.ok(message.includes('this does not authorize publication'));
     assert.equal(existsSync(active), false);
-    return false;
   };
   const localRevision = `${fullRevision} Make the change locally, but do not push.`;
   const shortcut = revise(localRevision);
-  assert.deepEqual(await resumed.input(shortcut), { action: 'handled' });
-  assert.match(resumed.notices.at(-1), /Revision paused/);
-  assert.equal(existsSync(active), false);
-  assert.deepEqual(resumed.entries, resumedBefore);
+  for (const revision of [quotedChange, localRevision]) {
+    resumed.ui.confirm = async (title, message) => {
+      checkReuse(title, message, revision);
+      return false;
+    };
+    assert.deepEqual(await resumed.input(revise(revision)), { action: 'handled' });
+    assert.match(resumed.notices.at(-1), /Revision paused/);
+    assert.equal(existsSync(active), false);
+    assert.deepEqual(resumed.entries, resumedBefore);
+  }
   let confirmed = false;
   resumed.ui.confirm = async (title, message) => {
-    assert.equal(title, 'Start this PR revision?');
-    assert.ok(message.includes(restored));
-    assert.ok(message.includes(`Request: ${localRevision}\n`));
-    assert.ok(message.includes('this does not authorize publication'));
-    assert.equal(existsSync(active), false);
+    checkReuse(title, message, localRevision);
     confirmed = true;
     return true;
   };

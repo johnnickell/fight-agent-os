@@ -106,12 +106,14 @@ To revise an open PR after Land, say what to change, for example, “Revise the 
 Pi uses the open PR just inspected or the unambiguous Build in this session. To name the TASK in an
 ordinary request, add it in parentheses. Only short, unqualified requests about PR copy are recognized
 without a command. To give a full change request, use `/skill:build TASK-NNNNN --revise <request>` with
-all instructions and limits, including local-only work. Discuss status, proposals and conflicting checkout
-limits separately without claiming the Build or restoring source. A generic yes does not withdraw a limit.
-Before claiming the Build for an ordinary request, or for a revision that restores or reuses a retired
-checkout, Pi shows the full request and exact PR and asks for confirmation. Confirm only to authorize
-local revision work; confirmation does not authorize publication. Pi rechecks the PR, branch, published
-commit and pending edits after claiming the run. Follow the request's limits in every stage. If local edits overlap the proposed worker assignment, establish
+all instructions and limits, including local-only work. Clearly quoted replacement text is part of the edit,
+not a checkout limit. Discuss status, proposals and conflicting checkout limits separately without claiming
+the Build or restoring source. Before claiming the Build for an ordinary request, or for a revision that
+restores or reuses a checkout, Pi shows the full request and exact PR. The prompt names the local action,
+including restoration or reuse when needed. Decline if that action conflicts with a limit and resolve the
+conflict separately. Confirmation does not withdraw a limit or authorize publication. Pi rechecks the PR,
+branch, published commit and pending edits after claiming the run. Follow the request's limits in every
+stage. If local edits overlap the proposed worker assignment, establish
 which changes belong to the revision and preserve the rest before dispatch. Preserve the original reports,
 role pins and repair ledger. Keep the original branch. If Land removed the checkout, Pi verifies retirement,
 the settled Land outcome and the exact live PR and `origin` branch before restoring the published head in an

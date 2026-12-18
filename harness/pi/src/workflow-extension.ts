@@ -347,11 +347,13 @@ export default function installWorkflow(pi: ExtensionAPI) {
         const revise = /^\/skill:build (TASK-\d{5}) --revise(?:\s+([\s\S]*))?$/.exec(text);
         const revision = ordinaryRevision ? text : revise?.[2]?.trim();
         if (revise && revision) {
-          // Recognize explicit holds; do not infer intent from punctuation or require particular edit verbs.
+          // Check explicit holds outside complete quoted spans; keep the original request for consent and Work.
+          const unquoted = revision.replace(/"(?:\\.|[^"\\\r\n])*"|“[^”\r\n]*”|(?<![\w\\])'(?:\\.|[^'\\\r\n]|'(?=\w))*'(?!\w)|‘(?:[^’\r\n]|’(?=\w))*’|`[^`\r\n]+`/g, '""');
           const checkoutLimit = /\b(?:do not|don['’]t|never|without)\s+(?:create|allocate|restore|add|recreate|bring back)\b[^.!?;\n]*\b(?:worktree|checkout)\b|\b(?:leave|keep)\b[^.!?;\n]*\b(?:worktree|checkout)\s+retired\b|\bif (?:an? |the )?(?:checkout|worktree) already exists\b/i;
+          const retiredLimit = /\b(?:checkout|worktree)\s+(?:(?:must|should|has to|needs to)\s+(?:stay|remain)\s+retired|(?:stays|remains)\s+retired|must not be (?:restored|recreated))\b/i;
           const readOnly = /^(?:please\s+)?(?:(?:just|only)\s+)?(?:propose|what|which|where|when|why|how|who|is|are|has|did|does)\b|\b(?:just|only)\s+(?:tell|explain|describe)\b|\b(?:as a proposal|no changes yet)\b/i;
           const restoreOnly = /^(?:please\s+)?restore (?:the )?(?:retired )?(?:worktree|checkout)(?: only)?[.!]?$|\b(?:just|only)\s+restore (?:the )?(?:retired )?(?:worktree|checkout)\b/i;
-          if (checkoutLimit.test(revision) || readOnly.test(revision) || restoreOnly.test(revision)) {
+          if ([checkoutLimit, retiredLimit, readOnly, restoreOnly].some(hold => hold.test(unquoted))) {
             ctx.ui.notify('No Build work started. Discuss status, proposals or checkout limits separately from a --revise change request.', 'info');
             return { action: 'handled' as const };
           }
@@ -418,14 +420,19 @@ export default function installWorkflow(pi: ExtensionAPI) {
                 return { action: 'handled' as const };
               }
               const restoring = restorationPath(run);
-              if (revision && (ordinaryRevision || restoring) && !await ctx.ui.confirm(
-                run.publication.removed ? 'Authorize local worktree restoration?' : 'Start this PR revision?',
-                `Request: ${revision}\n\nPi will claim the original Build for ${run.publication.pr}. ` +
-                (run.publication.removed ? 'This can restore a local worktree on the original branch. ' :
-                  restoring ? `Pi will reuse the restored checkout at ${run.checkout}. ` : '') +
-                'Resolve any conflicting checkout limit separately. Confirm only if you want Pi to make these changes now. Your limits still apply; this does not authorize publication.')) {
-                ctx.ui.notify('Revision paused. No Build work started.', 'info');
-                return { action: 'handled' as const };
+              if (revision && (ordinaryRevision || restoring)) {
+                const needsRestoration = run.publication.removed;
+                const title = needsRestoration ? 'Restore the local checkout and start work?' :
+                  restoring ? 'Reuse the restored checkout and start work?' : 'Start this PR revision?';
+                const checkoutEffect = needsRestoration ? ` Restore the published head in an isolated checkout on ${run.publication.branch}.` :
+                  restoring ? ` Reuse the restored checkout at ${run.checkout}.` : '';
+                if (!await ctx.ui.confirm(title,
+                  `Claim the original Build for ${run.publication.pr} and start local revision work.${checkoutEffect}\n\n` +
+                  `Request: ${revision}\n\nDecline and resolve any conflicting checkout limit separately. ` +
+                  'Your limits still apply; this does not authorize publication.')) {
+                  ctx.ui.notify('Revision paused. No Build work started.', 'info');
+                  return { action: 'handled' as const };
+                }
               }
               if (!ctx.isIdle() || pendingBuild) throw Error('Wait for the current Pi operation to settle before resuming Build.');
               checkBuildOwner(run.taskDir, sessionId);
