@@ -735,6 +735,18 @@ test('A full explicit revision restores a retired open-PR checkout in the same B
   const delivery = checkPublicationStage(reopened.ctx, deliver, reopened.entries);
   assert.deepEqual(delivery.publication, publication);
   delivery.check();
+  advertised = undefined;
+  const revisedQa = { ...deliver, role: 'qa', attempt: join(run, 'revised-local-qa') };
+  const revisedBinding = checkPublicationStage(reopened.ctx, revisedQa, reopened.entries);
+  assert.match(revisedBinding.publicationIssue, /could not be read/);
+  revisedBinding.check();
+  writeFileSync(pending, 'unsettled edit');
+  assert.throws(() => revisedBinding.check(), /checkout is not clean/);
+  rmSync(pending);
+  const revisionWork = { ...revisedQa, role: 'engineer' };
+  assert.throws(() => checkPublicationStage(reopened.ctx, revisionWork, reopened.entries), /could not be read/);
+  advertised = head;
+  checkPublicationStage(reopened.ctx, revisionWork, reopened.entries).check();
   // A newer completed Land on the same branch ends the interrupted-restoration path.
   git(restored, 'push', 'origin', branch);
   advertised = revised;

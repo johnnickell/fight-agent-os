@@ -478,23 +478,25 @@ export function verifyRestoredPublication(land, replacement, onUnavailable) {
   if (!land.publication || land.publicationBase !== undefined && land.publicationBase !== land.publication.baseBranch) {
     fail('The settled Land base does not match its recorded publication');
   }
-  let publication;
+  const { base, branch } = land, ref = `refs/heads/${branch}`;
+  const restored = replacement && !checkoutRemoved({ base, checkout: replacement });
+  let publication, unavailable;
   try { publication = verifyPublication(land, checkedBase(land, land.publication)); }
   catch (error) {
-    if (!(error instanceof ForgeUnavailable) || !onUnavailable || !replacement || checkoutRemoved({ ...land, checkout: replacement })) throw error;
-    publication = land.publication;
-    verifyOriginHead({ ...land, checkout: replacement }, publication);
-    onUnavailable(error);
+    if (!(error instanceof ForgeUnavailable) || !onUnavailable || !restored) throw error;
+    publication = requireReadyPublication(land.publication);
+    unavailable = error;
   }
   verifyPublishedCommit(land, publication);
-  const { base, branch } = land, ref = `refs/heads/${branch}`;
-  if (replacement && !checkoutRemoved({ base, checkout: replacement })) {
+  if (restored) {
     requireRegisteredCheckout(base, { base, checkout: replacement });
     const checkouts = branchCheckouts(base, ref);
     if (checkouts.length !== 1 || checkouts[0] !== replacement || readCandidate(replacement).branch !== branch) {
       fail('The original publication branch is not exclusive to the replacement checkout');
     }
+    verifyOriginHead({ ...land, checkout: replacement }, publication);
   } else verifyRetiredPublication(land, publication, true);
+  if (unavailable) onUnavailable(unavailable);
   return publication;
 }
 

@@ -399,10 +399,12 @@ inspect the staged, unstaged, deleted and untracked files. Continue from them on
 that they belong to the revision. Older outcomes lack file fingerprints; do not guess ownership. Pi checks the
 confirmed content again before dispatch and admission and never moves or discards files.
 
-Pi rechecks the matching run evidence before dispatch and before binding the worker. Revision setup and hosted
-work need a live read of the exact PR. After restoration, if a recorded publication refusal leaves only the PR
-lookup unavailable, independent local assessment can use the settled publication receipt and matching checkout
-and live Git ref. That is not hosted proof. Reconcile a changed PR before retrying an attempt that never bound.
+Pi rechecks the matching run evidence before dispatch and before binding the worker. Initial restoration and
+hosted work need a live read of the exact ready PR. After revised Work has settled, Build may resume and admit
+independent local assessment during a PR lookup outage if the original publication, clean restored candidate
+and live Git destination and ref still match. Work does not need to leave a refusal receipt for local assessment
+to continue. Hosted evidence remains pending. Reconcile changed or uncertain effects rather than treating them
+as an outage.
 Do not replay Land or start a replacement Build. Review and applicable QA assess the revised commit independently;
 verify hosted checks against the exact revised head of that PR.
 All **open-PR** revision stages stay on the original branch. Before admitting a revised Review or QA owner, Build retains

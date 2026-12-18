@@ -26,6 +26,10 @@ development kit; `gh` is the GitHub CLI.
 | 5. SDK setup | [`agent-runner.ts`](../../vendor/pi-subagents/src/agent-runner.ts) (`beforeSessionStart`); [`stages.mjs`](../../src/build/stages.mjs) (`runWorker`) | The bundled engine sets up the fresh session, then runs Fight's admission callback before extension binding, `session_start` or prompting. |
 | 6–8. Extension check, report retention and trusted binding | [`authority.mjs`](../../src/build/authority.mjs) (`bindStageSession`); [`stages.mjs`](../../src/build/stages.mjs) (`runWorker`, `runReviewPair`, `priorReportBytes`, `preserveReport`) | Fight checks the required loaded extensions and governing instructions before retaining prior report bytes when required. Concurrent Review passes share one retention step; for QA the worker callback handles retention. Only after those checks and any required private copy succeed does Fight install the trusted assignment on the session manager. An extension refusal creates no backup for that worker. The copy is not a verdict for the revision. |
 
+For current instructions, see [restored checkout recovery](../../SUBAGENTS.md#outcomes-reports-and-recovery).
+Initial restoration still needs the exact live ready PR. Eligible local evidence on a settled restored revision
+can continue when only the PR read is unavailable; it does not verify hosted state.
+
 To read matching source, use `git show c186f68cf1e6b1f95745e9c083191573107dd0bd:harness/pi/src/build/publication.mjs`,
 substituting the relevant path. The coordinator carries any no-push limit across interruptions. The tool can
 limit revisions to a retained checkout. This trace omits detailed SDK setup and report succession,
