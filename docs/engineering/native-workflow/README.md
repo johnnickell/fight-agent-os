@@ -3,7 +3,7 @@
 This diagram and the [Build recovery trace](build-recovery.md) are historical. For current procedures, see
 [Build recovery](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery) and the
 [Sync SDK protocol](../../../.pi/skills/sync/SKILL.md#sdk-request-and-recovery). The separate
-[Build repair accounting view](build-repair-accounting.md) traces the current debit and correction paths.
+[Build repair accounting view](../../../harness/pi/docs/pi-build-repair-accounting/README.md) traces the current debit and correction paths.
 
 ![All-role SDK Build default and distinct Sync process path](workflow-flow.png)
 
