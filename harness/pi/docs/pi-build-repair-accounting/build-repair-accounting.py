@@ -3,7 +3,7 @@ from pathlib import Path
 
 from diagrams import Diagram, Edge, Node
 
-SOURCE = '900f841714e3878a866fe4dfbb8b2723f425d411'
+SOURCE = '2a38f26fd4275892e5f7c20abafce1ba36835299'
 
 with Diagram(
     'How Build charges and corrects repairs\nExisting implementation · ' + SOURCE,
@@ -16,14 +16,14 @@ with Diagram(
 ):
     stage = Node('Build coordinator\nEngineer request and proposed count', nodeid='stage')
     report = Node('Independent Review or QA\nBound report with confirmed findings', nodeid='report')
-    admission = Node('Engineer admission · history.mjs\nCheck exclusive scope and candidate evidence', nodeid='admission')
+    admission = Node('Dispatch preflight · history.mjs\nCheck exclusive scope and candidate evidence', nodeid='admission')
     correction = Node('Original Build session\n/fight-repair-correct', nodeid='correction')
     history = Node('Original Pi history\nStage attempts, approvals and corrections', nodeid='history')
     count = Node('buildRepairCount · history.mjs\nCompute usage and approved total', nodeid='count')
     readers = Node('Dispatch checks, status, resume and Sync\nUse the same count', nodeid='readers')
     stage >> Edge(label='D1. Submit bounded assignment', style='dotted') >> admission
-    report >> Edge(label='D2. Check bound findings when present', style='dotted') >> admission
-    admission >> Edge(label='D3. Record admitted attempt\nReserve once for a repair', style='dotted') >> history
+    report >> Edge(label='D2. Check declared findings, not examples', style='dotted') >> admission
+    admission >> Edge(label='D3. Record dispatch before worker binding\nReserve once for a repair; record the outcome\nVerified no-start keeps the reservation', style='dotted') >> history
     correction >> Edge(label='C1. Append only after matching\nexplicit original scope and receipt', style='dotted') >> history
     history >> Edge(label='R1. Read settled attempts and count changes', style='dotted') >> count
     count >> Edge(label='R2. Apply the projected count', style='dotted') >> readers
