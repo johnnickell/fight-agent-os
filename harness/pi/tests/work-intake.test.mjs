@@ -395,6 +395,7 @@ test('A full explicit revision restores a retired open-PR checkout in the same B
   const change = 'Replace the public properties with accessors';
   const fullRevision = `${change} and update the callers. Keep the serialized fields unchanged.`;
   const quotedChange = 'Replace the warning text with "Do not restore the checkout."';
+  const multilineChange = 'Replace the warning text with "\nDo not restore the checkout.\nContact support instead.\n"';
   const revise = text => `${command} --revise ${text}`;
   pi.ui.confirm = async () => true;
   const occupied = join(dirname(cwd), '.worktrees/target/source', `${task.toLowerCase()}-pr-${head.slice(0, 12)}`);
@@ -423,11 +424,15 @@ test('A full explicit revision restores a retired open-PR checkout in the same B
     revise('What is the status of this PR?'),
     revise(`${fullRevision} Leave the checkout retired.`),
     revise(`${change}. Do not bring back the retired checkout.`),
+    revise(`${change} without restoring the checkout.`),
+    revise(`${change} without bringing back the worktree.`),
     revise(`${change}. The checkout must stay retired.`),
     revise(`${quotedChange} The worktree should remain retired.`),
     revise(`${quotedChange} Don't restore the checkout.`),
     revise(`${change}. The checkout must not be restored.`),
     revise(`${change}. "Do not restore the checkout.`),
+    revise(`${multilineChange.slice(0, -1)}Do not restore the checkout.`),
+    revise(`${multilineChange}\nDo not restore the checkout.`),
     revise('Propose a refactor to replace the public properties with accessors.'),
     revise(`${change} only if a checkout already exists.`),
     revise('Restore the checkout.'),
@@ -471,9 +476,10 @@ test('A full explicit revision restores a retired open-PR checkout in the same B
     assert.equal(existsSync(join(run, '../active')), false);
   };
   for (const revision of [
-    fullRevision, change, 'Set the confirmation dialog title to: Are you sure?', quotedChange,
+    fullRevision, change, 'Set the confirmation dialog title to: Are you sure?', quotedChange, multilineChange,
     `Change the label to 'Don't restore the checkout.'`,
     'Change the banner to “No changes yet.” and the hint to `Keep the worktree retired.`',
+    'Replace the warning text with “Do not restore the checkout.\nContact support instead.”',
     String.raw`Set the hint to "Use \"Cancel\". Keep the checkout retired."`,
   ]) {
     pi.ui.confirm = async (title, message) => {
@@ -564,7 +570,8 @@ test('A full explicit revision restores a retired open-PR checkout in the same B
   };
   const localRevision = `${fullRevision} Make the change locally, but do not push.`;
   const shortcut = revise(localRevision);
-  for (const revision of [quotedChange, localRevision]) {
+  const reuseSelection = (await resumed.status()).workflow;
+  for (const revision of [multilineChange, localRevision]) {
     resumed.ui.confirm = async (title, message) => {
       checkReuse(title, message, revision);
       return false;
@@ -573,6 +580,10 @@ test('A full explicit revision restores a retired open-PR checkout in the same B
     assert.match(resumed.notices.at(-1), /Revision paused/);
     assert.equal(existsSync(active), false);
     assert.deepEqual(resumed.entries, resumedBefore);
+    assert.deepEqual((await resumed.status()).workflow, reuseSelection);
+    assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), after);
+    assert.equal(git(remote, 'show-ref'), remoteRefs);
+    assert.deepEqual(state(restored), [head, branch, '']);
   }
   let confirmed = false;
   resumed.ui.confirm = async (title, message) => {

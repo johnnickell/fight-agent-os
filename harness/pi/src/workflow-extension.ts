@@ -348,8 +348,8 @@ export default function installWorkflow(pi: ExtensionAPI) {
         const revision = ordinaryRevision ? text : revise?.[2]?.trim();
         if (revise && revision) {
           // Check explicit holds outside complete quoted spans; keep the original request for consent and Work.
-          const unquoted = revision.replace(/"(?:\\.|[^"\\\r\n])*"|“[^”\r\n]*”|(?<![\w\\])'(?:\\.|[^'\\\r\n]|'(?=\w))*'(?!\w)|‘(?:[^’\r\n]|’(?=\w))*’|`[^`\r\n]+`/g, '""');
-          const checkoutLimit = /\b(?:do not|don['’]t|never|without)\s+(?:create|allocate|restore|add|recreate|bring back)\b[^.!?;\n]*\b(?:worktree|checkout)\b|\b(?:leave|keep)\b[^.!?;\n]*\b(?:worktree|checkout)\s+retired\b|\bif (?:an? |the )?(?:checkout|worktree) already exists\b/i;
+          const unquoted = revision.replace(/"(?:\\[\s\S]|[^"\\])*"|“[^”]*”|(?<![\w\\])'(?:\\.|[^'\\\r\n]|'(?=\w))*'(?!\w)|‘(?:[^’\r\n]|’(?=\w))*’|`[^`\r\n]+`/g, '""');
+          const checkoutLimit = /\b(?:do not|don['’]t|never|without)\s+(?:creat(?:e|ing)|allocat(?:e|ing)|restor(?:e|ing)|add(?:ing)?|recreat(?:e|ing)|bring(?:ing)?\s+back)\b[^.!?;\n]*\b(?:worktree|checkout)\b|\b(?:leave|keep)\b[^.!?;\n]*\b(?:worktree|checkout)\s+retired\b|\bif (?:an? |the )?(?:checkout|worktree) already exists\b/i;
           const retiredLimit = /\b(?:checkout|worktree)\s+(?:(?:must|should|has to|needs to)\s+(?:stay|remain)\s+retired|(?:stays|remains)\s+retired|must not be (?:restored|recreated))\b/i;
           const readOnly = /^(?:please\s+)?(?:(?:just|only)\s+)?(?:propose|what|which|where|when|why|how|who|is|are|has|did|does)\b|\b(?:just|only)\s+(?:tell|explain|describe)\b|\b(?:as a proposal|no changes yet)\b/i;
           const restoreOnly = /^(?:please\s+)?restore (?:the )?(?:retired )?(?:worktree|checkout)(?: only)?[.!]?$|\b(?:just|only)\s+restore (?:the )?(?:retired )?(?:worktree|checkout)\b/i;
