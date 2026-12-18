@@ -820,6 +820,7 @@ export default function (pi: ExtensionAPI, defaultsPath?: string) {
     capabilities: Object.freeze({ beforeSessionStart: true, boundRootSession: true, requiredAgentFile: true, evidenceOnly: true }),
     waitForAll: () => manager.waitForAll(),
     hasRunning: () => manager.hasRunning(),
+    backgroundCapacity: () => manager.getMaxConcurrent(),
     spawn: spawnTopLevel,
     async checkExtensions(ctx: ExtensionContext, type: string, checkout: string, check: (loaded: unknown) => void) {
       const parent = currentCtx;

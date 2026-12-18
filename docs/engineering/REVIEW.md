@@ -23,7 +23,19 @@ defects/new implementation retain normal independent acceptance; missing evidenc
 
 ## Two named passes
 
-Independently challenge the exact TASK, accepted decisions, exclusions, effective diff and claimed evidence in **Spec** and **Standards** passes. One independent reviewer may perform both passes; they are not two independent agents. Review owns this detailed assessment; work supplies TASK outcome evidence without duplicating the full matrix. Builder self-checks are never independent approval. Preserve the criterion IDs below across revision rounds; map each TASK acceptance criterion to at least one applicable ID and cite the specific requirement and observed evidence. Do not substitute a green build for semantic review.
+For a new TASK review, resolve one comparison base, candidate, effective diff, instructions and evidence. Start
+**two independent agents concurrently**: Standards applies ST-01–05; Spec applies SP-01–05 and maps each TASK
+criterion to evidence and [challenges criteria that do not serve the outcome](#challenge-acceptance-criteria).
+Each has a fresh context and private evidence directory. Neither sees Engineer's conversation
+or the other's assessment, edits source, repeats the full build or writes to a shared mutable fixture. A green build
+is not semantic review. Use one logical [SDK Review stage](../../harness/pi/SUBAGENTS.md#dispatch-one-stage) in
+Build or standalone TASK Review. Non-TASK and versioned release assessments follow their own guidance.
+
+Once both assessments have settled on that subject, the designated Reviewer publishes one canonical report through
+the bound dispatch. The publication preserves both assessments and their identities unchanged. A failure or evidence
+gap in either pass prevents acceptance. Missing or interrupted results cannot replace the canonical report. Preserve
+the valid peer's result on same-subject recovery; a changed subject requires both passes. Work supplies outcome
+evidence, not independent approval. See the [paired Review flow and source trace](review/review-pair-view.md).
 
 | Spec ID | Question to disprove |
 |---|---|
@@ -68,6 +80,20 @@ For **each** ID record `Pass`, `Fail`, `Unverified`, or `N/A`, with an exact loc
 
 Check server authority, secret handling, success/rejection/failure, persistence/transaction effects and protocol compatibility only where relevant, without inventing new policy or endpoints. Follow [engineering standards](STANDARDS.md) and the [ownership ADR](../../planning/adr/0001-application-ownership-and-orchestration.md); a passing dependency checker cannot prove package or business-policy ownership. Inspect actual diff and directly affected consumers, not unrelated debt. Challenge unsupported claims at the narrowest useful boundary; qualify existing gate evidence under the [reuse policy](EXECUTION.md#gate-evidence-reuse) before deciding a fresh complete run is necessary. Surface actual counts, warnings, skips and unverified areas. Do not fix implementation or change planning status while reviewing.
 
+## Challenge acceptance criteria
+
+Spec checks whether each acceptance criterion reasonably expresses the intended outcome. Challenge criteria
+that are disproportionate, contradictory, technically infeasible, unnecessarily prescriptive, depend on
+unrelated environment conditions, or promise more than the supported environment can guarantee.
+
+Cite the exact clause and explain the problem, intended outcome and actual risk. Give concrete evidence,
+propose replacement wording that preserves the outcome, and refer any needed clarification to the coordinator
+or operator. Keep this separate from a defect in the candidate. Until an amendment is approved, the existing
+requirement stays in force: do not waive it, send Engineer a repair, debit the allowance or impose a speculative
+check because of the challenge. Continue independent work that does not depend on the decision. For an
+approved amendment, follow [Build's scope-change and fresh independent reassessment process](../../.pi/skills/build/SKILL.md#adopt-an-approved-task-scope-change).
+A demonstrated defect still blocks under the [normal proof rule](#findings-and-verdict).
+
 ## Planning-reference checks for Review and QA
 
 Start from the effective diff against the identified base and any reported artifact moves outside Git, not just
@@ -99,11 +125,31 @@ enforces required hosted checks at merge.
 
 ## Findings and verdict
 
-A blocking finding names an accepted requirement, an adopted rule or a demonstrated defect and the affected
-behavior that failed or lacks required evidence. Give severity (`critical`, `high`, `medium`, `low`), affected
-criterion, reproducible evidence, expected versus observed behavior, and correction or evidence owner.
-Preferred methods, personal replays and extra suggestions are advisory: they do not require another test,
-an Engineer repair or a delivery hold. Separate advice from actual evidence gaps. `accept` requires **Pass on every applicable Spec and Standards criterion**, every TASK acceptance criterion accounted for, and no blockers; any Fail or Unverified requires `revise`. Do not average away a missing requirement or score a N/A as a pass. Findings must identify which pass/ID and TASK criterion they affect. An independent review does not approve a PR or authorize merge.
+For each finding give a stable ID, severity (`critical`, `high`, `medium`, `low`), exact candidate and location,
+affected actor and criterion, expected result and its basis, observed result, impact and repeatable steps.
+
+| Finding | Proof and next action |
+|---|---|
+| Behavioral defect | Run or verify an actual failure on the reviewed candidate. Retain supported setup, inputs, actions, the runnable probe or exact reusable reference and sanitized output. Build checks the reproduction and routes the defect to Engineer under ordinary repair accounting. |
+| Adopted standard violation | Cite the exact applicable rule, why it applies, offending lines and repeatable inspection or check. It may block without a runtime failure. A design preference or a behavioral claim relabeled as a standards issue does not qualify. |
+| Required verification failed or missing | Name the existing obligation, attempt, result, missing observation and evidence owner. Hold that check open without charging an Engineer repair. Keep independent failed checks separate; two partial results do not make one pass. |
+| Hypothesis, preference or unsupported scenario | Mark advisory or withdraw. It cannot hold delivery, become a required check, reach QA as a blocker or charge a repair. |
+
+For a race, show supported operations that can overlap, how you controlled the order and which observable
+contract failed. A deterministic pause between reachable steps is valid. An invented state, bypassed lock or
+permitted retry is not proof of a defect. If a claim depends on an earlier report or legacy record, verify that a
+supported producer can yield that history and replay the current rejection. A hand-built history alone is not proof.
+Use the narrowest convincing boundary; leave candidate source unchanged and retire disposable fixtures once no role
+needs them. The operator does not run the check. A temporary reproduction is not a permanent test by default.
+
+Build sends an unsupported blocker back to its originating pass on the same candidate, with unchanged repair
+usage even at the limit. The reviewer substantiates, downgrades or withdraws it and keeps all other findings and
+verification gaps. Carry withdrawals through QA and resume without cycling on the same theory. Build does not
+edit or override the verdict. When both passes find the same defect, retain both citations and request one repair.
+
+`accept` requires **Pass on every applicable Spec and Standards criterion**, every TASK criterion accounted for,
+and no blockers; any Fail or Unverified requires `revise`. Do not average away a missing requirement or count N/A
+as a pass. A Review verdict does not approve a PR or authorize merge.
 
 ## Missing hosted evidence and focused continuation
 
@@ -113,7 +159,10 @@ or Land invocation. See [Verify and publish](LANDING.md#verify-and-publish).
 
 ## Durable handoff
 
-Publish the complete report at `<base-worktree>/.runs/reviews/<TASK-ID>/review.md`; chat is only a pointer. Resolve the base via Git's common directory and registered worktrees, and keep the ignored report directory within that base without following symlinks. Existing numbered `review-<NNNNN>.md` files are historical evidence: preserve them, but do not create new sequence entries. Replace only the canonical report, using a temporary file in the same directory and atomic rename. If writing or read-back fails, report an incomplete handoff and do not return an actionable chat-only verdict.
+Publish the complete report at `<base-worktree>/.runs/reviews/<TASK-ID>/review.md`; chat is only a pointer. Resolve the base via Git's common directory and registered worktrees, and keep the ignored report directory within that base without following symlinks. Existing numbered `review-<NNNNN>.md` files are historical evidence: preserve them, but do not create new sequence entries. Each bound TASK reviewer submits its own assessment. The designated publisher authorizes the dispatch to combine
+the exact settled assessments, with one atomic replacement and read-back of the canonical report. Keep earlier
+canonical bytes in the attempt's existing prior-report backup. If writing or read-back fails, report an incomplete
+handoff, not an actionable chat-only verdict.
 
 New reports use this small header:
 
