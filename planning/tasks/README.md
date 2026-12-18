@@ -792,4 +792,5 @@
 | [TASK-00787](00787-TASK.md) | Honor operator-directed local verification exclusions through delivery | ready-for-agent | — |
 | [TASK-00788](00788-TASK.md) | Let fight-run-cleanup move evidence beside unrelated Docker bind aliases | ready-for-agent | — |
 | [TASK-00789](00789-TASK.md) | Verify an isolated TASK without the shared ingress registry | ready-for-agent | — |
+| [TASK-00790](00790-TASK.md) | Resume Sync when develop advances after an unpublished merge | ready-for-agent | — |
 <!-- /planning:records -->

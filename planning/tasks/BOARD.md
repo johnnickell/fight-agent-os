@@ -28,6 +28,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
 | 1 | [TASK-00776](00776-TASK.md) | Let the Build coordinator choose work from verified facts | — (standalone chore) | ready-for-agent | — | — |
+| 1 | [TASK-00790](00790-TASK.md) | Resume Sync when develop advances after an unpublished merge | — (standalone bug) | ready-for-agent | — | — |
 | 2 | [TASK-00772](00772-TASK.md) | Pilot the shared PHP toolchain with Symfony and Laravel | — (standalone chore) | ready-for-agent | — | — |
 | 2 | [TASK-00787](00787-TASK.md) | Honor operator-directed local verification exclusions through delivery | — (standalone chore) | ready-for-agent | — | — |
 | 2 | [TASK-00788](00788-TASK.md) | Let fight-run-cleanup move evidence beside unrelated Docker bind aliases | — (standalone bug) | ready-for-agent | — | — |
