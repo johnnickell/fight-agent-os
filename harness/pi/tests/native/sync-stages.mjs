@@ -5,7 +5,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
-export async function exerciseSync({ fixture, root, git, start, buildHistory, stop, dispatch, refuse, respond, shell, done, interrupted, candidateScope }) {
+export async function exerciseSync({ fixture, root, git, start, buildHistory, stop, dispatch, refuse, refuseBinding, respond, shell, done, interrupted, candidateScope, candidateHarness, legacyUnpublished, observeSync }) {
   const task = 'TASK-00562', branch = 'topic/controlled-consumer', repo = 'https://github.com/fight-fixtures/target';
   const remote = join(fixture, 'remote.git'), bin = join(fixture, 'bin');
   const actualGit = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
@@ -61,12 +61,14 @@ console.log(JSON.stringify({url:'${repo}/pull/'+number,state:'OPEN',title:'${tas
       return context;
     };
     let sync, candidate, request, pushes;
-    const budgets = candidateScope ? [[0, 5, 27]] : [[0, 5, 27], [4, 5, 28], [5, 5, 29], [11, 15, 30]];
+    const budgets = candidateScope ? [[legacyUnpublished ? 5 : 0, 5, 27]] : [[0, 5, 27], [4, 5, 28], [5, 5, 29], [11, 15, 30]];
     for (const [repairsUsed, repairLimit, number] of budgets) {
       const pr = `${repo}/pull/${number}`;
       const publishedHead = commit('policy', `accepted policy ${number}\n`);
       git('switch', 'develop');
-      const baseHead = commit('upstream', `advanced base ${number}\n`);
+      const advancing = repairsUsed === 5;
+      if (repairsUsed === 4) git('merge', '--ff-only', publishedHead);
+      const baseHead = advancing ? commit('policy', 'retain upstream policy\n') : commit('upstream', `advanced base ${number}\n`);
       git('push', 'fixture', branch, 'develop'); git('switch', branch);
       sync = { pr, publishedHead, baseHead, baseBranch: 'develop' };
       const makeRequest = (context, name, role, head = git('rev-parse', 'HEAD')) => {
@@ -76,7 +78,7 @@ console.log(JSON.stringify({url:'${repo}/pull/'+number,state:'OPEN',title:'${tas
           provider: 'faux', model: role, thinking: 'high', timeout: 20, repair: false, repairsUsed, repairLimit };
       };
       const originalEvidence = [];
-      if (!candidateScope) {
+      if (!candidateScope || legacyUnpublished) {
         // Store a known historical Build and approval with the real Pi session format.
         // Seed only the history; the Sync workers, merges and pushes below are actual effects.
         const history = buildHistory(), parent = history.getSessionId();
@@ -130,7 +132,8 @@ console.log(JSON.stringify({url:'${repo}/pull/'+number,state:'OPEN',title:'${tas
         unlinkSync(lock);
       }
       const engineer = request('sync-integrate', 'engineer');
-      respond([shell('git merge --no-edit develop && git diff --check HEAD^1 HEAD && git diff --check HEAD^2 HEAD'), done()]);
+      const merge = advancing ? `git merge --no-edit develop || (test -n "$(git ls-files --unmerged policy)" && printf '%s\\n' 'retain upstream policy' 'accepted policy ${number}' > policy && git add policy && git commit --no-edit)` : 'git merge --no-edit develop';
+      respond([shell(`${merge} && git diff --check ${publishedHead} HEAD && git diff --check ${baseHead} HEAD`), done()]);
       const integration = await dispatch(session, engineer);
       assert.equal(integration.sync.action, 'integrate');
       const carried = row => assert.deepEqual([row.repairsUsed, row.repairLimit, row.repair], [repairsUsed, repairLimit, false]);
@@ -138,27 +141,176 @@ console.log(JSON.stringify({url:'${repo}/pull/'+number,state:'OPEN',title:'${tas
       assert.deepEqual(JSON.parse(readFileSync(join(engineer.attempt, 'sdk-outcome.json'))), integration);
       if (legacyRefusal) assert.deepEqual(readdirSync(legacyRefusal.attempt), ['request.md']);
       candidate = git('rev-parse', 'HEAD');
-      assert.equal(git('rev-parse', 'HEAD^1'), publishedHead);
-      assert.equal(git('rev-parse', 'HEAD^2'), baseHead);
-      assert.equal(git('diff', '--check', 'HEAD^1', 'HEAD'), '');
-      assert.equal(git('diff', '--check', 'HEAD^2', 'HEAD'), '');
+      if (repairsUsed === 4) assert.equal(candidate, baseHead, 'ordinary integration can fast-forward');
+      else assert.equal(git('rev-list', '--parents', '-n1', candidate), `${candidate} ${publishedHead} ${baseHead}`);
+      assert.equal(git('diff', '--check', publishedHead, 'HEAD'), '');
+      assert.equal(git('diff', '--check', baseHead, 'HEAD'), '');
       const dir = join(runs, basename(dirname(engineer.context)));
       const legacy = join(runs, 'sync-integration.md');
       const handoff = candidateScope ? legacy : join(dir, 'sync-integration.md');
       assert.equal(integration.sync.handoff, candidateScope ? undefined : handoff);
       mkdirSync(candidateScope ? runs : dir, { recursive: true });
-      const verified = 'Fixture verification only\nSync verified: ' + candidate + ' ' + baseHead + ' ' + pr + '\n';
-      if (!repairsUsed) {
+      let verified = 'Fixture verification only\nSync verified: ' + candidate + ' ' + baseHead + ' ' + pr + '\n';
+      if (candidateScope) {
+        assert.equal(Object.hasOwn(integration, 'settledCandidate'), false);
+        assert.equal(Object.hasOwn(integration.sync, 'handoff'), false);
+      }
+      if (candidateScope && legacyUnpublished) {
+        const receipt = join(engineer.attempt, 'sdk-outcome.json'), before = digest(receipt);
+        const held = `- Published: ${publishedHead}\n- New base: ${baseHead}\n- Integration commit: ${candidate}\nHeld: verification is pending.\n`;
+        git('switch', 'develop');
+        const nextBase = commit('work-items/intervening.md', 'Intervening planning edit.\n');
+        git('push', 'fixture', 'develop'); git('switch', branch);
+        sync = { ...sync, baseHead: nextBase };
+        await stop(session); session = await start(task);
+        const resumed = request('sync-legacy-held', 'engineer');
+        writeFileSync(legacy, held.replace(candidate, baseHead));
+        assert.throws(() => candidateScope(resumed, dir), /sync-integration-unverified/,
+          'settled old inputs do not authorize an unrelated task-wide handoff');
+        writeFileSync(legacy, held);
+        const migrated = candidateScope(resumed, dir);
+        assert.deepEqual([migrated.action, migrated.handoff], ['integrate', join(dir, 'sync-integration.md')]);
+        assert.equal(git('rev-list', '--parents', '-n1', candidate), `${candidate} ${publishedHead} ${baseHead}`);
+        assert.equal(remoteHead(branch), publishedHead);
+        assert.equal(remoteHead('develop'), nextBase);
+        assert.equal(digest(receipt), before);
+        assert.equal(readFileSync(legacy, 'utf8'), held);
+        assert.equal(existsSync(dir), false);
+        console.log(`PASS: old initial Engineer ${candidate} (${publishedHead}, ${baseHead}) can integrate ${nextBase} after restart without modifying its receipt or handoff`);
+        await stop(session); session = undefined;
+        session = await start(task, candidateHarness);
+        const scopedHandoff = join(dir, 'sync-integration.md');
+        respond([interrupted()]);
+        const failed = await dispatch(session, resumed, true);
+        carried(failed);
+        assert.deepEqual([failed.admitted, failed.executionSettled, failed.sync.action, failed.sync.handoff],
+          [true, true, 'integrate', scopedHandoff]);
+        const failedReceipt = join(resumed.attempt, 'sdk-outcome.json'), failedDigest = digest(failedReceipt);
+        assert.equal(git('rev-parse', 'HEAD'), candidate);
+        assert.equal(existsSync(scopedHandoff), false);
+        console.log('Upgraded Engineer bound and settled after a response error without changing Git or the handoff');
+
+        await stop(session); session = await start(task, candidateHarness);
+        const peer = join(fixture, 'base-writer');
+        git('worktree', 'add', '--detach', peer, nextBase);
+        writeFileSync(join(peer, 'work-items/later-planning.md'), 'Another planning edit.\n');
+        git('-C', peer, 'add', 'work-items/later-planning.md');
+        git('-C', peer, 'commit', '-m', 'Second planning advance');
+        const laterBase = git('-C', peer, 'rev-parse', 'HEAD');
+        const hold = `- Accepted base: ${common}\n- Published: ${publishedHead}\n- Retained handoff: ${legacy}\n- Retained receipt: ${receipt}\n- Bound input: ${candidate}\n- Bound base: ${nextBase}\n- Observed live base: ${laterBase}\n- PR: ${pr}\nHeld: develop changed before merge. Engineer made no Git or publication change.\n`;
+        respond([() => {
+          git('-C', peer, 'push', 'fixture', 'HEAD:refs/heads/develop');
+          return shell(`test "$(git ls-remote --heads origin refs/heads/develop)" = "$(printf '${laterBase}\\trefs/heads/develop')" && mkdir -p ${JSON.stringify(dir)} && printf %b ${JSON.stringify(hold)} > ${JSON.stringify(scopedHandoff)}`)();
+        }, done()]);
+        const holdRequest = request('sync-after-response-loss', 'engineer');
+        const heldAttempt = await dispatch(session, holdRequest);
+        carried(heldAttempt);
+        assert.deepEqual([heldAttempt.admitted, heldAttempt.executionSettled, heldAttempt.sync.action, heldAttempt.sync.handoff],
+          [true, true, 'integrate', scopedHandoff]);
+        const holdReceipt = join(holdRequest.attempt, 'sdk-outcome.json'), holdDigest = digest(holdReceipt);
+        assert.equal(git('rev-parse', 'HEAD'), candidate);
+        assert.equal(readFileSync(scopedHandoff, 'utf8'), hold);
+        assert.equal(remoteHead(branch), publishedHead);
+        assert.equal(remoteHead('develop'), laterBase);
+        git('branch', '-f', 'develop', laterBase);
+        git('worktree', 'remove', peer);
+        sync = { ...sync, baseHead: laterBase };
+        console.log(`Recorded a settled pre-merge hold at ${candidate}: bound base ${nextBase}, live base ${laterBase}, ${repairsUsed}/${repairLimit}; no feature-ref write`);
+
+        await stop(session); session = await start(task, candidateHarness);
+        respond([shell('git merge --no-edit develop'), done()]);
+        const retried = await dispatch(session, request('sync-after-recorded-hold', 'engineer'));
+        carried(retried);
+        assert.deepEqual([retried.admitted, retried.executionSettled, retried.sync.action, retried.sync.handoff],
+          [true, true, 'integrate', scopedHandoff]);
+        const next = git('rev-parse', 'HEAD');
+        assert.equal(git('rev-list', '--parents', '-n1', next), `${next} ${candidate} ${laterBase}`);
+        assert.equal(readFileSync(join(root, 'policy'), 'utf8'), `retain upstream policy\naccepted policy ${number}\n`);
+        assert.equal(readFileSync(scopedHandoff, 'utf8'), hold);
+        assert.equal(readFileSync(legacy, 'utf8'), held);
+        // Even a verification line for the exact upgraded candidate is foreign in the old file.
+        const stamp = `Sync verified: ${next} ${laterBase} ${pr}\n`;
+        appendFileSync(legacy, `- New base: ${laterBase}\n- Integration commit: ${next}\n${stamp}`);
+        await refuse(session, request('sync-new-merge-legacy-only', 'engineer'), /sync-integration-unverified/,
+          'a task-wide handoff cannot explain work assigned a run-scoped handoff');
+        await refuse(session, request('sync-new-verification-legacy-only', 'land'), /sync-verified-handoff-required/,
+          'the scoped hold cannot be bypassed with a verification line in a task-wide handoff');
+        writeFileSync(legacy, held);
+        appendFileSync(scopedHandoff, stamp);
+        const landScope = candidateScope(request('sync-new-verified', 'land'), dir);
+        assert.deepEqual([landScope.action, landScope.pr, landScope.handoff], ['update-pr', pr, scopedHandoff]);
+        assert.equal(digest(receipt), before);
+        assert.equal(digest(failedReceipt), failedDigest);
+        assert.equal(digest(holdReceipt), holdDigest);
+        assert.deepEqual(reports.map(digest), reportDigests);
+        assert.deepEqual(originalEvidence.map(digest), originalDigests);
+        assert.equal(remoteHead(branch), publishedHead);
+        assert.equal(remoteHead('develop'), laterBase);
+        console.log(`PASS: repeat Sync integrated ${next} (${candidate}, ${laterBase}) in the same run; scoped verification qualified only that PR, with no publication`);
+        return;
+      }
+      if (!repairsUsed && !candidateScope) {
+        writeFileSync(handoff, `- New base: ${baseHead}\n- Integration commit: ${candidate}\nHeld: verification is pending.\n`);
         const verify = request('sync-verify-existing', 'engineer');
         respond([shell('git diff --check HEAD^1 HEAD && git diff --check HEAD^2 HEAD'), done()]);
         assert.equal((await dispatch(session, verify)).sync.action, 'verify-integration');
-        if (!candidateScope) {
-          writeFileSync(legacy, verified);
-          await refuse(session, request('sync-orphan-legacy', 'land'), /sync-verified-handoff-required/, 'new Sync never borrows a task-wide handoff');
-          unlinkSync(legacy);
-        }
+        writeFileSync(legacy, verified);
+        await refuse(session, request('sync-orphan-legacy', 'land'), /sync-verified-handoff-required/, 'new Sync never borrows a task-wide handoff');
+        unlinkSync(legacy);
       }
-      writeFileSync(handoff, verified);
+      if (advancing) {
+        const first = candidate, oldReceipt = join(engineer.attempt, 'sdk-outcome.json');
+        assert.equal(Object.hasOwn(integration, 'settledCandidate'), false);
+        writeFileSync(handoff, `- Published: ${publishedHead}\n- New base: ${baseHead}\n- Integration commit: ${first}\nHeld: develop advanced before verification finished.\n`);
+        const receiptDigest = digest(oldReceipt);
+        const advance = (file, body) => {
+          git('switch', 'develop'); const next = commit(file, body);
+          git('push', 'fixture', 'develop'); git('switch', branch);
+          sync = { ...sync, baseHead: next };
+          return next;
+        };
+        const secondBase = advance('work-items/upstream-planning.md', 'Intervening planning edit.\n');
+        await stop(session); session = await start(task);
+        const bareRef = (ref, to, from) => git('--git-dir', remote, 'update-ref', `refs/heads/${ref}`, to, from);
+        bareRef('develop', common, secondBase);
+        await refuse(session, request('sync-rewritten-base', 'engineer', { ...sync, baseHead: common }), /sync-base-not-forward/,
+          'a rewritten base cannot replace an admitted base');
+        bareRef('develop', secondBase, common);
+        const unknown = git('commit-tree', `${first}^{tree}`, '-p', publishedHead, '-p', baseHead, '-m', 'Unexplained replacement');
+        git('update-ref', `refs/heads/${branch}`, unknown, first);
+        await refuse(session, request('sync-unknown-merge', 'engineer'), /sync-integration-unverified/,
+          'identical parents and tree cannot replace the recorded merge');
+        git('update-ref', `refs/heads/${branch}`, first, unknown);
+        const integrate = async name => {
+          const input = git('rev-parse', 'HEAD');
+          respond([shell('git merge --no-edit develop && git diff --check HEAD^1 HEAD && git diff --check HEAD^2 HEAD'), done()]);
+          const outcome = await dispatch(session, request(name, 'engineer'));
+          carried(outcome);
+          assert.equal(outcome.sync.action, 'integrate');
+          candidate = git('rev-parse', 'HEAD');
+          assert.equal(git('rev-list', '--parents', '-n1', candidate), `${candidate} ${input} ${sync.baseHead}`);
+          assert.equal(readFileSync(join(root, 'policy'), 'utf8'), `retain upstream policy\naccepted policy ${number}\n`);
+          assert.equal(remoteHead(branch), publishedHead);
+          appendFileSync(handoff, `Sync verified: ${candidate} ${sync.baseHead} ${pr}\n`);
+        };
+        await integrate('sync-retain-previous-resolution');
+        const second = candidate;
+        const thirdBase = advance('work-items/upstream-planning.md', 'Second planning edit.\n');
+        await refuse(session, request('sync-stale-bound-base', 'land', { ...sync, baseHead: secondBase }), /sync-pr-subject-changed/,
+          'a stale base cannot admit Land');
+        await refuse(session, request('sync-stale-handoff', 'land'), /sync-(verified-handoff-required|integration-unverified)/,
+          'a prior verification cannot admit Land against a newer base');
+        await integrate('sync-second-base-advance');
+        assert.equal(digest(oldReceipt), receiptDigest);
+        assert.equal(git('show', 'HEAD:work-items/upstream-planning.md'), 'Second planning edit.');
+        await refuseBinding(session, request('sync-remote-moved-at-binding', 'land'), () => bareRef(branch, secondBase, publishedHead));
+        await refuse(session, request('sync-conflicting-remote-head', 'land'), /sync-pr-subject-changed/,
+          'the competing remote head is not the original PR head or exact candidate');
+        assert.equal(remoteHead(branch), secondBase);
+        bareRef(branch, publishedHead, secondBase);
+        console.log(`PASS: original ${first} (${publishedHead}, ${baseHead}), then ${second} (${first}, ${secondBase}), then ${candidate} (${second}, ${thirdBase}); original resolution and 5/5 preserved in one run`);
+        verified = readFileSync(handoff, 'utf8');
+      } else writeFileSync(handoff, verified);
       if (repairLimit > 10) {
         const prior = session.sessionManager.getSessionId();
         await stop(session); session = await start(task);
@@ -170,26 +322,52 @@ console.log(JSON.stringify({url:'${repo}/pull/'+number,state:'OPEN',title:'${tas
       assert.deepEqual(roots, ['build', 'qa', 'reviews', 'tasks']);
       const publish = request('sync-publish', 'land');
       pushes = join(dirname(handoff), `pushes-${number}`);
-      const lostAck = repairsUsed === 0 || repairLimit > 10;
-      respond([shell('git push fixture HEAD:refs/heads/' + branch + ' && echo push >> ' + JSON.stringify(pushes)), lostAck ? interrupted() : done()]);
+      const lostAck = repairsUsed === 0 || advancing || repairLimit > 10;
+      const recheck = (ref, sha) => `test "$(git ls-remote --heads origin refs/heads/${ref})" = "$(printf '${sha}\\trefs/heads/${ref}')"`;
+      respond([shell(`${recheck(sync.baseBranch, sync.baseHead)} && ${recheck(branch, publishedHead)} && git push fixture HEAD:refs/heads/${branch} && echo push >> ${JSON.stringify(pushes)}`),
+        lostAck ? interrupted() : done()]);
       const land = await dispatch(session, publish, lostAck);
       carried(land);
       assert.deepEqual(JSON.parse(readFileSync(join(publish.attempt, 'sdk-outcome.json'))), land);
       assert.equal(land.sync.action, 'update-pr'); assert.equal(land.executionSettled, true);
       assert.equal(remoteHead(branch), candidate);
       if (lostAck) {
+        const verifiedBase = sync.baseHead;
+        const disposable = join(fixture, 'cleanup-checkout');
+        const registered = () => git('worktree', 'list', '--porcelain').split('\n').includes(`worktree ${disposable}`);
+        if (advancing) {
+          git('switch', 'develop');
+          sync = { ...sync, baseHead: commit('work-items/upstream-planning.md', 'Base moved after the push.\n') };
+          git('push', 'fixture', 'develop'); git('switch', branch);
+          git('worktree', 'add', '--detach', disposable, candidate);
+          assert.equal(registered() && existsSync(disposable), true);
+        }
         await stop(session); session = await start(task);
-        respond([done()]);
+        // Exercise real cleanup of a disposable linked checkout, not the fixture's active source.
+        respond(advancing ? [shell(`${recheck(branch, candidate)} && git worktree remove ${JSON.stringify(disposable)}`), done()] : [done()]);
         const resume = request('sync-already-published', 'land');
         const resumed = await dispatch(session, resume);
         carried(resumed);
         assert.equal(resumed.sync.action, 'verify-published');
         assert.equal(resumed.sync.handoff, candidateScope ? undefined : handoff);
+        if (advancing) {
+          assert.equal(resumed.sync.verifiedBase, verifiedBase);
+          assert.equal(registered() || existsSync(disposable), false, 'the removal took effect');
+          const attemptsBeforeRetry = readdirSync(dirname(context));
+          await stop(session); session = await start(task);
+          // Replay admission without dispatch, then reconcile actual cleanup postconditions.
+          const repeat = observeSync({ ...resume, attempt: join(dirname(context), 'sync-after-cleanup') }, dir);
+          assert.deepEqual([repeat.action, repeat.pr, repeat.verifiedBase], ['verify-published', pr, verifiedBase]);
+          assert.equal(registered() || existsSync(disposable), false, 'no cleanup remains to dispatch');
+          assert.deepEqual(readdirSync(dirname(context)), attemptsBeforeRetry);
+          console.log('PASS: one disposable linked checkout removed; replay found the published ref and no remaining checkout or registration');
+        }
         if (candidateScope) {
           const migrated = candidateScope(resume, dir);
           assert.deepEqual([migrated.action, migrated.handoff], ['verify-published', legacy]);
           assert.equal(existsSync(dir), false, 'compatibility reads must not allocate or mirror evidence');
-          console.log('PASS: older installed host resumed its legacy handoff; candidate reader verified the same bytes in place');
+          assert.deepEqual(JSON.parse(readFileSync(join(engineer.attempt, 'sdk-outcome.json'))), integration);
+          console.log(`PASS: old initial Engineer ${candidate} (${publishedHead}, ${baseHead}) can verify the published PR in place after one observed push`);
         }
       }
       assert.equal(readFileSync(handoff, 'utf8'), verified);

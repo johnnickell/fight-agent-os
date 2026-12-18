@@ -1,6 +1,6 @@
 // Real private copied engine/SDK initialization with controlled faux responses.
 // NOT genuine Build authority, independent acceptance, publication or Herdr evidence.
-// Usage: node build-stages.mjs PI_NODE_MODULES TASK_EVIDENCE INSTALLED_HARNESS [NEW_HARNESS_FOR_LEGACY_READ]
+// Usage: node build-stages.mjs PI_NODE_MODULES TASK_EVIDENCE INSTALLED_HARNESS [--sync-only [NEW_HARNESS_FOR_LEGACY_READ [--legacy-unpublished]]]
 import { exerciseSync } from './sync-stages.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -19,7 +19,9 @@ delete process.env.PI_CODING_AGENT_SESSION_DIR;
 process.env.FIGHT_WORKFLOW_PHASE = 'build'; process.env.FIGHT_WORKFLOW_TASK = 'TASK-00561'; process.env.FIGHT_WORKFLOW_CHECKOUT = root;
 for (const key of Object.keys(process.env).filter(key => /^(HERDR_|FIGHT_WORKSPACE)/.test(key))) delete process.env[key];
 const load = path => import(pathToFileURL(path));
-const candidateScope = process.argv[5] && (await load(join(resolve(process.argv[5]), 'src/build/sync.mjs'))).syncScope;
+const syncOnly = process.argv[5] === '--sync-only';
+const candidateHarness = syncOnly ? process.argv[6] : process.argv[5];
+const candidateScope = candidateHarness && (await load(join(resolve(candidateHarness), 'src/build/sync.mjs'))).syncScope;
 const sdk = await load(join(modules, '@earendil-works/pi-coding-agent/dist/index.js'));
 const ai = await load(join(modules, '@earendil-works/pi-ai/dist/index.js'));
 const { runToolCall } = await load(join(modules, '@earendil-works/pi-agent-core/dist/index.js'));
@@ -85,6 +87,11 @@ async function refused(session, request, reason, label) {
   const before = starts, result = await call(session, 'fight_build_stage', request);
   assert.equal(result.isError, true, label); assert.match(text(result), reason, label); assert.equal(starts, before, label);
   assert.equal(existsSync(join(request.attempt, 'dispatch.lock')), false, label); cases.push({ refused: label });
+}
+if (syncOnly) {
+  for (const key of ['FIGHT_WORKFLOW_PHASE', 'FIGHT_WORKFLOW_TASK', 'FIGHT_WORKFLOW_CHECKOUT']) delete process.env[key];
+  await syncProbe();
+  process.exit(0);
 }
 let { session, events } = await create();
 try {
@@ -2912,23 +2919,41 @@ if (!candidateScope) {
   await verifyPublishedLand(false, undefined, false, false, 'retired');
   await verifyPublishedLand(false, undefined, false, false, 'retained');
 }
-await exerciseSync({
-  fixture, root, git, refuse: refused, candidateScope,
-  buildHistory: () => sdk.SessionManager.create(root, settingsData.sessionDir),
-  async start(task) {
-    const { session } = await create();
-    publishWorkflow(session.sessionManager, new WorkflowAccess('sync', { taskId: task, checkout: root }));
-    return session;
-  },
-  async stop(session) { await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); session.dispose(); },
-  async dispatch(session, request, expectError = false) {
-    const before = starts, result = await call(session, 'fight_build_stage', request);
-    assert.equal(result.isError, expectError, text(result));
-    assert.equal(starts, before + 1);
-    return JSON.parse(text(result));
-  },
-  respond: responses => faux.setResponses(responses),
-  shell: command => () => ai.fauxAssistantMessage([ai.fauxToolCall('bash', { command })], { stopReason: 'toolUse' }),
-  done: () => () => ai.fauxAssistantMessage('Controlled fixture stage complete.'),
-  interrupted: () => () => ai.fauxAssistantMessage([], { stopReason: 'error', errorMessage: 'Controlled acknowledgement loss' }),
-});
+await syncProbe();
+
+async function syncProbe() {
+  await exerciseSync({
+    fixture, root, git, refuse: refused, candidateScope, candidateHarness,
+    legacyUnpublished: process.argv[7] === '--legacy-unpublished',
+    observeSync: candidateScope ?? (await load(join(harness, 'src/build/sync.mjs'))).syncScope,
+    buildHistory: () => sdk.SessionManager.create(root, settingsData.sessionDir),
+    async start(task, packagePath = harness) {
+      settingsData.packages = [packagePath];
+      writeFileSync(join(agentDir, 'settings.json'), JSON.stringify(settingsData));
+      const { session } = await create();
+      publishWorkflow(session.sessionManager, new WorkflowAccess('sync', { taskId: task, checkout: root }));
+      return session;
+    },
+    async stop(session) { await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); session.dispose(); },
+    async dispatch(session, request, expectError = false) {
+      const before = starts, result = await call(session, 'fight_build_stage', request);
+      assert.equal(result.isError, expectError, text(result));
+      assert.equal(starts, before + 1);
+      return JSON.parse(text(result));
+    },
+    async refuseBinding(session, request, change) {
+      const registry = globalThis[Symbol.for('pi-subagents:manager')], spawn = registry.spawn;
+      registry.spawn = function (...args) { change(); return spawn.apply(this, args); };
+      try {
+        const result = await call(session, 'fight_build_stage', request);
+        assert.equal(result.isError, true, text(result));
+        const outcome = JSON.parse(text(result));
+        assert.deepEqual([outcome.executionSettled, outcome.admitted, outcome.reason], [true, false, 'sync-pr-subject-changed']);
+      } finally { registry.spawn = spawn; }
+    },
+    respond: responses => faux.setResponses(responses),
+    shell: command => () => ai.fauxAssistantMessage([ai.fauxToolCall('bash', { command })], { stopReason: 'toolUse' }),
+    done: () => () => ai.fauxAssistantMessage('Controlled fixture stage complete.'),
+    interrupted: () => () => ai.fauxAssistantMessage([], { stopReason: 'error', errorMessage: 'Controlled acknowledgement loss' }),
+  });
+}

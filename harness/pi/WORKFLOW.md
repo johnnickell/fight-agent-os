@@ -102,10 +102,11 @@ allocations. Do not restart or migrate a live journey, or change its saved check
 For [canonical TASK run evidence](../../docs/engineering/SCRATCH.md#execution-categories-runs), install the
 matching Harness and shared skills together: the SDK supplies the TASK run directory and binds the exact Sync
 handoff path. Older copies do not read the new Sync layout; let their active runs finish on the original copy.
-The new Harness can read a legacy handoff only when an old Engineer verified the exact integrated commit in
-that same run. If the old attempt only recorded the pre-integration commit, finish with the original compatible
-copy or verify the candidate before asking the new Harness to admit Land. Never mirror, move, or rewrite past
-receipts, locks, or independent reports.
+After safe-boundary adoption, Engineer can resume a retained merge before final verification when the matching
+settled assignment, its legacy handoff and exact Git history prove the merge in the same run. Land still needs a
+verified handoff for the exact candidate, live base and PR before pushing. Follow the
+[Sync recovery instructions](../../.pi/skills/sync/SKILL.md#sdk-request-and-recovery). Never mirror, move, or rewrite
+past receipts, handoffs, locks, or independent reports.
 
 ## Direct qualification
 
