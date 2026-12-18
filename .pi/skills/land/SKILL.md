@@ -15,8 +15,9 @@ A recommendation or copied handoff alone does not authorize publication. If an e
 verify it before retrying; independent planning edits, local reconciliation and authorized delivery for other
 subjects may continue.
 
-1. **Choose the route.** Explicit `cleanup-only` enters
-   [cleanup intake](../../../docs/engineering/LANDING.md#cleanup-only-intake), never publication. An ended PR
+1. **Choose the route.** Explicit `cleanup-only` or a cleanup-only SDK assignment enters
+   [cleanup intake](../../../docs/engineering/LANDING.md#cleanup-only-intake), never publication. For the SDK assignment,
+   recheck the bound ready PR and head and finish only cleanup already authorized by the original request. An ended PR
    enters [ended-handoff recovery](../../../docs/engineering/LANDING.md#resume-an-ended-delivery-handoff).
    For interactive publication of planning or documentation, including cancellation, follow
    [Publish planning and documentation](../../../docs/engineering/LANDING.md#publish-planning-and-documentation),
@@ -51,8 +52,18 @@ subjects may continue.
    owned files, non-force push, create/update the exact PR using its template and `TASK-NNNNN — <title>`. Verify
    current base/head/remote OID and audience-accessible applicable captures. Once local verification, independent
    acceptance and applicable QA pass, mark the TASK `done`, refresh planning and publish a non-draft PR.
-   Convert an existing subject draft to ready and verify its published head and ready state. Report merge checks at their
-   observed state and continue to eligible cleanup even while CI is pending. Verify final published
+   Reuse the exact subject draft if one exists. If target policy requires hosted proof before readiness, verify the
+   scoped run on Land's own final head, not just the implementation head; keep that PR in draft while required
+   proof is pending, failed or unverified. Verify live identity again before marking the same PR ready once.
+   When bound to Build on a draft, [record the actual readiness attempt](#record-the-build-readiness-attempt)
+   in the existing Land handoff before cleanup. On interruption inspect the existing remote ref, PR and run, and finish only missing effects. If the exact
+   closeout is already pushed, use the original implementation's acceptance evidence and the verified
+   administrative delta. Do not recreate closeout or ask for fresh Review just to finish readiness. If required
+   checks reveal an in-scope defect, keep the same PR in draft while Work repairs it. If QA needs a hosted run
+   on the repair, Build can assign [the draft update to Work](../work/SKILL.md#supply-a-publication-prerequisite)
+   after fresh independent Review. Land verifies that Review and applicable QA before finishing delivery.
+   Verify required hosted proof on the final head before readiness. Report merge-only checks and complete
+   eligible cleanup. Verify final published
    diagrams under [PR diagram guidance](../../../docs/engineering/LANDING.md#architecture-diagrams-in-pr-descriptions),
    including the rendered Mermaid body and linked source when present. Follow the standards'
    upload/partial-publication recovery and the [native attachment method](#github-native-artifact-attachments) below;
@@ -108,6 +119,24 @@ subjects may continue.
    a helper exit, successful PR or technical acceptance is not complete cleanup. No tracked cleanup-result loop,
    persistent delivery queue, routine post-merge maintenance, remote-ref deletion, archive, release or deployment.
 
+## Record the Build readiness attempt
+
+When Build admitted Land on a draft, use `land.md` in the assigned canonical TASK run. Immediately after
+actually invoking the readiness write, record one `Readiness: ` line with a single JSON object. Do this before
+cleanup, even if the write's response is lost; preserve the other handoff evidence. Use the exact absolute
+`attempt` from the trusted stage binding, the canonical `pr` URL, `baseBranch`, full final `head`, and
+`"action":"mark-ready-attempted"`. For `hosted`, record `status: "passed"` and `runs`, listing each required
+run's GitHub Actions run `url` and full actually tested `head`. In the handoff prose, cite the tested checkout,
+event and required jobs. If the target does not require hosted proof before readiness, instead record
+`hosted` with `status: "not-required"` and a `policy` string citing the target rule. Merge-only checks are not
+proof for readiness. Never write this line for a planned or skipped action, pending or failed required proof,
+or a forge flag that changed without this Land action. Replace a stale `Readiness: ` line, not prior verdicts.
+
+Build matches this handoff to the settled attempt and verifies the live result separately. If the original
+handoff was unreadable, inspect the original action and applicable exact-head proof without changing the PR or
+using a new Land attempt. Restore only the original evidence to the same `land.md`; do not reconstruct it from a
+ready flag or a later green check, or replace proof already saved in the SDK outcome. Build rechecks the same run
+on `/skill:build TASK-NNNNN` or stage admission. Keep delivery and cleanup on hold until verified.
 ## Continue a retained closeout
 
 Use this route when Build assigns the unfinished delivery of a settled Land attempt in its original checkout.
