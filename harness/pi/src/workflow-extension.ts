@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { Type } from 'typebox';
 import { SessionManager, type ExtensionAPI, type ExtensionContext } from '@earendil-works/pi-coding-agent';
 import { adoptScope, buildCheckpoint, buildResumeHandoffs, buildTaskDir, checkBuildOwner, claimBuild, intakeRun, intakeType, ownsBuild, pendingRevision, prepareReopening, prepareRestoration, recordedSimplifyLimits, recoveredPublications, releaseBuilds, resolveBuild, revisionEdits, workOwner } from './build/repair-owner.mjs';
-import { approvalAfter, attemptEntry, historyCandidate, recordedRepairCount, outstandingAttempt } from './build/history.mjs';
+import { attemptEntry, buildRepairCount, historyCandidate, outstandingAttempt } from './build/history.mjs';
 import { activeSimplify, simplifyAttempt, simplifyType } from './build/simplify.mjs';
 import { originRepo, publicationDiff, simplifyPR } from './build/publication.mjs';
 import { requireRegisteredCheckout, worktreeRoots } from './build/target.mjs';
@@ -52,9 +52,8 @@ export default function installWorkflow(pi: ExtensionAPI) {
     const buildTask = task ?? workflow.taskId;
     const attempts = ctx.sessionManager.getEntries().filter(entry => entry.type === 'custom' && attemptEntry(entry) &&
       entry.data?.task === buildTask && entry.data?.workflow === 'build');
-    const latest = attempts.at(-1), pending = outstandingAttempt(attempts);
-    const approval = latest && approvalAfter(ctx.sessionManager.getEntries(), buildTask, latest);
-    const repairs = !pending ? recordedRepairCount(latest?.data, approval) : null;
+    const pending = outstandingAttempt(attempts);
+    const repairs = !pending ? buildRepairCount(ctx.sessionManager.getEntries(), buildTask) ?? null : null;
     return { state: 'active', reason: failure ?? null, phase: workflow.role,
       ...(buildTask ? { recordedBuild: { task: buildTask, repairs, unsettledAttempt: pending?.attempt ?? null } } : {}),
       workflow: { skill: workflow.skill, effect: question ? 'inspect' : skillEffects[workflow.skill], taskId: workflow.taskId,
@@ -166,7 +165,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
     const published = !run.publication ? '' : ` Pi verified the original open PR ${run.publication.pr} into ${run.publication.baseBranch}, branch ${run.publication.branch}, at ${run.publication.head}. ${run.restoration ? `Use ${checkout ?? run.restoration.checkout}, not the retired checkout named in the original ledger and context. ` : ''}Keep all local edits. ${revision ? 'Start with a fresh Engineer in a new attempt on that head, with repair: false. ' : ''}A substantive revision needs fresh independent Review, applicable QA and exact revised-head hosted proof on this same PR.`;
     const next = run.reviewHead ? `${run.previous.admitted === false ? 'The previous stage did not bind to the candidate.' : 'The legacy Engineer did not record an output commit.'} Only fresh independent Review of current HEAD ${run.reviewHead} on the recorded branch can proceed, with the last stage's total, unchanged usage, and repair: false. Keep the old approval in history without applying it to this Review. After Review binds and settles, the operator can use /fight-repair-limit again.`
       : run.scope?.afterEntry && run.scope.afterEntry === run.latest ? 'Dispatch fresh independent Review on the adopted commit now if no implementation remains. If implementation is still needed, dispatch Engineer; debit only an actual repair.'
-          : 'Choose the next unfinished step from current evidence. Reconcile the ledger with the saved approval; do not seek it again.';
+          : 'Choose the next unfinished step from current evidence. Continue ordinary implementation and evidence work without charging a repair, even at the approved total. Charge only an Engineer assignment for named, confirmed Review or QA defects on this candidate. When those defects exist, a free request contains only one Independent work scope line; never put a confirmed fix there. Reconcile the ledger with saved approvals and corrections; do not seek them again.';
     return `${start} ${settled} Repair accounting for continuation: ${counts(run)}. Recovery does not debit a repair.${scope}${published} ${next} Never replay a settled stage or infer acceptance.${revision ? ` Carry every operator limit into the assignment and later stages. Confirmation of local work does not authorize publication.${revisionLimits(revision)}\n\nOperator's requested revision:\n${revision.text}` : ''}`;
   };
   const locateBuild = (ctx: ExtensionContext, task: string, initialCheckout?: string, simplify = false) => {

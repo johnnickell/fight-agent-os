@@ -24,7 +24,8 @@ Retrieve exact files with `git show REVISION:PATH`; see [TASK-00792](../../../pl
 
 The diagram below and the [Build recovery trace](build-recovery.md) are historical. For current procedures, see
 [Build recovery](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery) and the
-[Sync SDK protocol](../../../.pi/skills/sync/SKILL.md#sdk-request-and-recovery).
+[Sync SDK protocol](../../../.pi/skills/sync/SKILL.md#sdk-request-and-recovery). The separate
+[Build repair accounting view](../../../harness/pi/docs/pi-build-repair-accounting/README.md) traces the current debit and correction paths.
 
 ![All-role SDK Build default and distinct Sync process path](workflow-flow.png)
 
