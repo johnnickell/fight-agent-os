@@ -64,19 +64,28 @@ The hosted workflows use it before preparing pass tools.
 ./bin/verify --base refs/heads/develop
 ./bin/verify --full
 ./bin/verify --base refs/heads/develop --force=frontend
+./bin/verify --base refs/heads/develop --exclude=php --exclude=frontend --exclude=browser_smoke
 ./bin/verify --full --force
 ```
 
 Use the task's actual comparison ref. The first command includes the current staged, unstaged and untracked
 changes. `--full` selects all four passes and HTTPS smoke; it still reuses verified evidence. `--force`
-invalidates the selected receipts before running, and `--force=planning|php|frontend|pi_harness` forces only
-that selected pass, including smoke if selected with Frontend. Neither option forces an unaffected check.
-Unknown selector scope selects everything; a runner error fails the command rather than skipping checks.
+invalidates selected receipts before running. `--force=PASS` forces only that selected pass, including smoke
+when forcing Frontend and smoke is still selected. Neither option forces an unaffected check. Unknown
+selector scope selects everything; a runner error fails the command rather than skipping checks.
+
+With an [operator decision](EXECUTION.md#operator-directed-local-verification-exclusions), repeat `--exclude=PASS`
+for each named pass: `planning`, `php`, `frontend`, `browser_smoke` or `pi_harness`. This affects only this
+invocation. The runner prints the original selection before reporting each selected exclusion; an unselected
+check remains “not affected.” Exclusions never probe prerequisites, invalidate old receipts, reuse them or
+write new ones. Unknown names, `--force` with any exclusion and forcing a named excluded pass are errors.
+A zero exit applies only to the remaining selection, not to any excluded check.
 
 Each selected pass runs its owning command: `./bin/planning-check`, `./bin/php-pass`, `./bin/client check`,
-or `./bin/harness-check`. Frontend also runs `./bin/browser-smoke all` when smoke is selected and its client
-checks succeeded or have verified evidence. Smoke has separate evidence so a client-only success never counts
-as an HTTPS result. Prepare only the selected owners' prerequisites explicitly; the runner never starts
+or `./bin/harness-check`. The runner separately runs `./bin/browser-smoke all` when smoke is selected and
+selected Frontend checks did not fail. Excluding Frontend does not exclude smoke: smoke still needs the
+checked production bundle, client dependencies and its own HTTPS setup. Excluding smoke leaves selected
+Frontend checks in place. A client-only success never counts as an HTTPS result. Prepare only the selected owners' prerequisites explicitly; the runner never starts
 services or installs application dependencies. The runner and Planning wrapper use the pinned
 host PHP CLI (`./bin/planning-check --setup`). The Planning receipt identifies both the interpreter
 and the loaded provider, so a change to either requires a fresh check.

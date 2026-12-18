@@ -109,6 +109,11 @@ Include `sync: { pr, baseBranch, baseHead, publishedHead }` from intake. Keep th
 through retries. Supply the exact PR URL, policy base name and fetched base commit. The engine checks the live
 open PR and branch heads. On any drift, reconcile the existing ledger and repeat intake before new effects.
 
+Reconcile any [local verification decision](../../../harness/pi/SUBAGENTS.md#local-verification-decisions)
+from the original Build against this exact PR and candidate. Carry it to Engineer and Land while it still
+applies. Recheck the actual integration diff before using it on a new head; record the result in the existing
+Sync ledger and handoff. Do not treat an exclusion as integration evidence or overwrite earlier acceptance.
+
 Inspect `fight_workflow_status.stage.sync` in the worker. Its action binds the assignment:
 
 - `integrate` permits the Engineer to integrate the accepted subject. Stop on incompatible behavior.
