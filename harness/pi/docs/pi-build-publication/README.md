@@ -32,6 +32,30 @@ limit revisions to a retained checkout. This trace omits detailed SDK setup and 
 repair-allowance changes, Land's internal writes and cleanup guards, and hosted checks. It does not establish
 independent acceptance or live publication.
 
+## Simplify a completed change
+
+![Simplify checks authority before choosing read-only resolution, the original Build or a linked follow-up](simplify-flow.png)
+
+**Original Simplify implementation:** `a115b50f81566bd57407ab4cf1e4844294b412b8`.
+[Editable Python source at that commit](https://github.com/johnnickell/fight-agent-os/blob/a115b50f81566bd57407ab4cf1e4844294b412b8/harness/pi/docs/pi-build-publication/simplify-flow.py).
+
+| Path | Source and result |
+|---|---|
+| Read-only checks and permission hold | [`workflow-extension.ts`](../../src/workflow-extension.ts) (`locateBuild`, `resumeRecovered`) verifies the target and native Build evidence. [`simplify.mjs`](../../src/build/simplify.mjs) (`simplifyLimits`) checks decision rows, not stage summaries. Unresolved decisions hold recovery and stage admission. Review-only stays read-only. A checkout limit stops required checkout changes; no-push stops Land, not authorized local cleanup. |
+| Original request in prose | If the sole request row needs interpretation and native Build intake matches, the coordinator checks it against the actual operator decision. `fight_continue_simplify` uses the current interactive request, not a tool-provided permission or citation. Pi rechecks the exact subject and limits before continuing local work, same-PR recovery or a linked follow-up. A resumed cleanup on the original Build still checks the interpreted row and any separate limits. |
+| Separate linked Build after merge | [`workflow-extension.ts`](../../src/workflow-extension.ts) (verified-merge input branch) hands off to the [Build skill](https://github.com/johnnickell/fight-agent-os/blob/a115b50f81566bd57407ab4cf1e4844294b412b8/.pi/skills/build/SKILL.md#simplify-a-completed-change). The coordinator checks current `develop` and prepares a separate linked TASK and Build only for surviving cleanup. The merge branch in native intake does not allocate source. |
+| Verified no-op | [`simplify.mjs`](../../src/build/simplify.mjs) (`activeSimplify`) and [`repair-owner.mjs`](../../src/build/repair-owner.mjs) (`resolveBuild`) check the settlement and clean checkout or verified retirement. Intake stops without assessment or publication; if needed, it asks for only eligible guarded retirement. For a new Simplify request after a settled no-op, `publicationCheckpoint` checks the exact original PR's live state with `observeMerged` before applying open-PR checks. It does this whether the checkout was retained, restored or retired. A verified merge takes the linked path without replaying the no-op or touching the original checkout. Edits or a lock hold only retirement; ordinary Build reports that hold without offering linked work. Open-PR reuse still requires clean restored source. Closed-unmerged or unverified publication holds follow-up. |
+| Changed candidate | [`stages.mjs`](../../src/build/stages.mjs) (`prepareStage`, `beforeSessionStart`) rechecks recorded authority before dispatch and worker admission. Standards and Spec Review are fresh and independent, QA applies as usual, and Land uses the existing delivery path only when permitted. |
+
+The diagram omits target ambiguity, dirty checkouts, repair accounting, guarded retirement details and hosted
+checks. The linked path includes a coordinator decision under the Build skill, not a direct runtime dispatch.
+The arrows describe the source and instructions; they do not show independent acceptance or live hosting evidence.
+
+The image and editable source match the original implementation commit above. The table also names the
+current entry points after integration with paired Review and ordinary PR revision. To read the original trace, use
+`git show a115b50f81566bd57407ab4cf1e4844294b412b8:harness/pi/src/build/publication.mjs`,
+substituting the relevant repository-relative path for the other entries.
+
 From the selected registered checkout, prepare its settings with `./bin/runtime setup`, then run
 `./bin/diagrams setup` and `./bin/diagrams versions` as described in the [diagram guide](../../../../docs/engineering/DIAGRAMS.md#render-locally).
 No app services or shared ingress are needed. From that same checkout, this command replaces the PNG:
@@ -42,3 +66,5 @@ FIGHT_AGENT_OS_USER="$(id -u):$(id -g)" ./bin/runtime docker compose --profile d
   --volume "$PWD/harness/pi/docs/pi-build-publication:/harness-publication" \
   diagrams /harness-publication/publication-flow.py
 ```
+
+To render the Simplify view, use `diagrams /harness-publication/simplify-flow.py` as the final arguments instead.

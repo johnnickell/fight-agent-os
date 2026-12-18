@@ -5,7 +5,7 @@ import { exerciseSync } from './sync-stages.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmdirSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -700,7 +700,8 @@ const recoverInterruptedBuild = async (between) => {
   console.log('PASS: model-visible Work and Build intake, B delivery, model-visible A resume, original checkout and 11/15 repairs; later stages reachable only');
 };
 // Land records the PR while settling the actual SDK worker, even if its checkout is gone.
-const verifyPublishedLand = async (retained = false, coordinator, loseRetiredCapture = false, firstLand = false) => {
+const verifyPublishedLand = async (retained = false, coordinator, loseRetiredCapture = false, firstLand = false, simplifyJourney) => {
+  const retainNoOp = simplifyJourney === 'retained';
   const unchanged = ['unchanged-captured', 'unchanged-lost'].includes(firstLand);
   const capturedReady = firstLand === 'retained-ready-captured';
   const lateFirst = firstLand === 'retained-ready';
@@ -708,16 +709,21 @@ const verifyPublishedLand = async (retained = false, coordinator, loseRetiredCap
   const heldDraft = firstLand === 'retained-draft' || advancedDraft;
   const loseRead = firstLand && firstLand !== 'unchanged-captured' && !heldDraft && !capturedReady && !lateFirst;
   const keepCheckout = unchanged || capturedReady || heldDraft || lateFirst;
-  const task = advancedDraft ? 'TASK-00728' : capturedReady ? 'TASK-00727' : unchanged ? firstLand === 'unchanged-lost' ? 'TASK-00726' : 'TASK-00725' : heldDraft ? 'TASK-00723' : keepCheckout ? 'TASK-00724' : coordinator ? 'TASK-00720' : retained ? 'TASK-00718' : firstLand === 'no-pr' ? 'TASK-00722' :
-    firstLand ? 'TASK-00721' : loseRetiredCapture ? 'TASK-00719' : 'TASK-00716';
+  const task = simplifyJourney ? (retainNoOp ? 'TASK-00731' : 'TASK-00716') : advancedDraft ? 'TASK-00728' : capturedReady ? 'TASK-00727' : unchanged ? firstLand === 'unchanged-lost' ? 'TASK-00726' : 'TASK-00725' : heldDraft ? 'TASK-00723' : keepCheckout ? 'TASK-00724' : coordinator ? 'TASK-00720' : retained ? 'TASK-00718' : firstLand === 'no-pr' ? 'TASK-00722' :
+    firstLand ? 'TASK-00721' : loseRetiredCapture ? 'TASK-00719' : 'TASK-00730';
   const branch = `feature/publication-${task.toLowerCase()}`;
   const checkout = join(fixture, `land-checkout-${task}`), bin = join(fixture, `land-bin-${task}`);
-  const baseBranch = git('branch', '--show-current');
+  const mergedJourney = !!simplifyJourney;
+  const baseBranch = mergedJourney ? 'develop' : git('branch', '--show-current');
   const pr = 'https://github.com/fight-fixtures/publication/pull/48';
+  const linked = 'TASK-00717', linkedBranch = 'feature/task-00717-cleanup', linkedPR = 'https://github.com/fight-fixtures/publication/pull/49';
+  const mergeFile = join(bin, 'merged'), createdPR = join(bin, 'follow-up-pr');
   let a = git('rev-parse', 'HEAD');
+  if (mergedJourney) git('branch', baseBranch, a);
   git('worktree', 'add', '-b', branch, checkout);
+  if (retainNoOp) git('worktree', 'lock', '--reason', 'fixture source retention', checkout);
   const origin = 'https://github.com/fight-fixtures/publication.git';
-  const remote = join(fixture, `${task}-publication.git`), draftJourney = !retained && !coordinator;
+  const remote = join(fixture, `${task}-publication.git`), draftJourney = !retained && !coordinator && !simplifyJourney;
   git('remote', 'add', 'origin', origin);
   git('init', '--bare', remote);
   git('push', remote, baseBranch);
@@ -758,17 +764,34 @@ if (${draftJourney}) {
     fs.writeFileSync(ready, remoteHead(), {flag:'wx'}); process.exit(0);
   }
 }
-if (!['open','all'].includes(args[3]) || args.slice(0, 10).join(' ') !== 'pr list --state '+args[3]+' --head ${branch} --limit 2 --repo github.com/fight-fixtures/publication') process.exit(70);
+const mode = args[3], list = name => ['open','all'].includes(mode) && args.slice(0, 10).join(' ') === 'pr list --state '+mode+' --head '+name+' --limit 2 --repo github.com/fight-fixtures/publication';
+const mergeFile = ${JSON.stringify(mergeFile)}, created = ${JSON.stringify(createdPR)};
+if (${mergedJourney} && list('${linkedBranch}')) {
+  console.log(fs.existsSync(created) ? '[' + fs.readFileSync(created, 'utf8') + ']' : '[]'); process.exit(0);
+}
+if (${mergedJourney} && args.join(' ') === 'pr create --head ${linkedBranch} --base develop') {
+  const headRefOid = execFileSync('git', ['--git-dir=${remote}', 'rev-parse', 'refs/heads/${linkedBranch}'], { encoding: 'utf8' }).trim();
+  fs.writeFileSync(created, JSON.stringify({ url: '${linkedPR}', title: '${linked} fixture', headRefName: '${linkedBranch}',
+    headRefOid, baseRefName: 'develop', state: 'OPEN', isCrossRepository: false, isDraft: false }), { flag: 'wx' });
+  console.log('${linkedPR}'); process.exit(0);
+}
+const view = args.slice(0, 3).join(' ') === 'pr view ${pr}';
+if (!view && !list('${branch}')) process.exit(70);
 if (${draftJourney} && !fs.existsSync(draft)) { console.log('[]'); process.exit(0); }
 const headRefOid = fs.existsSync(pinned) ? fs.readFileSync(pinned, 'utf8') : ${draftJourney} ? remoteHead() : execFileSync('git', ['rev-parse', 'refs/heads/${branch}'], { encoding:'utf8' }).trim();
 const baseRefName = fs.existsSync(${JSON.stringify(join(bin, 'wrong-base'))}) ? 'other-base' : '${baseBranch}';
 const url = fs.existsSync(draft + '-competing') ? '${pr.replace(/48$/, '49')}' : '${pr}';
-console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRepository:false,
-  baseRefName,headRefName:'${branch}',headRefOid,isDraft:${draftJourney} && (!fs.existsSync(ready) || fs.existsSync(draft + '-regressed'))}]));
+const row = {url,state:'OPEN',title:'${task} fixture',isCrossRepository:false,
+  baseRefName,headRefName:'${branch}',headRefOid,isDraft:${draftJourney} && (!fs.existsSync(ready) || fs.existsSync(draft + '-regressed'))};
+if (${mergedJourney} && fs.existsSync(mergeFile)) {
+  const merge = fs.readFileSync(mergeFile, 'utf8');
+  Object.assign(row, merge ? { state: 'MERGED', mergeCommit: { oid: merge } } : { state: 'CLOSED', mergeCommit: null });
+}
+console.log(JSON.stringify(view ? row : mode === 'all' || row.state === 'OPEN' ? [row] : []));
 `, { mode: 0o700 });
   const owner = coordinator ?? (await create(loseRetiredCapture ? sdk.SessionManager.create(checkout, settingsData.sessionDir) : undefined)).session;
   const parent = owner.sessionId, run = join(root, '.runs/build', task, `land-run-${retained}`), attempt = join(run, '01-land');
-  let ownerStopped = false, revisionHost, statusHost, originalViewer;
+  let ownerStopped = false, revisionHost, statusHost, originalViewer, cleanupResume;
   const stop = async session => {
     await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); session.dispose();
   };
@@ -799,7 +822,7 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
     writeFileSync(join(attempt, 'request.md'), 'Controlled Land for this test checkout only.');
     const stage = { role: 'land', base: root, checkout, task, branch, head: a, context, publicationBase: baseBranch,
       record, attempt, provider: 'faux', model: 'land', thinking: 'high', timeout: 20, repair: false, repairsUsed: retained ? 1 : 0, repairLimit: advancedDraft ? 3 : 5 };
-    const originalStart = preparedStart(stage);
+    const originalStart = (simplifyJourney ? `- Request: /skill:build ${task}\n- Publication base: ${baseBranch}.\n` : '') + preparedStart(stage);
     if (!retained) writeFileSync(join(run, 'ledger.md'), originalStart);
     const reports = [['reviewer', join(root, '.runs/reviews', task, 'review.md')], ['qa', join(root, '.runs/qa', task, 'qa.md')]];
     const reportText = (role, candidate) => role === 'reviewer' ? `---\nreview_handoff_version: 3\ntask: ${task}\nhead_commit: ${candidate}\nverdict: revise\n---\nControlled Review, not acceptance.\n` :
@@ -822,7 +845,7 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
     }
     const { ownsBuild, resolveBuild } = await load(join(harness, 'src/build/repair-owner.mjs'));
     // Restart recovery runs from the surviving canonical checkout, even when the saved session had a retired cwd.
-    const recover = (session = owner) => resolveBuild({ cwd: root, task, current: session.sessionId,
+    const recover = (session = owner, simplify = false) => resolveBuild({ cwd: session.sessionManager.getHeader().cwd, task, current: session.sessionId, simplify,
       find: (cwd, id) => sdk.SessionManager.findById(cwd, id, settingsData.sessionDir) });
     const taskDir = dirname(run), ledger = join(run, 'ledger.md');
     const evidenceDir = join(root, '.runs/tasks', task, 'runs', `land-run-${retained}`);
@@ -1200,7 +1223,7 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
           const createDraft = firstLand === 'no-pr' ? ` && ${fixtureGh} pr create --draft --base ${baseBranch} --head ${branch}` : '';
           return shell(`git push origin HEAD:refs/heads/${branch}${createDraft} && ${fixtureGh} run watch ${head} && ${fixtureGh} pr ready '${pr}' && ${recordReadiness(attempt, head)}${lateFirst ? ` && ${hideHandoff}` : ''}${keepCheckout ? '' : ` && ${retire}`}${loseRead ? ` && touch '${draft}-offline'` : ''}`);
         }
-        return shell(`git push origin HEAD:refs/heads/${branch} && git rev-parse HEAD | tr -d '\\n' > '${join(bin, 'published-head')}'${draftJourney ? '' : ` && ${retire}`}`);
+        return shell(`git push origin HEAD:refs/heads/${branch} && git rev-parse HEAD | tr -d '\\n' > '${join(bin, 'published-head')}'${draftJourney || retainNoOp ? '' : ` && ${retire}`}`);
       }],
       () => ai.fauxAssistantMessage('Controlled Land settled; no real publication.'),
     ]);
@@ -1952,7 +1975,7 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
     }
     const outcome = JSON.parse(text(result)), head = retained ? git('rev-parse', branch) :
       readFileSync(draftJourney ? `${draft}-ready` : join(bin, 'published-head'), 'utf8');
-    assert.notEqual(head, a); assert.equal(existsSync(checkout), retained);
+    assert.notEqual(head, a); assert.equal(existsSync(checkout), retained || retainNoOp);
     if (draftJourney) {
       assert.equal(readFileSync(`${draft}-ready`, 'utf8'), head);
       assert.equal(readFileSync(draft, 'utf8'), a);
@@ -1969,7 +1992,8 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
       assert.equal(readFileSync(receipt, 'utf8'), original);
       git(`--git-dir=${remote}`, 'update-ref', ref, head, a);
     }
-    if (!retained) {
+    const { publicationBase: _publicationBase, ...subject } = stage;
+    if (!retained && !retainNoOp) {
       assert.equal(head, before.head);
       assert.equal(ownsBuild(taskDir, parent, run), true);
       assert.deepEqual(readFileSync(ownerFile), before.owner);
@@ -1983,7 +2007,6 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
         console.log('PASS: one coordinator paused TASK-00317, edited and delivered TASK-00720 to a bare remote, retired B source, and verified publication');
         return;
       }
-      const { publicationBase: _publicationBase, ...subject } = stage;
       const next = join(run, 'retired-revision'); mkdirSync(next);
       await refused(owner, { ...subject, role: 'engineer', model: 'engineer', head, attempt: next },
         /ENOENT|Only a fresh Engineer/, 'retired Land refuses revision dispatch');
@@ -2034,6 +2057,338 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
         writeFileSync(join(bin, 'published-head'), a);
         await assert.rejects(() => recover(restarted), /exact open PR head changed/);
       } finally { await stop(restarted); }
+    }
+    if (!retained) {
+      if (retainNoOp) { await stop(owner); ownerStopped = true; }
+      if (simplifyJourney) {
+        writeFileSync(join(bin, 'published-head'), head);
+        const manager = sdk.SessionManager.open(owner.sessionManager.getSessionFile(), settingsData.sessionDir);
+        const phase = process.env.FIGHT_WORKFLOW_PHASE;
+        delete process.env.FIGHT_WORKFLOW_PHASE;
+        const { session: cleanup } = await create(manager, { mode: 'tui' });
+        try {
+          const discovered = new Set(cleanup.resourceLoader.getSkills().skills.map(skill => skill.name));
+          assert.ok(discovered.has('audit-simplify') && discovered.has('simplify'));
+          const refs = git(`--git-dir=${remote}`, 'show-ref'), beforeStarts = starts;
+          faux.setResponses([ctx => {
+            assert.match(ctx.messages.at(-1).content[0].text, /Start fresh Engineer.*repair: false/);
+            assert.doesNotMatch(ctx.messages.at(-1).content[0].text, /Publication is excluded/);
+            return ai.fauxAssistantMessage('Controlled routing observation; no publication.');
+          }]);
+          await cleanup.prompt(`/skill:simplify ${task}`);
+          const restored = sessionWorkflow(manager).checkout;
+          assert.equal(restored === checkout, retainNoOp);
+          assert.equal(git('-C', restored, 'rev-parse', 'HEAD'), head);
+          const cleanupAttempt = join(run, 'cleanup-engineer'); mkdirSync(cleanupAttempt);
+          writeFileSync(join(cleanupAttempt, 'request.md'), 'Controlled no-op: do not change anything or publish.');
+          const request = { ...subject, checkout: restored, record: join(restored, 'planning', 'tasks', `${task.slice(-5)}-TASK.md`),
+            role: 'engineer', model: 'engineer', head, attempt: cleanupAttempt };
+          faux.setResponses([() => ai.fauxAssistantMessage('Controlled clean no-op.')]);
+          const result = await call(cleanup, 'fight_build_stage', request);
+          assert.equal(result.isError, false, text(result));
+          const outcome = JSON.parse(text(result));
+          assert.deepEqual([outcome.settledCandidate.head, outcome.settledCandidate.edits, outcome.repairsUsed, starts - beforeStarts], [head, null, 0, 1]);
+          const reviewAttempt = join(run, 'cleanup-review'); mkdirSync(reviewAttempt);
+          await refused(cleanup, { ...request, role: 'reviewer', model: 'reviewer', attempt: reviewAttempt }, /fresh Engineer|No verified cleanup/, 'clean no-op cannot start Review');
+          assert.equal(git(`--git-dir=${remote}`, 'show-ref'), refs);
+          assert.deepEqual(reports.map(([, path]) => readFileSync(path)), before.reports);
+          assert.equal(readFileSync(receipt, 'utf8'), original);
+          console.log(`PASS: packaged Simplify used the ${retainNoOp ? 'retained' : 'restored'} checkout from one request and stopped at unchanged Engineer`);
+          const reopenedManager = sdk.SessionManager.open(manager.getSessionFile(), settingsData.sessionDir);
+          const cleanupNotices = [];
+          await stop(cleanup); cleanupResume = (await create(reopenedManager, { mode: 'tui', notify: message => cleanupNotices.push(message) })).session;
+          const open = await recover(cleanupResume, true);
+          assert.deepEqual([open.cleanNoOp, open.publication.pr, open.publication.head], [true, pr, head]);
+          assert.equal(open.retirementPending, !retainNoOp);
+          const dirty = join(restored, 'unrelated-untracked.txt');
+          const unrelated = 'Do not change unrelated work.';
+          writeFileSync(dirty, unrelated);
+          if (!retainNoOp) {
+            for (const simplify of [false, true]) {
+              await assert.rejects(recover(cleanupResume, simplify), /restored checkout is not clean/);
+            }
+          }
+          writeFileSync(mergeFile, '');
+          await assert.rejects(recover(cleanupResume, true), /closed without a verified merge|no longer the open PR/);
+          git(`--git-dir=${remote}`, 'update-ref', 'refs/heads/develop', head, a);
+          writeFileSync(mergeFile, head);
+          const ledgerBeforeMerge = readFileSync(ledger), localRefs = git('show-ref');
+          const mergedRefs = git(`--git-dir=${remote}`, 'show-ref'), startsAfterNoOp = starts;
+          const noOpReceipt = join(cleanupAttempt, 'sdk-outcome.json'), noOpBytes = readFileSync(noOpReceipt);
+          const wrongBase = join(bin, 'wrong-base'); writeFileSync(wrongBase, 'scripted retarget');
+          await assert.rejects(recover(cleanupResume, true), /merged PR.*base/i);
+          unlinkSync(wrongBase);
+          const dirtyMerge = await recover(cleanupResume, true);
+          assert.deepEqual(dirtyMerge.merged, { pr, branch, head, merge: head, baseBranch });
+          assert.equal(readFileSync(dirty, 'utf8'), unrelated);
+          if (!retainNoOp) assert.match(dirtyMerge.retirementHold, /uncommitted changes/);
+          unlinkSync(dirty);
+          const merged = await recover(cleanupResume, true);
+          assert.deepEqual([merged.merged, merged.cleanNoOp, merged.repairsUsed, merged.limit],
+            [{ pr, branch, head, merge: head, baseBranch }, true, 0, 5]);
+          if (!retainNoOp) {
+            assert.equal(merged.retirementPending, true);
+            assert.equal((await recover(cleanupResume)).retirementPending, true);
+            let retirementPrompt;
+            faux.setResponses([ctx => {
+              retirementPrompt = ctx.messages.at(-1).content[0].text;
+              return ai.fauxAssistantMessage('Controlled retirement observation; no writes.');
+            }]);
+            await cleanupResume.prompt(`/skill:build ${task}`);
+            assert.ok(retirementPrompt?.includes(restored));
+            assert.match(retirementPrompt, /finish only eligible guarded retirement/);
+            assert.doesNotMatch(retirementPrompt, /use a linked follow-up/);
+          }
+          let linkedOffers = 0;
+          const expectLinkedOffer = (pending, hold) => ctx => {
+            const input = ctx.messages.at(-1).content[0].text;
+            assert.ok(input.includes(`Verified original merge: ${JSON.stringify(merged.merged)}`));
+            assert.match(input, /use a linked follow-up, not a reopening.*Publication is excluded/);
+            assert.equal(input.includes('finish only eligible guarded retirement'), pending);
+            if (pending || hold) assert.ok(input.includes(restored));
+            if (hold) assert.match(input, hold);
+            linkedOffers += 1;
+            return ai.fauxAssistantMessage('Controlled linked handoff; no writes.');
+          };
+          faux.setResponses([expectLinkedOffer(!retainNoOp)]);
+          await cleanupResume.prompt(`Simplify this merged PR (${task}); no push.`);
+          assert.equal(linkedOffers, 1);
+          if (!retainNoOp) {
+            const checkHold = async hold => {
+              faux.setResponses([ctx => {
+                const input = ctx.messages.at(-1).content[0].text;
+                assert.match(input, hold);
+                assert.ok(input.includes(restored));
+                assert.doesNotMatch(input, /finish only eligible guarded retirement|use a linked follow-up/);
+                return ai.fauxAssistantMessage('Controlled retirement hold; no writes.');
+              }]);
+              await cleanupResume.prompt(`/skill:build ${task}`);
+              faux.setResponses([expectLinkedOffer(false, hold)]);
+              await cleanupResume.prompt(`/skill:simplify ${task} --no-push`);
+            };
+            writeFileSync(dirty, unrelated);
+            await checkHold(/Retirement held.*uncommitted changes/);
+            assert.equal(readFileSync(dirty, 'utf8'), unrelated);
+            unlinkSync(dirty);
+            git('worktree', 'lock', '--reason', 'fixture retirement protection', restored);
+            await checkHold(/Retirement held.*locked/);
+            assert.match(git('worktree', 'list', '--porcelain'), /locked fixture retirement protection/);
+            git('worktree', 'unlock', restored);
+            assert.equal(linkedOffers, 3);
+          }
+          assert.equal(starts, startsAfterNoOp);
+          assert.equal(existsSync(restored), true);
+          if (retainNoOp) {
+            assert.ok(git('worktree', 'list', '--porcelain').includes('locked fixture source retention'));
+            assert.equal(git('-C', checkout, 'status', '--porcelain'), '');
+          }
+          assert.equal(git('show-ref'), localRefs);
+          assert.equal(git(`--git-dir=${remote}`, 'show-ref'), mergedRefs);
+          assert.deepEqual(readFileSync(ledger), ledgerBeforeMerge);
+          assert.deepEqual(readFileSync(noOpReceipt), noOpBytes);
+          assert.deepEqual(reports.map(([, path]) => readFileSync(path)), before.reports);
+          assert.equal(readFileSync(receipt, 'utf8'), original);
+          console.log(`PASS: after ${retainNoOp ? 'retained' : 'restored'} no-op, closed and mismatched PRs held; exact merge offered one linked follow-up without replay or writes`);
+          if (retainNoOp) return;
+          // Observe a completed retirement in the disposable Git fixture. Real removal stays guarded by Build.
+          git('worktree', 'remove', restored);
+          git('update-ref', '-d', `refs/heads/${branch}`, head);
+          if (!readdirSync(dirname(restored)).length) rmdirSync(dirname(restored));
+          const settled = await recover(cleanupResume);
+          assert.equal(settled.cleanNoOp, true);
+          assert.equal(settled.retirementPending, false);
+          await cleanupResume.prompt(`/skill:build ${task}`);
+          assert.match(cleanupNotices.at(-1), /no stage or publication to replay/i);
+          faux.setResponses([expectLinkedOffer(false)]);
+          await cleanupResume.prompt(`Simplify this merged PR (${task}); no push.`);
+          assert.equal(linkedOffers, 4);
+          assert.equal(starts, startsAfterNoOp);
+          assert.equal(existsSync(restored), false);
+          console.log('PASS: after fixture retirement, both routes verified the no-op without offering retirement again');
+          // Restore the disposable provider for the separate same-PR revision below.
+          git(`--git-dir=${remote}`, 'update-ref', 'refs/heads/develop', a, head);
+          unlinkSync(mergeFile);
+          const requestFor = (role, candidate, name = role) => {
+            const attempt = join(run, `simplify-${name}`); mkdirSync(attempt);
+            writeFileSync(join(attempt, 'request.md'), `Controlled ${role} for cleanup of ${pr}.`);
+            return { ...request, role, model: role, head: candidate, attempt };
+          };
+          const runStage = async request => {
+            const result = await call(cleanupResume, 'fight_build_stage', request);
+            assert.equal(result.isError, false, text(result));
+            const row = JSON.parse(text(result));
+            assert.equal(row.state, 'completed', text(result));
+            return row;
+          };
+          const assess = async (request, base, path, content) => {
+            const seen = new Set();
+            const respond = (ctx, _options, _state, model) => {
+              faux.appendResponses([respond]);
+              if (model.id === 'coordinator') return ai.fauxAssistantMessage('Controlled notification.');
+              assert.equal(model.id, request.role);
+              const input = ctx.messages.findLast(message => message.role === 'user')?.content.map(block => block.text).join('\n');
+              const pass = /Bound (standards|spec) assessment/.exec(input)?.[1];
+              assert.equal(!!pass, request.role === 'reviewer');
+              if (seen.has(pass)) return ai.fauxAssistantMessage('Controlled assessment finished; not independent acceptance.');
+              seen.add(pass);
+              const write = pass ? { path: join(request.attempt, pass, 'assessment.md'),
+                content: `pass: ${pass}\nhead_commit: ${request.head}\nverdict: accept\n\nControlled ${pass} transport only.\n` } : { path, content };
+              return ai.fauxAssistantMessage([ai.fauxToolCall('write', write)], { stopReason: 'toolUse' });
+            };
+            faux.setResponses([respond]);
+            const row = await runStage({ ...request, ...(request.role === 'reviewer' && { reviewBase: base }) });
+            if (request.role === 'reviewer') {
+              const { passes, publisher, verdict } = row.reviewPair;
+              assert.equal(verdict, 'accept');
+              assert.equal(passes[publisher].session, row.session);
+              assert.notEqual(passes.standards.session, passes.spec.session);
+            }
+            return row;
+          };
+          const bind = (role, candidate) => {
+            const row = stageBinding(globalThis[Symbol.for('pi-subagents:manager')].getRecord(currentId).session.sessionManager);
+            assert.deepEqual([row.parent, row.role, row.checkout, row.head], [parent, role, restored, candidate]);
+          };
+          const engineerRequest = requestFor('engineer', head);
+          let revisionPrompt = '';
+          faux.setResponses([ctx => {
+            revisionPrompt = ctx.messages.at(-1).content[0].text;
+            return ai.fauxAssistantMessage('Controlled dispatch intent; no effects.');
+          }]);
+          await cleanupResume.prompt('Simplify the PR we just opened.');
+          assert.match(revisionPrompt, /Read the loaded simplify skill.*Simplify the PR we just opened/, cleanupNotices.at(-1));
+          assert.match(revisionPrompt, /Start fresh Engineer.*repair: false/);
+          faux.setResponses([() => {
+            bind('engineer', head);
+            return shell(`printf 'const once = value => value;\\nexport const result = once(1);\\n' > cleanup.mjs && git add cleanup.mjs && git -c user.name=Fixture -c user.email=fixture@example.invalid commit -m 'Simplified candidate'`);
+          }, () => ai.fauxAssistantMessage('Controlled cleanup committed.')]);
+          const engineer = await runStage(engineerRequest);
+          const revised = engineer.settledCandidate.head;
+          assert.notEqual(revised, head);
+          assert.equal(engineer.repairsUsed, 0);
+          writeFileSync(ledger, '- Engineer settled with cleanup; verification is in work.md.\n', { flag: 'a' });
+          const file = cleanupResume.sessionManager.getSessionFile();
+          await stop(cleanupResume);
+          cleanupResume = (await create(sdk.SessionManager.open(file, settingsData.sessionDir), { mode: 'tui' })).session;
+          const beforeResume = starts;
+          faux.setResponses([ctx => {
+            const input = ctx.messages.at(-1).content[0].text;
+            assert.match(input, /Continue only unfinished effects/);
+            assert.ok(input.includes(pr));
+            return ai.fauxAssistantMessage('Controlled recovery of unfinished effects.');
+          }]);
+          await cleanupResume.prompt(`/skill:build ${task}`);
+          assert.equal(starts, beforeResume, 'no replay of settled Engineer');
+          for (const [i, [role, path]] of reports.entries()) {
+            const row = await assess(requestFor(role, revised), head, path, reportText(role, revised));
+            assert.deepEqual([row.reportObservation.candidate, row.reportObservation.ownerSession, row.repairsUsed], [revised, row.session, 0]);
+            assert.deepEqual(readFileSync(row.priorReport.path), before.reports[i]);
+            assert.equal(row.reportObservation.digest, createHash('sha256').update(readFileSync(path)).digest('hex'));
+          }
+          const delivery = requestFor('land', revised);
+          faux.setResponses([() => {
+            bind('land', revised);
+            return ai.fauxAssistantMessage([ai.fauxToolCall('write', { path: request.record,
+              content: planning.replace('status: ready-for-agent', `status: done\npr: ${pr}`) })], { stopReason: 'toolUse' });
+          }, () => shell(`git add '${request.record}' && git -c user.name=Fixture -c user.email=fixture@example.invalid commit -m 'Close original TASK' && git -c remote.origin.pushurl='${remote}' push origin HEAD:refs/heads/${branch} && git rev-parse HEAD | tr -d '\\n' > '${join(bin, 'published-head')}' && git -C '${root}' worktree remove '${restored}' && git -C '${root}' branch -D '${branch}'`),
+          () => ai.fauxAssistantMessage('Same fixture PR updated.')]);
+          const delivered = await runStage(delivery);
+          assert.equal(starts, beforeResume + 4);
+          const published = git(`--git-dir=${remote}`, 'rev-parse', branch);
+          assert.equal(git('rev-parse', `${published}^`), revised);
+          assert.deepEqual(delivered.publication, { pr, baseBranch, branch, head: published });
+          const afterRefs = git(`--git-dir=${remote}`, 'show-ref');
+          assert.equal(afterRefs, refs.replace(head, published));
+          assert.equal(existsSync(restored), false);
+          if (!readdirSync(dirname(restored)).length) rmdirSync(dirname(restored));
+          assert.equal(existsSync(createdPR), false);
+          assert.equal(readFileSync(receipt, 'utf8'), original);
+          const afterStarts = starts;
+          await cleanupResume.prompt(`/skill:build ${task}`);
+          assert.equal(starts, afterStarts);
+          assert.equal(git(`--git-dir=${remote}`, 'show-ref'), afterRefs);
+          console.log('PASS: packaged changed Simplify resumed after Engineer, bound fresh Review/QA/Land, and updated the same ready PR once');
+
+          const baseWork = join(fixture, 'advance-develop');
+          const merge = published; // The fixture forge records a fast-forward merge.
+          git('update-ref', 'refs/heads/develop', merge, a);
+          writeFileSync(mergeFile, merge);
+          git('worktree', 'add', baseWork, 'develop');
+          writeFileSync(join(baseWork, 'advanced'), 'Base advanced after original merge.\n');
+          git('-C', baseWork, 'add', 'advanced');
+          git('-C', baseWork, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'Advance develop');
+          const onto = git('-C', baseWork, 'rev-parse', 'HEAD');
+          git('push', remote, 'develop');
+          git('worktree', 'remove', baseWork);
+          const priorTask = git('show', `${onto}:planning/tasks/00716-TASK.md`);
+          const priorReports = reports.map(([, path]) => readFileSync(path));
+          const priorReceipt = readFileSync(join(delivery.attempt, 'sdk-outcome.json'));
+          const follow = join(fixture, 'linked-cleanup'), linkedRun = join(root, '.runs/build', linked, 'linked-simplify');
+          const linkedContext = join(linkedRun, 'context.md'), linkedRecord = join(follow, 'planning/tasks/00717-TASK.md');
+          const linkedPlan = planning.replace(task, linked) + `\nFollow-up to [${task}](00716-TASK.md) and [the merged PR](${pr}).\n`;
+          const linkedStage = (role, candidate) => ({ ...dispatchForFollowup, head: candidate, role, model: role,
+            attempt: join(linkedRun, role), ...(role === 'land' && { publicationBase: 'develop' }) });
+          const dispatchForFollowup = { ...request, checkout: follow, task: linked, branch: linkedBranch, context: linkedContext, record: linkedRecord };
+          const first = linkedStage('engineer', onto), writes = (path, content) => ai.fauxAssistantMessage(
+            [ai.fauxToolCall('write', { path, content })], { stopReason: 'toolUse' });
+          const dispatchTool = value => ai.fauxAssistantMessage([ai.fauxToolCall('fight_build_stage', value)], { stopReason: 'toolUse' });
+          const boundFollow = (role, candidate) => {
+            const row = stageBinding(globalThis[Symbol.for('pi-subagents:manager')].getRecord(currentId).session.sessionManager);
+            assert.deepEqual([row.task, row.parent, row.role, row.checkout, row.head], [linked, parent, role, follow, candidate]);
+          };
+          const checkLocalCandidate = () => git('-C', follow, 'rev-parse', 'HEAD');
+          const beforeFollow = starts;
+          faux.setResponses([ctx => {
+            const input = ctx.messages.at(-1).content[0].text;
+            assert.match(input, /<skill name="simplify"/);
+            assert.match(input, /Verified original merge/);
+            assert.ok(input.includes(pr) && input.includes(merge));
+            const attempts = roles.map(role => `'${join(linkedRun, role)}'`).join(' ');
+            return shell(`git fetch '${remote}' refs/heads/develop:refs/remotes/origin/develop && git merge-base --is-ancestor '${merge}' refs/remotes/origin/develop && git show refs/remotes/origin/develop:cleanup.mjs && git worktree add -b '${linkedBranch}' '${follow}' refs/remotes/origin/develop && mkdir -p ${attempts}`);
+          }, () => writes(linkedRecord, linkedPlan),
+          () => writes(linkedContext, `origin: ${origin}\nVerified original PR ${pr}; follow-up base ${onto}.\n`),
+          () => writes(join(linkedRun, 'ledger.md'), preparedStart(first)),
+          ...roles.map(role => () => writes(join(linkedRun, role, 'request.md'), `Controlled ${role} for linked cleanup of ${pr}.`)),
+          () => dispatchTool(first),
+          () => { boundFollow('engineer', onto); return shell(`printf 'export const result = 1;\\n' > cleanup.mjs && git add cleanup.mjs '${linkedRecord}' && git -c user.name=Fixture -c user.email=fixture@example.invalid commit -m 'Simplify landed behavior'`); },
+          () => ai.fauxAssistantMessage('Controlled follow-up Work.'),
+          () => ai.fauxAssistantMessage('Controlled follow-up started; no publication yet.')]);
+          await cleanupResume.prompt(`Simplify this merged PR (${task}).`);
+          const followHead = checkLocalCandidate();
+          for (const role of ['reviewer', 'qa']) {
+            const path = join(root, '.runs', role === 'reviewer' ? 'reviews' : 'qa', linked, role === 'reviewer' ? 'review.md' : 'qa.md');
+            await assess(linkedStage(role, followHead), onto, path, reportText(role, followHead).replace(task, linked));
+          }
+          faux.setResponses([() => { boundFollow('land', followHead); return writes(linkedRecord, linkedPlan.replace('status: ready-for-agent', `status: done\npr: ${linkedPR}`)); },
+          () => shell(`git add '${linkedRecord}' && git -c user.name=Fixture -c user.email=fixture@example.invalid commit -m 'Close linked TASK' && git -c remote.origin.pushurl='${remote}' push origin HEAD:refs/heads/${linkedBranch} && gh pr create --head ${linkedBranch} --base develop && git -C '${root}' worktree remove '${follow}' && git -C '${root}' branch -D '${linkedBranch}'`),
+          () => ai.fauxAssistantMessage('Controlled separate ready PR.')]);
+          const followLand = await runStage(linkedStage('land', followHead));
+          assert.equal(starts, beforeFollow + 5);
+          const followPublished = git(`--git-dir=${remote}`, 'rev-parse', linkedBranch);
+          assert.deepEqual(followLand.publication, { pr: linkedPR, head: followPublished, branch: linkedBranch, baseBranch: 'develop' });
+          assert.equal(git('rev-parse', `${followHead}^`), onto);
+          assert.deepEqual(git('diff', '--name-only', onto, followPublished).split('\n'), ['cleanup.mjs', 'planning/tasks/00717-TASK.md']);
+          assert.equal(git('show', `${followPublished}:planning/tasks/00716-TASK.md`), priorTask);
+          assert.equal(git(`--git-dir=${remote}`, 'rev-parse', branch), published);
+          assert.deepEqual(reports.map(([, path]) => readFileSync(path)), priorReports);
+          assert.deepEqual(readFileSync(join(delivery.attempt, 'sdk-outcome.json')), priorReceipt);
+          for (const role of roles) {
+            const row = JSON.parse(readFileSync(join(linkedRun, role, 'sdk-outcome.json'), 'utf8'));
+            assert.equal(row.repairsUsed, 0);
+            if (['reviewer', 'qa'].includes(role)) assert.deepEqual([row.reportObservation.candidate, row.reportObservation.ownerSession], [followHead, row.session]);
+          }
+          assert.equal(existsSync(follow), false);
+          const providerRecord = readFileSync(createdPR, 'utf8');
+          await cleanupResume.prompt(`/skill:build ${linked}`);
+          assert.equal(starts, beforeFollow + 5);
+          assert.equal(readFileSync(createdPR, 'utf8'), providerRecord);
+          assert.equal(git(`--git-dir=${remote}`, 'rev-parse', linkedBranch), followPublished);
+          console.log('PASS: loaded merged Simplify used one linked Build on advanced develop and made one separate ready fixture PR; original TASK, reports and branch unchanged');
+        } finally {
+          if (phase !== undefined) process.env.FIGHT_WORKFLOW_PHASE = phase;
+          if (!cleanupResume) await stop(cleanup);
+        }
+      }
       console.log(`PASS: SDK Land settled ${a} -> ${head}; second Pi followed the original ledger, handoff and report links without the source or branch; dispatch lock retained, TASK lock released at shutdown, 0/5, changed PR held`);
       return;
     }
@@ -2191,8 +2546,8 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
       await new Promise(resolve => setImmediate(resolve));
       assert.ok(switching, `Revision did not reach the original session: ${notices.slice(2).join('; ')}`);
       assert.deepEqual(await switching, { cancelled: false });
-      assert.deepEqual([switches, seen, starts], [1, 1, beforeStarts + 1]);
-      await revisionHost.session.agent.waitForIdle();
+      await revisionHost.session.waitForIdle();
+      assert.deepEqual([switches, seen, starts], [1, 1, beforeStarts + 1], notices.at(-1));
       const engineer = JSON.parse(readFileSync(join(engineerRequest.attempt, 'sdk-outcome.json'), 'utf8'));
       assert.deepEqual([engineer.parent, engineer.admitted, engineer.executionSettled, engineer.repairsUsed], [parent, true, true, 1]);
       assert.ok(engineer.settledCandidate, JSON.stringify(engineer));
@@ -2206,14 +2561,6 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
       console.log('PASS: bare and normalized matching-checkout status stayed read-only; different registered path and unsupported scope rejected; one revision started one fresh Engineer in the original Build; live owner and stale PR refused, remote refs unchanged');
     }
     const revisionOwner = revisionHost?.session ?? owner;
-    if (revisionHost) {
-      // Completion notifications can wake the switched coordinator between direct tool calls.
-      // Give those turns their own responses so they cannot take the bound worker's script.
-      const notices = ai.fauxProvider({ provider: 'faux-notifications', models: [{ id: 'coordinator', reasoning: true }] });
-      runtime.registerNativeProvider(notices.provider);
-      notices.setResponses(reports.map(() => ai.fauxAssistantMessage('Controlled coordinator notification.')));
-      await revisionOwner.setModel(notices.getModel('coordinator'));
-    }
     for (const [role, path] of reports) {
       const original = Buffer.from(reportText(role, a)), next = reportText(role, revised);
       if (role === 'reviewer') {
@@ -2223,27 +2570,21 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
         writeFileSync(path, original);
       }
       const request = revision(role, revised);
-      let writeIssued = false, coordinatorNotice = false;
-      const respond = (modelContext, _options, _state, model) => {
-        // The owning coordinator can receive one queued notification while the child starts.
-        // Route by model instead of letting that turn consume the worker's report response.
-        if (model.id === 'coordinator') {
-          assert.equal(coordinatorNotice, false);
-          coordinatorNotice = true;
-          faux.appendResponses([respond]);
-          return ai.fauxAssistantMessage('Controlled coordinator notification; no effects.');
-        }
-        assert.equal(model.id, role);
-        if (writeIssued) return ai.fauxAssistantMessage('Controlled fresh report; not acceptance.');
-        const prompt = JSON.stringify(modelContext.messages.findLast(message => message.role === 'user'));
-        assert.ok(prompt.includes(`Candidate: ${revised}`) && prompt.includes(`Canonical report: ${path}`));
-        writeIssued = true;
+      let workerTurns = 0;
+      // Route by the model used for this turn. A coordinator notification cannot consume an assessor response.
+      const respond = (_context, _options, _state, model) => {
         faux.appendResponses([respond]);
-        return ai.fauxAssistantMessage([ai.fauxToolCall('write', { path, content: next })], { stopReason: 'toolUse' });
+        if (model.id === 'coordinator') return ai.fauxAssistantMessage('Controlled coordinator notification.');
+        assert.equal(model.id, role);
+        const binding = stageBinding(globalThis[Symbol.for('pi-subagents:manager')].getRecord(currentId).session.sessionManager);
+        assert.deepEqual([binding.parent, binding.role, binding.head], [parent, role, revised]);
+        if (++workerTurns === 1) return ai.fauxAssistantMessage([ai.fauxToolCall('write', { path, content: next })], { stopReason: 'toolUse' });
+        return ai.fauxAssistantMessage('Controlled fresh report; not acceptance.');
       };
       faux.setResponses([respond]);
       const result = await call(revisionOwner, 'fight_build_stage', request);
       assert.equal(result.isError, false, text(result));
+      assert.equal(workerTurns, 2);
       const row = JSON.parse(text(result));
       assert.deepEqual(readFileSync(row.priorReport.path), original);
       assert.deepEqual([row.priorReport.digest, row.reportObservation.changed, row.reportObservation.candidate, row.acceptance],
@@ -2252,12 +2593,14 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
     }
     console.log('PASS: revised SDK Review and QA replaced canonical reports while retaining verified original bytes');
   } finally {
+    if (cleanupResume) await stop(cleanupResume);
     if (revisionHost) await revisionHost.dispose();
     if (originalViewer) await stop(originalViewer);
     if (statusHost) await statusHost.dispose();
     if (!ownerStopped && !coordinator) await stop(owner);
     process.env.PATH = originalPath;
     git('remote', 'remove', 'origin');
+    if (mergedJourney) git('branch', '-D', baseBranch);
   }
 };
 if (!candidateScope) {
@@ -2565,6 +2908,10 @@ await verifyPublishedLand(false, undefined, true, 'advanced-draft');
 await verifyPublishedLand(false, undefined, true, 'retained-ready');
 await verifyPublishedLand(false, undefined, true, 'retained-ready-captured');
 await verifyPublishedLand(true);
+if (!candidateScope) {
+  await verifyPublishedLand(false, undefined, false, false, 'retired');
+  await verifyPublishedLand(false, undefined, false, false, 'retained');
+}
 await exerciseSync({
   fixture, root, git, refuse: refused, candidateScope,
   buildHistory: () => sdk.SessionManager.create(root, settingsData.sessionDir),

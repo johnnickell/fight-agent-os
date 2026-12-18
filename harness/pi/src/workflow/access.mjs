@@ -11,9 +11,9 @@ export const skillEffects = Object.freeze({
   adopt: 'inspect', compare: 'scratch', 'design-review': 'inspect', grill: 'epic-planning', 'to-tickets': 'ticket-planning',
   'to-tasks': 'task-planning', wayfinder: 'map-planning', research: 'research', design: 'scratch',
   prototype: 'scratch', 'writing-for-agents': 'instructions', graphify: 'graph', release: 'release',
-  what: 'inspect', ask: 'inspect', ci: 'inspect', simplify: 'inspect', handoff: 'scratch', learn: 'scratch',
+  what: 'inspect', ask: 'inspect', ci: 'inspect', 'audit-simplify': 'inspect', simplify: 'coordination', handoff: 'scratch', learn: 'scratch',
 });
-export const isQuestion = skill => skill === 'ask' || skill === 'what';
+export const isQuestion = skill => ['ask', 'what', 'audit-simplify'].includes(skill);
 const roleCheckpoint = entry => entry.type === 'custom' &&
   ['fight-workflow-role-v1', 'fight-workflow-role-v2', 'fight-workflow-role-v3'].includes(entry.customType);
 const taskCheckout = (skill, task) => ['build', 'work'].includes(skill) && /^TASK-\d{5}$/.test(task);
@@ -59,7 +59,9 @@ export class WorkflowAccess {
           ((typeof data.checkout === 'string' && isAbsolute(data.checkout)) ||
             (resolvesCheckout(data.skill, data.taskId) && data.taskId !== null && data.checkout === null &&
               typeof checkoutRoot === 'string' && isAbsolute(checkoutRoot) && checkoutRoot === checkout))) {
-        access.role = data.role; access.skill = data.skill; access.taskId = data.taskId; access.checkout = data.checkout;
+        // v3 only saved the old inspect selection. Cleanup selects the owning Build, not simplify.
+        access.role = data.role; access.skill = data.skill === 'simplify' ? 'audit-simplify' : data.skill;
+        access.taskId = data.taskId; access.checkout = data.checkout;
         if (taskCheckout(data.skill, data.taskId) && data.checkout !== null && ['default', 'explicit'].includes(data.nativeCheckout)) {
           access.nativeCheckout = data.nativeCheckout;
         }
@@ -137,7 +139,7 @@ export class WorkflowAccess {
     const separator = text.indexOf(' ');
     const skill = separator === -1 ? text.slice(7) : text.slice(7, separator);
     const args = separator === -1 ? '' : text.slice(separator + 1);
-    if (isQuestion(skill) || !Object.hasOwn(skillEffects, skill)) {
+    if (isQuestion(skill) || skill === 'simplify' || !Object.hasOwn(skillEffects, skill)) {
       if (!hasSkill(skill)) throw new Unavailable('workflow-skill-not-loaded');
       return;
     }
