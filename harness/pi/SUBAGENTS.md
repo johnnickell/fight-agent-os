@@ -185,8 +185,8 @@ Call `fight_build_stage` with:
 - exact original per-role `provider`, `model`, `thinking`; finite `timeout` seconds, at most 21600;
 - `repairLimit` and `repairsUsed` from Pi's verified Build counts when shown, otherwise from the existing ledger
   and verified recovery evidence. The first dispatch uses the operator's prepared starting total, or five if
-  none was set. It must be a positive whole number Pi can store exactly; do not round or substitute an invalid
-  total. Only an Engineer repair sets `repair: true` and increments usage. Initial Work,
+  none was set. It must be a positive safe integer (1 through 9,007,199,254,740,991); do not round or
+  substitute an invalid total. Only an Engineer repair sets `repair: true` and increments usage. Initial Work,
   assessors and Land carry unchanged usage and `repair: false`.
 
 Once the worker has settled, the operator can enter `/fight-repair-limit TASK-NNNNN TOTAL` in the owning

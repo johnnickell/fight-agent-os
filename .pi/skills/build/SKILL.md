@@ -319,8 +319,8 @@ Run `./bin/build` normally for automatic receipt validation and reuse; use `--fo
 execution. Report the original receipt separately from fresh evidence.
 
 Start with **five shared repair cycles** across Review and QA unless the operator sets a different total at
-startup, for example, “Allow 15 repairs.” Use a positive whole number that Pi can store exactly. Reject an
-invalid choice rather than replacing or rounding it. Debit one cycle before an Engineer repair; initial
+startup, for example, “Allow 15 repairs.” Use a positive safe integer (1 through 9,007,199,254,740,991).
+Reject an invalid choice rather than replacing or rounding it. Debit one cycle before an Engineer repair; initial
 implementation is not a repair.
 New processes, QA failures and resumes never reset usage. After the last cycle, allow Review, QA and Land if
 passing; if findings still require repair, wait for the operator. The operator can [raise the approved total](../../../harness/pi/SUBAGENTS.md#dispatch-one-stage)
