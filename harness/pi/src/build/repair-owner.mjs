@@ -1146,8 +1146,9 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
   let land = previous;
   const canRetry = index => {
     const row = attempts[index]?.data;
-    return row?.role === 'engineer' && row.revisionPublication && (unchangedRevision(row) ||
-      row.publicationAdmissionError && admissionRefusal(attempts, index));
+    return row?.role === 'engineer' && row.revisionPublication &&
+      ((!restoration || row.head === restoredPublication.head) && unchangedRevision(row) ||
+        row.publicationAdmissionError && admissionRefusal(attempts, index));
   };
   if (previous.publicationAdmissionError && !previous.revisionPublication && admissionRefusal(attempts)) {
     checkReceipt(previous);

@@ -747,6 +747,8 @@ test('A full explicit revision restores a retired open-PR checkout in the same B
   assert.throws(() => checkPublicationStage(reopened.ctx, revisionWork, reopened.entries), /could not be read/);
   advertised = head;
   checkPublicationStage(reopened.ctx, revisionWork, reopened.entries).check();
+  settle('engineer', { head: revised, id: randomUUID(), session: randomUUID(), settledCandidate: { head: revised, branch } }, 'settled-revised-work');
+  checkPublicationStage(reopened.ctx, revisedQa, reopened.entries).check();
   // A newer completed Land on the same branch ends the interrupted-restoration path.
   git(restored, 'push', 'origin', branch);
   advertised = revised;
