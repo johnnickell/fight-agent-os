@@ -7,6 +7,7 @@ namespace Fight\Tooling;
 use Fight\Runtime\Native;
 use FilesystemIterator;
 use RuntimeException;
+use SplFileInfo;
 
 /**
  * Class MountGuard
@@ -298,6 +299,7 @@ final class MountGuard
     private static function checkFileAlias(string $directory, string $identity, string $id): void
     {
         foreach (new FilesystemIterator($directory) as $file) {
+            Native::require($file instanceof SplFileInfo, 'Docker bind alias check unavailable: '.$id);
             $path = $file->getPathname();
             clearstatcache(true, $path);
             $entry = @lstat($path);
