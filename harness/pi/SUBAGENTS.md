@@ -167,9 +167,12 @@ operations or widen its delivery scope.
 
 Build prepares and reads back a fresh canonical `.runs/build/<TASK-ID>/<run>/<attempt>/request.md` under its
 [owning request rules](../../.pi/skills/build/SKILL.md). Every request names absolute target/skill/context/evidence
-paths, exact candidate, permitted effects, pinned model and existing runtime. Review/QA never inherit Engineer
-conversation. Land receives current independent acceptance and the original invocation's exact publication or
-cleanup-only scope. Advice-only helpers are not substitutions for these fresh owners.
+paths, exact candidate, permitted effects, pinned model and existing runtime. Each call executes one logical
+stage. A fresh Review runs separate Standards and Spec workers concurrently; the other roles use one worker.
+The coordinator chooses the next action from the settled result. A prerequisite assignment reuses its owning
+role without a repair debit or replacement acceptance. Review and QA never inherit Engineer conversation.
+Land receives current independent acceptance and the original invocation's exact publication or cleanup-only
+scope. Advice-only helpers are not substitutions for these fresh owners.
 
 Call `fight_build_stage` with:
 
@@ -186,8 +189,10 @@ Call `fight_build_stage` with:
 - `repairLimit` and `repairsUsed` from Pi's verified Build counts when shown, otherwise from the existing ledger
   and verified recovery evidence. The first dispatch uses the operator's prepared starting total, or five if
   none was set. It must be a positive safe integer (1 through 9,007,199,254,740,991); do not round or
-  substitute an invalid total. Only an Engineer repair sets `repair: true` and increments usage. Initial Work,
-  assessors and Land carry unchanged usage and `repair: false`.
+  substitute an invalid total. Only an Engineer repair sets `repair: true`. Its first dispatch reserves one
+  repair; a verified no-start can retry the same assignment without another debit under the
+  [Build rules](../../.pi/skills/build/SKILL.md#pin-models-then-launch-fresh-roles). Other stages carry unchanged
+  usage and `repair: false`.
 
 Once the worker has settled, the operator can enter `/fight-repair-limit TASK-NNNNN TOTAL` in the owning
 Pi Build session. If it is closed, open Pi in the same repository and enter `/skill:build TASK-NNNNN` first.
@@ -351,7 +356,12 @@ host lacks them, follow [safe-boundary adoption](WORKFLOW.md#safe-boundary-adopt
 reconciles any conflict in the canonical report; the coordinator must not rewrite a verdict. The coordinator checks
 attempt storage: verify the exact backup path is vacant or that the retained bytes match the saved digest. Preserve
 existing evidence. Pi rechecks these facts before dispatch. Once verified, use a fresh attempt at the same stage
-and candidate, with the original repair flag and no extra debit. Reconcile any attempt that might have started before retrying.
+and candidate, with the original repair flag and no extra debit. Reconcile any attempt that might have started
+before retrying. Once the retry settles, read its new result and continue the original authorized scope.
+For an exact verified draft with a clean retained candidate, a Land refusal before binding holds Land, not
+authorized independent Review or QA. Pi keeps the refused Land attempt in the same history while assessors
+run. A later Land retry still checks the original prerequisite and live PR custody. This does not change
+readiness, cleanup, replacement intake, or assessor report rules.
 See the [recovery flow and source trace](build-admission-recovery/README.md).
 
 A completed Build Land records the same-repository open GitHub PR URL, base branch, branch and published
@@ -359,7 +369,13 @@ head in the settled outcome. First Land checks the independently resolved base a
 open PR before binding the child, then again at settlement. The head may equal Land's input or follow it.
 If cleanup retired both the worktree and local branch, settlement matches the exact open PR head to the
 local `origin` tracking ref left by publication and checks the commit's ancestry. No new ref or worktree
-is created. On restart, the matching Pi history and SDK outcome carry the verified head. Build rechecks
+is created. A verified closeout draft keeps its PR binding while Build investigates missing evidence or repairs
+an authorized, confirmed defect. Recovery distinguishes the published head from a newer settled local repair.
+For hosted QA, Build may assign the authorized non-repair Work prerequisite on the independently reviewed
+candidate. After a bound settlement, including a lost response, recovery can observe the same draft at that
+candidate only when the live Git ref and PR agree. This is not acceptance or readiness. Land still verifies
+fresh independent acceptance and required hosted proof on the final head.
+On restart, the matching Pi history and SDK outcome carry the verified head. Build rechecks
 local commit ancestry and the exact open PR; it does not need the deleted branch or the tracking ref to
 survive. A retained local branch must still match and must not be registered to another worktree.
 If the original checkout is gone and the PR is still open, Build reports the verified publication without
@@ -439,6 +455,9 @@ checkpoint binds the revised TASK, current base and replacement branch. Re-entry
 and reuses it instead of creating another checkout.
 If the first replacement Engineer settles without binding, fix the named conflict and run the TASK-only
 command again. Pi checks the original dispatch, receipt, and current proof before starting a fresh attempt.
+If a later bound, non-repair Engineer errors during publication preparation, Pi can retain the last verified
+implementation when the local subject is unchanged and the live ref and draft reconcile. A failed lookup,
+conflicting effect or unsettled worker is not proof that an operation can be replayed.
 Preparation checks the original Land receipt and matches the prepared start to that exact Build run, not
 a settled Sync for the same TASK. Every replacement stage preflight and SDK admission rechecks that evidence,
 the lock, exact merged PR, absence of a competing open PR, upstream TASK revision and replacement target.

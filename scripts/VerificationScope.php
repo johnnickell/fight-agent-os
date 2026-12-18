@@ -82,7 +82,6 @@ function scopeOwners(string $path, bool $forSelection = true): array
             'scripts/password_corpus.php', '.github/actions/native-php/*', '.github/actions/native-php-cleanup/*']],
         [['pi_harness'], ['harness/pi/*', '.pi/*', 'bin/harness-check', 'bin/pi-dependencies',
             'bin/bind-land-target', 'scripts/bind_land_target.php', 'scripts/LandTargetBinding.php',
-            'ARCHITECTURE.md', 'docs/engineering/REVIEW.md', 'docs/engineering/LANDING.md',
             '.github/workflows/harness-pass.yml']],
         [['planning'], ['bin/planning-check', 'bin/archive-planning', 'scripts/PlanningPortfolio.php',
             'scripts/planning_portfolio.php', 'scripts/PlanningArchive.php', 'scripts/archive_planning.php',
@@ -98,7 +97,9 @@ function scopeOwners(string $path, bool $forSelection = true): array
             'scripts/build.php', 'scripts/BuildCache.php', 'scripts/VerificationWorkspace.php',
             '.github/actions/verification-scope/*', '.github/workflows/build.yml',
             'docs/engineering/BUILD.md', 'docs/engineering/EXECUTION.md', 'docs/engineering/LOCAL_TOOLING.md',
-            'docs/engineering/RESOURCE_LIFECYCLE.md', 'docs/engineering/planning-validation/*', 'README.md']]
+            'docs/engineering/RESOURCE_LIFECYCLE.md', 'docs/engineering/planning-validation/*', 'README.md']],
+        // Agent guidance and source references are not application inputs; fnmatch here also covers nested guides.
+        [['pi_harness'], ['ARCHITECTURE.md', 'docs/engineering/*.md', 'docs/design/*.md']]
     ];
     // PHP syntax and style scan scripts/ recursively, even for tools owned by another pass.
     $checkedByPhp = str_starts_with($path, 'scripts/') && str_ends_with($path, '.php');
@@ -121,18 +122,23 @@ function scopeOwners(string $path, bool $forSelection = true): array
 function scopeCommittedPaths(string $base, string $head): ?array
 {
     // Compare deletes and adds independently so both sides of any rename are classified.
-    $records = scopeRecords(scopeGit(['diff', '--name-status', '-z', '--no-renames', '--no-relative',
+    $records = scopeRecords(scopeGit(['diff', '--raw', '-z', '--no-renames', '--no-relative',
         '--no-ext-diff', '--no-textconv', '--ignore-submodules=none', $base, $head, '--']));
     if ($records === null || count($records) % 2 !== 0) {
         return null;
     }
     $paths = [];
     foreach (array_chunk($records, 2) as $pair) {
-        [$status, $path] = $pair;
-        if ($path === '' || !in_array($status, ['A', 'D', 'M', 'T'], true)) {
+        [$header, $path] = $pair;
+        if (
+            $path === ''
+            || preg_match('/\A:[0-7]{6} ([0-7]{6}) [0-9a-f]+ [0-9a-f]+ ([ADMT])\z/', $header, $fields) !== 1
+        ) {
             return null;
         }
-        $paths[$path] = $status === 'D' || $status === 'T';
+        [, $mode, $status] = $fields;
+        // A symlink can stop resolving without a Git type change.
+        $paths[$path] = $status === 'D' || $status === 'T' || ($status === 'M' && $mode === '120000');
     }
 
     return $paths;

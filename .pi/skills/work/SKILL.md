@@ -13,6 +13,8 @@ For a fresh Engineer assigned by real [Sync](../sync/SKILL.md), follow its
 [integration assignment](../sync/references/integration.md) instead of implementing new behavior or routing a
 successful integration to Review. Preserve original acceptance reports; return the committed, verified handoff
 to Sync for automatic Land. A prompt cannot promote this Engineer into Sync or authorize dispatch/publication.
+Ordinary new implementation and repairs follow the procedure below. When an existing Build assigns only a
+[publication prerequisite](#supply-a-publication-prerequisite), use that section instead of implementing or closing work.
 Ordinary new implementation and repairs retain the complete sequence below. Standalone Work stops at the
 local commit and review handoff. When the operator asks to implement and open a PR, use [Build](../build/SKILL.md)
 in the same conversation so it can assign fresh Work and retain delivery. A bound Engineer does not take over
@@ -32,7 +34,7 @@ in the Work handoff without taking on later effects.
    skill selected earlier does not require a new session or another approval for the requested work.
 2. On revision read canonical base `.runs/reviews/<TASK-ID>/review.md` and current QA report. Trace each current
    finding against the exact subject. Missing evidence routes to its owner, not speculative repairs. Never reset
-   consumed repair allowance. An unchanged accepted implementation routes to QA/Land, not another Work attempt.
+   consumed repair allowance. Do not repair an unchanged accepted implementation just to supply missing evidence.
 3. Follow the target's resolved runtime/resource procedure; a library need not run Agent OS services.
    Before setup, reconcile any [bound local exclusions](../../../docs/engineering/EXECUTION.md#operator-directed-local-verification-exclusions).
    Prepare only the remaining checks' prerequisites. Recheck applicability against the actual implementation
@@ -85,9 +87,27 @@ in the Work handoff without taking on later effects.
    follow the [routing boundary](../../../planning/CONVENTIONS.md#authored-routing-boundary). Do not add an assessment,
    acceptance or delivery-pending checkpoint to Board/Roadmap/README merely to record progress.
    Preserve evidence still needed by independent roles. Stage only owned paths, inspect the staged diff, commit
-   and stop. No push, PR, approval, merge, release or deployment without separate authority.
+   and return to the coordinator or operator. The implementation assignment grants no push, PR, approval, merge,
+   release or deployment.
 
 Follow [handoff rules](../../../docs/engineering/HANDOFFS.md). Verified committed work ends with
 `Next: /skill:review TASK-NNNNN — independent session required` using the actual ID. Incomplete work names its
 real continuation/prerequisite, not a green handoff. Any later authorized closure includes eligible parent
 rollup and generated views; Work does not close its own unaccepted TASK.
+
+## Supply a publication prerequisite
+
+Use the existing Work assignment only when the coordinator names the exact commit, repository, branch, policy
+base and permitted external effects from the operator's request. A Work binding or existing PR alone does not
+authorize a push or draft. Verify the registered checkout and clean committed subject. Do not change source or
+TASK status, consume a repair, mark ready, merge, or clean up the checkout.
+
+Read the live remote ref and exact open PR before writing, including after interruption. An unreadable lookup
+is not absence. Do not replace an unexpected branch head, PR, base or ready state. If the prerequisite is for a
+repair on a held closeout draft, verify current independent Review and the exact existing draft URL, base and old
+head. Push the exact reviewed candidate without force only if the ref still needs it and the update is safe.
+Reuse that draft; never open a replacement. For an initial draft, create it only after observing the matching
+remote head and an authoritative lookup proving no matching open PR exists.
+After a lost response, read both effects again and finish only what is missing. Verify the same-repository PR's
+URL, branch, base, full head and draft state. Save the observed state in the existing Work handoff without replacing
+the original implementation proof. Return it and any remaining obstacle to Build for the waiting evidence owner.

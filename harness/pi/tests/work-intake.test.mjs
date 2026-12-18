@@ -513,7 +513,7 @@ test('A full explicit revision restores a retired open-PR checkout in the same B
   assert.deepEqual(immediate.publication.publication, publication);
   assert.equal(immediate.publication.restoration.checkout, restored);
   await pi.close();
-  const resumed = await adapter(cwd, pi.entries, pi.sessionId);
+  let resumed = await adapter(cwd, pi.entries, pi.sessionId);
   const after = git(cwd, 'worktree', 'list', '--porcelain');
   await assertNoOperation(resumed, true);
   const checkReuse = (title, message, revision) => {
@@ -588,6 +588,76 @@ test('A full explicit revision restores a retired open-PR checkout in the same B
   assert.deepEqual(resumed.entries.filter(row => row.customType === 'fight-build-sdk-attempt-v1').map(row => row.data), [land]);
   assert.equal(resumed.entries.filter(row => row.customType === 'fight-build-open-pr-restoration-v1').length, 1);
   advertised = head;
+  const refusedType = 'fight-build-sdk-attempt-v1';
+  const stopped = await runStage({ events: { on: () => () => {}, emit() {} } }, { ...ctx, ...resumed.ctx }, firstEngineer,
+    { registry, dispatched: identity => resumed.append(refusedType, { ...identity, executionSettled: false }) });
+  assert.deepEqual([stopped.reason, stopped.executionSettled, stopped.admitted, stopped.session, stopped.repairsUsed],
+    ['stage-publication-changed', true, false, null, 0]);
+  resumed.append(refusedType, stopped);
+  const freshEngineer = { ...firstEngineer, attempt: join(run, 'fresh-engineer-after-refusal') };
+  assert.throws(() => checkPublicationStage(resumed.ctx, freshEngineer, resumed.entries), /exact open PR head changed/);
+  advertised = head;
+  assert.deepEqual(checkPublicationStage(resumed.ctx, freshEngineer, resumed.entries).publication, publication);
+  assert.throws(() => checkPublicationStage(resumed.ctx, { ...freshEngineer, role: 'land' }, resumed.entries), /fresh Engineer/);
+  await resumed.close();
+  resumed = await adapter(cwd, resumed.entries, pi.sessionId);
+  const restoredRetry = await resumed.input(command);
+  assert.equal(restoredRetry?.action, 'transform', resumed.notices.at(-1));
+  assert.equal((await resumed.status()).workflow.checkout, restored);
+  assert.match(restoredRetry.text, /0 used, 5 approved/);
+  const { stageBinding: boundStage } = await import('../src/build/authority.mjs');
+  const runEngineer = async (spec, unchanged) => {
+    mkdirSync(spec.attempt);
+    writeFileSync(join(spec.attempt, 'request.md'), 'Controlled same-head Work.');
+    const worker = { id: randomUUID(), rootSessionId: pi.sessionId, status: 'running' };
+    const controlled = { ...registry, getRecord: () => worker, spawn(_pi, _ctx, _agent, _prompt, options) {
+      worker.promise = Promise.resolve().then(() => {
+        if (!unchanged) {
+          advertised = 'f'.repeat(40);
+          assert.throws(() => options.beforeSessionStart(undefined, options.signal), /stage-publication-changed/);
+          worker.status = 'error';
+          return;
+        }
+        const id = randomUUID(), dir = join(spec.attempt, 'sessions');
+        const child = { messages: [], model, thinkingLevel: 'off', systemPrompt: 'Controlled governing instructions',
+          subscribe: () => () => {}, extensionRunner: { hasHandlers: () => true },
+          resourceLoader: { getExtensions: () => ({ errors: [], extensions: ['workflow-extension.ts', 'build-stages-extension.ts']
+            .map(path => ({ path: fileURLToPath(new URL('../src/' + path, import.meta.url)) })) }) },
+          sessionManager: { getSessionId: () => id, getCwd: () => restored, getSessionDir: () => dir,
+            getSessionFile: () => join(dir, id + '.jsonl'), getEntries: () => [] } };
+        options.beforeSessionStart(child, options.signal);
+        boundStage(child.sessionManager).admitted = true;
+        worker.session = child;
+        worker.status = 'completed';
+      }).catch(error => { worker.status = 'error'; throw error; });
+      return worker.id;
+    } };
+    const outcome = await runStage({ events: { on: () => () => {}, emit() {} } }, { ...ctx, ...resumed.ctx }, spec,
+      { registry: controlled, dispatched: identity => resumed.append(refusedType, { ...identity, executionSettled: false }) });
+    resumed.append(refusedType, outcome);
+    return outcome;
+  };
+  const unchanged = await runEngineer(freshEngineer, true);
+  assert.deepEqual([unchanged.admitted, unchanged.state, unchanged.settledCandidate], [true, 'completed', { head, branch, edits: null }]);
+  const secondStop = await runEngineer({ ...dispatch, attempt: join(run, 'revision-refused-after-unchanged') }, false);
+  assert.deepEqual([secondStop.reason, secondStop.admitted, secondStop.session, secondStop.repairsUsed], ['stage-publication-changed', false, null, 0]);
+  advertised = head;
+  const revision = { ...dispatch, attempt: join(run, 'revision-after-unchanged-refusal') };
+  assert.deepEqual(checkPublicationStage(resumed.ctx, revision, resumed.entries).publication, publication);
+  assert.throws(() => checkPublicationStage(resumed.ctx, { ...revision, role: 'land' }, resumed.entries), /fresh Engineer/);
+  const unchangedReceipt = join(unchanged.attempt, 'sdk-outcome.json'), unchangedBytes = readFileSync(unchangedReceipt);
+  writeFileSync(unchangedReceipt, JSON.stringify({ ...unchanged, settledCandidate: { ...unchanged.settledCandidate, edits: 'unavailable' } }));
+  assert.throws(() => checkPublicationStage(resumed.ctx, revision, resumed.entries), /outcome disagrees/);
+  writeFileSync(unchangedReceipt, unchangedBytes);
+  const pending = join(restored, 'pending-edit');
+  writeFileSync(pending, 'unknown edit');
+  assert.throws(() => checkPublicationStage(resumed.ctx, revision, resumed.entries), /checkout is not clean/);
+  rmSync(pending);
+  await resumed.close();
+  resumed = await adapter(cwd, resumed.entries, pi.sessionId);
+  const afterUnchanged = await resumed.input(command);
+  assert.equal(afterUnchanged?.action, 'transform', resumed.notices.at(-1));
+  assert.match(afterUnchanged.text, /0 used, 5 approved/);
   git(restored, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--allow-empty', '-m', 'Revision');
   const revised = git(restored, 'rev-parse', 'HEAD');
   assert.equal(readFileSync(declaration, 'utf8'), 'sibling-v1\n');
@@ -625,18 +695,19 @@ test('A full explicit revision restores a retired open-PR checkout in the same B
   advertised = head;
   const resumedReview = await reopened.input(command);
   assert.equal(resumedReview?.action, 'transform', reopened.notices.at(-1));
-  assert.match(resumedReview.text, /fresh reviewer attempt only/);
+  assert.match(resumedReview.text, /Choose the next unfinished step/);
+  assert.doesNotMatch(resumedReview.text, /reviewer attempt only/);
   assert.match(resumedReview.text, /0 used, 5 approved/);
   assert.equal(git(cwd, 'worktree', 'list', '--porcelain').replace(revised, head), after);
   assert.equal(reopened.entries.filter(row => row.customType === 'fight-build-open-pr-restoration-v1').length, 1);
-  assert.throws(() => checkPublicationStage(reopened.ctx, { ...retry, role: 'engineer' }, reopened.entries), /fresh reviewer attempt only/);
-  assert.throws(() => checkPublicationStage(reopened.ctx, review, reopened.entries), /fresh.*reviewer/i);
+  checkPublicationStage(reopened.ctx, { ...retry, role: 'engineer' }, reopened.entries).check();
+  assert.throws(() => prepareStage({ ...ctx, ...reopened.ctx }, review, { registry }), /attempt-not-fresh/);
   assert.throws(() => checkPublicationStage(reopened.ctx, { ...retry, head }, reopened.entries), /candidate changed/);
-  assert.throws(() => checkPublicationStage(reopened.ctx, { ...retry, repairsUsed: 1 }, reopened.entries), /unchanged repair accounting/);
+  assert.throws(() => stageHistory(reopened.entries, { ...retry, repairsUsed: 1 }, pi.sessionId), /accounting-changed/);
   assert.throws(() => checkPublicationStage(reopened.ctx, retry, reopened.entries.map(entry => entry.data === refusal
     ? { ...entry, data: { ...refusal, session: randomUUID() } } : entry)), /outcome disagrees/);
   assert.throws(() => checkPublicationStage(reopened.ctx, retry, reopened.entries.map(entry => entry.data.attempt === review.attempt &&
-    entry.data.executionSettled === false ? { ...entry, data: { ...entry.data, requestDigest: '0'.repeat(64) } } : entry)), /dispatch does not match/);
+    entry.data.executionSettled === false ? { ...entry, data: { ...entry.data, requestDigest: '0'.repeat(64) } } : entry)), /Reconcile the reviewer SDK attempt/);
   mkdirSync(retry.attempt);
   writeFileSync(join(retry.attempt, 'request.md'), 'Controlled Review retry at the same head.');
   const preparedRetry = prepareStage({ ...ctx, ...reopened.ctx }, retry, { registry });
