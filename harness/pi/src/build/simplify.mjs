@@ -22,8 +22,19 @@ export function activeSimplify(entries, task) {
 }
 
 const knownLimits = new Map([['no push', 'noPush'], ['do not restore a checkout', 'noCheckout'], ['review only', 'reviewOnly']]);
-const clarification = 'Cleanup decision: ';
-const decisionLine = /^(?:(?:operator\b|request\b|(?:scope )?decision\b|(?:delivery )?limits?:|exclusions?:)|(?:please )?(?:do not\b|don['’]t\b|never\b|no\b|only\b|keep\b|leave\b|review[- ]only\b|local[- ]only\b))/i;
+const routineFact = [
+  /^Prepared start: \{[^{}]*\}$/, // Identity is checked against the original dispatch by repair-owner.
+  /^Base: `[^`]+`; `refs\/heads\/[\w./-]+` and live `origin\/[\w./-]+` at the prepared HEAD\. Publication base: `[\w./-]+`; repository: `[\w./-]+`\. No remote feature branch or PR found at intake\.$/,
+  /^Publication base: [\w./-]+\.$/,
+  /^TASK is ready-for-agent, standalone(?: and |, )unblocked(?:\.|; native reservation belongs to this run\. No canonical Review or QA report yet\.)$/,
+  /^(?:Team Lead, )?Engineer, Reviewer, QA and Land pins: (?:configured (?:fixture )?models?, (?:off|minimal|low|medium|high|xhigh)\.|`[\w./:-]+`, `[\w-]+`; verified installed Pi [\w.-]+ lists model with thinking\. Provider attestation unavailable\.)$/,
+  /^(?:Canonical Work\/Land handoffs: (?:work\.md and land\.md\.|`\.runs\/tasks\/[\w./-]+` under base\. Independent reports: `\.runs\/reviews\/[\w./-]+` and `\.runs\/qa\/[\w./-]+` under base\.)|Land handoff: land\.md|\[(?:Work|Review|QA|Land) handoff\]\([^()\s]+\))$/,
+  /^Engineer settled with cleanup; (?:checks|verification) (?:are|is) in work\.md\.$/,
+];
+
+// Running stage observations may describe past limitations, but must not contain instructions.
+const stageNote = /^(?:Repairs: \d+ used of \d+\.(?:$| (?:Engineer `[^`]+` settled|Engineer settled and Work handed off)\b)|(?:Review `[^`]+` wrote (?:current canonical )?(?:REVISE|ACCEPT)|Repair \d+ settled on clean `[a-f0-9]{40}`(?=;)|Debited repair \d+ of \d+ before)(?=\s|[;.]|$))/;
+const directive = /\b(?:do not|don['’]t|never|must|only|keep|leave|without|exclude[ds]?|restrict\w*|review[- ]only|local[- ]only|no (?:push|pr|checkout|worktree|source changes?))\b/i;
 
 function ordinaryRequest(note, task) {
   if (!note.startsWith('Request: ')) return false;
@@ -36,32 +47,18 @@ function ordinaryRequest(note, task) {
   return match[2].split(/, |,? or /).every(effect => ['merge', 'force push', 'release', 'deployment', 'unrelated work'].includes(effect));
 }
 
-// This only carries restrictions from the verified run. New authority comes from the actual operator request.
+// The ledger can restrict cleanup, never grant it or certify that a prior decision was superseded.
 export function simplifyLimits(ledger, task) {
-  const pending = new Set(), restrictions = new Set();
-  let malformed = false;
+  const limits = { unresolved: false, noPush: false, noCheckout: false, reviewOnly: false };
   for (const line of ledger.split(/\r?\n/).map(line => line.trim())) {
+    if (!line || line === `# Build ${task}`) continue;
     const note = line.replace(/^[-*] /, '');
-    if (note.startsWith('Cleanup decision:')) {
-      let row;
-      try { if (note.startsWith(clarification)) row = JSON.parse(note.slice(clarification.length)); }
-      catch { /* Do not accept a partial decision. */ }
-      if (!pending.has(row?.decision) || typeof row.evidence !== 'string' || !row.evidence.trim() ||
-          !Array.isArray(row.limits) || !row.limits.every(limit => knownLimits.has(limit))) {
-        malformed = true;
-      } else {
-        pending.delete(row.decision);
-        for (const limit of row.limits) restrictions.add(knownLimits.get(limit));
-      }
-    } else if (note.startsWith('Operator limit: ') && knownLimits.has(note.slice('Operator limit: '.length))) {
-      restrictions.add(knownLimits.get(note.slice('Operator limit: '.length)));
-    } else if ((decisionLine.test(note) || note === line && !/^(?:$|#+\s|\[[^\]]+\]\([^)]+\)$)/.test(line)) &&
-        !ordinaryRequest(note, task)) {
-      pending.add(line);
-    }
+    const limit = note.startsWith('Operator limit: ') ? knownLimits.get(note.slice('Operator limit: '.length)) : undefined;
+    if (limit) limits[limit] = true;
+    else if (!ordinaryRequest(note, task) && !routineFact.some(pattern => pattern.test(note)) &&
+        !(stageNote.test(note) && !directive.test(note))) limits.unresolved = true;
   }
-  return { unresolved: malformed || pending.size > 0, noPush: restrictions.has('noPush'), noCheckout: restrictions.has('noCheckout'),
-    reviewOnly: restrictions.has('reviewOnly') };
+  return limits;
 }
 
 export function checkSimplifyStage(entries, request, checkClean, closeout, limits = () => ({})) {

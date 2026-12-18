@@ -195,19 +195,17 @@ retain referenced leaves and name the exact remaining action. Never substitute s
 Only a new [simplify request](../simplify/SKILL.md) starts this optional work. It is not a repair or an extra
 ordinary Build stage. Carry the exact request, base/head, full change and delivery limits in the existing
 run evidence and stage assignments. Native recovery records the cleanup request in the owning session.
-Normal stage notes, pins and handoffs are not decisions. Keep restrictions in explicit `- Operator limit:` rows.
-Native cleanup recognizes complete `no push`, `do not restore a checkout` and `review only` limits. It holds
-unrecognized decision notes, including compound restrictions, before checkout changes or dispatch.
+Keep facts such as pins and report locations separate from operator decisions. Record known restrictions in
+separate `- Operator limit:` rows: `no push`, `do not restore a checkout` or `review only`. Native cleanup
+recognizes ordinary bookkeeping but holds unfamiliar notes before changing checkouts or dispatching. A
+label like “Publication” or “Checkout” does not make the accompanying prose safe to ignore.
 
-Resolve a hold in conversation. Compare the original decision with the actual operator message or its verified
-handoff. Ask only about an effect that remains uncertain. In the existing ledger, append one `- Cleanup decision: `
-JSON row per unresolved line, with `decision` (the exact original line, including its bullet if present),
-`evidence` (a private locator for the verified operator decision), and `limits` (the full list of applicable
-limits from the three values above). Use `[]` only if the verified decision places no cleanup limits; leave
-the hold in place if the decision cannot be represented without losing a restriction. This records evidence,
-not new approval. It cannot remove a recognized limit or resolve a later decision. Continue the same cleanup
-request through native recovery. Do not rewrite history, ask the operator to repeat a settled decision, or use
-ordinary Build to bypass the hold. Preserve the prepared start, reports, pins, repair allowance and approvals.
+On a hold, the Build coordinator checks the affected effect against the actual operator decision in the
+owning conversation. Do not ask for a decision the operator already made. If the effect remains uncertain,
+ask only about that effect. Native recovery does not accept a ledger citation, transcribed clarification or
+unrelated decision as a release. Keep the original evidence and all separate limits. If native recovery cannot
+verify the authority it needs, report the blocked effect; do not edit the old decision, create a replacement
+Build or use ordinary Build to bypass it. Preserve the prepared start, reports, pins, repair allowance and approvals.
 
 - **Unpublished candidate:** reuse its verified Build, clean checkout and exact settled commit. Start fresh
   Engineer with `repair: false`. Keep the same branch and outstanding obligations. Authorize Land only if the
