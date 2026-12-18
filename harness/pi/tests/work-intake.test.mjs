@@ -421,6 +421,8 @@ test('A full explicit revision restores a retired open-PR checkout in the same B
     revise(`${request} but only as a proposal for now`),
     revise('What is the status of this PR?'),
     revise(`${fullRevision} Leave the checkout retired.`),
+    revise(`${change}. Do not bring back the retired checkout.`),
+    revise('Propose a refactor to replace the public properties with accessors.'),
     revise(`${change} only if a checkout already exists.`),
     revise('Restore the checkout.'),
   ];
@@ -451,7 +453,7 @@ test('A full explicit revision restores a retired open-PR checkout in the same B
   }
   pi.ui.confirm = async (title, message) => {
     assert.equal(title, 'Authorize local worktree restoration?');
-    assert.match(message, /confirm only if you now authorize restoring it/);
+    assert.match(message, /Resolve any conflicting checkout limit separately/);
     return false;
   };
   assert.deepEqual(await pi.input(`Please change the error wording on this pull request (${task}).`), { action: 'handled' });
@@ -461,7 +463,7 @@ test('A full explicit revision restores a retired open-PR checkout in the same B
     assert.ok(message.includes(pr));
     assert.equal(existsSync(join(run, '../active')), false);
   };
-  for (const revision of [fullRevision, change]) {
+  for (const revision of [fullRevision, change, 'Set the confirmation dialog title to: Are you sure?']) {
     pi.ui.confirm = async (title, message) => {
       checkConfirmation(title, message, revision);
       return false;

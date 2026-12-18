@@ -347,8 +347,9 @@ export default function installWorkflow(pi: ExtensionAPI) {
         const revise = /^\/skill:build (TASK-\d{5}) --revise(?:\s+([\s\S]*))?$/.exec(text);
         const revision = ordinaryRevision ? text : revise?.[2]?.trim();
         if (revise && revision) {
-          const checkoutLimit = /\b(?:do not|don['’]t|never|without)\s+(?:create|allocate|restore|add|recreate)\b[^.!?;\n]*\b(?:worktree|checkout)\b|\b(?:leave|keep)\b[^.!?;\n]*\b(?:worktree|checkout)\s+retired\b|\bif (?:an? |the )?(?:checkout|worktree) already exists\b/i;
-          const readOnly = /\?$|\b(?:just|only)\s+(?:tell|explain|describe)\b|\b(?:as a proposal|no changes yet)\b/i;
+          // Recognize explicit holds; do not infer intent from punctuation or require particular edit verbs.
+          const checkoutLimit = /\b(?:do not|don['’]t|never|without)\s+(?:create|allocate|restore|add|recreate|bring back)\b[^.!?;\n]*\b(?:worktree|checkout)\b|\b(?:leave|keep)\b[^.!?;\n]*\b(?:worktree|checkout)\s+retired\b|\bif (?:an? |the )?(?:checkout|worktree) already exists\b/i;
+          const readOnly = /^(?:please\s+)?(?:(?:just|only)\s+)?(?:propose|what|which|where|when|why|how|who|is|are|has|did|does)\b|\b(?:just|only)\s+(?:tell|explain|describe)\b|\b(?:as a proposal|no changes yet)\b/i;
           const restoreOnly = /^(?:please\s+)?restore (?:the )?(?:retired )?(?:worktree|checkout)(?: only)?[.!]?$|\b(?:just|only)\s+restore (?:the )?(?:retired )?(?:worktree|checkout)\b/i;
           if (checkoutLimit.test(revision) || readOnly.test(revision) || restoreOnly.test(revision)) {
             ctx.ui.notify('No Build work started. Discuss status, proposals or checkout limits separately from a --revise change request.', 'info');
@@ -420,9 +421,9 @@ export default function installWorkflow(pi: ExtensionAPI) {
               if (revision && (ordinaryRevision || restoring) && !await ctx.ui.confirm(
                 run.publication.removed ? 'Authorize local worktree restoration?' : 'Start this PR revision?',
                 `Request: ${revision}\n\nPi will claim the original Build for ${run.publication.pr}. ` +
-                (run.publication.removed ? 'This can restore a local worktree on the original branch. If you previously asked to keep it retired, confirm only if you now authorize restoring it for this revision. ' :
-                  restoring ? `Pi will reuse the restored checkout at ${run.checkout}. Confirm only if you authorize working there for this revision. ` : '') +
-                'Confirm only if you want Pi to make these changes now. Your other limits still apply; this does not authorize publication.')) {
+                (run.publication.removed ? 'This can restore a local worktree on the original branch. ' :
+                  restoring ? `Pi will reuse the restored checkout at ${run.checkout}. ` : '') +
+                'Resolve any conflicting checkout limit separately. Confirm only if you want Pi to make these changes now. Your limits still apply; this does not authorize publication.')) {
                 ctx.ui.notify('Revision paused. No Build work started.', 'info');
                 return { action: 'handled' as const };
               }
