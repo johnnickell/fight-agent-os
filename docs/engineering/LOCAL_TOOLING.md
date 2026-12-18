@@ -73,6 +73,9 @@ paths. It contains no settings or credentials and grants no authority on its own
 Standalone `bin/harness-check setup` creates the same record and a teardown locator before the first
 isolated image build, without writing application settings or starting services. Later `bin/runtime setup`
 continues the same allocation. You can also run exact-path `bin/down` without preparing the application.
+If the recovery record is missing and output survives, standalone setup refuses to build. Down still
+holds registered output. Restore the original record rather than creating a new one. After verified down,
+if application settings remain, run `bin/runtime setup` before another Harness build.
 Other repositories can use the same [registration and inspection code](../../scripts/Runtime/Recovery.php) with
 their own installation and Compose configuration; this does not adopt runtime tooling on their behalf.
 

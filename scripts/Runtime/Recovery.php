@@ -133,7 +133,16 @@ final class Recovery
             $registerBuild
         ): mixed {
             if ($record === null && $registerBuild) {
+                $state = $store->installation->state();
+                Native::require(
+                    !Native::exists($state.'/output'),
+                    'Restore the original recovery record before standalone setup with surviving output'
+                );
                 Native::require($store->canRegister(), 'Retire the original legacy allocation before standalone setup');
+                Native::require(
+                    !Native::exists($state.'/allocation.json') && !Native::exists($state.'/task.env'),
+                    'Run bin/runtime setup to register this retired application allocation before standalone setup'
+                );
                 $store->installation->verifyLinkedCheckout();
                 $store->installation->writeLocator(recovery: true);
                 $record = $store->initial();
