@@ -110,7 +110,9 @@ runtime. Docker, Git, Worktrunk and other native tools remain prerequisites of t
 them. The CLI runs on the host so it sees native Git registration, filesystem ownership, ACLs and active
 source consumers.
 
-`bin/https`, `bin/local-domain`, `bin/local-dns`, `bin/ingress` and `bin/qa` use that same pinned PHP CLI.
+`bin/https`, `bin/local-domain`, `bin/local-dns`, `bin/ingress`, `bin/planning-check`,
+`bin/archive-planning` and `bin/qa` use that same pinned PHP CLI. See the
+[versioned provider contract](LOCAL_TOOLING.md#shared-php-tooling-api-1) for installation and rollback.
 [Human QA](HUMAN_QA.md) uses the shared installation, ingress, teardown and source removal code. Unlike the
 bootstrap-on-first-use wrappers, `bin/qa` requires the CLI to be prepared. Run `sh scripts/runtime-php --version`
 from the operator checkout to prepare it explicitly.
@@ -278,19 +280,10 @@ at removal and also qualifies publication, source, hooks and file protections.
 After the Docker sweep, task down removes reserved disposable output only when no remaining mount consumes it.
 Registered cleanup also requires the same physical directory saved in its first cleanup intent; if output was
 absent then, a directory that appears during cleanup is not admitted.
-A configured host mount at or below the removal path holds deletion. For a parent mount, the runtime checks the container's
-configuration and live process references to the directory or its descendants. It resolves observable paths
-inside the container, including relative paths from the relevant working directory and paths through symlinks.
-A reference that walks into the removal path and back out via `..` still uses that directory.
-If the projected path cannot be resolved, a Docker-declared read-only tmpfs can clear that route only when
-live mount evidence confirms the covering filesystem, without stacked mounts, aliases or deeper mounts.
-A separate read-only check as container root must confirm that the same mount in the same namespace is
-empty. A failed listing or any entry in the cover holds the route; the mount flag alone proves neither.
-The process check still runs as the configured user and checks roots, mount namespaces and live kernel references.
-It checks every other configured host mount separately. Observed use or unavailable visibility holds deletion.
-Parent visibility and references to an unrelated sibling with a similar name do not hold deletion. This check does not execute shell text to infer
-paths built at runtime. The same check protects configuration retirement. Keep active
-role evidence only while consumed, then retire its exact execution cache after outcomes reach the existing
+The shared guard holds a parent mount without entering the container. The earlier parent-only exception
+needed process and namespace inspection inside the peer; configuration or a declared read-only tmpfs alone
+cannot establish that exception. The same check protects output, dependency installs, source and saved runtime
+state. Keep active role evidence only while consumed, then retire its exact execution cache after outcomes reach the existing
 TASK/PR. Legacy cache paths stay in `.runs/compose/<project>/`; the
 [sibling layout](LOCAL_TOOLING.md#worktree-layout-support) keeps its cache under the selected runtime. The small
 `locator.json` and secret-free `down.json` survive outside removable source while source remains registered or

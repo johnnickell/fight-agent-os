@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Fight\Runtime;
 
+use Fight\Tooling\RetirementStatus;
+use Throwable;
+
 /**
  * Class WorktreeRemoval
  */
@@ -43,7 +46,7 @@ final class WorktreeRemoval
     /**
      * Removes Docker before qualifying non-force Worktrunk source removal
      *
-     * @phpstan-param (callable(string,string,?string): void)|null $delivery
+     * @phpstan-param (callable(string,string,string): void)|null $delivery
      * @phpstan-param (callable(callable(): void): void)|null $prepareQaSource
      */
     public static function remove(
@@ -53,6 +56,60 @@ final class WorktreeRemoval
         ?callable $delivery = null,
         ?callable $prepareQaSource = null,
         bool $runtimeFreeFixture = false
+    ): int {
+        try {
+            return self::removeSelected($root, $installation, $oid, $delivery, $prepareQaSource, $runtimeFreeFixture);
+        } catch (Throwable $error) {
+            if ($installation->isolated && $root === $installation->main) {
+                $status = RetirementStatus::observe([
+                        'docker'      => static function () use ($installation): string {
+                            $installation->verifyTeardownIdentity();
+                            Teardown::requireAbsent($installation);
+
+                            return 'verified_absent';
+                        },
+                        'source'      => static function () use ($installation): string {
+                            clearstatcache(true);
+                            if (Native::exists($installation->checkout)) {
+                                return 'present';
+                            }
+                            WorktreeLayout::requireSourceAbsent($installation->checkout);
+
+                            return 'verified_absent';
+                        },
+                        'git'         => static function () use ($installation): string {
+                            foreach (Native::registrations($installation->main) as $entry) {
+                                if ($entry['path'] === $installation->checkout) {
+                                    return 'registered';
+                                }
+                            }
+
+                            return 'registration_absent_ref_unverified';
+                        },
+                        'saved_state' => static fn (): string => WorktreeLayout::directoryIdentity(
+                            $installation->state(),
+                            'Runtime configuration'
+                        ) === null ? 'locator_directory_absent' : 'locator_directory_present'
+                ]);
+                echo Native::json(['project' => $installation->project, 'eligible_closeout' => false] + $status)."\n";
+            }
+            throw $error;
+        }
+    }
+
+    /**
+     * Applies the selected delivery, QA or fixture policy and verifies the native outcome
+     *
+     * @phpstan-param (callable(string,string,string): void)|null $delivery
+     * @phpstan-param (callable(callable(): void): void)|null $prepareQaSource
+     */
+    private static function removeSelected(
+        string $root,
+        Installation $installation,
+        string $oid,
+        ?callable $delivery,
+        ?callable $prepareQaSource,
+        bool $runtimeFreeFixture
     ): int {
         $qaRevision = $prepareQaSource !== null;
         $main = $installation->main;
@@ -137,6 +194,10 @@ final class WorktreeRemoval
         ).'$~D', $branch) === 1
             && preg_match('/^[a-f0-9]{40}$/D', $oid) === 1), 'Exact QA-purpose ref/revision required');
         $ref = $branch === '' ? null : 'refs/heads/'.$branch;
+        Native::require(
+            $delivery === null || $ref !== null,
+            'Delivered branch removal requires an exact published ref'
+        );
         $refOid = static function () use ($main, $ref): string {
             if ($ref === null) {
                 return '';
@@ -200,12 +261,21 @@ final class WorktreeRemoval
             if ($runtimeFreeFixture) {
                 $teardown();
             } else {
+                $state = $installation->state();
+                $identity = WorktreeLayout::directoryIdentity($state, 'Runtime configuration');
                 Teardown::requireAbsent($installation);
                 $verifyIdentity();
-                $state = $installation->state();
-                SourceProtection::checkHostConsumers($installation->main, $state);
-                SourceProtection::checkBindConsumers($installation->main, $state);
-                Teardown::requireAbsent($installation);
+                $verifyFinishProof();
+                SourceProtection::checkRoots(
+                    $installation->main,
+                    [$state],
+                    static fn () => Teardown::requireAbsent($installation)
+                );
+                Native::require(
+                    $identity !== null
+                    && WorktreeLayout::directoryIdentity($state, 'Runtime configuration') === $identity,
+                    'Runtime configuration changed before removal'
+                );
                 $postconditions();
                 $verifyIdentity();
                 $verifyFinishProof();
@@ -309,10 +379,13 @@ final class WorktreeRemoval
             }
             $cache = $installation->cache();
             if (Native::exists($cache)) {
-                SourceProtection::checkHostConsumers($main, $cache);
-                SourceProtection::checkBindConsumers($main, $cache);
-                Teardown::requireAbsent($installation);
+                $identity = WorktreeLayout::directoryIdentity($cache, 'QA cache');
+                SourceProtection::checkRoots($main, [$cache], static fn () => Teardown::requireAbsent($installation));
                 $sourceState();
+                Native::require(
+                    $identity !== null && WorktreeLayout::directoryIdentity($cache, 'QA cache') === $identity,
+                    'QA cache changed before removal'
+                );
                 Native::removeDirectory($cache);
             }
         }
@@ -332,6 +405,7 @@ final class WorktreeRemoval
         }
         if ($retireDependencies && $present) {
             self::hooks($main, $checkout, false);
+            SourceProtection::checkConsumers($installation);
             $sourceState();
             DependencyRetirement::retire($installation, static fn () => $sourceState());
             $sourceState();
@@ -366,8 +440,13 @@ final class WorktreeRemoval
             $verifyIdentity();
         }
         SourceProtection::release($installation, $targets);
-        $verifyIdentity();
-        $verifyFinishProof();
+        $verifyAbsent = $runtimeFreeFixture ? null : static fn () => Teardown::requireAbsent($installation);
+        if ($present) {
+            SourceProtection::checkConsumers($installation, $verifyAbsent);
+        } elseif ($verifyAbsent !== null) {
+            $verifyAbsent();
+        }
+        $sourceState();
         [
             $exit,
             $stdout
@@ -469,6 +548,10 @@ final class WorktreeRemoval
         echo Native::json([
             'project'             => $project,
             'eligible_closeout'   => true,
+            'docker'              => 'verified_absent',
+            'source'              => 'verified_absent',
+            'git'                 => $result,
+            'saved_state'         => 'verified_absent',
             'source_absent'       => true,
             'registration_absent' => true,
             'runtime_absent'      => true,

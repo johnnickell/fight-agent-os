@@ -5,7 +5,7 @@ from diagrams import Diagram, Edge, Node
 output = str(Path(__file__).with_suffix(''))
 
 with Diagram(
-    'Planning validation — existing implementation at 7ef6ef37',
+    'Planning validation — shared PHP tooling API 1',
     filename=output, outformat='png', show=False, direction='TB',
     graph_attr={
         'fontname': 'DejaVu Sans', 'fontsize': '20', 'ranksep': '0.6',
@@ -17,20 +17,15 @@ with Diagram(
     },
     edge_attr={'fontname': 'DejaVu Sans', 'fontsize': '12'},
 ):
-    wrapper = Node('Host command: ./bin/planning-check\nFirst compatible runtime wins', nodeid='wrapper')
-    host = Node('Host PHP CLI', nodeid='host')
-    running = Node('Checkout’s running web container\nRefresh and preflight need a writable bind\nand run as the caller', nodeid='running')
-    fresh = Node('Prepared one-shot planning image\nMounts this checkout', nodeid='fresh')
+    wrapper = Node('Host command: ./bin/planning-check', nodeid='wrapper')
+    host = Node('Verified host PHP CLI', nodeid='host')
     build = Node('Application build: scripts/build.php\nPHP in the build environment or on GitHub', nodeid='build')
     cli = Node('Shared entry point: scripts/planning_portfolio.php\nRules owned by scripts/PlanningPortfolio.php', nodeid='cli')
     planning = Node('Markdown records and generated views', nodeid='planning')
     legend = Node('Dotted arrow = runtime call or data access', nodeid='legend', shape='plaintext')
 
-    wrapper >> Edge(style='dotted', label='1. Try host PHP') >> host
-    wrapper >> Edge(style='dotted', label='2. If unavailable, try running PHP') >> running
-    wrapper >> Edge(style='dotted', label='3. Otherwise, run the prepared image') >> fresh
-    for runtime in (host, running, fresh):
-        runtime >> Edge(style='dotted', label='Calls the validator') >> cli
+    wrapper >> Edge(style='dotted', label='Use pinned host PHP') >> host
+    host >> Edge(style='dotted', label='Require planning capability; call the validator') >> cli
     build >> Edge(style='dotted', label='Calls PHP directly, before checking reuse') >> cli
     cli >> Edge(style='dotted', label='Reads by default; refreshes only with --write') >> planning
     planning >> Edge(style='invis') >> legend
