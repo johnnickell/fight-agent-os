@@ -341,6 +341,18 @@ test('Published Build recovers across empty selections and confirms only unchang
   await resumed.close();
 });
 
+const cleanupDecision = (decision, limits) => '- Cleanup decision: ' + JSON.stringify({ decision, limits, evidence: 'Original operator message about this Build' }) + '\n';
+
+function ordinaryBuildLedger(facts) {
+  return `# Build ${task}\n\n` +
+    `- Request: \`/skill:build ${task}\`. Implement the approved TASK and deliver one ready PR after independent Review and applicable QA. No merge, force push, release, deployment or unrelated work.\n` +
+    `- Prepared start: ${JSON.stringify(facts)}\n` +
+    '- Publication base: develop.\n- TASK is ready-for-agent, standalone and unblocked.\n' +
+    '- Engineer, Reviewer, QA and Land pins: configured model, medium.\n' +
+    '- Repairs: 0 used of 5. Engineer settled and Work handed off; no publication.\n' +
+    '- Canonical Work/Land handoffs: work.md and land.md.\n';
+}
+
 test('Simplify resumes a completed local candidate without resetting the Build or its limits', async t => {
   const cwd = gitFixture(t, false), build = `/skill:build ${task}`;
   let pi = await adapter(cwd);
@@ -351,7 +363,7 @@ test('Simplify resumes a completed local candidate without resetting the Build o
   const base = git(checkout, 'rev-parse', 'HEAD');
   const facts = { checkout, branch, head: base, repairLimit: 5, repairsUsed: 0 };
   const ledgerPath = join(run, 'ledger.md');
-  const prepared = '- Prepared start: ' + JSON.stringify(facts) + '\n';
+  const prepared = ordinaryBuildLedger(facts);
   const legacy = prepared + '- Operator request: Fix locally, no PR.\n';
   const ledger = prepared + '- Operator limit: no push\n';
   writeFileSync(ledgerPath, legacy);
@@ -396,7 +408,7 @@ test('Simplify resumes a completed local candidate without resetting the Build o
   const { checkSimplifyStage } = await import('../src/build/simplify.mjs');
   assert.throws(() => checkSimplifyStage(pi.entries, { ...stage, role: 'reviewer', head }, () => {}), /fresh Engineer/);
   const { recordedSimplifyLimits } = await import('../src/build/repair-owner.mjs');
-  const limits = () => recordedSimplifyLimits(ledgerPath);
+  const limits = () => recordedSimplifyLimits(ledgerPath, task, pi.entries);
   assert.equal(checkSimplifyStage(pi.entries, { ...stage, head }, () => {}, false, limits), true);
   writeFileSync(ledgerPath, legacy);
   assert.throws(() => checkSimplifyStage(pi.entries, { ...stage, head }, () => {}, false, limits), /recorded operator authority is unresolved/);
@@ -421,13 +433,14 @@ test('Simplify resumes a completed local candidate without resetting the Build o
   assert.equal(checkSimplifyStage(pi.entries, { ...stage, head }, () => {}), true);
   const revised = commit('original\n', 'Remove scaffolding');
   settle('cleanup', head, revised);
+  writeFileSync(ledgerPath, prepared + '- Engineer settled with cleanup; checks are in work.md.\n');
   await pi.close();
   pi = await adapter(cwd, pi.entries, pi.sessionId);
   const resumed = await pi.input(build);
   assert.equal(resumed.action, 'transform', pi.notices.at(-1));
   assert.match(resumed.text, /Continue only unfinished effects/);
   assert.throws(() => checkSimplifyStage(pi.entries, { ...stage, role: 'qa', head: revised }, () => {}), /fresh independent Review/);
-  assert.equal(checkSimplifyStage(pi.entries, { ...stage, role: 'reviewer', head: revised }, () => {}), true);
+  assert.equal(checkSimplifyStage(pi.entries, { ...stage, role: 'reviewer', head: revised }, () => {}, false, limits), true);
   const session = randomUUID();
   settle('review', revised, revised, null, { role: 'reviewer', session,
     reportObservation: { changed: true, candidate: revised, ownerSession: session } });
@@ -435,11 +448,18 @@ test('Simplify resumes a completed local candidate without resetting the Build o
   assert.equal(land(), true);
   writeFileSync(ledgerPath, legacy);
   assert.throws(land, /recorded operator authority is unresolved/);
-  writeFileSync(ledgerPath, ledger);
+  const legacyDecision = legacy.slice(prepared.length).trim();
+  const resolved = legacy + cleanupDecision(legacyDecision, ['no push']);
+  writeFileSync(ledgerPath, legacy + cleanupDecision('- Operator request: A different decision.', ['no push']));
+  assert.throws(land, /recorded operator authority is unresolved/);
+  writeFileSync(ledgerPath, resolved);
   assert.throws(land, /local only/);
   const localOnly = await pi.input('/skill:simplify');
   assert.equal(localOnly.action, 'transform', pi.notices.at(-1));
   assert.match(localOnly.text, /Publication is excluded/);
+  assert.equal(readFileSync(ledgerPath, 'utf8'), resolved);
+  writeFileSync(ledgerPath, resolved + '- Operator request: Another decision needs checking.\n');
+  assert.throws(land, /recorded operator authority is unresolved/);
   writeFileSync(ledgerPath, prepared);
   assert.throws(land, /local only/);
   writeFileSync(ledgerPath, ledger);
@@ -487,7 +507,7 @@ test('Ordinary revision restores a retired open-PR checkout in the same Build', 
   mkdirSync(attempt);
   const facts = { checkout, branch, head, repairsUsed: 0, repairLimit: 5 };
   writeFileSync(context, 'Original context');
-  writeFileSync(join(run, 'ledger.md'), '- Prepared start: ' + JSON.stringify(facts));
+  writeFileSync(join(run, 'ledger.md'), ordinaryBuildLedger(facts) + '- Land handoff: land.md\n');
   const land = { ...facts, task, workflow: 'build', role: 'land', base: cwd, context, attempt, parent: pi.sessionId,
     state: 'completed', executionSettled: true, admitted: true, session: randomUUID(), upstreamStatus: 'completed',
     acceptance: false, reason: null, publication };
@@ -537,7 +557,15 @@ test('Ordinary revision restores a retired open-PR checkout in the same Build', 
     assert.equal(git(cwd, 'branch', '--list', branch), '');
     assert.equal(git(remote, 'show-ref'), remoteBefore);
   }
-  writeFileSync(ledger, `${originalLedger}\n- Operator limit: do not restore a checkout\n`);
+  const compound = '- Operator limit: Review only; do not push.';
+  writeFileSync(ledger, originalLedger + compound + '\n' + cleanupDecision(compound, ['review only', 'no push']));
+  const audit = await pi.input('Simplify the PR we just opened.');
+  assert.match(audit.text, /audit-simplify.*\n\nThe recorded review-only limit/);
+  assert.deepEqual(pi.entries, before);
+  assert.equal(existsSync(join(run, '../active')), false);
+  assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), registrations);
+  const retire = 'Do not bring back the old worktree.';
+  writeFileSync(ledger, originalLedger + retire + '\n' + cleanupDecision(retire, ['do not restore a checkout']));
   assert.deepEqual(await pi.input('Simplify the PR we just opened.'), { action: 'handled' });
   assert.match(pi.notices.at(-1), /checkout.*limit|limit.*checkout/i);
   assert.deepEqual(pi.entries, before);

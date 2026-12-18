@@ -816,7 +816,11 @@ if (list('${linkedBranch}')) {
         const handoff = join(evidenceDir, 'land.md');
         mkdirSync(evidenceDir, { recursive: true });
         writeFileSync(handoff, `Candidate: ${head}\n${reports.map(([role, path]) => `[${role}](${path})`).join('\n')}\n`);
-        writeFileSync(ledger, preparedStart(stage) + `[Land handoff](${handoff})\n`);
+        writeFileSync(ledger, `# Build ${task}\n\n` +
+          `- Request: \`/skill:build ${task}\`. Implement the approved TASK and deliver one ready PR after independent Review and applicable QA. No merge, force push, release or deployment.\n` +
+          preparedStart(stage) + `- Publication base: ${baseBranch}.\n` +
+          '- Engineer, Reviewer, QA and Land pins: configured fixture models, high.\n' +
+          `- Repairs: 0 used of 5.\n[Land handoff](${handoff})\n`);
         before = { head, ledger: readFileSync(ledger), handoff: readFileSync(handoff),
           reports: reports.map(([, path]) => readFileSync(path)), dispatch: identity(dispatchLock),
           owner: readFileSync(ownerFile), ownerIdentity: identity(ownerFile) };
@@ -969,6 +973,7 @@ if (list('${linkedBranch}')) {
           const revised = engineer.settledCandidate.head;
           assert.notEqual(revised, head);
           assert.equal(engineer.repairsUsed, 0);
+          writeFileSync(ledger, '- Engineer settled with cleanup; verification is in work.md.\n', { flag: 'a' });
           const file = cleanupResume.sessionManager.getSessionFile();
           await stop(cleanupResume);
           cleanupResume = (await create(sdk.SessionManager.open(file, settingsData.sessionDir), { mode: 'tui' })).session;

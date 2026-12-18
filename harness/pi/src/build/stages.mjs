@@ -83,7 +83,7 @@ export function prepareStage(ctx, request, { registry }) {
   const publicationStage = checkPublication();
   const checkSimplify = () => checkSimplifyStage(entries, request, () => {
     if (revisionEdits(request.checkout)) fail('Simplify requires a clean checkout; preserve pending edits');
-  }, publicationStage?.closeout, () => recordedSimplifyLimits(join(run, 'ledger.md')));
+  }, publicationStage?.closeout, () => recordedSimplifyLimits(join(run, 'ledger.md'), request.task, entries));
   const simplification = checkSimplify();
   const separatePublication = publicationStage?.publication || publicationStage?.reopening || publicationStage?.closeout;
   const checkScope = separatePublication ? undefined : checkScopeStage(request, entries);

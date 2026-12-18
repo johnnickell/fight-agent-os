@@ -21,19 +21,47 @@ export function activeSimplify(entries, task) {
   return { scope, stages, engineer, noOp };
 }
 
-// Older ledgers can record permissions in any prose. Only complete, known records
-// can pass native intake; recognizing part of a sentence grants nothing.
-export function simplifyLimits(ledger) {
-  const lines = ledger.split('\n').map(line => line.trim()).filter(Boolean);
-  const noPush = '- Operator limit: no push';
-  const noCheckout = '- Operator limit: do not restore a checkout';
-  const prefix = '- Prepared start: ';
-  const prepared = lines.filter(line => line.startsWith(prefix));
-  let start;
-  try { if (prepared.length === 1) start = JSON.parse(prepared[0].slice(prefix.length)); } catch { /* Hold malformed evidence. */ }
-  const unresolved = !start || Object.keys(start).sort().join(',') !== 'branch,checkout,head,repairLimit,repairsUsed' ||
-    lines.some(line => line !== prepared[0] && line !== noPush && line !== noCheckout && !/^\[Land handoff\]\([^\s()]+\)$/.test(line));
-  return { unresolved, noPush: lines.includes(noPush), noCheckout: lines.includes(noCheckout) };
+const knownLimits = new Map([['no push', 'noPush'], ['do not restore a checkout', 'noCheckout'], ['review only', 'reviewOnly']]);
+const clarification = 'Cleanup decision: ';
+const decisionLine = /^(?:(?:operator\b|request\b|(?:scope )?decision\b|(?:delivery )?limits?:|exclusions?:)|(?:please )?(?:do not\b|don['’]t\b|never\b|no\b|only\b|keep\b|leave\b|review[- ]only\b|local[- ]only\b))/i;
+
+function ordinaryRequest(note, task) {
+  if (!note.startsWith('Request: ')) return false;
+  const command = `/skill:build ${task}`;
+  let text = note.slice('Request: '.length);
+  if (text === command || text === `\`${command}\``) return true;
+  if (text.startsWith(`\`${command}\`. `)) text = text.slice(command.length + 4);
+  const match = /^Implement (the [\w -]+) and deliver one ready PR after independent Review and applicable QA\. No ([^.]+)\.$/.exec(text);
+  if (!match || /\b(?:no|not|never|only|without|except|unless|but)\b/i.test(match[1])) return false;
+  return match[2].split(/, |,? or /).every(effect => ['merge', 'force push', 'release', 'deployment', 'unrelated work'].includes(effect));
+}
+
+// This only carries restrictions from the verified run. New authority comes from the actual operator request.
+export function simplifyLimits(ledger, task) {
+  const pending = new Set(), restrictions = new Set();
+  let malformed = false;
+  for (const line of ledger.split(/\r?\n/).map(line => line.trim())) {
+    const note = line.replace(/^[-*] /, '');
+    if (note.startsWith('Cleanup decision:')) {
+      let row;
+      try { if (note.startsWith(clarification)) row = JSON.parse(note.slice(clarification.length)); }
+      catch { /* Do not accept a partial decision. */ }
+      if (!pending.has(row?.decision) || typeof row.evidence !== 'string' || !row.evidence.trim() ||
+          !Array.isArray(row.limits) || !row.limits.every(limit => knownLimits.has(limit))) {
+        malformed = true;
+      } else {
+        pending.delete(row.decision);
+        for (const limit of row.limits) restrictions.add(knownLimits.get(limit));
+      }
+    } else if (note.startsWith('Operator limit: ') && knownLimits.has(note.slice('Operator limit: '.length))) {
+      restrictions.add(knownLimits.get(note.slice('Operator limit: '.length)));
+    } else if ((decisionLine.test(note) || note === line && !/^(?:$|#+\s|\[[^\]]+\]\([^)]+\)$)/.test(line)) &&
+        !ordinaryRequest(note, task)) {
+      pending.add(line);
+    }
+  }
+  return { unresolved: malformed || pending.size > 0, noPush: restrictions.has('noPush'), noCheckout: restrictions.has('noCheckout'),
+    reviewOnly: restrictions.has('reviewOnly') };
 }
 
 export function checkSimplifyStage(entries, request, checkClean, closeout, limits = () => ({})) {
@@ -44,6 +72,7 @@ export function checkSimplifyStage(entries, request, checkClean, closeout, limit
   if (scope.context !== request.context || scope.branch !== request.branch) throw Error('Simplify must keep the original Build run and branch');
   const recorded = limits();
   if (recorded.unresolved) throw Error('Simplify recorded operator authority is unresolved; read the original decision before proceeding');
+  if (recorded.reviewOnly) throw Error('The recorded review-only limit holds all cleanup stages');
   if (recorded.noCheckout && scope.restoredForCleanup) throw Error('The recorded checkout limit holds work in the restoration');
   if (request.role === 'land' && (scope.noPush || recorded.noPush)) throw Error('Simplify is local only; the operator excluded publication');
   if (!engineer) {

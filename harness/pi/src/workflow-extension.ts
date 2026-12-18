@@ -216,8 +216,9 @@ export default function installWorkflow(pi: ExtensionAPI) {
   const resumeRecovered = async (ctx: ExtensionContext, { run, requestedCheckout, revision, simplify }: PendingBuild): Promise<Recovery> => {
     const checkCleanupLimits = (verified: RecoveredBuild, restoring = false) => {
       if (!simplify) return;
-      const limits = recordedSimplifyLimits(verified.ledger);
+      const limits = recordedSimplifyLimits(verified.ledger, verified.task, ctx.sessionManager.getEntries());
       if (limits.unresolved) throw Error('The recorded operator authority is unresolved. Resolve it read-only before continuing cleanup.');
+      if (limits.reviewOnly) throw Error('The recorded review-only limit holds cleanup. No changes or dispatch.');
       if (restoring && limits.noCheckout) throw Error('The recorded checkout limit holds restoration. Resolve the specific limit before restoring source.');
     };
     const saveSimplify = (verified: RecoveredBuild) => {
@@ -227,7 +228,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
         if (revision && verified.cleanNoOp && active) pi.appendEntry(simplifyType, { ...active.scope, superseded: true });
         return;
       }
-      const request = { ...simplify, noPush: simplify.noPush || !!active?.scope.noPush || recordedSimplifyLimits(verified.ledger).noPush };
+      const request = { ...simplify, noPush: simplify.noPush || !!active?.scope.noPush || recordedSimplifyLimits(verified.ledger, verified.task, entries).noPush };
       if (active && !verified.cleanNoOp) {
         if (request.noPush && !active.scope.noPush) pi.appendEntry(simplifyType, { ...active.scope, noPush: true });
         return;
@@ -455,7 +456,10 @@ export default function installWorkflow(pi: ExtensionAPI) {
               throw Error('The requested branch does not match the verified Build');
             }
             if ((simplify || run.simplification && !run.cleanNoOp) && run.limits?.unresolved) {
-              return { action: 'transform' as const, text: `/skill:simplify ${task}\n\nOperator request: ${text}\nThe recorded operator authority needs read-only resolution. Read the original Build ledger at ${run.ledger} and its decision evidence. Do not claim the run, change source, dispatch a stage or publish until the affected effects are verified. Do not rewrite the original decision to pass native intake. No native writes or dispatch occurred.` };
+              return { action: 'transform' as const, text: `/skill:simplify ${task}\n\nOperator request: ${text}\nThe recorded operator authority needs read-only resolution. Read the original Build ledger at ${run.ledger} and its decision evidence. Do not claim the run, change source, dispatch a stage or publish until the affected effects are verified. Follow the Build skill to append verified limits to the existing ledger and continue this request, without rewriting the original decision or asking again about settled effects. No native writes or dispatch occurred.` };
+            }
+            if ((simplify || run.simplification && !run.cleanNoOp) && run.limits?.reviewOnly) {
+              return { action: 'transform' as const, text: `/skill:audit-simplify ${task}\n\nThe recorded review-only limit permits findings, not checkout changes, cleanup stages or publication. Leave the current assignment and files alone.` };
             }
             if (simplify && merged && !run.reopening) {
               if (run.limits?.noCheckout) throw Error('The recorded checkout limit holds follow-up preparation. Resolve the specific limit before allocating source.');
