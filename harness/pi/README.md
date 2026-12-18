@@ -1,7 +1,7 @@
 # Fight terminal for Pi
 
 The package supplies the Fight welcome/compact header, session-local workflow binding, grouped usage footer,
-passive child observation, a bundled upstream SDK-agent engine and optional Herdr companions. It is not the
+and a bundled upstream SDK-agent engine with live conversations in Pi. It is not the
 managed Runner or an execution sandbox. Use native Pi file and shell tools; no evaluator enrollment, credentials,
 screening prompts or provider preflight is required.
 
@@ -33,7 +33,6 @@ Install only what the selected path needs. Nothing here installs tools or change
 |---|---|
 | Native Pi + Fight | Supported installed Pi APIs and its required Node runtime; qualify capabilities, never an exact Pi version |
 | Workflow worktree/ref removal | [Worktrunk](https://worktrunk.dev/) and the target's [resource lifecycle](../../docs/engineering/RESOURCE_LIFECYCLE.md) |
-| Native workspace | Herdr interactive pane/CLI context and Node `process.execve`; see [workspace capabilities](WORKSPACE.md#native-pi-in-herdr) |
 | Application checks/logs | Docker Compose and the target's prepared stack; logs inspect existing verified sources, never provision them |
 | Compact shell output | Optional RTK on PATH with a working `rtk rewrite` command |
 | Sync stages | The same bundled SDK engine as Build, with Git and authenticated GitHub CLI for exact PR checks. |
@@ -61,7 +60,7 @@ semantic maintenance stays an explicit scoped Graphify skill operation. No graph
 ## Install
 
 From the reviewed repository root, run `./bin/install-harness` and then
-`./bin/install-harness --check`. This [personal installation](#install-the-global-workspace-command)
+`./bin/install-harness --check`. This [personal installation](#managed-personal-installation)
 lets other Pi sessions finish on their original Harness while new processes load the selected copy.
 Follow the [bundled-agent profile and standalone-companion migration](SUBAGENTS.md#select-the-supported-profile)
 before launching. Never load two engines.
@@ -83,227 +82,78 @@ Remove only the intended declaration with `pi remove /absolute/path/to/harness/p
 account settings, shared OpenRouter configuration and all historical evaluator receipts/accounting liabilities.
 No evaluator-state migration or deletion runs on startup, reload, installation or removal.
 
-## Native Herdr workspace
+## Follow a subagent in Pi
 
-Ordinary `pi` remains usable without Herdr and never auto-opens panes. After the separate executable installation
-below, run `fight-workspace` in the intended checkout inside Herdr. It starts **one native Pi** and opens owned
-human-only **AGENTS** and **LOGS** companions. No model turn, blocking log form or automatic RPC fallback is used.
-Pi retains editor/completion/Markdown/dialogs/session and workflow authority; Herdr owns layout/focus/resize only.
+Start `pi` in the checkout you want, using Pi's normal options to start or resume a session. No terminal
+or multiplexer integration is required. When the subagent list is visible, press ↓ at an empty prompt
+to focus it. Use the arrows to select a child and Enter to open its live conversation. Esc returns
+to the list; press Esc again to return to the prompt. A viewer that's already open stays on its child
+through completion. This works for Build and Sync workers as well as ordinary subagents. Opening or closing
+the viewer does not send a command, interrupt a worker or change Review/QA evidence.
 
-AGENTS supports Enter-detail/Esc-back inside its pane. Main stays with the coordinator; Ctrl+Shift+A or
-`/fight-agents` opens an explicit bounded child-output viewer in main, with Esc restoring the same editor.
-LOGS follows verified existing worktree sources: `f` Follow active, `m` Main pin, `s` Services All/subset, `r` retry.
-Missing mappings/stack/custody stay unavailable, never silently fall back to main. No log selection enters
-conversation context. `/fight-workspace [open|close]` provides manual open/recovery and companion-only close.
-See [workspace ownership, controls and recovery](WORKSPACE.md).
+## Save matching Pi and agnoster themes
 
-<a id="set-matching-gruvbox-defaults-on-macos"></a>
+Use Python 3.10+ and zsh with Oh My Zsh's agnoster theme. The palette files use agnoster's existing
+`AGNOSTER_*` settings; use a truecolor terminal and a Powerline-compatible font. No terminal app API or
+third-party Python dependency is needed.
 
-### Set matching theme defaults on macOS
+From the repository root, use the same `PI_CODING_AGENT_DIR` as Pi. Copy the theme files to your personal
+theme directory so Pi can find them even when it starts outside this checkout. Do not overwrite a
+customized copy; inspect it before replacing it. If Pi loads the same palettes from the package,
+[filter out the package's theme copies](https://pi.dev/docs/latest/packages#select-package-resources) to avoid duplicate names.
 
-`fight-theme <palette>` sets saved defaults for Herdr, iTerm2, Oh My Zsh's agnoster prompt, and Pi.
-Use any of the 17 names in the [palette table](#match-herdrs-built-in-colors). The command name is
-Herdr's name except for Gruvbox Dark: use `fight-theme gruvbox-dark` for Herdr's `gruvbox`.
-Set up all four before running the command:
+```sh
+agent="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"
+mkdir -p "$agent/themes" "$HOME/.local/bin" "${XDG_CONFIG_HOME:-$HOME/.config}/fight-theme"
+cp -n harness/pi/themes/fight-*.json "$agent/themes/"
+ln -s "$PWD/harness/pi/bin/fight-theme" "$HOME/.local/bin/fight-theme"
+```
 
-1. Install Python 3.11 or newer, and make a private environment for the command:
+Put `~/.local/bin` on `PATH`. If you already have a `fight-theme` wrapper, point it at the reviewed
+`harness/pi/bin/fight-theme`; no virtual environment is needed. In `.zshrc`, after Oh My Zsh loads
+agnoster, add the hook using an absolute path:
 
-   ```sh
-   python3 -m venv "$HOME/.local/share/fight-theme"
-   "$HOME/.local/share/fight-theme/bin/python" -m pip install 'iterm2>=2.33' tomlkit
-   mkdir -p "$HOME/.local/bin" "${XDG_CONFIG_HOME:-$HOME/.config}/fight-theme"
-   ```
+```zsh
+source '/absolute/checkout/harness/pi/agnoster/fight-theme.zsh'
+```
 
-   Save this wrapper as `$HOME/.local/bin/fight-theme`, replace the checkout path, then run
-   `chmod +x "$HOME/.local/bin/fight-theme"`. Ensure `$HOME/.local/bin` is on your `PATH`.
+Open a new interactive zsh and run `fight-theme tokyo-night-day` (or another palette below). The command
+updates only the `theme` field in Pi's user `settings.json` and the shell selection in
+`${XDG_CONFIG_HOME:-$HOME/.config}/fight-theme/agnoster`. The hook uses the config directory it read at
+shell startup. An unknown palette or invalid settings fail before either write. If the command reports
+a write error after one save, inspect both settings and rerun; it does not roll back the first write.
+New Pi and agnoster sessions use the saved defaults. To preview Pi only, use `pi --use-theme fight-tokyo-night-day`
+if supported by your Pi. Remove the shell hook and choose another theme in Pi's settings to stop using the defaults.
 
-   ```sh
-   #!/bin/sh
-   exec "$HOME/.local/share/fight-theme/bin/python" '/absolute/checkout/harness/pi/bin/fight-theme' "$@"
-   ```
+### Palette names
 
-2. In the `.zshrc` that loads Oh My Zsh, keep `ZSH_THEME=agnoster` and add the line below **after**
-   Oh My Zsh loads. Use the absolute checkout path and keep the `# fight-theme` marker. Open a new
-   interactive zsh after setup or changes to `.zshrc`. The hook supplies `fight-theme` in that shell
-   only after agnoster loads. Run it there by name, not by path or from a script.
-
-   ```zsh
-   source '/absolute/checkout/harness/pi/agnoster/fight-theme.zsh' # fight-theme
-   ```
-
-3. Copy the Pi theme files you plan to use from the same checkout to your Pi agent directory.
-   The command checks the selected copy against the checkout; installing the Fight package alone
-   is not enough.
-   If you use `PI_CODING_AGENT_DIR`, export the same absolute directory for Pi and `fight-theme`
-   before copying. Use `export PI_CODING_AGENT_DIR="$HOME/path/to/agent"`, not a literal `~` or a
-   relative path. Unset or empty uses `$HOME/.pi/agent`. If you normally launch Pi with `--agent-dir`,
-   export that same absolute directory for this setup and for `fight-theme`.
-
-   ```sh
-   mkdir -p "${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/themes"
-   cp '/absolute/checkout/harness/pi/themes'/fight-*.json \
-     "${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/themes/"
-   ```
-
-   If Pi already loads the themes you copy via the Fight package, [exclude those package copies](https://pi.dev/docs/latest/packages#select-package-resources)
-   to avoid duplicate names. In Herdr, select a fixed theme with no custom color overrides. If Pi already
-   has an explicit System or Automatic setting, choose a fixed user theme first. The command does not
-   turn automatic modes off.
-4. In iTerm2, enable its Python API and grant the script permission if requested. Use
-   **Settings → Profiles → Colors → Color Presets → Import** for each palette you plan to use:
-
-   - For Gruvbox, use the unchanged upstream [gruvbox-dark.itermcolors][iterm-gruvbox-dark] and
-     [gruvbox-light.itermcolors][iterm-gruvbox-light] files.
-   - For the other 15, make the `.itermcolors` file from the same Fight checkout. For example,
-     run this in a directory where you want to save the file:
-
-     ```sh
-     palette=tokyo-night-day
-     python3 '/absolute/checkout/harness/pi/bin/fight-theme' --print-iterm-preset "$palette" > "$palette.itermcolors"
-     ```
-
-     This only prints a preset. It does not connect to iTerm2 or change settings. The presets use
-     the colors from [Fight's existing Pi themes](themes/), adapted from [Herdr's palette][herdr-palette-inventory]
-     ([Apache 2.0][herdr-palette-license]). No third-party iTerm2 presets are bundled.
-
-   Keep the exact filename `<palette>.itermcolors`, using the same name as the command. If you
-   already imported a different preset with that name, remove or rename it before importing the
-   matching file. Fight refuses missing presets and checks every imported color instead of
-   substituting a similarly named preset. Choose a regular local profile as the default yourself.
-   For that profile, turn off **Use separate colors for light and dark mode**.
-   Use **Other Actions → Save Profile as JSON** to find the profile's `Guid`. Export it in the shell
-   that will run the command:
-
-   ```sh
-   export FIGHT_THEME_ITERM_PROFILE_GUID='paste-the-profile-guid-here'
-   ```
-
-   iTerm2 must already be running. The command neither enables its API nor changes its default
-   profile. It refuses Dynamic Profiles, a custom preferences folder, and separate color slots:
-   the command writes one color set, not both appearance slots.
-
-If you set `HERDR_CONFIG_PATH`, export the same absolute file path for `fight-theme` and Herdr.
-The command refuses empty or relative overrides: an empty override does not use the default, and a
-relative path depends on where Herdr starts. Without an override, leave `XDG_CONFIG_HOME` unset for
-`$HOME/.config/herdr/config.toml`, or export an absolute directory for `$XDG_CONFIG_HOME/herdr/config.toml`.
-The command refuses a relative exported `XDG_CONFIG_HOME` even with an absolute Herdr override.
-With an exported empty `XDG_CONFIG_HOME` and no override, Herdr can read
-`herdr/config.toml` from the launch directory. Unset `XDG_CONFIG_HOME` or use an absolute `HERDR_CONFIG_PATH`
-before running `fight-theme`.
-A trusted project's `theme` setting or Pi's `--use-theme` flag overrides the saved user default.
-For zsh, start with `ZDOTDIR` unset for `$HOME/.zshrc`, or set it to an absolute startup directory
-before `.zshrc` loads (for example, in `.zshenv`). Empty and relative `ZDOTDIR` values are refused.
-For both tools, leave `XDG_CONFIG_HOME` unset or export an absolute directory before the agnoster
-hook loads. The hook reads and remembers `${XDG_CONFIG_HOME:-$HOME/.config}/fight-theme/agnoster`.
-`fight-theme` updates that file even if zsh did not export the variable. A relative startup value is
-refused. Changing the variable after startup does not move agnoster's selection file; start a new zsh
-with the new setup to use a different file. Herdr still uses the environment it inherits, not the
-hook's startup value.
-
-Run `fight-theme <palette>` (for example, `fight-theme tokyo-night-day`), then start new sessions normally. No existing sessions are restarted. Open
-iTerm2 tabs that inherit the designated profile may recolor. If preflight fails, none of the four
-defaults is written. Each settings path, including a symlink, must point to its own intended file.
-The command checks all three local settings paths for overlap with the standard zsh startup and logout
-files in `$HOME`, `ZDOTDIR`, and `/etc`, including `.zshenv`. It also protects the documented
-`$HOME/.local/bin/fight-theme` launcher, the Fight hook, palette files, and the checkout's command
-script. It does not run startup files or follow additional files they source. The command also
-refuses to replace an existing agnoster selection unless it contains
-exactly one supported command palette name followed by a newline. For first use, leave the selection
-file absent; if the path points to a different file, fix the link instead of editing that file.
-Herdr and Pi settings are checked as TOML and JSON, not by whether they belong to the app.
-If a write or readback fails, inspect the per-target report, correct the problem, and rerun the same
-command. Changes already made are not rolled back.
-To stop using Fight defaults, restore the Herdr, iTerm2 and Pi settings manually, and remove the
-zsh hook line.
-
-[iterm-gruvbox-dark]: https://raw.githubusercontent.com/morhetz/gruvbox-contrib/150e9ca30fcd679400dc388c24930e5ec8c98a9f/iterm2/gruvbox-dark.itermcolors
-[iterm-gruvbox-light]: https://raw.githubusercontent.com/morhetz/gruvbox-contrib/150e9ca30fcd679400dc388c24930e5ec8c98a9f/iterm2/gruvbox-light.itermcolors
-
-<a id="match-herdrs-gruvbox-colors"></a>
-
-### Match Herdr's built-in colors
-
-Load this version of the Fight package, then choose the pair that matches your Herdr `[theme].name`.
-The table covers the named palettes in [Herdr 0.9.5's source inventory][herdr-palette-inventory].
-Herdr's `terminal` option inherits terminal colors; there is no matching pair to install. Custom
-palettes and palettes added in later Herdr versions are not covered.
-
-| Herdr palette | Pi theme | agnoster palette file |
+| `fight-theme` name | Pi theme | agnoster palette file |
 |---|---|---|
-| Catppuccin Mocha (`catppuccin`) | `fight-catppuccin` | [`fight-catppuccin.zsh`](agnoster/fight-catppuccin.zsh) |
-| Catppuccin Latte (`catppuccin-latte`) | `fight-catppuccin-latte` | [`fight-catppuccin-latte.zsh`](agnoster/fight-catppuccin-latte.zsh) |
-| Tokyo Night (`tokyo-night`) | `fight-tokyo-night` | [`fight-tokyo-night.zsh`](agnoster/fight-tokyo-night.zsh) |
-| Tokyo Night Day (`tokyo-night-day`) | `fight-tokyo-night-day` | [`fight-tokyo-night-day.zsh`](agnoster/fight-tokyo-night-day.zsh) |
-| Dracula (`dracula`) | `fight-dracula` | [`fight-dracula.zsh`](agnoster/fight-dracula.zsh) |
-| Nord (`nord`) | `fight-nord` | [`fight-nord.zsh`](agnoster/fight-nord.zsh) |
-| Gruvbox Dark (`gruvbox`) | `fight-gruvbox-dark` | [`fight-gruvbox-dark.zsh`](agnoster/fight-gruvbox-dark.zsh) |
-| Gruvbox Light (`gruvbox-light`) | `fight-gruvbox-light` | [`fight-gruvbox-light.zsh`](agnoster/fight-gruvbox-light.zsh) |
-| One Dark (`one-dark`) | `fight-one-dark` | [`fight-one-dark.zsh`](agnoster/fight-one-dark.zsh) |
-| One Light (`one-light`) | `fight-one-light` | [`fight-one-light.zsh`](agnoster/fight-one-light.zsh) |
-| Solarized Dark (`solarized`) | `fight-solarized` | [`fight-solarized.zsh`](agnoster/fight-solarized.zsh) |
-| Solarized Light (`solarized-light`) | `fight-solarized-light` | [`fight-solarized-light.zsh`](agnoster/fight-solarized-light.zsh) |
-| Kanagawa (`kanagawa`) | `fight-kanagawa` | [`fight-kanagawa.zsh`](agnoster/fight-kanagawa.zsh) |
-| Kanagawa Lotus (`kanagawa-lotus`) | `fight-kanagawa-lotus` | [`fight-kanagawa-lotus.zsh`](agnoster/fight-kanagawa-lotus.zsh) |
-| Rosé Pine (`rose-pine`) | `fight-rose-pine` | [`fight-rose-pine.zsh`](agnoster/fight-rose-pine.zsh) |
-| Rosé Pine Dawn (`rose-pine-dawn`) | `fight-rose-pine-dawn` | [`fight-rose-pine-dawn.zsh`](agnoster/fight-rose-pine-dawn.zsh) |
-| Vesper (`vesper`) | `fight-vesper` | [`fight-vesper.zsh`](agnoster/fight-vesper.zsh) |
+| `catppuccin` | `fight-catppuccin` | [`fight-catppuccin.zsh`](agnoster/fight-catppuccin.zsh) |
+| `catppuccin-latte` | `fight-catppuccin-latte` | [`fight-catppuccin-latte.zsh`](agnoster/fight-catppuccin-latte.zsh) |
+| `tokyo-night` | `fight-tokyo-night` | [`fight-tokyo-night.zsh`](agnoster/fight-tokyo-night.zsh) |
+| `tokyo-night-day` | `fight-tokyo-night-day` | [`fight-tokyo-night-day.zsh`](agnoster/fight-tokyo-night-day.zsh) |
+| `dracula` | `fight-dracula` | [`fight-dracula.zsh`](agnoster/fight-dracula.zsh) |
+| `nord` | `fight-nord` | [`fight-nord.zsh`](agnoster/fight-nord.zsh) |
+| `gruvbox-dark` | `fight-gruvbox-dark` | [`fight-gruvbox-dark.zsh`](agnoster/fight-gruvbox-dark.zsh) |
+| `gruvbox-light` | `fight-gruvbox-light` | [`fight-gruvbox-light.zsh`](agnoster/fight-gruvbox-light.zsh) |
+| `one-dark` | `fight-one-dark` | [`fight-one-dark.zsh`](agnoster/fight-one-dark.zsh) |
+| `one-light` | `fight-one-light` | [`fight-one-light.zsh`](agnoster/fight-one-light.zsh) |
+| `solarized` | `fight-solarized` | [`fight-solarized.zsh`](agnoster/fight-solarized.zsh) |
+| `solarized-light` | `fight-solarized-light` | [`fight-solarized-light.zsh`](agnoster/fight-solarized-light.zsh) |
+| `kanagawa` | `fight-kanagawa` | [`fight-kanagawa.zsh`](agnoster/fight-kanagawa.zsh) |
+| `kanagawa-lotus` | `fight-kanagawa-lotus` | [`fight-kanagawa-lotus.zsh`](agnoster/fight-kanagawa-lotus.zsh) |
+| `rose-pine` | `fight-rose-pine` | [`fight-rose-pine.zsh`](agnoster/fight-rose-pine.zsh) |
+| `rose-pine-dawn` | `fight-rose-pine-dawn` | [`fight-rose-pine-dawn.zsh`](agnoster/fight-rose-pine-dawn.zsh) |
+| `vesper` | `fight-vesper` | [`fight-vesper.zsh`](agnoster/fight-vesper.zsh) |
+
+The Fight palettes are adapted from [Herdr’s named palettes][herdr-palette-inventory]
+([Apache 2.0][herdr-palette-license]). The settings of that app and other terminal tools are independent.
 
 [herdr-palette-inventory]: https://github.com/ogulcancelik/herdr/blob/2ecf19a92fc3a7fff75b6ce3655ef04f4625ec01/src/config/theme.rs#L4-L23
 [herdr-palette-license]: https://github.com/ogulcancelik/herdr/blob/2ecf19a92fc3a7fff75b6ce3655ef04f4625ec01/LICENSE
 
-**Pi.** Start a new Pi session with `pi --use-theme` followed by the theme name from the table.
-For example, for Tokyo Night Day:
-
-```sh
-pi --use-theme fight-tokyo-night-day
-```
-
-`--use-theme` takes precedence over saved user and trusted project theme preferences for that
-launch only. It does not save a preference or change any running session. To use your normal look
-again, start a separate session with `pi` and omit the flag. Pi then uses its normal settings,
-including Automatic if configured. No reload or restart of an existing session is needed.
-
-These commands require a Pi installation that lists `--use-theme` in `pi --help`. If Pi cannot find
-the theme, check that the Fight package is loaded and its themes are not filtered out.
-
-If the pane inherits its background from your terminal, use a matching dark or light terminal
-background too. Neither Pi nor agnoster reads or changes the Herdr selection. See why
-[Fight does not track Herdr palette changes](WORKSPACE.md#herdr-palette-changes-do-not-set-pi-or-agnoster-colors).
-
-**agnoster.** In a zsh shell already running Oh My Zsh's `agnoster`, save your current prompt colors
-**once** before trying any Fight palette. Replace the example path with the matching file from the
-loaded Fight package's `harness/pi` directory (or the installed package root):
-
-```zsh
-fight_agnoster_colors=(
-  AGNOSTER_{CONTEXT,DIR,GIT_{CLEAN,DIRTY},BZR_{CLEAN,DIRTY},HG_{NEWFILE,CHANGED,CLEAN}}_{BG,FG}
-  AGNOSTER_{VENV,AWS,AWS_PROD,STATUS}_{BG,FG}
-  AGNOSTER_STATUS_{RETVAL,ROOT,JOB}_FG
-)
-fight_agnoster_previous=$(typeset -p -m "(${(j:|:)fight_agnoster_colors})")
-source '/absolute/path/to/harness/pi/agnoster/fight-tokyo-night-day.zsh'
-```
-
-The next prompt uses the new colors. The files use agnoster's existing `AGNOSTER_*` color settings and
-leave its segments, symbols and hooks unchanged. They require zsh and an agnoster version that supports
-those settings. Use a truecolor terminal and agnoster's usual Powerline-compatible font. Upstream segments
-with hard-coded colors, such as Terraform, are unchanged.
-
-To restore agnoster in the same shell, clear the palette's colors first, then restore the saved
-values. That leaves any previously unset colors unset and keeps other prompt settings intact:
-
-```zsh
-unset "${fight_agnoster_colors[@]}"
-eval "$fight_agnoster_previous"
-unset fight_agnoster_colors fight_agnoster_previous
-```
-
-Evaluate only the declarations saved from your own shell above. The shell preview needs no dotfile
-edits or restarts. To keep the prompt palette in future shells, add the `source` line after Oh My Zsh
-loads agnoster in `.zshrc`; remove that line to undo it for future shells. Do not re-source all of
-`.zshrc` to preview or restore a live prompt. Ordinary Pi still works outside Herdr.
-
-### Install the global workspace command
+### Managed personal installation
 
 Run these commands as your normal user with Node 22+, npm, Git and Pi. Use the same
 `PI_CODING_AGENT_DIR` as your terminal if you have a custom profile. The default is `~/.pi/agent`.
@@ -314,13 +164,13 @@ duplicate registrations and unrelated launchers. Inspect `pi list` before reconc
 ./bin/install-harness
 ./bin/install-harness --check
 export PATH="$HOME/.local/bin:$PATH" # current shell if needed
-fight-workspace --help
+pi list
 ```
 
 Each release lives under the selected agent directory in `fight-harness/releases/<sha256>/`.
 The digest covers the npm package files, executable bits and dependency lock. The installer stages
 a copy with locked dependencies, checks it and selects the exact directory in personal Pi settings.
-It preserves package filters and unrelated settings, and points `fight-workspace`, `fight-local` and
+It preserves package filters and unrelated settings, and points `fight-local` and
 [`fight-run-cleanup`](RUN_CLEANUP.md) in `~/.local/bin` to the same copy. The previous npm installation stays in place for existing users.
 Avoid running the old global npm installation command over these links.
 
@@ -329,15 +179,11 @@ Exit 0 means they match. Exit 1 means the selected installation differs. Exit 2 
 or installation failed. On a reported lock, check for a concurrent installer or Pi settings writer
 before retrying. If interrupted, inspect the exact reported path before clearing an abandoned lock.
 
-The launcher forwards separate argv values, preserving spaces and literal punctuation. `--session`, `--continue`,
-`--resume`, `--no-session` are mutually exclusive. Exact-file `--session` requires an absolute existing JSONL file
-with the caller cwd in its header. It never guesses an ID or forks another project's history. Supported forwarding
-includes provider/model/thinking/scope, session directory/name, theme/TUI mode, offline/verbose and header choices.
-Prompts/@files, mode/print/export, API keys, trust/resource overrides and unknown extension flags are refused before
-Pi starts. The one-use startup hook checks exact command owners and observer/opener capabilities; failures leave
-native Pi running with a warning, not a second process. This is not malicious-local-process attestation.
+On upgrade, the installer removes the old `fight-workspace` symlink only if it leads to an intact,
+installer-sealed release that shipped the command. It leaves other files with that name, earlier release
+contents and running sessions alone. Use `pi` directly after upgrading.
 
-### Update, remove and recover the launcher
+### Update, remove and recover the installation
 
 Run the same installer from a reviewed checkout to switch versions. Running Pi processes retain
 their loaded code and physical resource paths. Workers started from a versioned Harness keep
@@ -363,7 +209,6 @@ confirmed owned links and unused copies. Preserve sessions and personal settings
 | Failure | Recovery |
 |---|---|
 | Missing/filtered/duplicate Harness | Inspect `pi list`, exact resource paths and filters; select one reviewed complete package, then fully restart |
-| Missing/incompatible Herdr | Use ordinary Pi; no automatic RPC fallback or installation |
 | Unexpected prefix ownership or npm collision | Stop for the owner; never force-overwrite |
 | Unknown actual session file | Inspect its prior selected store privately; do not guess newest/continue/fork |
 | `fight-terminal` still resolves | It is an older/separate installation; inspect exact prefix and ownership |
@@ -412,15 +257,13 @@ removing the checkout. See [cleanup recovery](../../docs/engineering/LOCAL_TOOLI
 if the build was interrupted or an older image has no ownership record.
 
 The check mounts the Harness and its dependencies read-only in a temporary network-none container. Its
-private scratch holds test fixtures, Git state, npm cache, and a disposable package archive. The packaged
-process monitor uses the PHP CLI described above. Linux session-file custody also needs FFI and libc `statx`.
-Custody still uses Git. The Docker check and dependency commands share one container name per checkout,
+private scratch holds test fixtures, Git state, npm cache, and a disposable package archive. The Docker check and dependency commands share one container name per checkout,
 so a concurrent command in that checkout is rejected until the container
 is removed. Other checkouts can run independently. Dependency setup reuses valid installations; finish
 one-off tooling and stop this checkout's web service before replacing stale dependencies. The existing
 `./bin/runtime setup` also prepares these dependencies if you already use the application runtime.
 
-The separate GitHub Harness qualification job uses Node 24, npm, Git, PHP CLI with FFI and tar
+The separate GitHub Harness qualification job uses Node 24, npm, Git and tar
 on the runner, with no Docker commands. For the same direct invocation, use a checkout prepared for the OS where checks execute.
 Do not share host-installed `node_modules` with a Docker run; the native optional modules differ by platform.
 
@@ -437,7 +280,7 @@ runbooks, both licenses and the bundled engine's tintinweb attribution. It rejec
 application gate remains separate and unchanged.
 
 Use the separate [installed Pi and SDK probes](WORKFLOW.md#direct-qualification) for extension loading,
-session lifecycle, native tools and stage bindings. Installed workspace/Herdr behavior and live-provider runs
+session lifecycle, native tools and stage bindings. Interactive stream navigation and live-provider runs
 also need separate qualification. The routine pass disables the engine's live e2e mode; scripted model
 responses do not qualify live providers, genuine Build dispatch, native visuals or independent acceptance.
 Record tested Pi capabilities and versions as evidence, not pins or future compatibility promises.

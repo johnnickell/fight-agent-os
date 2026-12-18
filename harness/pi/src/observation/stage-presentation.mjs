@@ -1,6 +1,7 @@
 import { basename } from 'node:path';
-import { clean } from '../workspace/presentation.mjs';
 import { stageRole } from '../stage-roles.mjs';
+
+const clean = value => String(value ?? '').replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g, '').replace(/\t/g, '    ');
 
 // Presentation recognition only. Never supplies membership, execution or workflow authority.
 export function stageInvocation(command) {

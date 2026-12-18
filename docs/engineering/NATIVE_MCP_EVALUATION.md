@@ -53,7 +53,7 @@ actual session hooks and synthetic in-memory issuing transcript entries; codemod
 The supplier's actual `runAgent` creates the child with a pre-aborted assignment, then the host exercises its
 real tool scope. No provider inference occurs. The configured identity remains
 `openai-codex/gpt-6.1-sol` / `high`; no alternate model or fabricated model response is used.
-This proves runner/client mechanics, **not** a native Agent-tool/manager/Herdr journey, independent workflow
+This proves runner/client mechanics, **not** a native Agent-tool/manager journey, independent workflow
 admission, root association, live Fight authorization or visual acceptance. TASK-00560's separate stage-launch
 holds are not repaired or bypassed.
 

@@ -74,10 +74,10 @@ The issuer must distinguish the task's ordinary-Node/fixed-custodian counterexam
 session fields. A nonce can stop replay of an old reply; it cannot stop a freshly bootstrapped unauthorized signer
 from signing a new nonce. Key rotation cannot repair an untrusted initial enrollment.
 
-Fresh source trace: [NativeObservation.start()](../../harness/pi/src/observation/native-observation.mjs) forks the
-fixed daemon and sends session/file/process/entry/TUI assertions. [startCustodian()](../../harness/pi/src/observation/custodian.mjs)
+Fresh source trace: [NativeObservation.start()](https://github.com/johnnickell/fight-agent-os/blob/1039cb9b71be27378d9a020bb8a2799cfb6ce1d2/harness/pi/src/observation/native-observation.mjs) forks the
+fixed daemon and sends session/file/process/entry/TUI assertions. [startCustodian()](https://github.com/johnnickell/fight-agent-os/blob/1039cb9b71be27378d9a020bb8a2799cfb6ce1d2/harness/pi/src/observation/custodian.mjs)
 checks its immediate parent's process lifetime, installed-entry path, context clock bounds and file witness, then
-generates Ed25519 keys and publishes the descriptor. [Custody verification](../../harness/pi/src/observation/custody.mjs)
+generates Ed25519 keys and publishes the descriptor. [Custody verification](https://github.com/johnnickell/fight-agent-os/blob/1039cb9b71be27378d9a020bb8a2799cfb6ce1d2/harness/pi/src/observation/custody.mjs)
 checks signed challenge and witnesses. Those checks have useful normal-lifetime purposes; none supplies a separate
 issuer for the asserted native/session origin. This trace is current passive observation source, not a claim that
 the historical launch-capable daemon still exists unchanged.

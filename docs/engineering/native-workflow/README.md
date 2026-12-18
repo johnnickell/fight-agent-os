@@ -1,6 +1,18 @@
-# Local Build SDK and retained Sync flow
+# Native Pi worker streams and historical stage flow
 
-This diagram and the [Build recovery trace](build-recovery.md) are historical. For current procedures, see
+![Pi's bundled SDK engine provides live child sessions to the native list and viewer](streams.png)
+
+The [subagent list](../../../harness/pi/vendor/pi-subagents/src/ui/fleet-list.ts) selects a session from the
+[bundled SDK engine](../../../harness/pi/vendor/pi-subagents/src/index.ts). The
+[viewer](../../../harness/pi/vendor/pi-subagents/src/ui/conversation-viewer.ts) displays that session's live
+updates until it closes, even if the worker completes first. It does not read a log file or create a process.
+[Build and Sync](../../../harness/pi/src/build/stages.mjs) still own stage checks and records separately from
+what is visible in the viewer. See [TASK-00792](../../../planning/tasks/00792-TASK.md) and the
+[editable diagram](streams.py); render with `./bin/diagrams render docs/engineering/native-workflow/streams.py`.
+
+## Historical local Build SDK and retained Sync process flow
+
+The diagram below and the [Build recovery trace](build-recovery.md) are historical. For current procedures, see
 [Build recovery](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery) and the
 [Sync SDK protocol](../../../.pi/skills/sync/SKILL.md#sdk-request-and-recovery).
 
@@ -24,8 +36,8 @@ worker's authority to launch its successor. Only the actual coordinator chooses 
 ## Source and arrow trace
 
 All rows name source at the full implementation revision above. Retrieve with `git show REVISION:PATH`; current
-relative links provide navigation, not immutable source identity. For the current PHP launcher, monitor and
-observer introduced by TASK-00617, use the [current Sync process trace](../sync/README.md#current-php-process-flow).
+relative links provide navigation, not immutable source identity. For the later retired PHP path, use the
+[historical Sync process trace](../sync/README.md#current-php-process-flow).
 
 | Arrow / boundary | Source at that revision | Meaning and evidence limit |
 |---|---|---|
@@ -38,8 +50,8 @@ observer introduced by TASK-00617, use the [current Sync process trace](../sync/
 | Outcome → SAME Build | [`runStage`](../../../harness/pi/src/build/stages.mjs), [attempt checkpoints](../../../harness/pi/src/build-stages-extension.ts) | Identity/lifecycle/outcome only; acceptance always false. Finite timeout/cancel/reload grace requires original run promise/controller/start identity plus non-streaming session settlement. Unknown/replaced execution holds replacement and requires external-effect reconciliation; no old assessor reuse or blind publication replay. |
 | S2 / S3. Sync → process owner | [Sync owning process protocol](../../../.pi/skills/sync/SKILL.md#sdk-request-and-recovery), provider launcher `.pi/skills/build/scripts/run-stage.py`, package monitor `harness/pi/src/observation/run-stage.py`, [workflow extension](../../../harness/pi/src/workflow-extension.ts) | Same demonstrated process path for fresh accepted-work Engineer then fresh Land. Native inventory/trust/package injection and launcher role/TASK/checkout remain. No evaluator preflight. Exact live PR, original acceptance and intent-preserving integration are owning Sync obligations; it cannot use the Build-only SDK tool. |
 | Process handoff → SAME Sync | [Sync progression/reconciliation](../../../.pi/skills/sync/SKILL.md), [Work integration assignment](../../../.pi/skills/sync/references/integration.md) | Observe actual exit, committed handoff and required checks before next owner. Engineer never dispatches Land. Unknown liveness/effects holds retry. Existing [Sync diagram](../sync/README.md) remains explicitly revision-pinned historical source evidence; this update does not relabel it. |
-| SDK/process → shared observation | [`SubagentObserver`](../../../harness/pi/src/observation/subagents.mjs), [native bridge](../../../harness/pi/src/native-observation-extension.ts), process observation `harness/pi/src/observation/automatic_observation.py`, [custodian](../../../harness/pi/src/observation/custodian.mjs) | Compressed indirect hops emit bounded activity to existing passive custody. Stable native root/record/session and ancestry are required. No transcript-file ingestion, reasoning, tool arguments/results or execution substitution. Shared `harness/pi/src/observation/session-file-birth.py` also serves native parent custody, not only the process path. |
-| Observation → companions/viewer | [`RegisteredChildren`](../../../harness/pi/src/workspace/registered-children.mjs), [Herdr activity](../../../harness/pi/src/herdr/activity.mjs), [workspace contract](../../../harness/pi/WORKSPACE.md) | Existing parent/panes follow verified siblings and exact registered worktree/log context. Explicit history/pins remain passive; close or lost custody withdraws source authority. Logs use separately verified existing stack identities. No body/log output enters model context and display failure cannot replay a worker. |
+| SDK/process → shared observation | [`SubagentObserver`](https://github.com/johnnickell/fight-agent-os/blob/1039cb9b71be27378d9a020bb8a2799cfb6ce1d2/harness/pi/src/observation/subagents.mjs), [native bridge](../../../harness/pi/src/native-observation-extension.ts), process observation `harness/pi/src/observation/automatic_observation.py`, [custodian](https://github.com/johnnickell/fight-agent-os/blob/1039cb9b71be27378d9a020bb8a2799cfb6ce1d2/harness/pi/src/observation/custodian.mjs) | Compressed indirect hops emit bounded activity to existing passive custody. Stable native root/record/session and ancestry are required. No transcript-file ingestion, reasoning, tool arguments/results or execution substitution. Shared `harness/pi/src/observation/session-file-birth.py` also serves native parent custody, not only the process path. |
+| Observation → companions/viewer | [`RegisteredChildren`](https://github.com/johnnickell/fight-agent-os/blob/1039cb9b71be27378d9a020bb8a2799cfb6ce1d2/harness/pi/src/workspace/registered-children.mjs), [Herdr activity](https://github.com/johnnickell/fight-agent-os/blob/1039cb9b71be27378d9a020bb8a2799cfb6ce1d2/harness/pi/src/herdr/activity.mjs), [workspace contract](https://github.com/johnnickell/fight-agent-os/blob/1039cb9b71be27378d9a020bb8a2799cfb6ce1d2/harness/pi/WORKSPACE.md) | Existing parent/panes follow verified siblings and exact registered worktree/log context. Explicit history/pins remain passive; close or lost custody withdraws source authority. Logs use separately verified existing stack identities. No body/log output enters model context and display failure cannot replay a worker. |
 
 ## Scope, history and remaining evidence
 

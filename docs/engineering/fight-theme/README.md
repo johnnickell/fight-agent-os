@@ -1,18 +1,11 @@
-# How fight-theme saves defaults
+# Save Fight theme defaults
 
-[One-time setup](../../../harness/pi/README.md#set-matching-gruvbox-defaults-on-macos)
+![The theme command saves separate Pi and agnoster defaults for new sessions](save-defaults.png)
 
-![Existing fight-theme runtime sequence](save-defaults.png)
+Source: [theme command](../../../harness/pi/bin/fight-theme), [agnoster startup hook](../../../harness/pi/agnoster/fight-theme.zsh),
+and [TASK-00792](../../../planning/tasks/00792-TASK.md). The [editable diagram](save-defaults.py) shows saving and
+loading, not a change to currently running sessions. Follow the [setup and palette guide](../../../harness/pi/README.md#save-matching-pi-and-agnoster-themes)
+to use the command. Terminal and multiplexer settings are not inputs or outputs.
 
-Existing implementation at `d5093d39a09c548db45b03a1d7f18ff2a2844bd4`.
-[Editable diagram](save-defaults.py).
-
-| Step | Source and responsibility |
-|---|---|
-| 1 | [`fight-theme.zsh`](https://github.com/johnnickell/fight-agent-os/blob/d5093d39a09c548db45b03a1d7f18ff2a2844bd4/harness/pi/agnoster/fight-theme.zsh#L1-L11) passes the active shell context and agnoster path through the installed launcher. |
-| 2 | [`main` and `local_settings`](https://github.com/johnnickell/fight-agent-os/blob/d5093d39a09c548db45b03a1d7f18ff2a2844bd4/harness/pi/bin/fight-theme#L277-L322) prepare the local writes. [`apply`](https://github.com/johnnickell/fight-agent-os/blob/d5093d39a09c548db45b03a1d7f18ff2a2844bd4/harness/pi/bin/fight-theme#L223-L261) checks the preset and uses the iTerm2 SDK to verify and update the intended saved default profile. |
-| 3–4 | [`apply` and `main`](https://github.com/johnnickell/fight-agent-os/blob/d5093d39a09c548db45b03a1d7f18ff2a2844bd4/harness/pi/bin/fight-theme#L263-L322) save and verify each local setting in order, then report the actual results without claiming rollback. |
-
-The diagram shows the command path, not independent startup or override behavior. QA tested the profile
-write and readback offline. Live iTerm2 evidence shows session rendering, not saved-profile changes,
-inheritance by a new session, or persistence after relaunch.
+Render with `./bin/diagrams render docs/engineering/fight-theme/save-defaults.py`. The earlier four-target flow
+is [historical evidence](https://github.com/johnnickell/fight-agent-os/blob/1039cb9b71be27378d9a020bb8a2799cfb6ce1d2/docs/engineering/fight-theme/README.md).

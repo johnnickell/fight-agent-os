@@ -2,13 +2,13 @@
   "name": "@fight/agent-os-pi",
   "version": "0.1.0",
   "private": true,
-  "description": "Fight Agent OS native workflow, terminal identity, passive observation and opt-in deterministic tool policy for Pi",
+  "description": "Fight Agent OS native workflow, terminal identity, subagents and opt-in deterministic tool policy for Pi",
   "license": "MIT",
   "type": "module",
   "keywords": ["pi-package"],
   "engines": {"node": ">=22"},
-  "bin": {"fight-workspace": "bin/fight-workspace", "fight-local": "bin/fight-local", "fight-run-cleanup": "bin/fight-run-cleanup"},
-  "files": ["bin/", "src/", "agents/", "profiles/", "themes/", "agnoster/", "vendor/pi-subagents/src/", "vendor/pi-subagents/package.json", "vendor/pi-subagents/LICENSE", "vendor/pi-subagents/README.md", "vendor/pi-subagents/docs/", "docs/audit-runs/README.md", "docs/audit-runs/audit-report-flow.png", "docs/pi-build-publication/README.md", "docs/pi-build-publication/publication-flow.png", "SUBAGENTS.md", "README.md", "RUN_INVENTORY.md", "RUN_CLEANUP.md", "WORKSPACE.md", "WORKFLOW.md", "WORKFLOW_RULE.md", "COMPACTION.md", "TOOL_POLICY.md", "LICENSE"],
+  "bin": {"fight-local": "bin/fight-local", "fight-run-cleanup": "bin/fight-run-cleanup"},
+  "files": ["bin/", "src/", "agents/", "profiles/", "themes/", "agnoster/", "vendor/pi-subagents/src/", "vendor/pi-subagents/package.json", "vendor/pi-subagents/LICENSE", "vendor/pi-subagents/README.md", "vendor/pi-subagents/docs/", "docs/audit-runs/README.md", "docs/audit-runs/audit-report-flow.png", "docs/pi-build-publication/README.md", "docs/pi-build-publication/publication-flow.png", "SUBAGENTS.md", "README.md", "RUN_INVENTORY.md", "RUN_CLEANUP.md", "WORKFLOW.md", "WORKFLOW_RULE.md", "COMPACTION.md", "TOOL_POLICY.md", "LICENSE"],
   "scripts": {"test": "node --test tests/*.test.mjs"},
   "dependencies": {
     "croner": "^10.0.1",
@@ -19,5 +19,5 @@
     "@earendil-works/pi-tui": "*",
     "typebox": "*"
   },
-  "pi": {"themes": ["./themes"], "subagents": {"agents": ["./agents"]}, "extensions": ["./src/build-stages-extension.ts", "./src/subagents-extension.ts", "./src/header-extension.ts", "./src/workflow-extension.ts", "./src/tool-policy-extension.ts", "./src/rtk-extension.ts", "./src/native-observation-extension.ts", "./src/herdr-workspace-extension.ts"]}
+  "pi": {"themes": ["./themes"], "subagents": {"agents": ["./agents"]}, "extensions": ["./src/build-stages-extension.ts", "./src/subagents-extension.ts", "./src/header-extension.ts", "./src/workflow-extension.ts", "./src/tool-policy-extension.ts", "./src/rtk-extension.ts", "./src/native-observation-extension.ts"]}
 }
