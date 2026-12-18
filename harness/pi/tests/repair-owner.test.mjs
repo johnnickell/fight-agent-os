@@ -1450,7 +1450,7 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
   const conflict = /competing open PR https:\/\/github\.com\/fixture\/target\/pull\/50/;
   const ref = `refs/heads/${row.branch}`, locator = `origin/${ref}`;
   let state = 'MERGED', remote = merge, oldBranchOpen = false, oldRemote, remoteUnavailable = false;
-  let replacementRemote, replacementPR, replacementUnavailable = false;
+  let replacementRemote, replacementPR, replacementUnavailable = false, mergedUnavailable = false, malformedLookup;
   const replacementRef = `refs/heads/feature/${row.task.toLowerCase()}-after-pr-49`;
   const mock = t.mock.method(childProcess, 'execFileSync', (command, args, ...options) => {
     if (command === 'git' && args[2] === 'fetch') return execute('git', ['-C', row.base, 'update-ref', 'refs/remotes/origin/develop', remote], ...options);
@@ -1464,15 +1464,19 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
     assert.equal(args[args.indexOf('--repo') + 1], 'github.com/fixture/target');
     const publication = { url: pr, state, title: `${row.task} fixture`, isCrossRepository: false, isDraft: false,
       headRefName: row.branch, headRefOid: c, baseRefName: 'develop', mergeCommit: { oid: merge } };
-    if (args[1] === 'view') {
-      assert.equal(args[2], pr);
-      return JSON.stringify(publication);
-    }
-    if (args[args.indexOf('--head') + 1] !== row.branch) {
-      if (replacementUnavailable) throw Error('fixture lookup unavailable');
+    if (args[1] === 'view' || args[args.indexOf('--head') + 1] === row.branch) {
+      if (mergedUnavailable) throw Error('fixture predecessor lookup unavailable');
+      if (malformedLookup === 'predecessor') return '{';
+      if (args[1] === 'view') {
+        assert.equal(args[2], pr);
+        return JSON.stringify(publication);
+      }
+      if (args.includes('merged')) return JSON.stringify(state === 'MERGED' ? [publication] : []);
+    } else {
+      if (replacementUnavailable) throw Error('fixture replacement lookup unavailable');
+      if (malformedLookup === 'replacement') return '{';
       return JSON.stringify(replacementPR ? [replacementPR] : []);
     }
-    if (args.includes('merged')) return JSON.stringify(state === 'MERGED' ? [publication] : []);
     return JSON.stringify(oldBranchOpen ? [{ ...publication, url: openPR, state: 'OPEN', headRefOid: later }] : []);
   });
   syncBuiltinESMExports();
@@ -1848,6 +1852,9 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
       replacementUnavailable = true;
       assert.throws(() => checkPublicationStage(ctx, qa, afterPush), /could not be read/);
       replacementUnavailable = false;
+      mergedUnavailable = true;
+      assert.throws(() => checkPublicationStage(ctx, qa, afterPush), /Could not check the merged PR/);
+      mergedUnavailable = false;
       replacementPR = { url: openPR, state: 'OPEN', title: `${row.task} fixture`, isCrossRepository: false,
         isDraft: true, baseRefName: 'develop', headRefName: data.branch, headRefOid: candidate };
       const draft = settle('replacement-draft', { ...effectsError, replacementPublication: { head: candidate } });
@@ -1862,24 +1869,52 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
         const history = [...afterPush, ...draft, ...online];
         const work = { ...review, role: 'engineer', repair: false };
         const receipt = join(online.at(-1).data.attempt, 'sdk-outcome.json');
-        replacementUnavailable = true;
+        const unavailable = /Could not check the merged PR|could not be read/;
+        const check = request => checkPublicationStage(ctx, request, history);
         try {
-          assert.throws(() => checkPublicationStage(ctx, work, history), /could not be read/);
-          const local = checkPublicationStage(ctx, qa, history);
-          local.check();
-          const recovered = await resolve();
-          assert.match(recovered.publicationIssue, /could not be read/);
-          assert.equal(local.publicationIssue, recovered.publicationIssue);
-          assert.equal(local.replacementPublication, undefined, 'retained proof is not a fresh hosted observation');
-          assert.deepEqual([recovered.refusals, recovered.repairsUsed], [undefined, 1]);
+          for (const [predecessor, replacement] of [[true, false], [false, true], [true, true]]) {
+            mergedUnavailable = predecessor;
+            replacementUnavailable = replacement;
+            assert.throws(() => check(work), unavailable);
+            const local = check(qa);
+            local.check();
+            const recovered = await resolve();
+            assert.match(recovered.publicationIssue, unavailable);
+            assert.equal(local.publicationIssue, recovered.publicationIssue);
+            assert.equal(local.replacementPublication, undefined, 'retained proof is not a fresh hosted observation');
+            assert.deepEqual([recovered.refusals, recovered.repairsUsed], [undefined, 1]);
+          }
+          const local = check(qa);
           writeFileSync(receipt, '{}');
           assert.throws(local.check, /outcome disagrees with Pi history/);
           writeFileSync(receipt, JSON.stringify(online.at(-1).data));
           remoteGit('update-ref', replacementRef, data.onto);
           assert.throws(local.check, /replacement branch changed/);
           remoteGit('update-ref', replacementRef, candidate);
-        } finally {
+
+          // An unavailable lookup must not hide a contradiction or invalid response from the other one.
+          mergedUnavailable = false;
+          oldBranchOpen = true;
+          assert.throws(() => check(qa), conflict);
+          oldBranchOpen = false;
+          malformedLookup = 'predecessor';
+          assert.throws(() => check(qa), /Invalid merged PR response/);
+          mergedUnavailable = true;
           replacementUnavailable = false;
+          malformedLookup = 'replacement';
+          assert.throws(() => check(qa), /invalid GitHub response/);
+          malformedLookup = undefined;
+          const retained = replacementPR;
+          replacementPR = { ...retained, headRefOid: data.onto };
+          try { assert.throws(() => check(qa), /PR head disagrees/i); }
+          finally { replacementPR = retained; }
+
+          mergedUnavailable = false;
+          assert.deepEqual(check(work).replacementPublication, binding.replacementPublication);
+          check(work).check();
+        } finally {
+          mergedUnavailable = replacementUnavailable = oldBranchOpen = false;
+          malformedLookup = undefined;
           writeFileSync(file, savedHistory);
           rmSync(saved.pop(), { recursive: true });
         }

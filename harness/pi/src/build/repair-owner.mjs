@@ -1244,6 +1244,8 @@ function replacementSlug(row, merged) {
 function validReopening(row, data) {
   const { merged } = data;
   return /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/[1-9]\d*$/.test(merged?.pr) &&
+    merged.branch === row.branch && merged.baseBranch === 'develop' &&
+    (!row.publication || row.publication.pr === merged.pr) &&
     data.task === row.task && data.context === row.context && data.previousCheckout === row.checkout &&
     data.checkout !== row.checkout && typeof data.prepared === 'boolean' &&
     data.branch === `feature/${replacementSlug(row, merged)}` &&
@@ -1289,7 +1291,7 @@ function replacementProgress(stages, reopening, engineer = replacementEngineer(s
   return { prior, supplied };
 }
 
-function verifyReplacementRemote(row, data, onto, { prior, supplied, exact = false } = {}, onUnavailable) {
+function verifyReplacementRemote(row, data, onto, { prior, supplied, exact = false } = {}) {
   const baseRef = 'refs/heads/develop', branchRef = `refs/heads/${data.branch}`, originalRef = `refs/heads/${row.branch}`;
   const locator = `origin/${originalRef}`;
   if (branchRef === originalRef) throw Error(`The replacement branch matches the original remote branch ${locator}; reconcile before retrying`);
@@ -1307,15 +1309,8 @@ function verifyReplacementRemote(row, data, onto, { prior, supplied, exact = fal
       !empty && (replacement.length !== 1 || ![prior?.head, supplied].some(allowed => allowed && replacement[0] === `${allowed}\t${branchRef}`))) {
     throw Error('Origin develop or the replacement branch changed; reconcile and retry the same Build');
   }
-  let open;
-  try {
-    open = initialPublication({ ...row, checkout: data.checkout, head: data.onto, branch: data.branch },
-      'develop', data.record, data.merged.pr, undefined, prior?.pr);
-  } catch (error) {
-    if (!(error instanceof ForgeUnavailable) || !onUnavailable) throw error;
-    onUnavailable(error);
-    return;
-  }
+  const open = initialPublication({ ...row, checkout: data.checkout, head: data.onto, branch: data.branch },
+    'develop', data.record, data.merged.pr, undefined, prior?.pr);
   const draft = exact ? !!prior.draft : true;
   if (open?.pr && (!head || !!open.draft !== draft || open.head !== head)) {
     throw Error(`The replacement PR ${open.pr} does not match the verified draft and remote head; reconcile before dispatch`);
@@ -1323,21 +1318,31 @@ function verifyReplacementRemote(row, data, onto, { prior, supplied, exact = fal
   return head && { head, ...(open?.pr && { pr: open.pr }) };
 }
 
-function verifyReplacement(land, reopening, progress, onUnavailable, onMergedUnavailable) {
+function verifyReplacement(land, reopening, progress, onUnavailable) {
   if (!checkoutRemoved(land)) throw Error('The original merged publication changed');
+  let mergedIssue, replacementIssue, publication;
   try {
     if (!isDeepStrictEqual(observeMerged(land), reopening.merged)) throw Error('The original merged publication changed');
   } catch (error) {
-    if (!(error instanceof ForgeUnavailable) || !onMergedUnavailable) throw error;
-    onMergedUnavailable(error);
+    if (!(error instanceof ForgeUnavailable) || !onUnavailable) throw error;
+    mergedIssue = error;
   }
   // Approval comes from origin/develop, not evidence written on the replacement branch.
   const proof = reopenedTask(land, reopening.merged);
   if (proof.closed || proof.revision !== reopening.revision || proof.published !== reopening.published) {
     throw Error('The approved TASK revision changed on origin/develop; preserve the candidate and reconcile before dispatch');
   }
-  const publication = verifyReplacementRemote(land, reopening, proof.onto, progress, onUnavailable);
+  try { publication = verifyReplacementRemote(land, reopening, proof.onto, progress); }
+  catch (error) {
+    if (!(error instanceof ForgeUnavailable) || !onUnavailable) throw error;
+    replacementIssue = error;
+  }
   git(land.base, 'merge-base', '--is-ancestor', reopening.onto, proof.onto);
+  // Check the retained subject once, after ruling out contradictory live results. Do not return hosted proof.
+  if (mergedIssue || replacementIssue) {
+    onUnavailable({ mergedIssue, replacementIssue });
+    return;
+  }
   return publication;
 }
 
@@ -1347,7 +1352,7 @@ function verifyReplacementPublication(attempts, reopening, publication, checkOri
     throw Error('The original merged publication or replacement branch is unverified');
   }
   checkOriginal(old);
-  verifyReplacement(old, reopening, { prior: publication, exact: true }, onUnavailable, onUnavailable);
+  verifyReplacement(old, reopening, { prior: publication, exact: true }, onUnavailable);
 }
 
 export function prepareReopening(run, append, entries = [], authorizeCheckout) {
@@ -1444,7 +1449,8 @@ function replacementCheckpoint(attempts, entries, reopening, admissions, request
   if (admissions.publicationRefusal && revisionEdits(reopening.checkout)) throw Error('The replacement checkout is not clean');
   const progress = replacementProgress(stages, reopening, engineer);
   let publicationIssue;
-  const onUnavailable = engineer && (!request || independentEvidence(request)) ? error => {
+  const onUnavailable = engineer && (!request || independentEvidence(request)) ? ({ mergedIssue, replacementIssue }) => {
+    const error = mergedIssue ?? replacementIssue;
     const { prior, supplied } = progress;
     if (prior?.pr) {
       // A later no-start may repeat this binding but cannot establish it.
@@ -1456,7 +1462,7 @@ function replacementCheckpoint(attempts, entries, reopening, admissions, request
       const current = readCandidate(reopening.checkout);
       if (current.branch !== reopening.branch || current.head !== supplied) throw Error('The replacement candidate changed');
       verifyRetainedDraft({ ...old, checkout: reopening.checkout, branch: reopening.branch }, prior, 'The replacement checkout is not clean');
-    } else if (!admissions.publicationRefusal) throw error;
+    } else if (mergedIssue || !admissions.publicationRefusal) throw error;
     publicationIssue = error.message;
   } : undefined;
   const replacementPublication = verifyReplacement(old, reopening, progress, onUnavailable);

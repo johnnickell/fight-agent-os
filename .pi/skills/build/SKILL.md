@@ -134,16 +134,18 @@ When a revision needs restoration or reuse, Pi names that action and shows the f
 before claiming the Build. Decline leaves the run and Git unchanged. Confirmation does not withdraw a
 limit or authorize publication. Read the original ledger and carry the exact text and limits into the fresh
 Engineer assignment and later stages, including after interruption. Dispatch Land only if publication of
-this revision is separately within the operator’s request. Pi rechecks the PR, branch, published commit
-and checkout before resuming. If local edits overlap the proposed worker assignment, establish
+this revision is separately within the operator’s request. Revision setup requires a live check of the PR,
+branch, published commit and checkout. If local edits overlap the proposed worker assignment, establish
 which changes belong to the revision and preserve the rest before dispatch. Preserve the original reports,
 role pins and repair ledger. Keep the original branch. If Land removed the checkout, Pi verifies retirement,
 the settled Land outcome and the exact live PR and `origin` branch before restoring the published head in an
 isolated checkout using the [target layout](../../../docs/engineering/LOCAL_TOOLING.md#worktree-layout-support).
 Preserve the original checkout record. Repeat the revision request after an interruption to reuse the same
-saved replacement. Pi rechecks the replacement and publication before dispatch and admission; changed refs,
-uncertain retirement or an occupied path hold work. If an assignment did not bind, resume the original Build
-on the verified PR and candidate, following the prerequisite rules above. Never reset the branch or fall back to main.
+saved replacement. Pi rechecks the checkout and publication before dispatch and admission. If a recorded
+publication refusal leaves the PR lookup unavailable, eligible independent local assessment can use the
+[verified restored subject](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery); hosted work
+still needs a live PR result. Changed refs, uncertain retirement or an occupied path hold work. If an
+assignment did not bind, resume the original Build on the same subject. Never reset the branch or fall back to main.
 Start with fresh Engineer on the published commit, not Land's input, without spending a repair. Obtain fresh independent Review,
 applicable QA and hosted proof at the exact revised PR head. Before each revised assessor can replace its
 canonical report, Build retains the prior bytes in the private attempt's `prior-report.md`. Keep that copy and
@@ -167,10 +169,11 @@ requested continuation would exceed that limit, resolve the specific conflict be
 
 Use the replacement target Pi displays instead of the old paths in the saved context. Start fresh Engineer
 with `repair: false`, then obtain fresh independent Review, applicable QA and Land for one new PR to `develop`.
-Keep the old PR, prior report bytes, role pins and repair accounting. Before dispatch and SDK admission of
-each replacement stage, Build rechecks the merged PR and the approved TASK on `origin/develop`. Work can
-record implementation evidence and Land can close out the accepted TASK on the replacement branch; neither
-changes the upstream approval. If the upstream record is closed or superseded, preserve the candidate and
+Keep the old PR, prior report bytes, role pins and repair accounting. Build still checks the approved TASK on
+`origin/develop`. Before replacement Land, an unavailable read of either PR holds hosted work, not eligible
+independent local assessment on a [verified retained draft](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery).
+Keep hosted proof pending. Work's implementation evidence and Land's closeout on the replacement branch do
+not change upstream approval. If the upstream record is closed or superseded, preserve the candidate and
 resolve the scope with the maintainer before continuing. If the remote moved, refresh and reconcile the base
 before retrying. After interruption, continue after the last verified effect. If a worker was refused before
 binding and the refusal settled, use the TASK-only command to recover the run. Pi rechecks the saved attempt
