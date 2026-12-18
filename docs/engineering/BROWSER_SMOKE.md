@@ -29,8 +29,8 @@ Node **24.22.1** / npm **11.19.1** install receipt. Local execution remains cont
 image; native CI retains its existing explicit locked browser provisioning.
 On Ubuntu 24.04, CI uses Sury's maintained, signed Noble APT repository to install PHP 8.5 CLI and FPM plus
 PostgreSQL, mbstring and XML support before `setup-php` configures extensions and coverage. Before running the
-gate, CI verifies that the CLI and FPM package versions match, both binaries report the same PHP 8.5 version,
-and both load the required extensions. CI verifies the SHA-256 digests of the native Nginx and Mailpit
+gate, CI verifies that the CLI and FPM package versions match, both binaries report the same PHP version
+(8.5.14 or a later 8.5 patch), and both load the required extensions. CI verifies the SHA-256 digests of the native Nginx and Mailpit
 downloads and extracts them without installing or starting system services. The PHP setup command starts only
 its own loopback Nginx and Mailpit processes, with a disposable localhost TLS leaf/CA and catcher database.
 The job records each guarded PostgreSQL resource after creating it. It drops only the resources it created,

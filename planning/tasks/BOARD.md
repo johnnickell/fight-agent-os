@@ -27,7 +27,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 1 | [TASK-00778](00778-TASK.md) | Patch Agent OS PHP images and native tooling to 8.5.14 | — (standalone chore) | ready-for-agent | — | — |
 | 1 | [TASK-00779](00779-TASK.md) | Finish a worktree on OrbStack while unrelated bind-mounted projects keep running | — (standalone bug) | ready-for-agent | — | — |
 | 2 | [TASK-00783](00783-TASK.md) | Register standalone Harness images before building them in an isolated checkout | — (standalone bug) | ready-for-agent | — | — |
 | 2 | [TASK-00784](00784-TASK.md) | Skip unrelated application checks for Harness changes with architecture and Review documentation | — (standalone bug) | ready-for-agent | — | — |
@@ -353,7 +352,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00425](00425-TASK.md) | Initialize configuration and resolve the first database context | [TICKET-00103 — Register the created checkout and complete the handoff](../tickets/00103-TICKET.md) | needs-info | [TASK-00424](00424-TASK.md), [TASK-00405](00405-TASK.md), [TASK-00103](00103-TASK.md) | Identify supported new-Project database initialization distinct from existing-Project activation and post-cutover guards | — |
 | — | [TASK-00428](00428-TASK.md) | Request and recover a bounded support explanation | [TICKET-00104 — Explain creation failures with bounded support assistance](../tickets/00104-TICKET.md) | needs-info | [TASK-00427](00427-TASK.md), [TASK-00250](00250-TASK.md), [TASK-00346](00346-TASK.md), [TASK-00354](00354-TASK.md) | Identify a legitimate attempt-Workspace-scoped Agent and Harness authority supplier before Project registration exists | — |
 | — | [TASK-00443](00443-TASK.md) | Configure and run currently authorized scheduled synchronization | [TICKET-00109 — Synchronize the designated checkout safely](../tickets/00109-TICKET.md) | needs-info | [TASK-00442](00442-TASK.md) | Resolve the genuine scheduled actor-delegation-revocation contract and qualify its enrolled synchronization target | — |
-| — | [TASK-00782](00782-TASK.md) | Patch the Agent OS standalone host PHP CLI to 8.5.14 or later | — (standalone chore) | needs-info | [TASK-00778](00778-TASK.md) | StaticPHP has not published verified patched 8.5 CLI archives for all supported host platforms. | — |
+| — | [TASK-00782](00782-TASK.md) | Patch the Agent OS standalone host PHP CLI to 8.5.14 or later | — (standalone chore) | needs-info | — | StaticPHP has not published verified patched 8.5 CLI archives for all supported host platforms. | — |
 
 ## Engineering qualification needed
 
@@ -489,6 +488,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 1 | [TASK-00755](00755-TASK.md) | Correct React Foundation account messages and release metadata | — (standalone bug) | done | — | [PR #518](https://github.com/johnnickell/fight-agent-os/pull/518) |
 | 1 | [TASK-00764](00764-TASK.md) | Delete workflow warnings and stops based on Build, Land, selected task or agent mode | — (standalone chore) | done | — | [PR #525](https://github.com/johnnickell/fight-agent-os/pull/525) |
 | 1 | [TASK-00768](00768-TASK.md) | Preserve Build repair history when Sync updates an open PR | — (standalone bug) | done | — | [PR #534](https://github.com/johnnickell/fight-agent-os/pull/534) |
+| 1 | [TASK-00778](00778-TASK.md) | Patch Agent OS PHP images and native tooling to 8.5.14 | — (standalone chore) | done | — | [PR #554](https://github.com/johnnickell/fight-agent-os/pull/554) |
 | 2 | [TASK-00002](00002-TASK.md) | Establish and prove safe TASK execution | [TICKET-00002 — Establish safe TASK execution](../tickets/00002-TICKET.md) | done | — | [PR #2](https://github.com/johnnickell/fight-agent-os/pull/2) |
 | 2 | [TASK-00130](00130-TASK.md) | Strengthen engineering guidance and TASK delivery conventions | — (standalone chore) | done | — | [PR #33](https://github.com/johnnickell/fight-agent-os/pull/33) |
 | 2 | [TASK-00136](00136-TASK.md) | Design the project-local security audit skill | — (standalone chore) | done | — | — |

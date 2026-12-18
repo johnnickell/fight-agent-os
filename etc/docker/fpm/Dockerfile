@@ -1,4 +1,4 @@
-FROM php:8.5.12-fpm-bookworm@sha256:d3db5340c7ecfb1e3a26af5d3d9de8b4e160cdd75692a830b5cb74b0b85db2cf
+FROM php:8.5.14-fpm-bookworm@sha256:8d7da055fe7a7992630ce226c5b8845000a465c602a5170cbe0064345a9109d1
 
 # Use only the verified tooling Git executable, not its helpers, templates or configuration.
 COPY --from=trusted_git /usr/local/bin/git /usr/local/bin/git
