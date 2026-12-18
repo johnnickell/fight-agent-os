@@ -69,7 +69,7 @@ final class Teardown
         }
         Native::require(
             $installation->hasLocator(),
-            'Legacy resources require the original teardown locator; recover that locator without changing Docker'
+            'No recovery record or teardown locator; restore original evidence or contact the resource owner'
         );
         $state = $installation->state();
         if (!$installation->hasLegacyLocator()) {

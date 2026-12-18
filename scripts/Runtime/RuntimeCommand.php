@@ -313,6 +313,8 @@ final class RuntimeCommand
         }
 
         if ($installation->isolated && in_array($arguments[0], ['run', 'build'], true)) {
+            $tags = $arguments[0] === 'build' ? self::directBuildTags($arguments) : [];
+
             return Recovery::change(
                 $installation,
                 $arguments[0] === 'build' ? 'docker-build' : 'docker-run',
@@ -323,7 +325,8 @@ final class RuntimeCommand
 
                     return Native::process(['docker', ...$arguments], $checkout, $environment, timeout: null)[0];
                 },
-                tags: $arguments[0] === 'build' ? self::directBuildTags($arguments) : []
+                tags: $tags,
+                registerBuild: $tags === [$installation->project.'-pi-harness']
             );
         }
 
