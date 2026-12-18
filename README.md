@@ -132,6 +132,9 @@ cp .env.example .env
 chmod 600 .env
 ```
 
+The application images use PHP 8.5.14. For an existing checkout, rebuild and recreate its PHP services
+before verifying the update; see [refreshing PHP](docs/engineering/BUILD.md#refresh-php-in-an-existing-checkout).
+
 The runtime wrappers automatically use your local user and group IDs. Set `FIGHT_AGENT_OS_USER`
 in the shell or `.env` only when the installation needs a different owner. The
 [host PHP bootstrap](docs/engineering/RESOURCE_LIFECYCLE.md#host-php-bootstrap) downloads a pinned CLI

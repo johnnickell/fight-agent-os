@@ -2,7 +2,7 @@
 set -eu
 
 cd "$(dirname "$0")/.."
-image=fight-agent-os-planning:8.5.12
+image=fight-agent-os-planning:8.5.14
 mode=${1:-}
 case "$#:$mode" in
     1:--setup) exec docker build -t "$image" etc/docker/planning ;;
@@ -16,8 +16,8 @@ case "$#:$mode" in
     *) echo 'Usage: ./bin/planning-check [--setup | --write]' >&2; exit 2 ;;
 esac
 
-# Match the validator's use of PHP 8.4 array helpers and Git subprocesses under -n.
-probe='exit(PHP_SAPI === "cli" && function_exists("array_any") && function_exists("proc_open") && function_exists("proc_close") ? 0 : 1);'
+# Keep support for other compatible PHP branches, but skip stale 8.5 installations.
+probe='exit(PHP_SAPI === "cli" && (PHP_VERSION_ID < 80500 || PHP_VERSION_ID >= 80514) && function_exists("array_any") && function_exists("proc_open") && function_exists("proc_close") ? 0 : 1);'
 identity='
 $digest = hash_file("sha256", PHP_BINARY);
 if ($digest === false) { exit(1); }

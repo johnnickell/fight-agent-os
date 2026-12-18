@@ -56,8 +56,9 @@ runs:
         cli_version=$(php -r 'echo PHP_VERSION;')
         fpm_version=$(php-fpm8.5 --version | awk 'NR == 1 {print $2}')
         printf 'PHP binary versions: CLI %s; FPM %s\n' "$cli_version" "$fpm_version"
-        if [[ "$cli_version" != 8.5.* || "$cli_version" != "$fpm_version" ]]; then
-          printf 'Expected matching PHP 8.5 CLI and FPM binaries.\n' >&2
+        # The native-php action already checked the CLI patch floor.
+        if [[ "$cli_version" != "$fpm_version" ]]; then
+          printf 'Expected matching patched PHP 8.5 CLI and FPM binaries.\n' >&2
           exit 1
         fi
         cli_extensions=$(php -m) || { printf 'Could not list PHP CLI modules.\n' >&2; exit 1; }

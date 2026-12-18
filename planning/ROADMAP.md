@@ -87,7 +87,6 @@ to recover the selected allocation without writing generated configuration. In t
 
 1. [Finish beside running OrbStack projects](tasks/00779-TASK.md). Verify stock finish on the shared engine
    with unrelated configured mounts and check that overlapping or unresolved mounts still hold removal.
-   Run alongside the [PHP security update](tasks/00778-TASK.md).
 2. [Ship the shared PHP tools and verified retirement](tasks/00771-TASK.md) in Agent OS. Verify selected Docker teardown
    before removing source. When the configured mount checks hold removal, keep the checkout, Git registration
    and recovery state while completing safe shutdown. Recheck native ownership on resume.
@@ -116,8 +115,6 @@ proof or granting a waiver.
   remains. For example, an Engineer can open a reviewed draft when QA needs a hosted run.
 - [Finish unpublished delivery](tasks/00763-TASK.md) when Land left local commits and an upstream planning
   change interrupted publication. Preserve completed work and continue only the steps that remain.
-- [Assign every outstanding test in existing TASKs to QA](tasks/00765-TASK.md). Keep product and rollout
-  decisions with the operator and preserve historical results.
 - [Allow a chosen starting repair total](tasks/00758-TASK.md) and [accept increases in ordinary language](tasks/00759-TASK.md).
   Keep five as the default and preserve repairs already spent.
 - [Continue an unstarted stage after its prerequisite is fixed](tasks/00760-TASK.md) without duplicating work.

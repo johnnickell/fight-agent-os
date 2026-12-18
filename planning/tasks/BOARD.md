@@ -27,9 +27,11 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 1 | [TASK-00778](00778-TASK.md) | Patch Agent OS PHP images and native tooling to 8.5.14 | — (standalone chore) | ready-for-agent | — | — |
 | 1 | [TASK-00779](00779-TASK.md) | Finish a worktree on OrbStack while unrelated bind-mounted projects keep running | — (standalone bug) | ready-for-agent | — | — |
-| 3 | [TASK-00765](00765-TASK.md) | Reassign testing instructions across the backlog to the QA agent | — (standalone chore) | ready-for-agent | — | — |
+| 2 | [TASK-00781](00781-TASK.md) | Run Standards and Spec reviewers in parallel and require reproducible findings | — (standalone chore) | ready-for-agent | — | — |
+| 2 | [TASK-00783](00783-TASK.md) | Register standalone Harness images before building them in an isolated checkout | — (standalone bug) | ready-for-agent | — | — |
+| 2 | [TASK-00784](00784-TASK.md) | Skip unrelated application checks for Harness changes with architecture and Review documentation | — (standalone bug) | ready-for-agent | — | — |
+| 2 | [TASK-00785](00785-TASK.md) | Restore a retired checkout for a full PR revision request | — (standalone bug) | ready-for-agent | — | — |
 | 3 | [TASK-00766](00766-TASK.md) | Let the Build coordinator choose the next skill and continue authorized work | — (standalone bug) | ready-for-agent | — | — |
 | 4 | [TASK-00758](00758-TASK.md) | Remove the ten-repair cap at Build startup | — (standalone chore) | ready-for-agent | — | — |
 | 4 | [TASK-00759](00759-TASK.md) | Apply a repair increase from the operator’s own words | — (standalone chore) | ready-for-agent | — | — |
@@ -52,6 +54,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00401](00401-TASK.md) | Administer the scoped starter catalog | [TICKET-00099 — Manage trusted immutable starter releases](../tickets/00099-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00673](00673-TASK.md) | Improve Roles and establish the pilot guide | [TICKET-00159 — Ship the Fight design system pilot on Roles, Users, and Permissions](../tickets/00159-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00715](00715-TASK.md) | Persist the web theme choice per signed-in user | [TICKET-00166 — Save web appearance as a user preference](../tickets/00166-TICKET.md) | ready-for-agent | — | — |
+| — | [TASK-00780](00780-TASK.md) | Rename the assessment to audit-simplify and let simplify deliver cleanup after Build or Land | — (standalone chore) | ready-for-agent | — | — |
 
 ## Waiting
 
@@ -78,6 +81,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 32 | [TASK-00730](00730-TASK.md) | Bridge file-based skills to hosted Planning | [TICKET-00028 — Activate an empty hosted Planning workspace](../tickets/00028-TICKET.md) | ready-for-agent | [TASK-00103](00103-TASK.md), [TASK-00727](00727-TASK.md) | — |
 | 33 | [TASK-00729](00729-TASK.md) | Prepare the retirement of tracked planning documents | [TICKET-00028 — Activate an empty hosted Planning workspace](../tickets/00028-TICKET.md) | ready-for-agent | [TASK-00103](00103-TASK.md) | — |
 | 34 | [TASK-00728](00728-TASK.md) | Prove empty activation and recovery on staging | [TICKET-00028 — Activate an empty hosted Planning workspace](../tickets/00028-TICKET.md) | ready-for-agent | [TASK-00112](00112-TASK.md), [TASK-00529](00529-TASK.md), [TASK-00730](00730-TASK.md), [TASK-00729](00729-TASK.md) | — |
+| 36 | [TASK-00114](00114-TASK.md) | Qualify the fresh hosted Planning dashboard | [TICKET-00029 — Deliver the registered Planning Dashboard](../tickets/00029-TICKET.md) | ready-for-agent | [TASK-00104](00104-TASK.md), [TASK-00113](00113-TASK.md) | — |
 | 37 | [TASK-00731](00731-TASK.md) | Expose project and Planning operations to the custom harness | [TICKET-00061 — Authenticate and authorize current Agent tool use](../tickets/00061-TICKET.md) | ready-for-agent | [TASK-00104](00104-TASK.md), [TASK-00245](00245-TASK.md), [TASK-00730](00730-TASK.md) | — |
 | 38 | [TASK-00732](00732-TASK.md) | Resume authorized run coordination and handoffs through hosted tools | [TICKET-00061 — Authenticate and authorize current Agent tool use](../tickets/00061-TICKET.md) | ready-for-agent | [TASK-00731](00731-TASK.md), [TASK-00142](00142-TASK.md), [TASK-00188](00188-TASK.md) | — |
 | 39 | [TASK-00733](00733-TASK.md) | Connect scoped memory and trusted skills to the hosted harness | [TICKET-00061 — Authenticate and authorize current Agent tool use](../tickets/00061-TICKET.md) | ready-for-agent | [TASK-00731](00731-TASK.md), [TASK-00191](00191-TASK.md), [TASK-00192](00192-TASK.md), [TASK-00336](00336-TASK.md), [TASK-00338](00338-TASK.md) | — |
@@ -349,6 +353,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00425](00425-TASK.md) | Initialize configuration and resolve the first database context | [TICKET-00103 — Register the created checkout and complete the handoff](../tickets/00103-TICKET.md) | needs-info | [TASK-00424](00424-TASK.md), [TASK-00405](00405-TASK.md), [TASK-00103](00103-TASK.md) | Identify supported new-Project database initialization distinct from existing-Project activation and post-cutover guards | — |
 | — | [TASK-00428](00428-TASK.md) | Request and recover a bounded support explanation | [TICKET-00104 — Explain creation failures with bounded support assistance](../tickets/00104-TICKET.md) | needs-info | [TASK-00427](00427-TASK.md), [TASK-00250](00250-TASK.md), [TASK-00346](00346-TASK.md), [TASK-00354](00354-TASK.md) | Identify a legitimate attempt-Workspace-scoped Agent and Harness authority supplier before Project registration exists | — |
 | — | [TASK-00443](00443-TASK.md) | Configure and run currently authorized scheduled synchronization | [TICKET-00109 — Synchronize the designated checkout safely](../tickets/00109-TICKET.md) | needs-info | [TASK-00442](00442-TASK.md) | Resolve the genuine scheduled actor-delegation-revocation contract and qualify its enrolled synchronization target | — |
+| — | [TASK-00782](00782-TASK.md) | Patch the Agent OS standalone host PHP CLI to 8.5.14 or later | — (standalone chore) | needs-info | — | StaticPHP has not published verified patched 8.5 CLI archives for all supported host platforms. | — |
 
 ## Engineering qualification needed
 
@@ -442,7 +447,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
 | 35 | [TASK-00104](00104-TASK.md) | Activate hosted Planning for Fight Agent OS and retire its file backlog | [TICKET-00028 — Activate an empty hosted Planning workspace](../tickets/00028-TICKET.md) | ready-for-human | [TASK-00103](00103-TASK.md), [TASK-00728](00728-TASK.md), [TASK-00530](00530-TASK.md), [TASK-00113](00113-TASK.md) | — |
-| 36 | [TASK-00114](00114-TASK.md) | Qualify the fresh hosted Planning dashboard | [TICKET-00029 — Deliver the registered Planning Dashboard](../tickets/00029-TICKET.md) | ready-for-human | [TASK-00104](00104-TASK.md), [TASK-00113](00113-TASK.md) | — |
 | 73 | [TASK-00076](00076-TASK.md) | Qualify supported local Planning operation | [TICKET-00023 — Operate the local Planning installation](../tickets/00023-TICKET.md) | ready-for-human | — | — |
 | — | [TASK-00604](00604-TASK.md) | Isolate the bundled Git-detection test from the current directory | — (standalone bug) | ready-for-human | — | — |
 
@@ -485,6 +489,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 1 | [TASK-00755](00755-TASK.md) | Correct React Foundation account messages and release metadata | — (standalone bug) | done | — | [PR #518](https://github.com/johnnickell/fight-agent-os/pull/518) |
 | 1 | [TASK-00764](00764-TASK.md) | Delete workflow warnings and stops based on Build, Land, selected task or agent mode | — (standalone chore) | done | — | [PR #525](https://github.com/johnnickell/fight-agent-os/pull/525) |
 | 1 | [TASK-00768](00768-TASK.md) | Preserve Build repair history when Sync updates an open PR | — (standalone bug) | done | — | [PR #534](https://github.com/johnnickell/fight-agent-os/pull/534) |
+| 1 | [TASK-00778](00778-TASK.md) | Patch Agent OS PHP images and native tooling to 8.5.14 | — (standalone chore) | done | — | [PR #554](https://github.com/johnnickell/fight-agent-os/pull/554) |
 | 2 | [TASK-00002](00002-TASK.md) | Establish and prove safe TASK execution | [TICKET-00002 — Establish safe TASK execution](../tickets/00002-TICKET.md) | done | — | [PR #2](https://github.com/johnnickell/fight-agent-os/pull/2) |
 | 2 | [TASK-00130](00130-TASK.md) | Strengthen engineering guidance and TASK delivery conventions | — (standalone chore) | done | — | [PR #33](https://github.com/johnnickell/fight-agent-os/pull/33) |
 | 2 | [TASK-00136](00136-TASK.md) | Design the project-local security audit skill | — (standalone chore) | done | — | — |
@@ -520,6 +525,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 3 | [TASK-00753](00753-TASK.md) | Make local-domain binding retirement verifiable after interruption | — (standalone bug) | done | — | [PR #519](https://github.com/johnnickell/fight-agent-os/pull/519) |
 | 3 | [TASK-00762](00762-TASK.md) | Carry the operator’s delivery request across skill handoffs | — (standalone chore) | done | — | [PR #540](https://github.com/johnnickell/fight-agent-os/pull/540) |
 | 3 | [TASK-00763](00763-TASK.md) | Resume an unpublished Land closeout without replaying completed work | — (standalone bug) | done | — | [PR #541](https://github.com/johnnickell/fight-agent-os/pull/541) |
+| 3 | [TASK-00765](00765-TASK.md) | Reassign testing instructions across the backlog to the QA agent | — (standalone chore) | done | — | [PR #548](https://github.com/johnnickell/fight-agent-os/pull/548) |
 | 3 | [TASK-00767](00767-TASK.md) | Resume the existing Build after an authorized task scope commit | — (standalone bug) | done | — | [PR #533](https://github.com/johnnickell/fight-agent-os/pull/533) |
 | 4 | [TASK-00004](00004-TASK.md) | Establish and prove controlled landing | [TICKET-00004 — Establish controlled landing and human handoff](../tickets/00004-TICKET.md) | done | — | [PR #4](https://github.com/johnnickell/fight-agent-os/pull/4) |
 | 4 | [TASK-00069](00069-TASK.md) | Persist and discover every implementation review handoff | — (standalone bug) | done | — | [PR #8](https://github.com/johnnickell/fight-agent-os/pull/8) |
