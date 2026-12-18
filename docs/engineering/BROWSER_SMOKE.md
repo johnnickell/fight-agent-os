@@ -1,21 +1,31 @@
 # Critical browser smoke
 
-`./bin/browser-smoke [all|fragment|reload|tabs|revocation|theme]` executes five deliberately narrow
-platform contracts. In [local verification](BUILD.md#run-the-local-verification-passes), the Frontend pass
-runs this command once when smoke is selected, after its catalog checks run or are reused. The legacy
-`./bin/build` still runs the same smoke phase once.
+Use `./bin/browser-smoke [all|fragment|reload|tabs|revocation|theme]` for standalone smoke. It checks five
+narrow browser contracts. In [local verification](BUILD.md#run-the-local-verification-passes), `./bin/verify`
+selects HTTPS smoke separately from Frontend and runs `./bin/browser-smoke all` when smoke needs a fresh
+result. If Frontend is also selected and not excluded, it must pass or reuse a valid result before smoke
+can proceed. Excluding Frontend does not exclude smoke or remove its checked bundle requirement.
+The legacy `./bin/build` runs smoke after its client checks on a fresh build. The hosted Frontend job has
+its own smoke step, described below.
 There is no test retry, quarantine, screenshot baseline or general E2E expansion.
 See the [runtime-flow diagram and source traces](browser-smoke/README.md) for the native and local worktree routes.
 
 ## Explicit prerequisites and isolation
 
-Prepare the selected checkout normally using [local tooling](LOCAL_TOOLING.md). The CLI image includes
-the matching digest-pinned PHP FPM binary, OpenSSL and NSS `certutil`; rebuild/start it explicitly after this
-change. Locked client dependencies,
-checked production assets and validation exports must already exist. `./bin/build` produces the assets once
-through the client pass before smoke; for focused smoke, run `./bin/client check` first if the checked output
-is missing or stale. Smoke reads `var/client/check/production/`; it does not rebuild assets or run PHPUnit.
-No smoke command installs tools, updates locks, writes planning or starts Docker services.
+Use [local tooling](LOCAL_TOOLING.md) for prerequisites in the selected checkout. Smoke needs the CLI image
+with the matching digest-pinned PHP FPM binary, OpenSSL and NSS `certutil`, plus locked client dependencies,
+validation exports and a checked production bundle at `var/client/check/production/manifest.json`.
+
+- **Frontend is not excluded:** `./bin/build` produces the checked assets through its client pass before
+  smoke. For focused smoke, run `./bin/client check` first if the checked output is missing or stale.
+- **Frontend is excluded but smoke stays selected:** Use only an existing checked bundle that is current for
+  the selected checkout and other smoke prerequisites allowed by the operator's decision. If the bundle is
+  missing or stale, report HTTPS smoke blocked and name the needed checked production bundle at
+  `var/client/check/production/manifest.json`. Do not run `./bin/client check` or use `./bin/build` to prepare
+  it. `./bin/client build` writes ordinary development assets, not the checked bundle smoke uses.
+
+Smoke does not rebuild assets or run PHPUnit. No smoke command installs tools, updates locks, writes planning
+or starts Docker services.
 
 The existing Playwright **1.61.0** lock selects two exact browser suppliers. The digest-pinned local image
 supplies Chromium **149.0.7827.0**, revision **1228**, and the container runner still requires that exact version.
@@ -52,15 +62,15 @@ Only an initially empty, task-owned disposable catcher is cleared; cleanup verif
 
 ### Ordinary direct main (no shared-ingress enrollment)
 
-After ordinary dependency/assets/metadata/TLS and full-stack setup (`./bin/up`), prepare smoke explicitly:
+After ordinary dependency/assets/metadata/TLS and full-stack setup (`./bin/up`), prepare the gateway:
 
 ```sh
 ./bin/browser-smoke setup --ca "$(mkcert -CAROOT)/rootCA.pem"
-./bin/browser-smoke all
-./bin/build
-# After all checks/independent consumers finish:
-./bin/browser-smoke setup --remove-direct
 ```
+
+For standalone smoke, meet the checked bundle prerequisite above, then run `./bin/browser-smoke all`.
+Use `./bin/build` instead only when a full legacy build is needed and no local pass is excluded. After all
+checks and independent consumers finish, run `./bin/browser-smoke setup --remove-direct`.
 
 The effective ordinary Compose model automatically selects a **private direct Nginx**. It uses the pinned
 production gateway image/configuration and existing localhost leaf/key, but listens on 18443 only on the

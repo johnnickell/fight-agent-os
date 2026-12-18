@@ -123,6 +123,12 @@ verdict. When the TASK concerns CI behavior itself, evaluate the relevant behavi
 evidence gap. Report observed failures accurately and route demonstrated defects to Work. Branch protection
 enforces required hosted checks at merge.
 
+Each assessor verifies any [operator-directed local exclusions](EXECUTION.md#operator-directed-local-verification-exclusions)
+against the current subject. Preserve earlier evidence and confirmed findings. On an evidence-only hold followed
+by a decision, both assessors reconsider the remaining obligations on the same candidate without rerunning
+excluded passes or charging a repair. Name each exclusion and what was untested. If an independent requirement
+still needs the missing evidence, cite its source and keep it open. Report any remaining failed check separately.
+
 ## Findings and verdict
 
 For each finding give a stable ID, severity (`critical`, `high`, `medium`, `low`), exact candidate and location,

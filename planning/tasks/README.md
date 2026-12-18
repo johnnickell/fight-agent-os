@@ -789,8 +789,11 @@
 | [TASK-00784](00784-TASK.md) | Skip unrelated application checks for Harness changes with architecture and Review documentation | done | — |
 | [TASK-00785](00785-TASK.md) | Restore a retired checkout for a full PR revision request | done | — |
 | [TASK-00786](00786-TASK.md) | Select verification by the consumers of all engineering guidance | done | — |
-| [TASK-00787](00787-TASK.md) | Honor operator-directed local verification exclusions through delivery | ready-for-agent | — |
+| [TASK-00787](00787-TASK.md) | Honor operator-directed local verification exclusions through delivery | done | — |
 | [TASK-00788](00788-TASK.md) | Let fight-run-cleanup move evidence beside unrelated Docker bind aliases | ready-for-agent | — |
 | [TASK-00789](00789-TASK.md) | Verify an isolated TASK without the shared ingress registry | ready-for-agent | — |
 | [TASK-00790](00790-TASK.md) | Resume Sync when develop advances after an unpublished merge | ready-for-agent | — |
+| [TASK-00791](00791-TASK.md) | Charge Build repairs only for confirmed defects | ready-for-agent | — |
+| [TASK-00792](00792-TASK.md) | Retire fight-workspace and keep subagent streams in Pi | ready-for-agent | — |
+| [TASK-00793](00793-TASK.md) | Expose an exact-checkout ingress lookup and plan v3 adoption | ready-for-agent | — |
 <!-- /planning:records -->
