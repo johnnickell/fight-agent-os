@@ -75,7 +75,10 @@ live backing mounts whose configured paths have changed.
 
 ![Guarded teardown, consumer checks, Worktrunk removal and saved-state retirement](guarded-finish.png)
 
-**Existing implementation at `f1ad08447dad9f13dd929dab1d15d2065383c96b`.**
+**Historical source trace at `f1ad08447dad9f13dd929dab1d15d2065383c96b`.** The diagram predates
+[TASK-00779's trusted-local mount contract](../RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task).
+The current guard checks configured host-backed local volumes as well as direct binds; it holds unresolved
+running paths and does not require a live root identity for valid disjoint paths.
 [Editable Python](guarded-finish.py) · [Retirement procedure](../RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task).
 
 | Step | Source trace at that revision |
