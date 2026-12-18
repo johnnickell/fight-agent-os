@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { bindStageSession, checkStageExtensions, isSdkSession, stageDefinition, stageIdentity } from './authority.mjs';
-import { activeScope, admissionPrerequisite, admissionRefusals, attemptEntry, checkOutcomeReceipt, dirtyPrerequisiteCheckout, priorReportChangedError, priorReportReadError, reconcileStage, restorationTransition, sdkTerminalStatus, stageHistory } from './history.mjs';
+import { activeScope, admissionPrerequisite, admissionRefusals, attemptEntry, checkOutcomeReceipt, dirtyPrerequisiteCheckout, engineerRepairEvidence, priorReportChangedError, priorReportReadError, reconcileStage, restorationTransition, sdkTerminalStatus, stageHistory } from './history.mjs';
 import { checkPreparedStage, checkPublicationStage, checkScopeStage, checkSyncRepairAccounting, claimBuild, initialLandPublication, ownsBuild, reopeningEntry, releaseBuilds } from './repair-owner.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
 import { capturePublication, landOutputHead, observeCloseout, readinessObservation, recordLocalLand, verifyOriginHead, verifyReadyCleanup } from './publication.mjs';
@@ -128,6 +128,7 @@ export function prepareStage(ctx, request, { registry }) {
   if (!Number.isSafeInteger(request.timeout) || request.timeout < 1 || request.timeout > 21600) fail('stage-timeout-invalid');
   const requestFile = join(request.attempt, 'request.md'), assignment = document(requestFile), requestDigest = digest(assignment);
   if (refusal?.repair && refusal.requestDigest !== requestDigest) fail('Use the original reserved repair assignment on the exact candidate');
+  const repairEvidence = engineerRepairEvidence(entries, request, ctx.sessionManager.getSessionId(), assignment, refusal);
   if (['sdk-outcome.json', 'events.jsonl', 'sessions', 'pi-exit-code', 'exit-code', 'process.json', 'progress.log']
     .some(path => existsSync(join(request.attempt, path)))) fail('stage-attempt-not-fresh');
   const governing = ctx.getSystemPrompt?.()?.trim();
@@ -185,7 +186,7 @@ export function prepareStage(ctx, request, { registry }) {
     if (refusal) checkReportRecovery(current, refusal);
   };
   const prepared = { workflow, sync, evidenceDir, publication, checkScope, verification, retainReport, initial, expectedPublication, model, prompt, instructions, requiredExtensions, base, role,
-    definition, report, reportBefore, reportEvidence, pair, refusal, checkRefusals, checkPrerequisiteCheckout, sameHeadPrerequisite, requestDigest };
+    definition, report, reportBefore, reportEvidence, pair, refusal, checkRefusals, checkPrerequisiteCheckout, sameHeadPrerequisite, requestDigest, repairEvidence };
   if (lstatSync(join(request.attempt, 'dispatch.lock'), { throwIfNoEntry: false })) {
     throw reconcileStage({ ...request, parent: ctx.sessionManager.getSessionId() });
   }
@@ -503,6 +504,7 @@ async function runPreparedStage(pi, ctx, request, options, prepared, parent) {
     role: prepared.role, checkout: request.checkout, base: prepared.base, branch: request.branch, head: request.head,
     provider: request.provider, model: request.model, thinking: request.thinking,
     repair: request.repair, repairsUsed: request.repairsUsed, repairLimit: request.repairLimit, requestDigest: prepared.requestDigest,
+    ...(prepared.repairEvidence && { repairEvidence: prepared.repairEvidence }),
     ...(prepared.publication?.delivery ? { deliveryPublication: { ...prepared.expectedPublication, draft: true } } :
       !prepared.publication?.cleanupOnly && prepared.publication?.publication && { revisionPublication: prepared.publication.publication }),
     ...(prepared.publication?.replacementPublication && { replacementPublication: prepared.publication.replacementPublication }),

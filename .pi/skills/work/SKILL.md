@@ -33,8 +33,10 @@ in the Work handoff without taking on later effects.
    delegated stage; a standalone Work allocates a unique run and reuses it on continuation. A different TASK or
    skill selected earlier does not require a new session or another approval for the requested work.
 2. On revision read canonical base `.runs/reviews/<TASK-ID>/review.md` and current QA report. Trace each current
-   finding against the exact subject. Missing evidence routes to its owner, not speculative repairs. Never reset
-   consumed repair allowance. Do not repair an unchanged accepted implementation just to supply missing evidence.
+   finding against the exact subject. A Build repair assignment names the confirmed findings it owns in `request.md`.
+   Do not quietly take on those fixes in an ordinary implementation or evidence assignment. Missing evidence
+   routes to its owner, not a speculative repair. Do not change repair usage or repair an unchanged accepted
+   implementation just to supply missing evidence.
 3. Follow the target's resolved runtime/resource procedure; a library need not run Agent OS services.
    Before setup, reconcile any [bound local exclusions](../../../docs/engineering/EXECUTION.md#operator-directed-local-verification-exclusions).
    Prepare only the remaining checks' prerequisites. Recheck applicability against the actual implementation

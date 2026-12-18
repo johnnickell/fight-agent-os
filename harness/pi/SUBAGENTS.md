@@ -224,6 +224,17 @@ model/thinking, task-private storage, loaded Fight extensions and inherited nati
 binds the actual role/skill/TASK/checkout/attempt/effects. The input handler verifies that binding, not the
 selection cache, before recording worker admission. An unbound child is not an independent stage owner.
 
+### Correct a legacy repair debit
+
+In the original Pi session, compare the charged attempt's unchanged `request.md`, SDK outcome and earlier
+assessment history. If they prove the assignment was part of initial implementation, enter
+`/fight-repair-correct TASK-NNNNN ATTEMPT REASON`, using the attempt directory name and a reason that names the
+ordinary work and the evidence. Correct one proven charge at a time. Pi verifies a new legacy reservation and
+its settled Engineer evidence before assessment, appends the attempt and corrected count, and reports used,
+approved and available. It doesn't edit original bytes or approvals or dispatch anything. If the proof is
+missing, a worker is active, or its admission is unresolved, keep the affected charge intact. Continue separate
+authorized work using the verified count. A fork cannot correct the original Build.
+
 ### Standalone TASK Review
 
 The [Review skill](../../.pi/skills/review/SKILL.md) uses the same boundary. Prepare a private, unique

@@ -126,7 +126,7 @@ name the specific conflict; continue unrelated work that does not depend on it.
 
 On the adopted commit, use the completed Work handoff where it still applies. If no implementation remains,
 start fresh independent Review, even if Review on the earlier revision errored or already wrote a verdict.
-Send remaining implementation to Engineer and debit only a repair under normal accounting. Carry the exact
+Send remaining implementation to Engineer with unchanged repair usage. Carry the exact
 exclusion, still-untested behavior, remaining requirements, earlier findings and any separate limits into Review,
 QA and Land. Do not run the excluded check again or count it as passed. Require current independent verdicts
 for the revised subject; retain earlier reports and approvals without applying old acceptance to the new scope.
@@ -288,11 +288,16 @@ GitHub-backed Land, pass `publicationBase`: the target's intended PR base from i
 verified local branch of that name. Do not select it from the PR being checked. Use the original ledger and
 verified stage outcomes for `repairLimit` and `repairsUsed`. Unknown accounting prevents guessing a debit,
 not unrelated work.
-Set `repair: true` only for Engineer repair and reserve its cycle **before** dispatch. If Pi verifies that
-Engineer never bound, retry the original repair on the same candidate in a fresh attempt. Copy the original
-`request.md` unchanged and use the reserved count, even if no further repairs are available. Other stages
-carry unchanged usage with `repair: false`. A fresh host does not reset the ledger, and an uncertain attempt
-cannot reuse a reservation. Runtime
+Set `repair: true` and propose one additional cycle only when `request.md` assigns Engineer to fix confirmed
+Review or QA defects on this TASK and candidate. Include a line such as `- Repair findings: reviewer:SP-01, qa:QA-02`
+using the report's exact IDs. Pi checks the named findings against the bound, current reports before reserving
+one cycle for the whole assignment. Evidence gaps, advisory findings, and all remaining implementation carry
+unchanged usage with `repair: false`, even at the approved total. If a current report also has confirmed defects,
+name the separate scope in `- Independent work: …` and do not assign those fixes in the free request.
+If Pi verifies Engineer never bound, retry the original repair on the same candidate in a fresh attempt. Copy
+`request.md` unchanged and use the reserved count, even at exhaustion. Do not replay an uncertain attempt.
+See [correcting a legacy debit](../../../harness/pi/SUBAGENTS.md#correct-a-legacy-repair-debit) for evidence-backed
+correction in the original Build; it does not raise the total or start a worker. Runtime
 `reportObservation` records canonical bytes changed during the bound owner, not verdict validity or OS-enforced
 writer provenance. Missing/unchanged/wrong-candidate reports, negative verdicts and SDK completed/steered/error
 states cannot substitute for the report inspection below. Do not assign ready publication to Land without current independent acceptance and the original invocation's

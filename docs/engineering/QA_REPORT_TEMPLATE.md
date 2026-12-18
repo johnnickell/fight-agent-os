@@ -10,6 +10,7 @@ Keep the remaining evidence, independence and disposition fields.
 - Report version: 1
 - Run ID and state: running | complete | interrupted
 - QA disposition: PASS | FAIL | INCOMPLETE | N/A
+- Candidate: full implementation commit
 - Repository, TASK and requirements revision:
 - PR URL and observed base/head (if applicable):
 - Branch, baseline commit, implementation commit and working-tree state:
@@ -43,7 +44,9 @@ retained prior report and untested behavior.
 
 For each stable QA finding: ID, severity/impact, affected criterion, exact subject, reproducible steps, expected
 and actual results, evidence references, and prior-finding disposition on reruns. State whether this is a confirmed
-product defect or an environment/evidence limitation; identify scope decisions that require a human.
+product defect or an environment/evidence limitation; identify scope decisions that require a human. In a TASK
+report, add `- Confirmed defect: QA-01` (use the actual finding ID) only for a demonstrated, in-scope defect that
+requires an Engineer fix. Leave the marker off advisories, withdrawn findings and evidence-only gaps.
 
 ## Evidence manifest
 
