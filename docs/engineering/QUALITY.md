@@ -13,7 +13,7 @@ match or a green suite alone does not establish a defect or correctness.
 | Review | Own the detailed architecture, code, test and documentation assessment of the changed scope and directly affected contracts. Use existing review IDs and report corrections without applying them. |
 | Audit | Apply relevant checks to the named boundary, including its tests and instructions/docs; report sampled files, paths and unchecked areas. No automatic whole-repository sweep. |
 | Architecture | Use contract, duplication and instruction questions to compare design options and their verification/documentation impact. Stop at the proposal. |
-| Simplify | Find scoped code, writing and test simplifications; show retained protection and hand authorized edits to Work. |
+| [Audit Simplify](../../.pi/skills/audit-simplify/SKILL.md) | Find scoped code, writing and test simplifications; report findings and show which protections to keep. For requested cleanup, use [Simplify](../../.pi/skills/simplify/SKILL.md). |
 | Writing for Agents | Reconcile instructions within the authorized document scope; preserve policy authority and route unresolved decisions. |
 | QA | After review, challenge observable behavior through the applicable modes in [QA standards](QA.md). Use contract-based expectations; hand confirmed defects to work without repairing source. |
 
