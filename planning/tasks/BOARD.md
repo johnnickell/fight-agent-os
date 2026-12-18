@@ -436,6 +436,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00485](00485-TASK.md) | Support bounded authenticated log streaming and extraction | [TICKET-00117 — Operate and recover the observability installation](../tickets/00117-TICKET.md) | needs-info | [TASK-00483](00483-TASK.md) | Qualify real HTTPS-ingress-PHP streaming and extraction budgets with backpressure cancellation and current-authority byte release | — |
 | — | [TASK-00493](00493-TASK.md) | Visually configure Workflow stages, Agent assignments and tool policies | [TICKET-00097 — Inspect and control execution through the sessions Dashboard](../tickets/00097-TICKET.md) | needs-info | [TASK-00139](00139-TASK.md), [TASK-00203](00203-TASK.md), [TASK-00390](00390-TASK.md), [TASK-00496](00496-TASK.md) | Qualify actual protected host-MCP-Team and contribution-independence suppliers before exposing truthful enforced policy editing | — |
 | — | [TASK-00496](00496-TASK.md) | Manage versioned standing execution policy | [TICKET-00032 — Start and recover TASK execution in an isolated local workspace](../tickets/00032-TICKET.md) | needs-info | — | Qualify enabled protected host-MCP-Team and fresh-review runtime suppliers without reopening settled policy decisions or adding approval phases | — |
+| — | [TASK-00794](00794-TASK.md) | Adopt atomic Super Admin bootstrap in Fight Agent OS | — (standalone chore) | needs-info | — | Symfony TASK-00043 must record the independently qualified package revision and host evidence. | — |
 
 ## Human Action
 

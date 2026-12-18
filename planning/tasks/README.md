@@ -796,5 +796,6 @@
 | [TASK-00791](00791-TASK.md) | Charge Build repairs only for confirmed defects | ready-for-agent | — |
 | [TASK-00792](00792-TASK.md) | Retire fight-workspace and keep subagent streams in Pi | ready-for-agent | — |
 | [TASK-00793](00793-TASK.md) | Expose an exact-checkout ingress lookup and plan v3 adoption | ready-for-agent | — |
+| [TASK-00794](00794-TASK.md) | Adopt atomic Super Admin bootstrap in Fight Agent OS | needs-info | — |
 | [TASK-00795](00795-TASK.md) | Recover independent Review after an interrupted Engineer advances HEAD | ready-for-agent | — |
 <!-- /planning:records -->
