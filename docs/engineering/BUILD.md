@@ -21,8 +21,10 @@ and untracked inputs. It also selects checks for Git-ignored Markdown found by P
 by the PHP owner, and ignored source in the mounted client and Harness trees. Those files have no Git
 baseline. The working-tree selection excludes installed dependencies and build outputs from these source
 scans. With `--head`, it ignores checkout changes. Both paths of a rename count.
-A deleted `.md` path (including the old path of a rename) or a `.md` path whose file type changes also
-selects Planning: a planning record may link to that file. Content-only edits keep their usual owners.
+A deleted `.md` path (including the old path of a rename), a `.md` path whose file type changes, or a
+committed retarget of a `.md` symlink also selects Planning: a planning record may link to that path.
+The committed comparison uses Git's file modes, not the checkout, to detect symlinks. Content-only
+edits to regular files keep their usual owners.
 Before marking Planning unaffected in a working tree, the selector uses the Planning owner's link rules.
 A missing local Markdown destination selects Planning even if Git cannot see the deletion. Unchanged valid
 links do not select it.

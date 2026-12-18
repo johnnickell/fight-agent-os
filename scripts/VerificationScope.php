@@ -122,18 +122,23 @@ function scopeOwners(string $path, bool $forSelection = true): array
 function scopeCommittedPaths(string $base, string $head): ?array
 {
     // Compare deletes and adds independently so both sides of any rename are classified.
-    $records = scopeRecords(scopeGit(['diff', '--name-status', '-z', '--no-renames', '--no-relative',
+    $records = scopeRecords(scopeGit(['diff', '--raw', '-z', '--no-renames', '--no-relative',
         '--no-ext-diff', '--no-textconv', '--ignore-submodules=none', $base, $head, '--']));
     if ($records === null || count($records) % 2 !== 0) {
         return null;
     }
     $paths = [];
     foreach (array_chunk($records, 2) as $pair) {
-        [$status, $path] = $pair;
-        if ($path === '' || !in_array($status, ['A', 'D', 'M', 'T'], true)) {
+        [$header, $path] = $pair;
+        if (
+            $path === ''
+            || preg_match('/\A:[0-7]{6} ([0-7]{6}) [0-9a-f]+ [0-9a-f]+ ([ADMT])\z/', $header, $fields) !== 1
+        ) {
             return null;
         }
-        $paths[$path] = $status === 'D' || $status === 'T';
+        [, $mode, $status] = $fields;
+        // A symlink can stop resolving without a Git type change.
+        $paths[$path] = $status === 'D' || $status === 'T' || ($status === 'M' && $mode === '120000');
     }
 
     return $paths;
