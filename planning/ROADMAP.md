@@ -77,19 +77,15 @@ removing superseded tooling. Include Fight Common and Fight AccessControl in Doc
 from checkout selection and startup through verified teardown and recovery. Preserve each library's data
 and consumer protections. The other PHP command migrations apply to starters.
 
-Carry the verified isolated-worktree cleanup into the installed PHP provider before the starter pilot.
-Keep the existing order of the remaining work. The [Board](tasks/BOARD.md) shows which parts can start.
+Agent OS uses the [versioned PHP provider](../docs/engineering/LOCAL_TOOLING.md#shared-php-tooling-api-1)
+for its local tools and verified worktree cleanup. Verify selected Docker teardown before removing source.
+If the [configured mount checks](../docs/engineering/RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task)
+hold removal, keep the checkout, Git registration and recovery state while completing safe shutdown. On resume,
+recheck native ownership using the [interrupted cleanup procedure](../docs/engineering/LOCAL_TOOLING.md#resume-interrupted-agent-os-cleanup).
 
-Use the [interrupted cleanup procedure](../docs/engineering/LOCAL_TOOLING.md#resume-interrupted-agent-os-cleanup)
-to recover the selected allocation without writing generated configuration. In trusted local development, follow the
-[configured mount checks](../docs/engineering/RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task).
-
-1. [Ship the shared PHP tools and verified retirement](tasks/00771-TASK.md) in Agent OS. Verify selected Docker teardown
-   before removing source. When the configured mount checks hold removal, keep the checkout, Git registration
-   and recovery state while completing safe shutdown. Recheck native ownership on resume.
-2. [Pilot Symfony and Laravel](tasks/00772-TASK.md), then [adopt in the remaining five projects](tasks/00773-TASK.md).
-   Agent OS supplies versioned local tooling. Each repository owns its wrappers, storage policy, review and
-   rollout. Compare time, holds and interventions while protecting peer data.
+[Pilot Symfony and Laravel](tasks/00772-TASK.md), then [adopt in the remaining five projects](tasks/00773-TASK.md).
+Each repository owns its wrappers, storage policy, review and rollout. Compare time, holds and interventions while
+protecting peer data. The [Board](tasks/BOARD.md) shows which parts can start.
 
 Keep host binds as the default. The [mount pilot](research/00774-mount-pilot.md) isolated one cleanup
 benefit for generated assets but left other binds in place, hid assets from ordinary host tools and did

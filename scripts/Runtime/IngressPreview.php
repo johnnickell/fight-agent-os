@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Fight\Runtime;
 
+use Fight\Tooling\IngressSupplier;
 use RuntimeException;
 
 /**
@@ -23,9 +24,8 @@ final class IngressPreview
     public static function up(string $supplier, string $root, ?string $selector, ?string $expectedBinding): void
     {
         $target = IngressClient::target($root, $selector, preview: true);
-        $checkout = $target->checkout;
         $project = $target->project;
-        $profile = IngressClient::profile($checkout)['https_preview'] ?? [];
+        $profile = IngressClient::profile($target->checkout)['https_preview'] ?? [];
         $service = $profile['service'] ?? null;
         $network = $profile['network'] ?? null;
         $port = $profile['port'] ?? null;
@@ -46,8 +46,37 @@ final class IngressPreview
         Native::require($expectedBinding === null || $matches, 'Enrolled preview binding mismatch'.$recovery);
         Native::require($target->isolated || $binding !== null, 'Enroll the primary domain before preview');
         $host = $binding['host'] ?? $project.'.localhost';
-        Ingress::ready($supplier);
-        $certificateDirectory = Ingress::checkLeaf($supplier, $host);
+        IngressSupplier::https(
+            static fn () => Ingress::ready($supplier),
+            static fn (): string => Ingress::checkLeaf($supplier, $host),
+            static fn (string $leaf) => self::deploy(
+                $target,
+                $service,
+                $network,
+                $port,
+                $host,
+                $binding['id'] ?? '',
+                $leaf
+            ),
+            static fn () => Ingress::live($supplier, $host, preview: true)
+        );
+        echo 'Project preview ready: https://'.$host."\n";
+    }
+
+    /**
+     * Applies the project's approved preview gateway and isolated backend relay
+     */
+    private static function deploy(
+        Installation $target,
+        string $service,
+        string $network,
+        int $port,
+        string $host,
+        string $bindingId,
+        string $certificateDirectory
+    ): void {
+        $checkout = $target->checkout;
+        $project = $target->project;
         $runtime = $checkout.'/bin/runtime';
         Native::require(is_file($runtime) && !is_link($runtime), 'Selected checkout has no regular runtime wrapper');
         $command = [$runtime, 'docker', ...($target->isolated ? ['--worktree', $checkout] : []), 'compose'];
@@ -100,7 +129,7 @@ final class IngressPreview
             && ($bridge['Labels']['com.docker.compose.network'] ?? null) === $network,
             'Preview backend requires a checkout-owned Compose bridge and Docker endpoint identity'
         );
-        $state = $target->isolated ? $target->state() : $root.'/var/worktrees/'.$project;
+        $state = $target->isolated ? $target->state() : $checkout.'/var/worktrees/'.$project;
         Native::require(is_dir($state) && Native::canonical($state) === $state, 'Missing or aliased consumer state');
         $gateway = $state.'/ingress-preview';
         $config = $gateway.'/config';
@@ -181,7 +210,7 @@ final class IngressPreview
                     'command'     => ['-c', '/etc/fight-preview/nginx.conf', '-g', 'daemon off;'],
                     'environment' => [
                         'FIGHT_LOCAL_INGRESS'  => '1',
-                        'FIGHT_LOCAL_CHECKOUT' => $binding['id'] ?? '',
+                        'FIGHT_LOCAL_CHECKOUT' => $bindingId,
                         'VIRTUAL_HOST'         => $host,
                         'VIRTUAL_PROTO'        => 'https',
                         'VIRTUAL_PORT'         => '8443'
@@ -222,8 +251,6 @@ final class IngressPreview
             [...$preview, 'up', '--detach', '--no-deps', '--force-recreate', self::RELAY, self::GATEWAY],
             $checkout
         );
-        Ingress::live($supplier, $host, preview: true);
-        echo 'Project preview ready: https://'.$host."\n";
     }
 
     /**

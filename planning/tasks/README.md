@@ -773,7 +773,7 @@
 | [TASK-00768](00768-TASK.md) | Preserve Build repair history when Sync updates an open PR | done | — |
 | [TASK-00769](00769-TASK.md) | Qualify live Docker mounts before removing a worktree | done | — |
 | [TASK-00770](00770-TASK.md) | Preserve worktree ownership and recovery across interrupted cleanup | done | — |
-| [TASK-00771](00771-TASK.md) | Supply shared PHP tooling for starter workflows and verified worktree retirement | ready-for-agent | — |
+| [TASK-00771](00771-TASK.md) | Supply shared PHP tooling for starter workflows and verified worktree retirement | done | — |
 | [TASK-00772](00772-TASK.md) | Pilot the shared PHP toolchain with Symfony and Laravel | ready-for-agent | — |
 | [TASK-00773](00773-TASK.md) | Roll out shared cleanup and align the remaining starters on PHP | ready-for-agent | — |
 | [TASK-00774](00774-TASK.md) | Evaluate fewer host bind mounts for isolated development | done | — |
@@ -788,4 +788,5 @@
 | [TASK-00783](00783-TASK.md) | Register standalone Harness images before building them in an isolated checkout | done | — |
 | [TASK-00784](00784-TASK.md) | Skip unrelated application checks for Harness changes with architecture and Review documentation | done | — |
 | [TASK-00785](00785-TASK.md) | Restore a retired checkout for a full PR revision request | ready-for-agent | — |
+| [TASK-00786](00786-TASK.md) | Select verification by the consumers of all engineering guidance | ready-for-agent | — |
 <!-- /planning:records -->
