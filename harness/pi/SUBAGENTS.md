@@ -365,10 +365,10 @@ writing to its history. An open status viewer does not hold a revision. In a Pi 
 switching, `/skill:build TASK-NNNNN --revise <request>` claims the verified run for writing, reopens it from
 another session if needed and delivers the request there after rechecking the evidence. An actual competing
 writer holds the revision, not status or unrelated work.
-An ordinary request such as “Revise the validation message on this PR” uses the just-inspected PR or an
-unambiguous Build in the owning session. See [Build intake](../../.pi/skills/build/SKILL.md#bound-one-delivery)
-for when Pi can start automatically. Resolve conflicting limits in conversation before claiming the run or
-restoring a checkout; general confirmation does not override them. If the original checkout is retired,
+For an ordinary request, the coordinator interprets the intent and selects `fight_build_revise` only for a
+clear edit to the exact PR. See [open-PR revision](../../.pi/skills/build/SKILL.md#revise-an-open-pr)
+for read-only requests, existing limits and the local checkout decision. Pi does not infer authority from
+words in the edit. If the original checkout is retired,
 Build compares the live PR with the exact `origin` branch and restores that branch at the published head in
 one isolated checkout. The original session records the replacement before Git allocation. A repeat revision
 request reuses it after checking registration, ownership and the exact candidate. On the verified clean

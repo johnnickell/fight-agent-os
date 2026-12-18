@@ -368,13 +368,11 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
   } catch (error) { hold(error.message); }
   const reviewHead = !adopting && !needsScopeCheckpoint && !publicationRetry && !refusal &&
     (legacyEngineer || approval && approvalRequiresReview(previous, candidate.head)) ? candidate.head : undefined;
-  const transition = restorationTransition(checkpoints, task, active?.data);
   return { taskDir, run, task, ...evidence, file: saved.file, parent, previous, ledger,
     context: previous.context, repairsUsed, ...(publicationRetry && { publicationRetry }),
     limit: publicationRetry || refusal || reviewHead ? repairLimit : approval?.limit ?? repairLimit, ...(reviewHead && { reviewHead }),
     ...((prepared || publication) && { prepared }), ...(publication && { publication, revisionReady, legacyInput, latest: latest.id }),
     ...(active && { reopening: active.data, originalCwd: saved.cwd }), ...(restoration && { restoration }),
-    ...(transition && { restorationTransition: transition }),
     ...(retryWarning && { retryWarning }), ...(scope && { scope, needsScopeCheckpoint, latest: latest.id }),
     checkpoint: checkpoints.at(-1).id };
 }

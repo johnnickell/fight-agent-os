@@ -102,15 +102,28 @@ exclusion, still-untested behavior, remaining requirements, earlier findings and
 QA and Land. Do not run the excluded check again or count it as passed. Require current independent verdicts
 for the revised subject; retain earlier reports and approvals without applying old acceptance to the new scope.
 
-To revise an open PR after Land, say what to change, for example, “Revise the validation message on this PR.”
-Pi uses the open PR just inspected or the unambiguous Build in this session. To name the TASK in an
-ordinary request, add it in parentheses. `/skill:build TASK-NNNNN --revise <request>` is an optional shortcut.
-Automatic intake accepts a short, unqualified request about the copy on the PR. Status is read-only.
-Handle qualified, uncertain or read-only requests in conversation without claiming the Build or restoring source.
-If a limit conflicts with revision, resolve that specific limit before acting; a generic yes does not withdraw it.
-Before claiming the Build, Pi confirms the local effects of an ordinary request and asks for specific permission
-if restoration might be needed. Pi rechecks the PR, branch, published commit and pending edits after claiming the run.
-Follow the request's limits, including local-only work. If local edits overlap the proposed worker assignment, establish
+### Revise an open PR
+
+Interpret the operator’s request before choosing an operation. For example, “Explain what would change in
+the validation message on this PR. Do not make any changes.” calls for a read-only reply. A proposal or
+status request is also read-only: do not call `fight_build_revise`, claim the Build or change Git.
+“Update the warning so it appears only if a checkout already exists.” describes the code change, not a
+limit on using a checkout. “Revise the validation message on this PR” is also an edit; no special wording
+is required. Resolve the exact TASK and PR from current evidence; clarify only material uncertainty.
+
+Keep existing restrictions. If the operator says to leave the checkout retired, do not request restoration
+or reuse. Use `retainedOnly` if work is authorized only in a retained checkout. Do not treat a checkout
+choice as overriding a restriction. For an authorized edit, call `fight_build_revise` with the TASK, exact
+PR URL, verbatim request and any existing limits from earlier turns, including local-only or no-push limits.
+Operators may also select revision directly with `/skill:build TASK-NNNNN --revise <request>`; the command
+selects local revision work, not explanation or status. Pi does not classify the payload.
+
+When a revision needs restoration or reuse, Pi names that action and shows the full request and exact PR
+before claiming the Build. Decline leaves the run and Git unchanged. Confirmation does not withdraw a
+limit or authorize publication. Read the original ledger and carry the exact text and limits into the fresh
+Engineer assignment and later stages, including after interruption. Dispatch Land only if publication of
+this revision is separately within the operator’s request. Pi rechecks the PR, branch, published commit
+and checkout before resuming. If local edits overlap the proposed worker assignment, establish
 which changes belong to the revision and preserve the rest before dispatch. Preserve the original reports,
 role pins and repair ledger. Keep the original branch. If Land removed the checkout, Pi verifies retirement,
 the settled Land outcome and the exact live PR and `origin` branch before restoring the published head in an
