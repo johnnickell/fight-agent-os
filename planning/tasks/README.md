@@ -790,4 +790,5 @@
 | [TASK-00785](00785-TASK.md) | Restore a retired checkout for a full PR revision request | ready-for-agent | — |
 | [TASK-00786](00786-TASK.md) | Select verification by the consumers of all engineering guidance | ready-for-agent | — |
 | [TASK-00787](00787-TASK.md) | Honor operator-directed local verification exclusions through delivery | ready-for-agent | — |
+| [TASK-00788](00788-TASK.md) | Let fight-run-cleanup move evidence beside unrelated Docker bind aliases | ready-for-agent | — |
 <!-- /planning:records -->
