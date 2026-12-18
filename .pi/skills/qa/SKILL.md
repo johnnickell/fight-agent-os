@@ -32,6 +32,9 @@ Include required release scenarios and return to that coordinator; TASK routing 
    Separate procedure walkthroughs from any required live observation. Apply standards' applicability/adversarial guidance: intended use plus
    likely/high-impact failures and forbidden effects, with independently derived expectations. No UI does not mean
    no QA. Reuse Work's one Compose project/native state (no Docker worker-registration/receipt gate) under the shared [resource procedure](../../../docs/engineering/RESOURCE_LIFECYCLE.md).
+   Use [private verification](../../../docs/engineering/RESOURCE_LIFECYCLE.md#prepare-an-isolated-task-for-private-verification)
+   for ordinary isolated checks. If the scenario needs real shared routing, exercise the explicit preview
+   and report that route separately; a private smoke receipt cannot satisfy it.
    Missing identity/prerequisites are INCOMPLETE, never another stack or shared/production fallback. Authorized
    disposable settings/credentials/terminals need no repeated permission. No global installation or shared stop.
 3. **Exercise the scoped change.** For changed behavior use the real browser/API/CLI/PTY/library/worker interface

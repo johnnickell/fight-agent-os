@@ -46,8 +46,11 @@ final class RuntimeCommand
         $options = [];
         $positionals = [];
         $flags = match ($action) {
-            'setup' => ['--unregistered-worktree'],
-            'up' => ['--unregistered-worktree', '--build-only', '--shared-ingress', '--mailpit-inbox'],
+            'setup' => ['--unregistered-worktree', '--private-verification'],
+            'up' => [
+                '--unregistered-worktree', '--build-only', '--shared-ingress', '--mailpit-inbox',
+                '--private-verification'
+            ],
             default => [],
         };
         $values = match ($action) {
@@ -124,7 +127,11 @@ final class RuntimeCommand
         );
         switch ($action) {
             case 'setup':
-                self::setup($installation, isset($options['--unregistered-worktree']));
+                self::setup(
+                    $installation,
+                    isset($options['--unregistered-worktree']),
+                    isset($options['--private-verification'])
+                );
                 break;
             case 'up':
                 return Startup::up($installation, $options);
@@ -200,15 +207,21 @@ final class RuntimeCommand
     /**
      * Initializes settings and locked tooling without starting the app
      */
-    private static function setup(Installation $installation, bool $unregistered): void
+    private static function setup(Installation $installation, bool $unregistered, bool $private): void
     {
+        if ($private) {
+            Native::require(!$unregistered, 'Select only one worktree preparation mode');
+            $installation->requirePrivateVerification();
+        } else {
+            $installation->requireOrdinaryPreparation();
+        }
         if ($unregistered) {
             DomainBinding::ensure($installation, null, true);
         }
         $environment = Installation::environment($installation->isolated);
         RuntimeWorkflow::prepare(
             $installation->admitStorage(...),
-            static fn () => self::configure($installation, $environment, $unregistered),
+            static fn () => self::configure($installation, $environment, $unregistered, $private),
             static fn () => Native::run(
                 [$installation->checkout.'/bin/pi-dependencies', 'setup'],
                 $installation->checkout,
@@ -223,9 +236,15 @@ final class RuntimeCommand
      *
      * @phpstan-param array<string,string> $environment
      */
-    private static function configure(Installation $installation, array $environment, bool $unregistered): void
-    {
-        if ($installation->isolated) {
+    private static function configure(
+        Installation $installation,
+        array $environment,
+        bool $unregistered,
+        bool $private
+    ): void {
+        if ($private) {
+            $installation->prepare(Installation::VERIFICATION_HOST, initialize: true);
+        } elseif ($installation->isolated) {
             $registration = $unregistered ? null : DomainBinding::ensure($installation, null, false);
             $installation->prepare($registration['host'] ?? $installation->project.'.localhost', initialize: true);
         } else {
@@ -265,6 +284,7 @@ final class RuntimeCommand
                     'override.yaml',
                     'output',
                     static function () use ($installation): void {
+                        $installation->requireOrdinaryPreparation();
                         $binding = DomainBinding::current($installation);
                         $installation->prepare($binding['host'] ?? $installation->project.'.localhost');
                     }

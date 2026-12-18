@@ -13,6 +13,8 @@ use RuntimeException;
  */
 final class Installation
 {
+    public const VERIFICATION_HOST = 'localhost:18443';
+
     private readonly string $runtime;
     /** @var array{state: ?array{int,int}, locator: ?string}|null */
     private ?array $teardownIdentity = null;
@@ -469,6 +471,48 @@ final class Installation
     }
 
     /**
+     * Checks local compatibility without consulting domain registration
+     */
+    public function requirePrivateVerification(): void
+    {
+        Native::require($this->isolated, 'Private verification requires a registered linked worktree');
+        $this->verifyLinkedCheckout();
+        $state = $this->state();
+        Native::require(
+            DomainBinding::native($this)[2] === null && $this->enrolledLocatorPin === null
+            && !Native::exists($state.'/ingress.yaml') && !$this->hasLegacyLocator(),
+            'Preserve existing domain or legacy runtime state; private verification needs a compatible checkout'
+        );
+        $settings = $this->preparedSettings();
+        if ($settings !== null) {
+            foreach (['APP_BROWSER_ORIGIN', 'APP_ACTIVATION_ORIGIN', 'APP_PASSWORD_RESET_ORIGIN'] as $key) {
+                $values = array_values(array_filter($settings, static fn (string $line): bool => str_starts_with(
+                    $line,
+                    $key.'='
+                )));
+                Native::require(
+                    $values === [$key."='https://".self::VERIFICATION_HOST."'"],
+                    'Prepared origins differ from private verification; preserve existing settings'
+                );
+            }
+        }
+    }
+
+    /**
+     * Checks that ordinary startup will not reuse private verification settings
+     */
+    public function requireOrdinaryPreparation(): void
+    {
+        if ($this->isolated) {
+            $privateOrigin = "APP_BROWSER_ORIGIN='https://".self::VERIFICATION_HOST."'";
+            Native::require(
+                !in_array($privateOrigin, $this->preparedSettings() ?? [], true),
+                'Private verification settings found; explicitly resume private setup or use a separate shared preview'
+            );
+        }
+    }
+
+    /**
      * Initializes isolated settings, mount targets and the teardown model
      */
     public function prepare(string $host, bool $initialize = false): void
@@ -571,6 +615,22 @@ final class Installation
         );
 
         return $data;
+    }
+
+    /**
+     * Reads only local generated settings and refuses aliases
+     *
+     * @return list<string>|null
+     */
+    private function preparedSettings(): ?array
+    {
+        $path = $this->state().'/task.env';
+        if (!Native::exists($path)) {
+            return null;
+        }
+        Native::require(is_file($path) && !is_link($path), 'Invalid private environment path');
+
+        return Native::lines(trim(Native::read($path)));
     }
 
     /**
