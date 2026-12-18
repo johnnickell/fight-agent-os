@@ -559,7 +559,7 @@ test('QA in a linked worktree observes canonical report bytes without accepting 
     assert.equal(outcome.state, 'completed');
     assert.equal(outcome.acceptance, false);
     assert.deepEqual(outcome.reportObservation, { path: report, digest: createHash('sha256').update(bytes).digest('hex'),
-      changed: true, ownerSession: outcome.session, candidate: f.request.head });
+      snapshot: null, changed: true, ownerSession: outcome.session, candidate: f.request.head });
   });
 
 for (const behavior of ['completed', 'error', 'steered', 'aborted', 'timeout', 'abort', 'shutdown', 'record-loss'])
