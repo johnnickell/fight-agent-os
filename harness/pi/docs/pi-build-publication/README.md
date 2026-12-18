@@ -24,14 +24,14 @@ development kit; `gh` is the GitHub CLI.
 
 ## Simplify a completed change
 
-Existing implementation at `5b193d283a489746cb9979c1e5f9155177d676dd`. This smaller view adds the
-Simplify decision and stop paths to the Build recovery above. [Editable Python source](simplify-flow.py).
+This smaller view shows the Simplify decision and stop paths in implementation commit
+`d9ee74ac328baa1f60df7a52a23af4c26c1cab11`. [Editable Python source](simplify-flow.py).
 
 ![Simplify checks authority before choosing read-only resolution, the original Build or a linked follow-up](simplify-flow.png)
 
 | Path | Source and result |
 |---|---|
-| Read-only checks and permission hold | [`workflow-extension.ts`](../../src/workflow-extension.ts) (`locateBuild`, `resumeRecovered`) and [`simplify.mjs`](../../src/build/simplify.mjs) (`simplifyLimits`) verify the target and read the ledger before native restoration. Unresolved prose routes to read-only resolution. A known checkout restriction stops restoration; a known no-push limit stops Land, not authorized local cleanup. |
+| Read-only checks and permission hold | [`workflow-extension.ts`](../../src/workflow-extension.ts) (`locateBuild`, `resumeRecovered`) and [`simplify.mjs`](../../src/build/simplify.mjs) (`simplifyLimits`) verify the target and read operator decisions separately from routine ledger notes. If a decision is unclear, verify the original evidence and append the clarification to the same ledger before resuming. Review-only requests stay read-only. A checkout restriction stops restoration; a no-push limit stops Land, not authorized local cleanup. |
 | Separate linked Build after merge | [`workflow-extension.ts`](../../src/workflow-extension.ts) (verified-merge input branch) hands off to the [Build skill](../../../../.pi/skills/build/SKILL.md#simplify-a-completed-change). The coordinator checks current `develop` and prepares a separate linked TASK and Build only for surviving cleanup. The merge branch in native intake does not allocate source. |
 | Verified no-op | [`simplify.mjs`](../../src/build/simplify.mjs) (`activeSimplify`) and [`repair-owner.mjs`](../../src/build/repair-owner.mjs) (`resolveBuild`) check the settlement and clean checkout or verified retirement. Intake stops without assessment or publication; if needed, it asks for only eligible guarded retirement. |
 | Changed candidate | [`stages.mjs`](../../src/build/stages.mjs) (`prepareStage`, `beforeSessionStart`) rechecks recorded authority before dispatch and worker admission. Review is fresh, QA applies as usual, and Land uses the existing delivery path only when permitted. |
