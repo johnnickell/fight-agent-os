@@ -46,7 +46,10 @@ async function fixture(t, options = {}) {
       const native = workspace.activityContext;
       if (workspace.state.panes[0].paneId === id) activities.set(id, new HerdrActivity(
         { port: native.server.port, token: native.token, ...native.snapshot() }, () => {},
-        { reader: options.reader || ((root, changed) => new RegisteredChildren(root, changed, { preferences: false, discover: () => [] })) },
+        {
+          query: options.queryFor?.(native),
+          reader: options.reader || ((root, changed) => new RegisteredChildren(root, changed, { preferences: false, discover: () => [] })),
+        },
       ));
       return {};
     }
@@ -188,6 +191,8 @@ for (const failure of ['transient-link', 'same-path-file-replacement', 'closed-n
   test(`Review R1: explicit open replaces ${failure} with a fresh observer, never old authority`, async t => {
     const childId = randomUUID(), custodyGeneration = randomUUID(), started = Date.now() - 100;
     const { workspace, calls, panes, activities } = await fixture(t, {
+      // Check the captured generation's real lifetime; herdr-activity.test.mjs owns loopback coverage.
+      queryFor: native => async () => native.snapshot(),
       reader: (root, changed) => new RegisteredChildren(root, changed, {
         preferences: false, discover: () => [{ path: '/controlled-custody', descriptor: {} }],
         verify: async () => { const now = Date.now(); return { parent: workspace.context.sessionId, generation: custodyGeneration,
