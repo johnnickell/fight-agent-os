@@ -6,7 +6,8 @@ import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { bindStageSession, checkStageExtensions, isSdkSession, stageDefinition, stageIdentity } from './authority.mjs';
 import { activeScope, admissionPrerequisite, admissionRefusals, attemptEntry, checkOutcomeReceipt, dirtyPrerequisiteCheckout, priorReportChangedError, priorReportReadError, reconcileStage, restorationTransition, sdkTerminalStatus, stageHistory } from './history.mjs';
-import { checkPreparedStage, checkPublicationStage, checkScopeStage, checkSyncRepairAccounting, claimBuild, initialLandPublication, ownsBuild, reopeningEntry, releaseBuilds } from './repair-owner.mjs';
+import { checkPreparedStage, checkPublicationStage, checkScopeStage, checkSyncRepairAccounting, claimBuild, initialLandPublication, ownsBuild, recordedSimplifyLimits, reopeningEntry, releaseBuilds, revisionEdits } from './repair-owner.mjs';
+import { checkSimplifyStage } from './simplify.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
 import { capturePublication, landOutputHead, observeCloseout, readinessObservation, recordLocalLand, verifyOriginHead, verifyReadyCleanup } from './publication.mjs';
 import { assessment, passInstructions, publishReview, reviewPasses, reviewPassPath, reviewSubject } from './review-pair.mjs';
@@ -110,6 +111,13 @@ export function prepareStage(ctx, request, { registry }) {
   const sync = workflow === 'sync' ? syncScope(request, evidenceDir) : undefined;
   const scope = workflow === 'build' && activeScope(entries, request.task);
   const publicationStage = checkPublication();
+  const checkSimplify = () => {
+    const current = ctx.sessionManager.getEntries();
+    return checkSimplifyStage(current, request, () => {
+      if (revisionEdits(request.checkout)) fail('Simplify requires a clean checkout; preserve pending edits');
+    }, publicationStage?.closeout, () => recordedSimplifyLimits(join(run, 'ledger.md'), request.task, current));
+  };
+  const simplification = checkSimplify();
   const separatePublication = publicationStage?.publication || publicationStage?.reopening || publicationStage?.closeout;
   const checkScope = separatePublication ? undefined : checkScopeStage(request, entries);
   if (!checkScope) {
@@ -143,7 +151,7 @@ export function prepareStage(ctx, request, { registry }) {
   const pair = role === 'reviewer' ? prepareReviewPair(entries, request, ctx.sessionManager.getSessionId(), instructions, verification) : undefined;
   if (pair && Object.keys(pair.retained).length === 0 && !(registry.backgroundCapacity?.() >= 2)) fail('stage-review-concurrency-unavailable');
   if (workflow === 'build' && ['qa', 'land'].includes(role)) {
-    checkCurrentReview(entries, request, verification, !!publication?.closeout);
+    checkCurrentReview(entries, request, verification, !!publication?.closeout, simplification);
   }
   if (reopening && role === 'land' && !original && request.publicationBase !== reopening.merged.baseBranch) fail('stage-reopened-publication-base-changed');
   const closeout = publication?.closeout;
@@ -151,7 +159,7 @@ export function prepareStage(ctx, request, { registry }) {
     () => initialLandPublication(request, ctx.sessionManager.getEntries(), relative(request.checkout, request.record),
       reopening?.merged.pr, replacementPublication?.pr) : null;
   const expectedPublication = original ?? (role === 'land' && closeout ? closeout : undefined) ?? initial?.();
-  const retainReport = !!(original || reopening || scope || closeout || refusal || pair || verification ||
+  const retainReport = !!(original || reopening || scope || closeout || refusal || pair || simplification || verification ||
     entries.some(entry => attemptEntry(entry) && entry.data.context === request.context && entry.data.verification));
   const reportEvidence = retainReport && report ? priorReportEvidence(entries, request, ctx.sessionManager.getSessionId(), report)?.reportObservation : undefined;
   const publicationScope = readinessHold ?
@@ -184,7 +192,7 @@ export function prepareStage(ctx, request, { registry }) {
     if (checkoutRefusal) checkAdmissionReceipt(checkoutRefusal);
     if (refusal) checkReportRecovery(current, refusal);
   };
-  const prepared = { workflow, sync, evidenceDir, publication, checkScope, verification, retainReport, initial, expectedPublication, model, prompt, instructions, requiredExtensions, base, role,
+  const prepared = { workflow, sync, evidenceDir, publication, checkScope, checkSimplify, simplification, verification, retainReport, initial, expectedPublication, model, prompt, instructions, requiredExtensions, base, role,
     definition, report, reportBefore, reportEvidence, pair, refusal, checkRefusals, checkPrerequisiteCheckout, sameHeadPrerequisite, requestDigest };
   if (lstatSync(join(request.attempt, 'dispatch.lock'), { throwIfNoEntry: false })) {
     throw reconcileStage({ ...request, parent: ctx.sessionManager.getSessionId() });
@@ -364,7 +372,7 @@ function prepareReviewPair(entries, request, parent, instructions, verification)
   return { subject, retained, retry };
 }
 
-function checkCurrentReview(entries, request, verification, closeout) {
+function checkCurrentReview(entries, request, verification, closeout, simplification) {
   const latestRole = role => entries.findLast(entry => attemptEntry(entry) && entry.data.workflow === 'build' &&
     entry.data.task === request.task && entry.data.context === request.context && entry.data.role === role &&
     entry.data.head === request.head)?.data;
@@ -373,7 +381,7 @@ function checkCurrentReview(entries, request, verification, closeout) {
   if (qa && !isDeepStrictEqual(qa.verification, verification)) fail('stage-current-qa-verification-scope-required');
   if (!closeout && !isDeepStrictEqual(latest?.verification, verification)) fail('stage-current-review-verification-scope-required');
   // Historical single-owner reports retain their existing readers and rules.
-  if ((request.role === 'land' || verification || latest?.verification) && latest?.reviewSubject &&
+  if ((request.role === 'land' || simplification || verification || latest?.verification) && latest?.reviewSubject &&
       (latest.reviewPair?.verdict !== 'accept' || latest.state !== 'completed' ||
       latest.reviewSubject.snapshot !== revisionSnapshot(request.checkout).digest ||
       !latest.reportObservation?.digest || latest.reportObservation.digest !== reportSnapshot(reportPath({ ...request, role: 'reviewer' })).digest)) {
@@ -591,11 +599,15 @@ async function runWorker(pi, ctx, request, options, prepared, assignment, identi
           }
           try { prepared.checkScope?.(); }
           catch (error) { scopeAdmissionError = error.message; fail('stage-task-scope-changed'); }
+          if (prepared.checkSimplify() !== prepared.simplification) fail('stage-simplify-scope-changed');
           prepared.checkRefusals();
           try { prepared.checkPrerequisiteCheckout(); }
           catch (error) { dirtyAtBinding = error.message === dirtyPrerequisiteCheckout; throw error; }
           if (!isDeepStrictEqual(verificationDecision(request), prepared.verification)) {
             fail('stage-local-verification-decision-changed');
+          }
+          if (prepared.simplification && ['qa', 'land'].includes(prepared.role)) {
+            checkCurrentReview(ctx.sessionManager.getEntries(), request, prepared.verification, !!prepared.publication?.closeout, true);
           }
           requireCanonicalDirectories(prepared.evidenceDir, 'Task evidence directory');
           if (review) review.check();
@@ -660,7 +672,8 @@ async function runWorker(pi, ctx, request, options, prepared, assignment, identi
       if (prepared.sameHeadPrerequisite) candidate(request);
       prepared.checkPrerequisiteCheckout();
       settledCandidate = { head: candidateHead(request), branch: request.branch };
-      if (identity.revisionPublication?.head === settledCandidate.head) {
+      if (identity.revisionPublication?.head === settledCandidate.head ||
+          (prepared.simplification && request.head === settledCandidate.head)) {
         // Null records a clean checkout. Only older outcomes omit this field.
         try { settledCandidate.edits = revisionSnapshot(request.checkout).digest; }
         catch { settledCandidate.edits = 'unavailable'; }
