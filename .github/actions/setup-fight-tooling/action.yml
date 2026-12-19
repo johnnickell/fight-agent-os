@@ -11,6 +11,8 @@ inputs:
     description: Optional exact FIGHT_TOOLING_KIT JSON for new work (tag, commit, manifest_sha256)
   saved-selection:
     description: Exact selection JSON previously emitted by this action (not the kit override)
+  github-token:
+    description: Optional read-only GitHub token for official API lookups only; omit for anonymous public access
   subject:
     description: Expected checked-out commit (use the exact PR head when checking out that head)
     default: ${{ github.sha }}
@@ -41,6 +43,7 @@ runs:
       shell: bash
       env:
         FIGHT_SETUP_MODE: ${{ inputs.mode }}
+        FIGHT_SETUP_TOKEN: ${{ inputs.github-token }}
         FIGHT_SETUP_CHANNEL: ${{ inputs.channel }}
         FIGHT_SETUP_OVERRIDE: ${{ inputs.kit }}
         FIGHT_SETUP_SAVED: ${{ inputs.saved-selection }}

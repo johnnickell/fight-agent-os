@@ -128,14 +128,24 @@ kit by changing the chosen entry to its exact tag, commit and manifest digest in
 `develop`. Roll back by restoring that channel's previous exact entry, leaving the other channel alone.
 Publishing a kit does not promote it. Both channels are unpromoted for this pilot.
 
-**Save the selection before starting work that may be retried.** A selection job calls the same pinned
-revision with `mode: resolve`, then writes `steps.tooling.outputs.selection` to a file and uploads that
-file as an artifact for the original run. Put the expression in an `env:` value and write it with
-`printf '%s\n' "$SELECTION"`; do not interpolate JSON into shell code. A same-run dependent job can use a
-`needs` output on the first attempt; use the saved artifact for retries. On a full rerun, skip resolution
-(`if: github.run_attempt == 1` on the original resolution and upload steps) and read the **original run's**
-fixed-name artifact. Check its run and subject before use; do not accept an artifact from unrelated work.
-Pass its JSON to the same pinned action with `mode: restore` and `saved-selection`, **without** `kit`:
+Pass `github-token: ${{ github.token }}` for supported official API reads with `contents: read`.
+Public consumers can omit it if their repository token cannot read the supplier. It is never sent to
+release asset URLs or redirects. A rejected API call reports the operation, HTTP status and available
+request ID and rate-limit fields, not the response body or credential.
+
+**Checkpoint the selection before linked or retryable work starts.** Use the pinned supplier's
+[`checkpoint.sh`](../../.github/actions/setup-fight-tooling/checkpoint.sh) with the [job steps in the
+qualification workflow](../../.github/workflows/tooling-kit-qualification.yml). Keep one selection job and
+one `fight-tooling-selection` artifact per run, with no overwrite. For `select`, provide the exact job name as
+`FIGHT_CHECKPOINT_JOB`, the checkout commit as `FIGHT_SETUP_SUBJECT` and the workflow token as
+`FIGHT_CHECKPOINT_TOKEN` (`actions: read` in the calling repository); `FIGHT_SETUP_TOKEN` is optional for
+supplier lookups. Keep the two named select and upload steps so the original run's job history identifies
+those effects. On a new selection, `save` binds the selection to the repository, run ID and subject before
+upload. A linked or retried job downloads the original run's artifact by ID and uses `load` to validate the
+binding. Only the selection job may select anew, and only when every prior attempt is observable and shows
+failure before successful selection with upload explicitly skipped. Unknown history, missing or duplicate
+jobs, cancellation, uncertain upload and an expired or lost completed checkpoint all hold the operation.
+Pass the verified JSON to the same pinned action with `mode: restore` and `saved-selection`, **without** `kit`:
 
 ```yaml
 - id: tooling
@@ -150,9 +160,10 @@ Pass its JSON to the same pinned action with `mode: restore` and `saved-selectio
 The action re-verifies the saved kit against its immutable release and installs afresh in each job. The
 launcher and `FIGHT_TOOLING_LAUNCHER` are job-local, not artifacts. Use `FIGHT_TOOLING_PAIR` and the emitted
 `identity` in the existing evidence; keep the exact `selection` (including channel provenance) for at least
-as long as the work may resume. If an artifact expires, recover the original selection from trusted run or
-operation evidence and restore it. If that evidence or an exact kit is unavailable, stop the affected work;
-do not restart it on the current channel. The [supplier workflow](../../.github/workflows/tooling-kit-qualification.yml)
+as long as the work may resume. If an artifact expires or is deleted, recover the exact JSON with its run
+and subject from trusted run or operation evidence. Supply that saved selection to the existing `restore`
+input of an authorized recovery run; do not edit consumer repositories, synthesize an artifact for the old
+run, or resolve a channel. If that evidence or an exact kit is unavailable, hold the affected work. The [supplier workflow](../../.github/workflows/tooling-kit-qualification.yml)
 shows the pilot override, save and restore steps and the independent expected identities. The [flow diagram](tooling-kit/README.md)
 shows what the action and caller each own. Neither qualifies a starter's stock commands or authorizes rollout.
 

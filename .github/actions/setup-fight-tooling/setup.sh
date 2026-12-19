@@ -3,9 +3,9 @@ set -euo pipefail
 umask 077
 
 fail() { printf 'Fight tooling setup: %s\n' "$*" >&2; exit 1; }
-fetch() { curl -q --fail --silent --show-error --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 120 "$@"; }
+source "$(dirname "$0")/github-api.sh"
 repo=johnnickell/fight-agent-os
-api="https://api.github.com/repos/$repo"
+api="repos/$repo"
 web="https://github.com/$repo"
 channel_file=.github/tooling-kit-channels.json
 # Only validated names and exact hexadecimal identities can enter supplier URLs or outputs.
@@ -35,7 +35,7 @@ if [[ -n $saved ]]; then
           else (.source == "stable" or .source == "preview") and (.supplier_revision | test("\\A[0-9a-f]{40}\\z")) end))
     ' <<< "$saved") || fail 'invalid saved selection; restore the original selection record'
 else
-    [[ $mode != restore && $GITHUB_RUN_ATTEMPT == 1 ]] ||
+    [[ $mode != restore && ( $GITHUB_RUN_ATTEMPT == 1 || ${FIGHT_SETUP_CHECKPOINT_NEW:-} == yes ) ]] ||
         fail 'original selection missing; restore it from the original run (do not resolve again on retry)'
     revision=null
     if [[ -n $override ]]; then
@@ -46,10 +46,10 @@ else
             fail 'invalid FIGHT_TOOLING_KIT; expected exact tag, commit and manifest_sha256'
     else
         source=$channel
-        ref=$(fetch "$api/git/ref/heads/develop") || fail 'cannot read the official Agent OS selector revision'
+        ref=$(github_api 'read selector revision' "$api/git/ref/heads/develop") || fail 'cannot read the official Agent OS selector revision'
         revision=$(jq -cer 'select(.ref == "refs/heads/develop" and .object.type == "commit")
             | .object.sha | select(test("\\A[0-9a-f]{40}\\z"))' <<< "$ref") || fail 'invalid Agent OS selector revision'
-        record=$(fetch "$api/contents/$channel_file?ref=$revision") || fail 'cannot read the selector at the observed revision'
+        record=$(github_api 'read selector record' "$api/contents/$channel_file?ref=$revision") || fail 'cannot read the selector at the observed revision'
         kit=$(jq -er --arg path "$channel_file" 'select(.type == "file" and .path == $path and .encoding == "base64") | .content' <<< "$record" |
             base64 --decode | jq -ces --arg channel "$channel" "$kit_schema"'
                 select(length == 1) | .[0] | select(type == "object" and (keys == ["preview", "stable"]))
@@ -61,15 +61,15 @@ else
 fi
 
 IFS=$'\t' read -r tag commit manifest_sha <<< "$(jq -r '.kit | [.tag, .commit, .manifest_sha256] | @tsv' <<< "$selection")"
-release=$(fetch "$api/releases/tags/$tag") || fail 'cannot read the selected Agent OS release'
+release=$(github_api 'read release metadata' "$api/releases/tags/$tag") || fail 'cannot read the selected Agent OS release'
 jq -e --arg tag "$tag" --arg url "$web/releases/tag/$tag" '
     .tag_name == $tag and .html_url == $url and .immutable == true and .draft == false
 ' <<< "$release" >/dev/null || fail 'selected tag is not an immutable published Agent OS release'
-ref=$(fetch "$api/git/ref/tags/$tag") || fail 'cannot read the selected Agent OS tag'
+ref=$(github_api 'read tag ref' "$api/git/ref/tags/$tag") || fail 'cannot read the selected Agent OS tag'
 object=$(jq -cer --arg ref "refs/tags/$tag" 'select(.ref == $ref) | .object' <<< "$ref") || fail 'invalid Agent OS tag ref'
 if [[ $(jq -r .type <<< "$object") == tag ]]; then
     oid=$(jq -er '.sha | select(test("\\A[0-9a-f]{40}\\z"))' <<< "$object") || fail 'invalid annotated tag identity'
-    annotation=$(fetch "$api/git/tags/$oid") || fail 'cannot peel the selected Agent OS tag'
+    annotation=$(github_api 'read tag annotation' "$api/git/tags/$oid") || fail 'cannot peel the selected Agent OS tag'
     object=$(jq -cer --arg oid "$oid" --arg tag "$tag" 'select(.sha == $oid and .tag == $tag) | .object' <<< "$annotation") ||
         fail 'invalid Agent OS tag annotation'
 fi
@@ -111,7 +111,9 @@ mkdir -p "$work/kit" "$work/setup/scripts"
 cd "$work/kit"
 verify_asset() {
     local asset=$1 sha=$2
-    fetch --location --output "$asset" "$web/releases/download/$tag/$asset" || fail "cannot download $asset"
+    # Release assets and their HTTPS redirects are public; do not reuse the GitHub API credential.
+    curl -q --fail --silent --show-error --proto '=https' --proto-redir '=https' --connect-timeout 10 \
+        --max-time 120 --location --output "$asset" "$web/releases/download/$tag/$asset" || fail "cannot download $asset"
     printf '%s  %s\n' "$sha" "$asset" | sha256sum --strict --check || fail "digest mismatch for $asset"
 }
 verify_asset VERIFY-SHA256SUMS "$manifest_sha"
