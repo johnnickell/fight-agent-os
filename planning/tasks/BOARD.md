@@ -27,6 +27,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
+| 1 | [TASK-00798](00798-TASK.md) | Restore bin/install-harness and --check for local checkout updates | — (standalone bug) | ready-for-agent | — | — |
 | 2 | [TASK-00777](00777-TASK.md) | Resume only unfinished publication and cleanup work | — (standalone chore) | ready-for-agent | — | — |
 | 3 | [TASK-00772](00772-TASK.md) | Pilot the shared PHP toolchain with Symfony and Laravel | — (standalone chore) | ready-for-agent | — | — |
 | 4 | [TASK-00797](00797-TASK.md) | Adopt an operator-approved commit during an active Build | — (standalone bug) | ready-for-agent | — | — |
