@@ -799,4 +799,5 @@
 | [TASK-00794](00794-TASK.md) | Adopt atomic Super Admin bootstrap in Fight Agent OS | needs-info | — |
 | [TASK-00795](00795-TASK.md) | Recover independent Review after an interrupted Engineer advances HEAD | done | — |
 | [TASK-00796](00796-TASK.md) | Accept multiline Build scope decisions and explain invalid records | done | — |
+| [TASK-00797](00797-TASK.md) | Adopt an operator-approved commit during an active Build | ready-for-agent | — |
 <!-- /planning:records -->
