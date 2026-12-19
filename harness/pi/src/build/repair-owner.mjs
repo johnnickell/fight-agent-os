@@ -330,8 +330,9 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
       ({ publication, revisionReady, legacyInput, delivery, deliveryHead, closeoutHead, readinessHold, landRefusal, retryWarning, publicationIssue } = checkpoint);
       publicationIssue ??= restored?.issue;
       if (active && publication) {
-        publicationIssue = verifyReplacementPublication(related, active.data, publication,
-          old => checkPriorLand(run, old, saved.evidence, active.data.prepared), publicationIssue, checkpoint.verifyLocalRevision);
+        publicationIssue = verifyReplacementPublication(related, active.data, publication, checkout,
+          old => checkPriorLand(run, old, saved.evidence, active.data.prepared), publicationIssue,
+          restored?.verifyLocalRevision ?? checkpoint.verifyLocalRevision);
       } else if (active && !publication && !retryWarning && !settledLand(previous)) {
         const stages = related.filter(({ data }) => data.checkout === active.data.checkout).map(({ data }) => data);
         const old = related.find(({ id }) => id === active.data.afterEntry).data;
@@ -1340,8 +1341,8 @@ function verifyReplacementRef(row, data, onto, { prior, supplied } = {}) {
   return head;
 }
 
-function verifyReplacementDraft(row, data, head, { prior, exact = false } = {}) {
-  const open = initialPublication({ ...row, checkout: data.checkout, head: data.onto, branch: data.branch },
+function verifyReplacementDraft(row, data, head, { prior, exact = false, checkout = data.checkout } = {}) {
+  const open = initialPublication({ ...row, checkout, head: data.onto, branch: data.branch },
     'develop', data.record, data.merged.pr, undefined, prior?.pr);
   const draft = exact ? !!prior.draft : true;
   if (open?.pr && (!head || !!open.draft !== draft || open.head !== head)) {
@@ -1379,13 +1380,13 @@ function verifyReplacement(land, reopening, progress, onUnavailable) {
   return publication;
 }
 
-function verifyReplacementPublication(attempts, reopening, publication, checkOriginal, issue, verifyLocalRevision) {
+function verifyReplacementPublication(attempts, reopening, publication, checkout, checkOriginal, issue, verifyLocalRevision) {
   const old = attempts.find(({ id }) => id === reopening.afterEntry)?.data;
   if (!completedLand(old) || !validReopening(old, reopening) || publication.branch !== reopening.branch) {
     throw Error('The original merged publication or replacement branch is unverified');
   }
   checkOriginal(old);
-  verifyReplacement(old, reopening, { prior: publication, exact: true }, issue || verifyLocalRevision ? error => {
+  verifyReplacement(old, reopening, { prior: publication, exact: true, checkout }, issue || verifyLocalRevision ? error => {
     if (issue) return; // The local subject was already verified by the publication checkpoint.
     verifyLocalRevision(error);
     issue = error.message;
@@ -1500,22 +1501,24 @@ function verifySettledReadyRevision(attempts, anchor, checkout, admissions, erro
 
 function restoredCheckpoint(attempts, land, restoration, admissions, request) {
   const previous = attempts.at(-1).data;
+  const allowLocalRevision = !request || independentEvidence(request);
+  const verifyLocalRevision = allowLocalRevision ? error => {
+    const anchor = attempts.findIndex(entry => entry.id === restoration.afterEntry);
+    verifySettledReadyRevision(attempts, anchor, restoration.checkout, admissions, error);
+  } : undefined;
   let issue;
-  const publication = verifyRestoredPublication(land, restoration.checkout, (!request || independentEvidence(request)) ? error => {
+  const publication = verifyRestoredPublication(land, restoration.checkout, allowLocalRevision ? error => {
     if (historyCandidate(previous).head === land.publication.head) {
       // Keep the verified baseline retry; initial restoration still requires a live PR result.
       cleanReadyRevision(restoration.checkout, previous);
       if (!admissions.publicationRefusal) throw error;
-    } else {
-      const anchor = attempts.findIndex(entry => entry.id === restoration.afterEntry);
-      verifySettledReadyRevision(attempts, anchor, restoration.checkout, admissions, error);
-    }
+    } else verifyLocalRevision(error);
     issue = error.message;
   } : undefined);
   if (land !== previous && !isDeepStrictEqual(previous.revisionPublication, publication)) {
     throw Error('The settled stage is not bound to the restored open PR');
   }
-  return { publication, issue };
+  return { publication, issue, verifyLocalRevision };
 }
 
 const replacementBeforeLand = (attempts, reopening, restoration, firstDraft) => reopening && !restoration && !firstDraft &&
@@ -1683,6 +1686,7 @@ export function checkPublicationStage(ctx, request, entries, admissions) {
         publicationCheckpoint(attempts, entries, ctx.cwd, { checkReceipt: checkOutcomeReceipt, restoration, restoredPublication, admissions,
           allowLocalRevision: independentEvidence(request) }));
       publicationIssue ??= restored?.issue;
+      verifyLocalRevision ??= restored?.verifyLocalRevision;
       if (publicationIssue && !independentEvidence(request)) throw Error(publicationIssue);
       if (transition && (!observed || ['pr', 'baseBranch', 'branch'].some(key => observed[key] !== retiredLand.publication[key]))) {
         throw Error('The revision no longer matches the restored open PR');
@@ -1692,9 +1696,10 @@ export function checkPublicationStage(ctx, request, entries, admissions) {
       hold(`The checkout must stay on the original publication branch ${observed.branch}`);
     }
     if (reopening && observed) {
-      if (request.checkout !== reopening.checkout || request.record !== join(request.checkout, reopening.record) ||
+      // The reopening proves the predecessor; a verified restoration can move the current checkout again.
+      if (request.checkout !== (transition?.checkout ?? reopening.checkout) || request.record !== join(request.checkout, reopening.record) ||
           !ownsBuild(dirname(run), previous.parent, run)) hold('The reopened TASK does not match the lock and recorded replacement target');
-      publicationIssue = verifyReplacementPublication(attempts, reopening, observed,
+      publicationIssue = verifyReplacementPublication(attempts, reopening, observed, request.checkout,
         old => checkPriorLand(run, old, entries, reopening.prepared), publicationIssue, verifyLocalRevision);
     }
     if (readinessHold && (observed.removed || request.repair || !['reviewer', 'qa'].includes(request.role))) hold(readinessHold);

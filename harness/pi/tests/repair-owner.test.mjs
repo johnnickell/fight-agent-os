@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { appendFileSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, realpathSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { adoptScope, claimBuild, checkBuildOwner, checkPublicationStage, checkScopeStage, intakeRun, pendingRevision, prepareReopening, recoveredPublications, releaseBuilds, resolveBuild } from '../src/build/repair-owner.mjs';
+import { adoptScope, claimBuild, checkBuildOwner, checkPublicationStage, checkScopeStage, intakeRun, pendingRevision, prepareReopening, prepareRestoration, recoveredPublications, releaseBuilds, resolveBuild } from '../src/build/repair-owner.mjs';
 import { stageHistory } from '../src/build/history.mjs';
 import { prepareStage, runStage } from '../src/build/stages.mjs';
 import { taskEvidenceDir } from '../src/build/target.mjs';
@@ -2210,28 +2210,44 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
               const registry = { capabilities: { beforeSessionStart: true, boundRootSession: true },
                 hasRunning: () => false, getRecord: () => undefined, spawn: assert.fail };
               const revision = { ...request, head: closed, attempt: revisionAttempt, timeout: 10 };
-              const stageContext = { ...ctx, sessionManager: { ...ctx.sessionManager, getEntries: () => [...history, ...settledReady] },
-                modelRegistry: { find: (provider, id) => ({ provider, id, reasoning: true }) }, getSystemPrompt: () => 'Project rules' };
-              const editable = prepareStage(stageContext, revision, { registry });
-              editable.publication.check();
-              assert.doesNotMatch(editable.prompt, /Same-head prerequisite only/);
-              await t.test('a settled ready replacement revision keeps local QA available during either lookup outage', async () => {
+              for (const restore of [false, true]) await t.test(`a settled ${restore ? 'restored' : 'retained'} ready replacement revision keeps local QA available during either lookup outage`, async () => {
                 const savedHistory = readFileSync(file);
                 const savedAttempts = saved.length;
                 const published = replacementPR;
-                const revised = git('-C', data.checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
-                  'commit-tree', `${closed}^{tree}`, '-p', closed, '-m', 'Local revision');
-                git('-C', data.checkout, 'update-ref', 'HEAD', revised, closed);
-                const settlement = { state: 'completed', reason: null, id: 'fixture-revision', upstreamStatus: 'completed',
-                  session: randomUUID(), effective: { provider: request.provider, model: request.model, thinking: request.thinking },
-                  revisionPublication: ready };
-                const qa = { ...review, role: 'qa', head: revised };
+                const attempts = [...history, ...settledReady];
+                let checkout = data.checkout;
                 try {
+                  if (restore) {
+                    git('worktree', 'remove', checkout);
+                    const retired = await resolve();
+                    assert.equal(retired.publication.removed, true);
+                    prepareRestoration(retired, (customType, data) => {
+                      const transition = { type: 'custom', customType, data, id: randomUUID() };
+                      checkout = data.checkout;
+                      attempts.push(transition);
+                      appendFileSync(file, JSON.stringify(transition) + '\n');
+                    }, attempts);
+                    assert.equal((await resolve()).checkout, checkout);
+                  }
+                  const subject = { checkout, record: join(checkout, path) };
+                  const stageContext = { ...ctx, sessionManager: { ...ctx.sessionManager, getEntries: () => attempts },
+                    modelRegistry: { find: (provider, id) => ({ provider, id, reasoning: true }) }, getSystemPrompt: () => 'Project rules' };
+                  const editable = prepareStage(stageContext, { ...revision, ...subject }, { registry });
+                  editable.publication.check();
+                  assert.doesNotMatch(editable.prompt, /Same-head prerequisite only/);
+                  const revised = git('-C', checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+                    'commit-tree', `${closed}^{tree}`, '-p', closed, '-m', 'Local revision');
+                  git('-C', checkout, 'update-ref', 'HEAD', revised, closed);
+                  const settlement = { ...subject, state: 'completed', reason: null, id: 'fixture-revision', upstreamStatus: 'completed',
+                    session: randomUUID(), effective: { provider: request.provider, model: request.model, thinking: request.thinking },
+                    revisionPublication: ready };
                   const work = settle('ready-replacement-revised', { ...revision, ...settlement,
                     settledCandidate: { head: revised, branch: data.branch, edits: null } });
+                  const reviewer = randomUUID();
                   const reviewed = settle('ready-replacement-reviewed', { ...review, ...settlement, head: revised,
-                    session: randomUUID(), settledCandidate: undefined });
-                  const attempts = [...history, ...settledReady, ...work, ...reviewed];
+                    session: reviewer, settledCandidate: undefined, reportObservation: { changed: true, candidate: revised, ownerSession: reviewer } });
+                  attempts.push(...work, ...reviewed);
+                  const qa = { ...review, ...subject, role: 'qa', head: revised };
                   const check = patch => checkPublicationStage(ctx, { ...qa, ...patch }, attempts);
                   const unavailable = /Could not check the merged PR|could not be read/i;
                   for (const [predecessor, replacement] of [[true, false], [false, true], [true, true]]) {
@@ -2268,13 +2284,15 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
                   assert.equal((await resolve()).publicationIssue, undefined);
                   assert.equal(check().publicationIssue, undefined);
                   check({ role: 'engineer' }).check();
-                  assert.equal(git('-C', data.checkout, 'rev-parse', 'HEAD'), revised);
+                  assert.equal(git('-C', checkout, 'rev-parse', 'HEAD'), revised);
                   assert.equal(remoteGit('rev-parse', replacementRef), closed);
                 } finally {
                   mergedUnavailable = replacementUnavailable = oldBranchOpen = false;
                   malformedLookup = undefined;
                   replacementPR = published;
-                  git('-C', data.checkout, 'update-ref', 'HEAD', closed, revised);
+                  if (checkout !== data.checkout) git('worktree', 'remove', checkout);
+                  if (restore) git('worktree', 'add', data.checkout, data.branch);
+                  git('-C', data.checkout, 'reset', '--hard', closed);
                   writeFileSync(file, savedHistory);
                   for (const attempt of saved.splice(savedAttempts)) rmSync(attempt, { recursive: true });
                 }
