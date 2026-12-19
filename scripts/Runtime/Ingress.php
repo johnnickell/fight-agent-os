@@ -371,6 +371,20 @@ final class Ingress
         $state = self::state($main);
         $published = self::publishedPorts($frontDoorMode, $port);
         $socket = self::dockerSocket($main);
+        $frontDoorIdentity = ['user' => '0:0', 'cap_add' => ['CHOWN', 'SETUID', 'SETGID']];
+        $generatorIdentity = [];
+        $uid = posix_getuid();
+        if (PHP_OS_FAMILY === 'Linux' && $uid !== 0) {
+            // Native Linux bind mounts preserve the owner of the private supplier files.
+            $gid = posix_getgid();
+            $identity = ['user' => $uid.':'.$gid];
+            $frontDoorIdentity = $identity + ['sysctls' => ['net.ipv4.ip_unprivileged_port_start' => 80]];
+            $socketGroup = filegroup($socket);
+            $generatorIdentity = $identity;
+            if ($socketGroup !== $gid && in_array($socketGroup, posix_getgroups() ?: [], true)) {
+                $generatorIdentity['group_add'] = [(string) $socketGroup];
+            }
+        }
         $limits = [
             'read_only'    => true,
             'tmpfs'        => ['/tmp:rw,nosuid,noexec,size=32m'],
@@ -388,14 +402,8 @@ final class Ingress
             'x-fight-front-door' => $frontDoorMode,
             'x-fight-https-port' => $port,
             'services'           => [
-                'nginx'      => $limits + [
+                'nginx'      => $limits + $frontDoorIdentity + [
                     'image'       => self::NGINX,
-                    'user'        => '0:0',
-                    'cap_add'     => [
-                        'CHOWN',
-                        'SETUID',
-                        'SETGID'
-                    ],
                     'entrypoint'  => ['nginx'],
                     'command'     => [
                         '-g',
@@ -420,7 +428,7 @@ final class Ingress
                         'retries'  => 10
                     ]
                 ],
-                'docker-gen' => $limits + [
+                'docker-gen' => $limits + $generatorIdentity + [
                     'image'        => self::GENERATOR,
                     'network_mode' => 'none',
                     'command'      => [
