@@ -29,7 +29,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 |---|---|---|---|---|---|---|
 | 2 | [TASK-00776](00776-TASK.md) | Let the Build coordinator choose work from verified facts | — (standalone chore) | ready-for-agent | — | — |
 | 3 | [TASK-00772](00772-TASK.md) | Pilot the shared PHP toolchain with Symfony and Laravel | — (standalone chore) | ready-for-agent | — | — |
-| 5 | [TASK-00760](00760-TASK.md) | Continue a refused Build stage once its prerequisite is verified | — (standalone chore) | ready-for-agent | — | — |
 | 8 | [TASK-00086](00086-TASK.md) | Complete Wayfinder decisions and handoff readiness | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
 | 9 | [TASK-00088](00088-TASK.md) | Create and revise EPIC and TICKET artifacts | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
 | 10 | [TASK-00321](00321-TASK.md) | Install and maintain exact Harness releases | [TICKET-00085 — Install and configure the versioned Harness](../tickets/00085-TICKET.md) | ready-for-agent | — | — |
@@ -347,6 +346,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | Needed input or evidence | PR |
 |---|---|---|---|---|---|---|---|
+| 10 | [TASK-00794](00794-TASK.md) | Adopt atomic Super Admin bootstrap in Fight Agent OS | — (standalone chore) | needs-info | — | Symfony TASK-00043 must record the independently qualified package revision and host evidence. | — |
 | 20 | [TASK-00522](00522-TASK.md) | Package a runnable immutable production application | [TICKET-00121 — Build an immutable production application artifact](../tickets/00121-TICKET.md) | needs-info | — | Qualify the existing real mail provider and production-safe startup composition before proving the checkout-free production artifact | — |
 | — | [TASK-00206](00206-TASK.md) | Confirm and repair a direct hotfix | [TICKET-00053 — Execute a confirmed direct hotfix](../tickets/00053-TICKET.md) | needs-info | [TASK-00204](00204-TASK.md), [TASK-00142](00142-TASK.md), [TASK-00250](00250-TASK.md), [TASK-00258](00258-TASK.md) | Qualify actual protected hotfix host and named-Agent session composition with supported provisioning and current-use admission | — |
 | — | [TASK-00207](00207-TASK.md) | Independently verify and hand off a hotfix PR | [TICKET-00053 — Execute a confirmed direct hotfix](../tickets/00053-TICKET.md) | needs-info | [TASK-00206](00206-TASK.md), [TASK-00264](00264-TASK.md), [TASK-00316](00316-TASK.md) | Qualify complete contribution evidence and fresh independent hotfix review through the real protected publication path | — |
@@ -429,7 +429,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00485](00485-TASK.md) | Support bounded authenticated log streaming and extraction | [TICKET-00117 — Operate and recover the observability installation](../tickets/00117-TICKET.md) | needs-info | [TASK-00483](00483-TASK.md) | Qualify real HTTPS-ingress-PHP streaming and extraction budgets with backpressure cancellation and current-authority byte release | — |
 | — | [TASK-00493](00493-TASK.md) | Visually configure Workflow stages, Agent assignments and tool policies | [TICKET-00097 — Inspect and control execution through the sessions Dashboard](../tickets/00097-TICKET.md) | needs-info | [TASK-00139](00139-TASK.md), [TASK-00203](00203-TASK.md), [TASK-00390](00390-TASK.md), [TASK-00496](00496-TASK.md) | Qualify actual protected host-MCP-Team and contribution-independence suppliers before exposing truthful enforced policy editing | — |
 | — | [TASK-00496](00496-TASK.md) | Manage versioned standing execution policy | [TICKET-00032 — Start and recover TASK execution in an isolated local workspace](../tickets/00032-TICKET.md) | needs-info | — | Qualify enabled protected host-MCP-Team and fresh-review runtime suppliers without reopening settled policy decisions or adding approval phases | — |
-| — | [TASK-00794](00794-TASK.md) | Adopt atomic Super Admin bootstrap in Fight Agent OS | — (standalone chore) | needs-info | — | Symfony TASK-00043 must record the independently qualified package revision and host evidence. | — |
 
 ## Human Action
 
@@ -552,6 +551,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 5 | [TASK-00665](00665-TASK.md) | Preserve a known invitation user ID after activation | — (standalone bug) | done | — | [PR #406](https://github.com/johnnickell/fight-agent-os/pull/406) |
 | 5 | [TASK-00705](00705-TASK.md) | Route account and session authority reads through registered queries | — (standalone chore) | done | — | [PR #461](https://github.com/johnnickell/fight-agent-os/pull/461) |
 | 5 | [TASK-00722](00722-TASK.md) | Use the approved repair limit when a paused Build continues | — (standalone bug) | done | — | [PR #493](https://github.com/johnnickell/fight-agent-os/pull/493) |
+| 5 | [TASK-00760](00760-TASK.md) | Continue a refused Build stage once its prerequisite is verified | — (standalone chore) | done | — | [PR #589](https://github.com/johnnickell/fight-agent-os/pull/589) |
 | 6 | [TASK-00006](00006-TASK.md) | Establish and prove independent design review | [TICKET-00006 — Establish independent design review](../tickets/00006-TICKET.md) | done | — | [PR #10](https://github.com/johnnickell/fight-agent-os/pull/10) |
 | 6 | [TASK-00134](00134-TASK.md) | Design the project-alignment adopt skill | — (standalone chore) | done | — | — |
 | 6 | [TASK-00569](00569-TASK.md) | Reconcile Harness, proposal and memory plans | [TICKET-00132 — Reconcile every unfinished product plan](../tickets/00132-TICKET.md) | done | — | [PR #226](https://github.com/johnnickell/fight-agent-os/pull/226) |

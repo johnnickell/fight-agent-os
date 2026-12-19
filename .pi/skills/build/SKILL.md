@@ -60,7 +60,10 @@ an earlier increase to that retry. If a writer is active, coordinate the affecte
 conflicting or missing evidence before retrying the operation; do not start a replacement Build. Follow
 [recovery and ownership](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery). An exact SDK
 no-start preserves the candidate, model, `repair` flag and usage. Reverify the refused operation's own
-prerequisite before retrying it. A separate assignment neither inherits nor clears that hold, even when the
+prerequisite before retrying it. For a saved extension, report identity or backup refusal, use the
+[one-shot continuation](../../../harness/pi/SUBAGENTS.md#continue-a-refused-stage) in the active Build or
+on ordinary resume. Do not send the operator back to repeat a command. A separate assignment neither
+inherits nor clears that hold, even when the
 same role owns both assignments. For example, while QA reconciles its report backup, Work can supply
 the exact hosted subject without source changes or a repair debit. The no-start record grants no publication
 or cleanup authority. Do not replay a possibly started assignment.

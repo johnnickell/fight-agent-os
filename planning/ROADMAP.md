@@ -106,7 +106,6 @@ proof or granting a waiver.
 
 - [Finish unpublished delivery](tasks/00763-TASK.md) when Land left local commits and an upstream planning
   change interrupted publication. Preserve completed work and continue only the steps that remain.
-- [Continue an unstarted stage after its prerequisite is fixed](tasks/00760-TASK.md) without duplicating work.
 
 The default starting total stays five. [Choosing a total at startup](tasks/00758-TASK.md) is separate from raising it mid-run.
 Use the [Board](tasks/BOARD.md) to select the remaining work.

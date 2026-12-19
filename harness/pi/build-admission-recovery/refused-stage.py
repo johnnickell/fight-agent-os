@@ -3,7 +3,7 @@ from pathlib import Path
 
 from diagrams import Diagram, Edge, Node
 
-REVISION = "c468aa9912c89f89cf23051b02ceedcd4971aa07"
+REVISION = "e06001b0a5ac75f09277589c6df5d81a22e3a91d"
 
 
 def step(label, key):
@@ -15,7 +15,7 @@ def flow(label):
 
 
 with Diagram(
-    "Refused Build stage | existing implementation\n"
+    "Continue a refused Build stage | existing implementation\n"
     f"Source: {REVISION}\n"
     "Dotted arrows: control flow. Scope: admission recovery only.",
     filename=str(Path(__file__).with_suffix("")),
@@ -27,22 +27,19 @@ with Diagram(
                "style": "rounded", "fixedsize": "false", "width": "0", "height": "0.5"},
     edge_attr={"fontname": "DejaVu Sans", "fontsize": "10"},
 ):
-    start = step("1. Build resume or stage request\nMatch the settled refusal, owner and candidate", "start")
-    uncertain = step("Stop: reconcile with the owning Pi session\nDo not replay", "uncertain")
-    ext = step("2a. Current Pi extension loader\nVerify required extensions for this role", "extensions")
-    backup = step("2b. Build backup storage\nCheck that a collided path is vacant, or\nverify retained bytes against the saved digest", "backup")
-    report = step("2c. Original independent report\nVerify canonical evidence and owner identity", "report")
-    decide = step("3. Is the required proof verified?", "decide")
-    hold = step("Hold: name the missing proof and its owner\nNo new dispatch", "hold")
-    retry = step("One fresh attempt through normal admission\nSame stage, head and repair accounting\nVerified resume does not auto-dispatch", "retry")
+    entry = step("1. Active Build or ordinary Build resume\nfight_build_continue_stage: TASK + original attempt", "entry")
+    subject = step("2. stages.mjs: continueStage and runStage\nMatch the owning Build and candidate\nVerify a settled no-start and no prior continuation", "subject")
+    proof = step("3. stages.mjs: checkAdmissionRecovery\nRecheck the live prerequisite: loaded extensions,\noriginal report identity, or backup storage", "proof")
+    held = step("Hold this stage; no new dispatch\nRead the linked attempt if already used\nReconcile conflicting or uncertain evidence\nRoute missing proof to its owner", "held")
+    successor = step("4. stages.mjs: runStage\nReserve one fixed successor and copy the assignment\nKeep the role, candidate and repair accounting", "successor")
+    dispatch = step("5. Normal SDK dispatch and binding (indirect)\nSuccessor receipt links the original refusal and proof", "dispatch")
+    refused = step("6. Stop this continuation\nReconcile the new hold with its owner\nNo second automatic attempt", "refused")
 
-    start >> flow("start uncertain") >> uncertain
-    start >> flow("extension refusal") >> ext
-    start >> flow("backup refusal") >> backup
-    start >> flow("report refusal") >> report
-    backup >> flow("if report-bearing") >> report
-    backup >> flow("otherwise") >> decide
-    ext >> flow("loader evidence") >> decide
-    report >> flow("report evidence") >> decide
-    decide >> flow("no") >> hold
-    decide >> flow("yes") >> retry
+    entry >> flow("read saved refusal") >> subject
+    subject >> flow("verified original subject") >> proof
+    subject >> flow("duplicate, changed, active or uncertain") >> held
+    proof >> flow("missing or unchanged") >> held
+    proof >> flow("verified correction and subject recheck") >> successor
+    successor >> flow("reservation acquired") >> dispatch
+    successor >> flow("conflicting reservation") >> held
+    dispatch >> flow("successor refused") >> refused
