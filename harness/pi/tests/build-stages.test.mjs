@@ -1119,6 +1119,53 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     assert.deepEqual(ready.publication, delivered.publication);
     assert.equal(ready.landReadiness.attempt, ready.attempt);
     assert.deepEqual([pushes, creates, readinessWrites, ready.repairsUsed, ready.repairLimit], [2, 1, 2, 0, 5]);
+
+    const file = join(root, '.runs/settled-build.jsonl');
+    const header = { type: 'session', id: ctx.sessionManager.getSessionId(), cwd: root };
+    writeFileSync(file, [header, ...entries].map(row => JSON.stringify(row)).join('\n') + '\n');
+    const resume = () => resolveBuild({ cwd: root, task: request.task, find: () => file });
+    const before = await resume();
+    assert.deepEqual(before.publication, { ...ready.publication, removed: false });
+    const action = readFileSync(handoff);
+    const ref = `refs/heads/${request.branch}`;
+    git(request.checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+      'commit', '--allow-empty', '-m', 'Keep local-only work after successful Land');
+    const unique = git(request.checkout, 'rev-parse', 'HEAD');
+    const heldSource = await resume();
+    assert.deepEqual(heldSource.closeout.publication, ready.publication);
+    assert.match(heldSource.closeout.localIssue, /local HEAD differs from the published head/i);
+    assert.equal(heldSource.checkout, request.checkout);
+    assert.ok(!heldSource.revisionReady && !heldSource.closeout.removed);
+
+    freshLand('held-source-must-not-dispatch', unique);
+    assert.throws(() => prepareStage(ctx, request, f.options), /checkout and published PR head disagree/i);
+    assert.throws(() => prepareStage(ctx, { ...request, role: 'engineer' }, f.options), /checkout and published PR head disagree/i);
+    const live = prs.pop();
+    await assert.rejects(resume, /no longer the open PR/i);
+    prs.push(live);
+    remoteUnavailable = true;
+    await assert.rejects(resume, /could not verify origin/i);
+    remoteUnavailable = false;
+    git(remote, 'fetch', '--no-write-fetch-head', request.checkout, unique);
+    git(remote, 'update-ref', ref, unique, finalHead);
+    live.headRefOid = unique;
+    await assert.rejects(resume, /exact open PR head changed/i);
+    git(remote, 'update-ref', ref, finalHead, unique);
+    live.headRefOid = finalHead;
+
+    git(request.checkout, 'switch', '--detach', unique);
+    await assert.rejects(resume, /original checkout branch changed/i);
+    git(request.checkout, 'switch', request.branch);
+    git(request.checkout, 'reset', '--hard', delivered.head); // Same branch, but not descended from the publication.
+    await assert.rejects(resume, /checkout does not contain the published head/i);
+    git(request.checkout, 'reset', '--hard', unique);
+    assert.deepEqual((await resume()).closeout, heldSource.closeout);
+    assert.equal(git(request.checkout, 'rev-parse', 'HEAD'), unique);
+    assert.equal(git(root, 'rev-parse', ref), unique);
+    assert.equal(git(root, 'ls-remote', remote, ref).split('\t')[0], finalHead);
+    assert.deepEqual(readFileSync(handoff), action);
+    assert.deepEqual([pushes, creates, readinessWrites, heldSource.repairsUsed, heldSource.limit], [2, 1, 2, 0, 5]);
+    git(request.checkout, 'reset', '--hard', finalHead); // Reset only the disposable fixture for the remaining cases.
   }
   freshLand('do-not-replay', finalHead);
   const cleanup = prepareStage(ctx, request, f.options);

@@ -658,21 +658,28 @@ export function reopenedTask(row, merged) {
   return { onto, published, record: path, revision };
 }
 
+// A recorded publication is verified at its saved subject, not at the current checkout HEAD.
+export function recoverRecordedPublication(row, removed, allowMissing = false) {
+  const publication = observeRecordedPublication(row, row.publication, allowMissing);
+  if (!publication) return;
+  if (removed) {
+    requireReadyPublication(publication);
+    // Matched history and receipt already bind the locally verified output; no tracking ref need survive restart.
+    verifyRetiredPublication(row, publication, true);
+    verifyPublishedCommit(row, publication);
+  }
+  if (row.landAdmission?.draft || row.deliveryPublication?.draft || row.closeoutFrom && !publication.draft) {
+    draftCloseoutHead(row, publication);
+    if (!row.cleanupOnly && !publication.draft && !row.publication.draft) verifyDraftReadiness(row, publication);
+  }
+  if (row.cleanupOnly && ![row.head, row.landAdmission?.head].every(head => publication.head === head)) fail('The ready cleanup head changed');
+  return publication;
+}
+
 export function recoverPublication(row, candidate, removed, allowMissing = false) {
   if (row.publication !== undefined && row.publication !== null) {
-    const publication = observeRecordedPublication(row, row.publication, allowMissing);
-    if (!publication) return;
-    if (removed) {
-      requireReadyPublication(publication);
-      // Matched history and receipt already bind the locally verified output; no tracking ref need survive restart.
-      verifyRetiredPublication(row, publication, true);
-      verifyPublishedCommit(row, publication);
-    } else if (publication.head !== candidate.head) fail('Original checkout and published PR head disagree');
-    if (row.landAdmission?.draft || row.deliveryPublication?.draft) {
-      draftCloseoutHead(row, publication);
-      if (!row.cleanupOnly && !publication.draft && !row.publication.draft) verifyDraftReadiness(row, publication);
-    }
-    if (row.cleanupOnly && ![row.head, row.landAdmission?.head].every(head => publication.head === head)) fail('The ready cleanup head changed');
+    const publication = recoverRecordedPublication(row, removed, allowMissing);
+    if (publication && !removed && publication.head !== candidate.head) fail('Original checkout and published PR head disagree');
     return publication;
   }
   if (row.publication === null) {

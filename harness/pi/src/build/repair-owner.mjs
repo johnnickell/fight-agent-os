@@ -6,7 +6,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { allocationRoot, git, gitOutput, legacyWorktreeRoot, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, siblingWorktreeRoot, taskEvidenceDir, worktreeRoots } from './target.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
 import { activeSimplify, simplifyLimits, simplifyType } from './simplify.mjs';
-import { boundLand, checkoutRemoved, cleanLandCheckout, completedLand, draftCloseoutHead, draftReadinessHold, ForgeUnavailable, githubOriginRepo, initialPublication, landCheckout, observeCloseout, observeMerged, originalPR, readinessObservation, reconcileDraft, recoverDraftDelivery, recoverPublication, recoverableCloseout, reopenedTask, requireReadyPublication, settledLand, verifyOriginHead, verifyPublication, verifyReadyCleanup, verifyRestoredPublication, verifyRetainedCloseoutReady } from './publication.mjs';
+import { boundLand, checkoutRemoved, cleanLandCheckout, completedLand, draftCloseoutHead, draftReadinessHold, ForgeUnavailable, githubOriginRepo, initialPublication, landCheckout, observeCloseout, observeMerged, originalPR, readinessObservation, reconcileDraft, recoverDraftDelivery, recoverPublication, recoverRecordedPublication, recoverableCloseout, reopenedTask, requireReadyPublication, settledLand, verifyOriginHead, verifyPublication, verifyReadyCleanup, verifyRestoredPublication, verifyRetainedCloseoutReady } from './publication.mjs';
 import { activeRestoration, activeScope, admissionRefusal, approvalAfter, approvalRequiresReview, attemptEntry, boundSettlement, buildAdmissions, buildRepairCount, checkOutcomeReceipt, correctionType, dirtyPrerequisiteCheckout, dispatchIdentity, historyCandidate, legacyReviewRequired, matchesDispatch, outstandingAttempt, reconcileStage, refusedStage, restorationEntry, restorationSlug, restorationTransition, restorationType, scopeAnchor, scopeEntry, scopeType, sdkTerminalStatus, stageHistory, validRestoration } from './history.mjs';
 
 import { sameSyncSubject } from './sync.mjs';
@@ -348,7 +348,9 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
     } else {
       const checkpoint = publicationCheckpoint(related, saved.evidence, cwd, { allowMissing: true,
         simplify, restoration, verifyRestoration, retiredNoOp, retirementPending, settledNoOp, admissions, allowLocalRevision: true,
+        cleanupRecovery: !simplify && !simplification && !repairIncrease,
         ...(restoration || settledNoOp || firstDraft ? { checkReceipt: checkOutcomeReceipt } : {}) });
+      if (checkpoint.closeout) return { ...withStart, checkout: previous.checkout, closeout: checkpoint.closeout };
       if (retirementPending) retirementHold = restoredRetirementHold(base, restoration.checkout);
       if (checkpoint.merged) {
         return { ...withStart, merged: checkpoint.merged, latest: latest.id, cleanNoOp: true, retirementPending, retirementHold };
@@ -799,6 +801,13 @@ function checkCompletedCloseout(attempts, land, entries, checkReceipt) {
   closeoutHistory(history, land, { repo, head }, head, checkReceipt, historicalPR);
 }
 
+function retainedSourceHold(row, head, publishedHead) {
+  if (head === publishedHead) return;
+  try { git(row.base, '--no-replace-objects', 'merge-base', '--is-ancestor', publishedHead, head); }
+  catch { throw Error('The retained Land checkout does not contain the published head'); }
+  return 'The local HEAD differs from the published head; preserve the checkout and branch';
+}
+
 function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, remote = true, recheckReadiness = false } = {}) {
   const previous = attempts.at(-1)?.data;
   const historical = completedLand(previous);
@@ -812,7 +821,10 @@ function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, r
     // The ordinary publication checkpoint still owns ready, retired and unreadable publication.
     try {
       checkCompletedCloseout(attempts, land, entries, checkReceipt);
-      observed = recoverPublication(land, landCheckout(land, cwd), false);
+      if (!checkoutRemoved(land)) {
+        const candidate = landCheckout(land, cwd);
+        observed = land.publication ? recoverRecordedPublication(land, false) : recoverPublication(land, candidate, false);
+      }
     }
     catch (error) { if (recheckReadiness) throw error; return; }
     if (!observed?.draft) return;
@@ -842,12 +854,9 @@ function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, r
       }
       // A local-only descendant holds source and readiness writes, not proof about the saved publication.
       const publishedHead = settledHead ?? head;
-      if (head !== publishedHead) {
-        try { git(land.base, '--no-replace-objects', 'merge-base', '--is-ancestor', publishedHead, head); }
-        catch { throw Error('The retained Land checkout does not contain the published head'); }
-        result.localIssue = 'The local HEAD differs from the published head; preserve the checkout and branch';
-      }
-      observed ??= remote && !removed ? recoverPublication(land, { head: publishedHead }, false) : land.publication;
+      result.localIssue = retainedSourceHold(land, head, publishedHead);
+      if (remote && !removed) observed ??= land.publication ? recoverRecordedPublication(land, false) : recoverPublication(land, { head }, false);
+      else observed ??= land.publication;
       if (publicationIssue) throw Error(publicationIssue);
       const { pr, branch, baseBranch } = observed ?? {};
       if (!pr || !repo || branch !== land.branch || githubOriginRepo(pr.split('/pull/')[0]) !== repo ||
@@ -915,7 +924,10 @@ function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, r
       const evidenceDir = taskEvidenceDir(lastLand.base, lastLand.task, dirname(lastLand.context));
       const recordedHead = lastLand.localLand?.head ?? lastLand.head;
       const ready = verifyRetainedCloseoutReady(live.prHead === recordedHead ? lastLand : undefined, live, removed, evidenceDir);
-      if (ready.publication) return { ...result, ...live, ...ready, removed };
+      if (ready.publication) {
+        result.localIssue ??= retainedSourceHold(land, head, ready.publication.head);
+        return { ...result, ...live, ...ready, removed };
+      }
       return { ...result, ...live, ...ready };
     }
     if (removed) throw Error('The checkout disappeared before verified ready delivery');
@@ -986,7 +998,7 @@ const settledRevisionAssessor = row => ['reviewer', 'qa'].includes(row.role) && 
 
 function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}, allowMissing = false, simplify = false,
   restoration, verifyRestoration = () => {}, retiredNoOp = false, retirementPending = false, settledNoOp = false,
-  admissions, allowLocalRevision = false } = {}) {
+  admissions, allowLocalRevision = false, cleanupRecovery = false } = {}) {
   const previous = attempts.at(-1).data;
   if (cleanupAttempt(attempts)) {
     if (previous.executionSettled !== true) throw unsettledAttempt(previous);
@@ -1363,6 +1375,15 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
   if (removed) {
     if (retries.length && !retiredNoOp) throw new Error('The original revision checkout is unavailable');
     if (!land.publication) return {};
+  }
+  if (cleanupRecovery && !restoration && !removed && !retries.length && land.publication && candidate.head !== land.publication.head) {
+    // Only the coordinator's cleanup continuation can use the ready publication independently of source eligibility.
+    checkOutcomeReceipt(land);
+    const { head } = landCheckout(land, cwd);
+    const publication = requireReadyPublication(recoverRecordedPublication(land, false));
+    const localIssue = retainedSourceHold(land, head, publication.head);
+    if (!localIssue) throw Error('The retained checkout changed during cleanup recovery');
+    return { closeout: { attempt: land.attempt, head, localHead: publication.head, publication, localIssue, removed: false } };
   }
   const publication = requireReadyPublication(recoverPublication(land, candidate, removed, (removed || simplify) && allowMissing && !restoration));
   if (retries.length && !matchesPublication(publication)) {
