@@ -153,8 +153,8 @@ launcher and `FIGHT_TOOLING_LAUNCHER` are job-local, not artifacts. Use `FIGHT_T
 as long as the work may resume. If an artifact expires, recover the original selection from trusted run or
 operation evidence and restore it. If that evidence or an exact kit is unavailable, stop the affected work;
 do not restart it on the current channel. The [supplier workflow](../../.github/workflows/tooling-kit-qualification.yml)
-shows the pilot override, save and restore steps and the independent expected identities. It does not qualify
-either starter's stock commands or authorize wider rollout.
+shows the pilot override, save and restore steps and the independent expected identities. The [flow diagram](tooling-kit/README.md)
+shows what the action and caller each own. Neither qualifies a starter's stock commands or authorizes rollout.
 
 #### Manual exact restore
 
