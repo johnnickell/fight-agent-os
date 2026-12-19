@@ -304,10 +304,12 @@ without Build evidence starts normally; a known run missing preparation facts do
 
 For a committed TASK scope change before Land, record the operator’s actual decision in the **original**
 `ledger.md` after checking the full diff. Do not record a decision based only on the changed TASK, a commit
-message, or a quoted example. Use one line beginning `- Scope decision: ` followed by a JSON object with
-`from` (full prior candidate), `head` (full scope commit), `decision` (the operator’s words on one line), and
-`edits` (ordered `{ "before": "…", "after": "…" }` replacements). Use JSON-escaped newlines for multiple
-lines. Each `before` must be a non-empty, unique passage in the TASK body; `after` can be empty. Record only
+message, or a quoted example. Use one physical line beginning `- Scope decision: ` followed by a JSON object
+with `from` (full prior candidate), `head` (full scope commit), `decision` (the exact operator words), and
+`edits` (ordered `{ "before": "…", "after": "…" }` replacements). Preserve paragraphs, blank lines and
+bullets by encoding the original line breaks as `\n` (LF) or `\r\n` (CRLF) inside the JSON strings. Other
+control characters are not allowed in `decision`. Each `before` must be a non-empty, unique passage in the
+TASK body at that step; `after` can be empty. Record only
 passages explained by the decision, not a blanket replacement of the file. Keep the original preparation
 facts and all prior evidence unchanged.
 
@@ -317,8 +319,9 @@ appends the verified adoption once to the original Pi history without a new appr
 implementation remains, send the adopted commit straight to fresh independent Review. Otherwise send only
 remaining work to Engineer. Prior report bytes are retained before replacement; the coordinator must still
 read actual current verdicts before advancing. Source edits and publication or cleanup uncertainty do not go
-through this path. Resolve a missing or conflicting decision from original evidence, not by editing receipts
-or starting a new Build.
+through this path. For invalid JSON, check the flagged ledger line. For invalid fields or passages, compare
+what Pi names with the original approval and the exact TASK diff. Warnings do not quote approval text or
+TASK passages. Reconcile from original evidence; do not rewrite receipts or start a new Build.
 
 Pi checks adopted scope before dispatch and again before binding the SDK worker. A branch or HEAD mismatch
 at that binding check is a scope refusal, not a new candidate. When a settled refusal proves the worker never
