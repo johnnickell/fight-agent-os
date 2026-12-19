@@ -1912,6 +1912,44 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
       const binding = checkPublicationStage(ctx, qa, [...afterPush, ...draft]);
       binding.check();
       checkPublicationStage(ctx, { ...review, role: 'land' }, [...afterPush, ...draft]).check();
+      await t.test('a verified dirty Work no-start does not block independent QA on the clean replacement draft', async () => {
+        const savedHistory = readFileSync(file, 'utf8');
+        const work = { ...review, role: 'engineer', repair: false };
+        const admission = checkPublicationStage(ctx, work, [...afterPush, ...draft]);
+        const verified = settle('verified-replacement-draft', {
+          ...work, ...effectsError, state: 'completed', upstreamStatus: 'completed', reason: null,
+          settledCandidate: { head: candidate, branch: data.branch }, replacementPublication: admission.replacementPublication,
+        });
+        const stop = settle('dirty-replacement-work', {
+          ...work, id: 'fixture-worker', admitted: false, state: 'error', upstreamStatus: 'error',
+          session: null, effective: null, settledCandidate: undefined,
+          reason: 'stage-hosted-prerequisite-needs-clean-checkout', replacementPublication: admission.replacementPublication,
+        });
+        const history = [...afterPush, ...draft, ...verified, ...stop];
+        const dirty = join(data.checkout, 'transient-note.txt');
+        try {
+          const recovered = await resolve();
+          assert.deepEqual([recovered.previous, recovered.refusals, recovered.repairsUsed], [stop.at(-1).data, undefined, 1]);
+          checkPublicationStage(ctx, qa, history).check();
+          checkPublicationStage(ctx, work, history).check();
+          assert.throws(() => checkPublicationStage(ctx, qa, history.slice(0, -1)), /settled|unreconciled/i);
+          writeFileSync(dirty, 'Not yet restored');
+          try { await assert.rejects(resolve, /needs-clean-checkout/); }
+          finally { rmSync(dirty); }
+          remoteGit('update-ref', replacementRef, data.onto);
+          try { assert.throws(() => checkPublicationStage(ctx, qa, history), /replacement branch changed/); }
+          finally { remoteGit('update-ref', replacementRef, candidate); }
+          writeFileSync(join(stop.at(-1).data.attempt, 'sdk-outcome.json'), '{}');
+          assert.throws(() => checkPublicationStage(ctx, qa, history), /outcome disagrees with Pi history/);
+          await assert.rejects(resolve, /Build receipt conflicts/);
+        } finally {
+          writeFileSync(file, savedHistory);
+          for (const [dispatch] of [stop, verified]) {
+            assert.equal(saved.pop(), dispatch.data.attempt);
+            rmSync(dispatch.data.attempt, { recursive: true });
+          }
+        }
+      });
       await t.test('a retained replacement draft admits local QA without a Work refusal receipt', async () => {
         const savedHistory = readFileSync(file, 'utf8');
         const online = settle('replacement-online-qa', { ...qa, ...effectsError, state: 'completed', upstreamStatus: 'completed',

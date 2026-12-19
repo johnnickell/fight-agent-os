@@ -168,8 +168,12 @@ function admissionFacts(entries, task, replacement) {
       if (refusal) noStarts.add(row);
       if (workPublicationRefusal(refusal)) publicationRefusal = refusal;
       if (refusal?.reason === dirtyPrerequisiteCheckout) {
+        // A reopened draft can bind same-head Work before it has a Land delivery binding.
+        const replacementDraft = replacement?.onto && row.head !== replacement.onto &&
+          ['checkout', 'context', 'branch'].every(key => row[key] === replacement[key]) &&
+          row.replacementPublication?.head === row.head && printable(row.replacementPublication.pr);
         // No worker bound, so this does not supersede any original refusal.
-        if (!(checkoutRefusal || row.role === 'engineer' && (holds.size || row.deliveryPublication))) {
+        if (!(checkoutRefusal || row.role === 'engineer' && (holds.size || row.deliveryPublication || replacementDraft))) {
           throw reconcileStage(row);
         }
         reportReceipt(row);
@@ -210,7 +214,7 @@ function admissionFacts(entries, task, replacement) {
         }
       }
       if ([...holds.values()].some(hold => !sameCandidate(hold, historyCandidate(row), row))) throw reconcileStage(row);
-      if (!holds.size) checkoutRefusal = undefined;
+      if (!holds.size && checkoutRefusal && matchesDispatch(previous, row) && boundSettlement(row)) checkoutRefusal = undefined;
     }
     previous = row;
     seen.set(row.attempt, count + 1);
