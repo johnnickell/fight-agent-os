@@ -551,7 +551,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 5 | [TASK-00665](00665-TASK.md) | Preserve a known invitation user ID after activation | — (standalone bug) | done | — | [PR #406](https://github.com/johnnickell/fight-agent-os/pull/406) |
 | 5 | [TASK-00705](00705-TASK.md) | Route account and session authority reads through registered queries | — (standalone chore) | done | — | [PR #461](https://github.com/johnnickell/fight-agent-os/pull/461) |
 | 5 | [TASK-00722](00722-TASK.md) | Use the approved repair limit when a paused Build continues | — (standalone bug) | done | — | [PR #493](https://github.com/johnnickell/fight-agent-os/pull/493) |
-| 5 | [TASK-00760](00760-TASK.md) | Continue a refused Build stage once its prerequisite is verified | — (standalone chore) | done | — | — |
+| 5 | [TASK-00760](00760-TASK.md) | Continue a refused Build stage once its prerequisite is verified | — (standalone chore) | done | — | [PR #589](https://github.com/johnnickell/fight-agent-os/pull/589) |
 | 6 | [TASK-00006](00006-TASK.md) | Establish and prove independent design review | [TICKET-00006 — Establish independent design review](../tickets/00006-TICKET.md) | done | — | [PR #10](https://github.com/johnnickell/fight-agent-os/pull/10) |
 | 6 | [TASK-00134](00134-TASK.md) | Design the project-alignment adopt skill | — (standalone chore) | done | — | — |
 | 6 | [TASK-00569](00569-TASK.md) | Reconcile Harness, proposal and memory plans | [TICKET-00132 — Reconcile every unfinished product plan](../tickets/00132-TICKET.md) | done | — | [PR #226](https://github.com/johnnickell/fight-agent-os/pull/226) |
