@@ -16,8 +16,7 @@ This is model guidance, not a deterministic operation gate or an OS sandbox. The
   a compaction entry, retains recent history and leaves raw entries available in the same private session.
 - Resume the exact intended session with native `pi --session /absolute/session.jsonl`, or select it explicitly
   in `/resume`. `--continue` means the most recent session for the directory, not necessarily the intended TASK.
-  `fight-workspace --session` additionally requires the current cwd to match the session header. An ephemeral
-  `--no-session` conversation cannot survive process exit.
+  An ephemeral `--no-session` conversation cannot survive process exit.
 - On continuation inspect `fight_workflow_status` and current instructions/record before dependent work. Trusted
   stage bindings are live host state, not something a saved summary recreates. Forked/unverifiable sessions and
   ordinary SDK subordinates retain their existing Reviewer fallback; independent Build stages start fresh.
@@ -247,7 +246,7 @@ outcomes reach the owning TASK/PR. Do not enable transcript export/share as a co
 
 Not qualified: SIGKILL during a filesystem append, disk corruption/full-disk durability, provider overflow/error
 recovery beyond the tested cancellation, managed server grants/leases, other models/providers, another platform,
-Herdr visual layout, a genuine Build-bound stage restart, and exact timing of TUI automatic compaction. Native
+a genuine Build-bound stage restart, and exact timing of TUI automatic compaction. Native
 core default automatic behavior plus TUI manual/resume and SDK child behavior were exercised separately. The
 SDK child's lowered disposable threshold is not evidence of production Fight timing tiers. No global installation,
 trust, active coordinator, current stage state or shared settings were modified. Independent Review/QA remain

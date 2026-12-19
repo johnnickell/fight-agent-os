@@ -33,8 +33,12 @@ in the Work handoff without taking on later effects.
    delegated stage; a standalone Work allocates a unique run and reuses it on continuation. A different TASK or
    skill selected earlier does not require a new session or another approval for the requested work.
 2. On revision read canonical base `.runs/reviews/<TASK-ID>/review.md` and current QA report. Trace each current
-   finding against the exact subject. Missing evidence routes to its owner, not speculative repairs. Never reset
-   consumed repair allowance. Do not repair an unchanged accepted implementation just to supply missing evidence.
+   finding against the exact subject. A Build repair assignment names the confirmed findings it owns in `request.md`.
+   Before acting, reconcile the declared scope with the instructions. If a free assignment also directs a
+   confirmed fix, or a repair combines conflicting scopes, report the contradiction to Build and do not start
+   that assignment. Build can send the independent work separately at unchanged usage. Missing evidence
+   routes to its owner, not a speculative repair. Do not change repair usage or repair an unchanged accepted
+   implementation just to supply missing evidence.
 3. Follow the target's resolved runtime/resource procedure; a library need not run Agent OS services.
    Before setup, reconcile any [bound local exclusions](../../../docs/engineering/EXECUTION.md#operator-directed-local-verification-exclusions).
    Prepare only the remaining checks' prerequisites. Recheck applicability against the actual implementation
@@ -44,8 +48,9 @@ in the Work handoff without taking on later effects.
    If only Planning and Pi Harness remain, use their standalone setup on a miss; no application or HTTPS
    setup is needed. When just a subset of app checks remains, use its owning setup, including any required
    smoke prerequisites even if Frontend checks are excluded. Use the
-   [full isolated app and browser procedure](../../../docs/engineering/RESOURCE_LIFECYCLE.md#build-and-browse-an-isolated-agent-os-checkout)
-   only when a remaining obligation needs it. `bin/up`/`bin/down` select main; `--worktree SELECTOR` selects a
+   [private verification procedure](../../../docs/engineering/RESOURCE_LIFECYCLE.md#prepare-an-isolated-task-for-private-verification)
+   for ordinary isolated PHP and HTTPS smoke. Reserve the [shared preview](../../../docs/engineering/RESOURCE_LIFECYCLE.md#build-and-browse-an-isolated-agent-os-checkout)
+   for obligations that need the real route; private smoke does not prove that route. `bin/up`/`bin/down` select main; `--worktree SELECTOR` selects a
    registered disposable project. Reuse that project across roles/repairs when needed. No resource receipt, branch/PID or worker-registration gate. Keep active-role
    evidence, not permanent source copies; source/Git holds cannot suppress explicit Docker teardown. Use the
    shared guarded Worktrunk remover for owned fixtures too: the exact repository down hook runs unattended

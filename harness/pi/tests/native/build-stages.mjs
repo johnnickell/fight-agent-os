@@ -1,6 +1,8 @@
 // Real private copied engine/SDK initialization with controlled faux responses.
-// NOT genuine Build authority, independent acceptance, publication or Herdr evidence.
-// Usage: node build-stages.mjs PI_NODE_MODULES TASK_EVIDENCE INSTALLED_HARNESS [--sync-only [NEW_HARNESS_FOR_LEGACY_READ [--legacy-unpublished]]]
+// Not genuine Build authority, independent acceptance, publication or interactive evidence.
+// Usage: node build-stages.mjs PI_NODE_MODULES TASK_EVIDENCE INSTALLED_HARNESS [NEW_HARNESS_FOR_LEGACY_READ]
+// Sync only: use --sync-only [NEW_HARNESS_FOR_LEGACY_READ [--legacy-unpublished]] instead of the optional argument.
+// Current repair accounting: use --repair-accounting [PRE_CHANGE_HARNESS] instead.
 import { exerciseSync } from './sync-stages.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -17,21 +19,26 @@ process.env.HOME = join(fixture, 'home'); process.env.PI_CODING_AGENT_DIR = agen
 delete process.env.PI_CODING_AGENT_SESSION_DIR;
 // Controlled trusted-launch fixture only. Never synthesize interactive input.
 process.env.FIGHT_WORKFLOW_PHASE = 'build'; process.env.FIGHT_WORKFLOW_TASK = 'TASK-00561'; process.env.FIGHT_WORKFLOW_CHECKOUT = root;
-for (const key of Object.keys(process.env).filter(key => /^(HERDR_|FIGHT_WORKSPACE)/.test(key))) delete process.env[key];
 const load = path => import(pathToFileURL(path));
+const accountingOnly = process.argv[5] === '--repair-accounting';
 const syncOnly = process.argv[5] === '--sync-only';
-const candidateHarness = syncOnly ? process.argv[6] : process.argv[5];
+const candidateHarness = accountingOnly ? undefined : syncOnly ? process.argv[6] : process.argv[5];
 const candidateScope = candidateHarness && (await load(join(resolve(candidateHarness), 'src/build/sync.mjs'))).syncScope;
 const sdk = await load(join(modules, '@earendil-works/pi-coding-agent/dist/index.js'));
 const ai = await load(join(modules, '@earendil-works/pi-ai/dist/index.js'));
 const { runToolCall } = await load(join(modules, '@earendil-works/pi-agent-core/dist/index.js'));
 const { stageBinding, sessionWorkflow, publishWorkflow, rememberSdkSession } = await load(join(harness, 'src/build/authority.mjs'));
 const { WorkflowAccess } = await load(join(harness, 'src/workflow/access.mjs'));
-const { SubagentObserver } = await load(join(harness, 'src/observation/subagents.mjs'));
 const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 git('init', '--initial-branch=topic/controlled-consumer');
 writeFileSync(join(root, 'CLAUDE.md'), 'Controlled fixture. No genuine Work, acceptance, provider or publication effects.');
 mkdirSync(join(root, 'work-items')); writeFileSync(join(root, 'work-items/assigned.md'), '# TASK-00561\nState: approved-to-code (fixture only).\n');
+const buildRecord = join(root, accountingOnly ? 'planning/tasks/00561-TASK.md' : 'work-items/assigned.md');
+const originalScope = '- Complete the supplier-backed commands.';
+if (accountingOnly) {
+  mkdirSync(dirname(buildRecord), { recursive: true });
+  writeFileSync(buildRecord, `---\nid: TASK-00561\nstatus: ready-for-agent\n---\n\n${originalScope}\n`);
+}
 git('add', '.'); git('-c', 'user.name=Harness fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'Controlled fixture');
 const settingsData = { packages: [harness], skills: [fileURLToPath(new URL('../../../../.pi/skills', import.meta.url))], sessionDir: join(agentDir, 'sessions'),
   compaction: { enabled: false }, retry: { enabled: false } };
@@ -41,7 +48,7 @@ const faux = ai.fauxProvider({ provider: 'faux', tokensPerSecond: 1000,
   models: ['coordinator', ...roles].map(id => ({ id, contextWindow: 200000, reasoning: true })) });
 const runtime = await sdk.ModelRuntime.create({ authPath: join(agentDir, 'auth.json'), modelsPath: null, refreshOnCreate: false });
 runtime.registerNativeProvider(faux.provider);
-const cases = [], errors = [], frames = [], outcomes = [], sessions = new Set();
+const cases = [], errors = [], outcomes = [], sessions = new Set();
 let requests = 0, starts = 0, currentId;
 const context = join(root, '.runs/build/TASK-00561/run/context.md'); mkdirSync(join(root, '.runs/build/TASK-00561/run'), { recursive: true });
 writeFileSync(context, `Controlled target facts for ${root}, TASK-00561. No genuine operator selection.`);
@@ -53,7 +60,7 @@ const fresh = (name, role = 'engineer', repairsUsed = 0, repair = false, timeout
   const attempt = join(root, '.runs/build/TASK-00561/run', name); mkdirSync(attempt);
   writeFileSync(join(attempt, 'request.md'), 'Controlled transport only. Read the fixture context. No real target Work, independent verdict or publication.');
   return { task: 'TASK-00561', role, checkout: root, base: root, branch: 'topic/controlled-consumer', context,
-    record: join(root, 'work-items/assigned.md'), head: git('rev-parse', 'HEAD'), attempt,
+    record: buildRecord, head: git('rev-parse', 'HEAD'), attempt,
     provider: 'faux', model: role, thinking: 'high', timeout, repair, repairsUsed, repairLimit: 5 };
 };
 async function loadSession({ sessionManager, sessionStartEvent }) {
@@ -67,7 +74,7 @@ async function loadSession({ sessionManager, sessionStartEvent }) {
   events.on('subagents:started', event => { starts++; currentId = event.id; });
   assert.equal(loader.getExtensions().extensions.filter(extension => extension.flags.has('fight-build-stages')).length, 0);
   assert.equal(loader.getExtensions().extensions.filter(extension => extension.path.endsWith('/src/subagents-extension.ts')).length, 1);
-  return { session, events, services: { cwd: root, agentDir, modelRuntime: runtime }, diagnostics: [] };
+  return { session, services: { cwd: root, agentDir, modelRuntime: runtime }, diagnostics: [] };
 }
 async function create(sessionManager = sdk.SessionManager.create(root, settingsData.sessionDir), { mode, notify } = {}) {
   const loaded = await loadSession({ sessionManager }), { session } = loaded;
@@ -88,12 +95,392 @@ async function refused(session, request, reason, label) {
   assert.equal(result.isError, true, label); assert.match(text(result), reason, label); assert.equal(starts, before, label);
   assert.equal(existsSync(join(request.attempt, 'dispatch.lock')), false, label); cases.push({ refused: label });
 }
+// The current pair/QA route uses a private candidate package. The historical suite
+// below still runs the single-reviewer producer when qualifying old receipts.
+if (accountingOnly) {
+  writeFileSync(join(root, '.git/info/exclude'), '/.runs/\n');
+  let { session: owner } = await create();
+  const file = owner.sessionManager.getSessionFile();
+  const status = async (used, limit = 5) => assert.deepEqual(
+    JSON.parse(text(await call(owner, 'fight_workflow_status', { task: 'TASK-00561' }))).recordedBuild.repairs, { used, limit });
+  const dispatch = async (request, ...responses) => {
+    faux.setResponses(responses.length ? responses : [ai.fauxAssistantMessage('Controlled stage completed.')]);
+    const result = await call(owner, 'fight_build_stage', request);
+    assert.equal(result.isError, false, text(result));
+    return JSON.parse(text(result));
+  };
+  const assignment = (request, body) => {
+    writeFileSync(join(request.attempt, 'request.md'), body);
+    return request;
+  };
+  const reviewBase = git('rev-parse', 'HEAD');
+  const assess = (name, used, { finding = false, legacy = false, request = { ...fresh(name, 'reviewer', used), reviewBase } } = {}) => {
+    const respond = ({ messages }) => {
+      if (messages.at(-1).role === 'toolResult') return ai.fauxAssistantMessage('Controlled assessment submitted.');
+      const prompt = messages.at(-1).content.map?.(block => block.text).join('\n') ?? messages.at(-1).content;
+      const pass = /Bound (standards|spec) assessment\./.exec(prompt)[1];
+      const verdict = finding && pass === 'spec' ? 'revise' : 'accept';
+      const header = legacy ? '' : `confirmed_defects: ${verdict === 'revise' ? '["SP-01", "SP-02"]' : '[]'}\n`;
+      const body = verdict === 'revise' ? [
+        '```markdown', 'confirmed_defects: ["SP-EXAMPLE"]', '- Confirmed defect: SP-EXAMPLE', '```', '',
+        legacy ? '- Confirmed defect: SP-01\n- Confirmed defect: SP-02' : 'SP-01 and SP-02: controlled defects.', '',
+      ].join('\n') : 'Controlled advisory only.\n';
+      return ai.fauxAssistantMessage([ai.fauxToolCall('write', { path: join(request.attempt, pass, 'assessment.md'),
+        content: `pass: ${pass}\nhead_commit: ${request.head}\nverdict: ${verdict}\n${header}\n${body}` })], { stopReason: 'toolUse' });
+    };
+    return dispatch(request, respond, respond, respond, respond);
+  };
+  const withoutWorkerExtensions = async callback => {
+    const registry = globalThis[Symbol.for('pi-subagents:manager')], spawn = registry.spawn;
+    registry.spawn = function (pi, ctx, agent, prompt, options) {
+      return spawn.call(this, pi, ctx, agent, prompt, { ...options, beforeSessionStart(child, signal) {
+        const loader = child.resourceLoader, get = loader.getExtensions;
+        loader.getExtensions = () => ({ ...get.call(loader), extensions: [] });
+        try { return options.beforeSessionStart(child, signal); } finally { loader.getExtensions = get; }
+      } });
+    };
+    try {
+      const result = await callback();
+      assert.equal(result.isError, true);
+      const row = JSON.parse(text(result));
+      assert.deepEqual([row.reason, row.admitted, row.executionSettled], ['stage-fight-extensions-unavailable', false, true]);
+      return row;
+    } finally { registry.spawn = spawn; }
+  };
+  const restart = async () => {
+    await owner.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); owner.dispose();
+    ({ session: owner } = await create(sdk.SessionManager.open(file, settingsData.sessionDir)));
+  };
+  const commit = () => {
+    git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--allow-empty', '-m', 'Controlled implementation');
+    return ai.fauxAssistantMessage('Controlled commit settled.');
+  };
+  try {
+    faux.setResponses([ai.fauxAssistantMessage('Controlled coordinator intake.')]);
+    await owner.prompt('Retain this disposable native session.');
+    await dispatch(fresh('before-supplier'));
+    await status(0);
+    // A passing baseline command would start a worker and record a debit here.
+    faux.setResponses([ai.fauxAssistantMessage('Ordinary remaining implementation.')]);
+    await refused(owner, fresh('false-debit-before-review', 'engineer', 1, true), /repair-evidence/,
+      'remaining implementation cannot spend a repair before any independent finding');
+    const scope = '- Complete the supplier-backed commands and their approved help text.';
+    writeFileSync(buildRecord, readFileSync(buildRecord, 'utf8').replace(originalScope, scope));
+    git('add', buildRecord); commit();
+    const ledger = join(dirname(context), 'ledger.md');
+    writeFileSync(ledger, readFileSync(ledger, 'utf8') + `- Scope decision: ${JSON.stringify({ from: reviewBase,
+      head: git('rev-parse', 'HEAD'), decision: 'Include approved help text after the supplier arrived.',
+      edits: [{ before: originalScope, after: scope }] })}\n`);
+    await restart();
+    const { resolveBuild, adoptScope, claimBuild } = await load(join(harness, 'src/build/repair-owner.mjs'));
+    const adopted = await resolveBuild({ cwd: root, task: 'TASK-00561', find: () => file });
+    assert.equal(adopted.needsScopeCheckpoint, true);
+    claimBuild(adopted.taskDir, owner.sessionId, adopted.run);
+    adoptScope(adopted, (type, data) => owner.sessionManager.appendCustomEntry(type, data), owner.sessionManager.getEntries());
+    assert.ok(owner.sessionManager.getEntries().some(entry => entry.customType === 'fight-build-task-scope-v1'));
+    for (let i = 1; i <= 4; i++) {
+      await dispatch(fresh(`remaining-${i}`), i === 2 ? commit : () => ai.fauxAssistantMessage('Ordinary remaining work.'));
+      if (i === 2) await restart();
+      await status(0);
+    }
+    await assess('advisory-review', 0);
+    const qaReport = join(root, '.runs/qa/TASK-00561/qa.md');
+    const qa = (name, used, disposition, body, ids = [], afterReport = () => {}) => {
+      const request = fresh(name, 'qa', used);
+      return dispatch(request, () => ai.fauxAssistantMessage([ai.fauxToolCall('write', { path: qaReport,
+        content: `# QA report: TASK-00561\n- QA disposition: ${disposition}\n- Candidate: ${request.head}\n- Confirmed defects: ${JSON.stringify(ids)}\n\n${body}\n` })],
+      { stopReason: 'toolUse' }), () => {
+        afterReport();
+        return ai.fauxAssistantMessage('Controlled QA submitted.');
+      });
+    };
+    await qa('incomplete-qa', 0, 'INCOMPLETE', [
+      'A supplier check is missing. These withdrawn markers are examples, not findings:',
+      '> - Confirmed defect: QA-QUOTED',
+      '',
+      '<!--', '- Confirmed defect: QA-COMMENT', '-->',
+      '<pre>', `# QA report: TASK-00561\n- QA disposition: FAIL\n- Candidate: ${git('rev-parse', 'HEAD')}\n- Confirmed defects: ["QA-HTML"]\n`,
+      '- Confirmed defect: QA-HTML', '</pre>',
+      '```markdown', '- Confirmed defect: QA-OLD', '```',
+      '  ~~~~markdown', '~~~', '- Confirmed defect: QA-LONG-FENCE', '  ~~~~',
+      '```markdown', '- Confirmed defect: QA-UNCLOSED',
+    ].join('\n'));
+    for (const id of ['QA-COMMENT', 'QA-HTML', 'QA-OLD', 'QA-QUOTED', 'QA-LONG-FENCE', 'QA-UNCLOSED']) {
+      faux.setResponses([ai.fauxAssistantMessage('Controlled attempt to repair a withdrawn finding.')]);
+      await refused(owner, assignment(fresh(`repair-${id}`, 'engineer', 1, true), `- Repair findings: qa:${id}`),
+        /repair-evidence/, 'hidden, quoted and fenced examples cannot spend a repair');
+    }
+    await status(0);
+    await dispatch(fresh('collect-evidence'));
+    const input = join(root, 'work-items/assigned.md'), original = readFileSync(input, 'utf8');
+    const dirty = `${original}\nControlled defect only in this working tree.\n`;
+    writeFileSync(input, dirty);
+    const dirtyReview = await assess('negative-review', 0, { finding: true });
+    assert.ok(dirtyReview.reviewSubject.snapshot);
+    const named = '- Repair findings: reviewer:SP-01, reviewer:SP-02\nFix both confirmed findings.';
+    git('restore', '--', 'work-items/assigned.md');
+    assert.equal(git('status', '--porcelain=v1'), '');
+    const staleReview = assignment(fresh('same-head-stale-review', 'engineer', 1, true), named);
+    assert.equal(staleReview.head, dirtyReview.head);
+    faux.setResponses([ai.fauxAssistantMessage('The defect is already absent.')]);
+    await refused(owner, staleReview, /verify the current independent reviewer report/, 'cleaned checkout cannot spend a dirty Review finding');
+    await status(0);
+    writeFileSync(input, dirty);
+    await refused(owner, assignment(fresh('review-example', 'engineer', 1, true), '- Repair findings: reviewer:SP-EXAMPLE'),
+      /repair-evidence/, 'a fenced example in the paired Review cannot spend a repair');
+    await refused(owner, assignment(fresh('free-repair'), named), /repair-evidence/, 'cannot call corrective work free');
+    await refused(owner, assignment(fresh('missing-names'), 'Fix the findings.'), /repair-evidence/, 'must state distinct independent work');
+    await refused(owner, assignment(fresh('mixed-free-fix'),
+      '- Independent work: Collect missing QA evidence.\nAlso fix the confirmed Review defect SP-01 on this candidate.'),
+      /repair-evidence/, 'a free assignment cannot add instructions outside its independent scope');
+    await refused(owner, assignment(fresh('mixed-paid-fix', 'engineer', 1, true),
+      `${named}\n- Independent work: Collect missing QA evidence.`),
+      /repair-evidence/, 'a repair cannot declare a second independent scope');
+    await dispatch(assignment(fresh('unrelated'), '- Independent work: Collect missing QA evidence.'));
+    await refused(owner, assignment(fresh('foreign-finding', 'engineer', 1, true), '- Repair findings: qa:SP-01'),
+      /repair-evidence/, 'an ID from a different report is not evidence');
+    const reviewRepair = await dispatch(assignment(fresh('review-repair', 'engineer', 1, true), named), () => {
+      git('restore', '--', 'work-items/assigned.md');
+      return commit();
+    });
+    assert.deepEqual(reviewRepair.repairEvidence[0].findings, ['SP-01', 'SP-02']);
+    await refused(owner, assignment(fresh('stale-finding', 'engineer', 2, true), named), /repair-evidence/, 'changed head needs fresh assessment');
+    await assess('fresh-review', 1);
+    const qaFix = name => assignment(fresh(name, 'engineer', 2, true), '- Repair findings: qa:QA-01');
+    await qa('changed-during-qa', 1, 'FAIL', 'QA-01: checkout changed after the report.', ['QA-01'], () => writeFileSync(input, dirty));
+    faux.setResponses([ai.fauxAssistantMessage('This report did not cover the changed checkout.')]);
+    await refused(owner, qaFix('repair-qa-drift'), /verify the current independent qa report/,
+      'QA drift between binding and settlement leaves no repair evidence');
+    await status(1);
+    const dirtyQA = await qa('negative-qa', 1, 'FAIL', [
+      '```markdown', '<!--', '- Confirmed defect: QA-EXAMPLE', '```', '',
+      'Withdrawn example: <!--', '- Confirmed defect: QA-WITHDRAWN', '-->', '',
+      'Replay includes the literal delimiter `<!--`.', '', 'QA-01: controlled defect.',
+    ].join('\n'), ['QA-01']);
+    await refused(owner, assignment(fresh('withdrawn-qa', 'engineer', 2, true), '- Repair findings: qa:QA-WITHDRAWN'),
+      /repair-evidence/, 'a genuine declaration after a comment does not make the commented ID eligible');
+    const originalQA = readFileSync(qaReport, 'utf8');
+    writeFileSync(qaReport, originalQA.replace('TASK-00561', 'TASK-99999'));
+    await refused(owner, assignment(fresh('foreign-report', 'engineer', 2, true), '- Repair findings: qa:QA-01'),
+      /repair-evidence/, 'copied foreign report bytes cannot authorize a debit');
+    writeFileSync(qaReport, originalQA);
+    git('restore', '--', 'work-items/assigned.md');
+    const staleQA = qaFix('same-head-stale-qa');
+    assert.equal(staleQA.head, dirtyQA.head);
+    faux.setResponses([ai.fauxAssistantMessage('The QA defect is already absent.')]);
+    await refused(owner, staleQA, /verify the current independent qa report/, 'cleaned checkout cannot spend a dirty QA finding');
+    await status(1);
+    writeFileSync(input, dirty);
+    const reserve = qaFix('qa-repair-no-start');
+    const noStart = await withoutWorkerExtensions(() => call(owner, 'fight_build_stage', reserve));
+    assert.equal(noStart.repairsUsed, 2);
+    const originalReceipt = readFileSync(join(reserve.attempt, 'sdk-outcome.json'), 'utf8');
+    git('restore', '--', 'work-items/assigned.md');
+    await restart();
+    await refused(owner, qaFix('retry-stale-dirty-qa'), /verify the current independent qa report/,
+      'a no-start reservation cannot reuse a stale dirty QA finding after restart');
+    await status(2);
+    await qa('withdrawn-after-reservation', 2, 'FAIL', 'QA-02: controlled defect.', ['QA-02']);
+    await refused(owner, qaFix('retry-withdrawn'), /verify the current independent qa report/,
+      'the latest bound report no longer confirms the reserved finding');
+    const refresh = await qa('negative-qa-refreshed', 2, 'FAIL', 'New evidence on the same head for QA-01.', ['QA-01']);
+    await restart();
+    writeFileSync(input, dirty);
+    await refused(owner, qaFix('retry-stale-clean-qa'), /verify the current independent qa report/,
+      'a clean reconfirmation cannot authorize a retry on changed working-tree contents');
+    await status(2);
+    git('restore', '--', 'work-items/assigned.md');
+    const currentQA = readFileSync(qaReport, 'utf8');
+    writeFileSync(qaReport, currentQA.replace('TASK-00561', 'TASK-99999'));
+    await refused(owner, qaFix('retry-foreign'), /verify the current independent qa report/, 'foreign report cannot reconfirm a reservation');
+    renameSync(qaReport, `${qaReport}.saved`);
+    await refused(owner, qaFix('retry-missing'), /verify the current independent qa report/, 'missing report cannot reconfirm a reservation');
+    renameSync(`${qaReport}.saved`, qaReport);
+    writeFileSync(qaReport, currentQA);
+    await refused(owner, assignment(qaFix('changed-assignment'), '- Repair findings: qa:QA-01\nDifferent instructions.'),
+      /original reserved repair assignment/, 'refresh does not authorize changing the reserved assignment');
+    await status(2);
+    const qaRepair = await dispatch(qaFix('qa-repair-retry'), commit);
+    assert.deepEqual(qaRepair.repairEvidence, [{ attempt: refresh.attempt, digest: refresh.reportObservation.digest, findings: ['QA-01'] }]);
+    assert.notEqual(noStart.repairEvidence[0].digest, qaRepair.repairEvidence[0].digest);
+    assert.equal(readFileSync(join(reserve.attempt, 'sdk-outcome.json'), 'utf8'), originalReceipt);
+    await restart();
+    await status(2);
+    console.log(`PASS: Pi ${sdk.VERSION} current Build repair accounting; controlled SDK workers, Review pair and QA`);
+  } finally { await owner.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); owner.dispose(); }
+  if (process.argv[6]) {
+    const legacy = realpathSync(resolve(process.argv[6]));
+    const selectPackage = selected => writeFileSync(join(agentDir, 'settings.json'), JSON.stringify({ ...settingsData, packages: [selected] }));
+    const close = async () => { await owner.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); owner.dispose(); };
+    for (const [task, mixedScope] of [
+      ['TASK-00562', ''],
+      ['TASK-00563', 'Continue as discussed.'],
+      ['TASK-00564', 'Finish the remaining commands from the original request; no independent defect correction.\nAlso fix the Review defect.'],
+    ]) {
+      const mixed = Boolean(mixedScope);
+      selectPackage(legacy);
+      const notices = [];
+      const ui = { mode: 'tui', notify: message => notices.push(message) };
+      ({ session: owner } = await create(undefined, ui));
+      const history = owner.sessionManager.getSessionFile(), branch = git('branch', '--show-current');
+      const run = join(root, '.runs/build', task, 'historic'), context = join(run, 'context.md');
+      const record = join(root, `work-items/${task}.md`);
+      writeFileSync(record, `# ${task}\nHistorical repair correction fixture.`);
+      git('add', record); commit();
+      let head = git('rev-parse', 'HEAD');
+      mkdirSync(run, { recursive: true }); writeFileSync(context, 'Controlled original Build scope.');
+      writeFileSync(join(run, 'ledger.md'), preparedStart({ checkout: root, branch, head, repairsUsed: 0, repairLimit: 5 }));
+      const make = (name, repairsUsed, { repair = false, role = 'engineer', repairLimit = 5 } = {}) => {
+        const attempt = join(run, name); mkdirSync(attempt);
+        return assignment({ task, role, attempt, branch, checkout: root, base: root, context, record, head,
+          provider: 'faux', model: role, thinking: 'high', timeout: 20, repair, repairsUsed, repairLimit },
+        'Finish remaining implementation from the original request; no independent defect correction.');
+      };
+      faux.setResponses([ai.fauxAssistantMessage('Controlled legacy coordinator intake.')]);
+      await owner.prompt('Retain this disposable original Pi session.');
+      await dispatch(make('initial', 0));
+      const historical = [];
+      let reserved;
+      for (const i of [1, 2, 3, 4]) {
+        if (mixed && i === 4) await assess(null, null, { legacy: true, request: { ...make('advisory-only', 3, { role: 'reviewer' }), reviewBase } });
+        const request = make(`implementation-${i}`, i, { repair: true });
+        if (mixed && i === 1) assignment(request, mixedScope);
+        if (i === 3) assignment(request, '- Independent work: Finish remaining implementation.');
+        if (i === 4) assignment(request, mixed ?
+          'Finish remaining implementation from the original request; no independent defect correction.\nOnly update the help text for the supplier command.' :
+          'Finish the remaining commands from the original request; no independent defect correction.');
+        if (i === 2) {
+          reserved = await withoutWorkerExtensions(() => call(owner, 'fight_build_stage', make('implementation-reserved', i, { repair: true })));
+          assert.equal(reserved.repairsUsed, i);
+          if (mixed) {
+            await close(); selectPackage(harness);
+            ({ session: owner } = await create(sdk.SessionManager.open(history, settingsData.sessionDir), ui));
+            const before = starts;
+            await owner.prompt(`/fight-repair-correct ${task} implementation-reserved Do not credit unresolved work.`);
+            assert.match(notices.at(-1), /Settle the outstanding admission prerequisite/);
+            assert.equal(starts, before);
+            await close(); selectPackage(legacy);
+            ({ session: owner } = await create(sdk.SessionManager.open(history, settingsData.sessionDir), ui));
+            await assess(null, null, { legacy: true, request: { ...make('advisory-during-hold', i, { role: 'reviewer' }), reviewBase } });
+          }
+        }
+        if (!mixed && i === 4) {
+          const commands = join(root, 'work-items/commands.txt');
+          historical.push(await dispatch(request, () => {
+            writeFileSync(commands, 'Controlled remaining command completed.\n');
+            git('add', commands);
+            return commit();
+          }));
+          const input = head;
+          head = git('rev-parse', 'HEAD');
+          assert.notEqual(head, input);
+          assert.equal(historical.at(-1).settledCandidate?.head, head);
+        } else historical.push(await dispatch(request));
+      }
+      if (mixed) {
+        await assess(null, null, { finding: true, legacy: true, request: { ...make('review-with-defects', 4, { role: 'reviewer' }), reviewBase } });
+        await dispatch(assignment(make('actual-repair', 5, { repair: true }),
+          'Fix both confirmed Review findings on this candidate; no independent defect correction.'));
+        writeFileSync(join(historical[0].attempt, 'request.md'), 'Different request from the one dispatched.');
+      }
+      const receipt = row => join(row.attempt, 'sdk-outcome.json');
+      const originalReceipts = [reserved, ...historical].map(row => readFileSync(receipt(row), 'utf8'));
+      await close(); selectPackage(harness);
+      ({ session: owner } = await create(sdk.SessionManager.open(history, settingsData.sessionDir), ui));
+      const counts = async (used, limit) => assert.deepEqual(
+        JSON.parse(text(await call(owner, 'fight_workflow_status', { task }))).recordedBuild.repairs, { used, limit });
+      let startsBefore = starts;
+      try {
+        await counts(mixed ? 5 : 4, 5);
+        if (mixed) {
+          await refused(owner, assignment(make('exhausted-repair', 6, { repair: true }), '- Repair findings: reviewer:SP-01'),
+            /accounting-invalid/, 'exhaustion holds corrective work');
+          await dispatch(assignment(make('independent-at-limit', 5), '- Independent work: Finish remaining implementation.'));
+          await counts(5, 5);
+          await owner.prompt(`/fight-repair-limit ${task} 7`);
+          await counts(5, 7);
+          await refused(owner, assignment(make('legacy-review-is-not-new-proof', 6, { repair: true, repairLimit: 7 }),
+            '- Repair findings: reviewer:SP-01'), /repair-evidence/, 'legacy prose preserves history but cannot authorize a new repair');
+          await owner.prompt(`/fight-repair-correct ${task} actual-repair Confirmed defects were fixed.`);
+          assert.match(notices.at(-1), /scope.*not.*explicit/i);
+          await owner.prompt(`/fight-repair-correct ${task} implementation-1 Original implementation.`);
+          assert.match(notices.at(-1), /assignment changed/);
+          writeFileSync(join(historical[0].attempt, 'request.md'), mixedScope);
+          await owner.prompt(`/fight-repair-correct ${task} implementation-1 The operator describes this as ordinary work.`);
+          assert.match(notices.at(-1), /scope.*not.*explicit/i);
+          await counts(5, 7);
+          startsBefore = starts;
+        }
+        const alias = mixed ? 'implementation-reserved' : 'implementation-2';
+        const otherAlias = mixed ? 'implementation-2' : 'implementation-reserved';
+        if (mixed) {
+          writeFileSync(receipt(reserved), originalReceipts[2]);
+          await owner.prompt(`/fight-repair-correct ${task} ${alias} Wrong original receipt.`);
+          assert.match(notices.at(-1), /original SDK outcome disagrees/);
+          writeFileSync(receipt(reserved), originalReceipts[0]);
+          const retryRequest = join(historical[1].attempt, 'request.md');
+          const originalRequest = readFileSync(retryRequest);
+          writeFileSync(retryRequest, 'Unrelated retry assignment.');
+          await owner.prompt(`/fight-repair-correct ${task} ${otherAlias} Changed retry assignment.`);
+          assert.match(notices.at(-1), /assignment changed/);
+          writeFileSync(retryRequest, originalRequest);
+          await counts(5, 7);
+        }
+        for (let i = mixed ? 2 : 1; i <= 4; i++) {
+          await owner.prompt(`/fight-repair-correct ${task} ${i === 2 ? alias : `implementation-${i}`} Original request explicitly excludes independent defect correction; the original SDK outcome confirms it ran.`);
+          assert.match(notices.at(-1), /No stage started/);
+        }
+        const corrected = owner.sessionManager.getEntries().filter(entry => entry.customType === 'fight-build-repair-correction-v1');
+        const original = owner.sessionManager.getEntries().find(entry => entry.data?.attempt === reserved.attempt && entry.data.executionSettled);
+        assert.equal(corrected.filter(entry => entry.data.attempt === original.id).length, 1);
+        await owner.prompt(`/fight-repair-correct ${task} ${otherAlias} Cannot credit the same reservation through its other alias.`);
+        assert.match(notices.at(-1), /not an uncorrected/);
+        await owner.prompt(`/fight-repair-correct ${task} implementation-4 Repeat correction.`);
+        assert.match(notices.at(-1), /not an uncorrected/);
+        await counts(mixed ? 2 : 0, mixed ? 7 : 5);
+        assert.equal(starts, startsBefore);
+        assert.deepEqual([reserved, ...historical].map(row => readFileSync(receipt(row), 'utf8')), originalReceipts);
+      } finally { await close(); }
+      ({ session: owner } = await create(sdk.SessionManager.open(history, settingsData.sessionDir), ui));
+      try {
+        const used = mixed ? 2 : 0, limit = mixed ? 7 : 5;
+        const before = starts;
+        for (const alias of ['implementation-reserved', 'implementation-2']) {
+          await owner.prompt(`/fight-repair-correct ${task} ${alias} Do not credit either alias again after restart.`);
+          assert.match(notices.at(-1), /not an uncorrected/);
+        }
+        assert.equal(starts, before);
+        await counts(used, limit);
+        const { resolveBuild, checkSyncRepairAccounting } = await load(join(harness, 'src/build/repair-owner.mjs'));
+        const find = () => history;
+        const recovered = await resolveBuild({ cwd: root, task, find });
+        assert.deepEqual([recovered.repairsUsed, recovered.limit], [used, limit]);
+        await dispatch(assignment(make('next-dispatch', used, { repairLimit: limit }), '- Independent work: Finish unrelated implementation.'));
+        await counts(used, limit);
+        // Seed only the publication observation; test Sync's real accounting reader without publication.
+        const pr = 'https://github.com/fight-fixtures/target/pull/42';
+        const land = { ...make('retained-land', used, { role: 'land', repairLimit: limit }), workflow: 'build',
+          parent: owner.sessionId, session: randomUUID(), state: 'completed', upstreamStatus: 'completed',
+          admitted: true, executionSettled: true, acceptance: false, publication: { pr, branch, baseBranch: 'develop', head } };
+        writeFileSync(join(land.attempt, 'sdk-outcome.json'), JSON.stringify(land));
+        owner.sessionManager.appendCustomEntry('fight-build-sdk-attempt-v1', land);
+        const sync = { ...make('sync-subject', used, { repairLimit: limit }), context: join(dirname(run), 'sync', 'context.md'),
+          sync: { pr, baseBranch: 'develop', publishedHead: head, baseHead: reviewBase } };
+        await checkSyncRepairAccounting({ cwd: root }, sync, find);
+        await assert.rejects(checkSyncRepairAccounting({ cwd: root }, { ...sync, repairsUsed: mixed ? 5 : 4 }, find),
+          /accounting-changed/);
+      } finally { await close(); }
+    }
+    console.log('PASS: Historical SDK debits corrected 4/5 → 0/5; vague and contradictory mixed histories each 5/7 → 2/7 after restart, next dispatch and Sync');
+  }
+  process.exit(0);
+}
 if (syncOnly) {
   for (const key of ['FIGHT_WORKFLOW_PHASE', 'FIGHT_WORKFLOW_TASK', 'FIGHT_WORKFLOW_CHECKOUT']) delete process.env[key];
   await syncProbe();
   process.exit(0);
 }
-let { session, events } = await create();
+let { session } = await create();
 try {
   const status = JSON.parse(text(await call(session, 'fight_workflow_status', {})));
   assert.equal(status.workflow.skill, 'build');
@@ -110,9 +497,6 @@ try {
     registry.capabilities = {};
     await refused(session, fresh('missing-capability'), /capability-unavailable/, 'missing supported hooks, no fallback');
   } finally { registry.capabilities = capabilities; }
-  const observer = new SubagentObserver(session.sessionManager.getSessionId(), frame => frames.push(frame));
-  const unstarted = events.on('subagents:started', event => observer.started(event));
-  const ticker = setInterval(() => observer.tick(), 10); ticker.unref();
   const skills = { engineer: 'work', reviewer: 'review', qa: 'qa', land: 'land' };
   // Every round is a fresh SDK session, including the bounded repair/assessors.
   // Reports deliberately remain negative/incomplete/wrong-subject fixtures.
@@ -157,7 +541,6 @@ try {
     assert.equal(outcome.acceptance, false); assert.equal(outcome.admitted, true); assert.equal(outcome.executionSettled, true);
     assert.equal(outcome.role, role); assert.equal(outcome.repairsUsed, used); assert.equal(session.thinkingLevel, 'medium');
     if (report) { assert.equal(outcome.reportObservation.changed, true); assert.equal(outcome.reportObservation.ownerSession, outcome.session); }
-    observer.tick(); assert.ok(frames.some(frame => frame.identity.attempt === request.attempt && frame.identity.role === role));
     outcomes.push(outcome);
     const before = starts; assert.equal((await call(session, 'fight_build_stage', request)).isError, true); assert.equal(starts, before);
   }
@@ -203,13 +586,12 @@ try {
   await session.reload();
   if (!shutdownOutcome.executionSettled) await refused(session, fresh('reload-uncertain', 'engineer', 1), /stage-execution-unreconciled/, 'reload uncertainty');
   else cases.push({ reconciled: 'shutdown settled; still requires external-effect inspection' });
-  clearInterval(ticker); unstarted(); observer.close();
   assert.deepEqual(errors, []);
   writeFileSync(join(evidence, 'summary.json'), JSON.stringify({ pass: true, sdk: sdk.VERSION, harness, fixture,
-    controlledOnly: true, realBuildJourney: false, independentAcceptance: false, nativeHerdrEvidence: false,
-    cases, outcomes, failureOutcome, timeoutOutcome, shutdownOutcome, distinctStageSessions: sessions.size, passiveFrames: frames.length,
+    controlledOnly: true, realBuildJourney: false, independentAcceptance: false,
+    cases, outcomes, failureOutcome, timeoutOutcome, shutdownOutcome, distinctStageSessions: sessions.size,
     engineStarts: starts, scriptedRequests: requests, externalRequests: 0 }, null, 2) + '\n');
-  console.log(`PASS: 7 fresh role/repair sessions; ${cases.length} boundary cases; ${frames.length} passive frames; controlled only`);
+  console.log(`PASS: 7 fresh role/repair sessions; ${cases.length} boundary cases; controlled only`);
 } finally {
   await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' });
   const { releaseBuilds } = await load(join(harness, 'src/build/repair-owner.mjs'));
@@ -2684,14 +3066,6 @@ async function qualifyScopeBuild(task, increase, remainingEngineering = false) {
       faux.setResponses([ai.fauxAssistantMessage('Controlled repair handoff.')]);
       assert.equal((await call(owner, 'fight_build_stage', request('03-repair', 'engineer', true))).isError, false);
     }
-    if (remainingEngineering) {
-      while (repairsUsed < repairLimit - 1) {
-        repairsUsed++;
-        faux.setResponses([ai.fauxAssistantMessage('Controlled prior repair.')]);
-        const priorRepair = await call(owner, 'fight_build_stage', request(`prior-repair-${repairsUsed}`, 'engineer', true));
-        assert.equal(priorRepair.isError, false, text(priorRepair));
-      }
-    }
     faux.setResponses([ai.fauxAssistantMessage([], { stopReason: 'error', errorMessage: 'Controlled Review error without verdict' })]);
     const failed = await call(owner, 'fight_build_stage', request('04-review-error', 'reviewer'));
     assert.equal(failed.isError, true);
@@ -2724,7 +3098,6 @@ async function qualifyScopeBuild(task, increase, remainingEngineering = false) {
     await resume();
     await refused(owner, request('held-land', 'land'), /fresh independent Review/, 'prior verdict cannot accept revised scope');
     if (remainingEngineering) {
-      repairsUsed++;
       let engineerTurns = 0;
       const engineerReply = () => {
         engineerTurns++;
@@ -2733,23 +3106,23 @@ async function qualifyScopeBuild(task, increase, remainingEngineering = false) {
         return ai.fauxAssistantMessage('Controlled Engineer completes remaining implementation.');
       };
       faux.setResponses([engineerReply]);
-      const assignment = request('scope-engineer-refused', 'engineer', true);
+      const assignment = request('scope-engineer-refused', 'engineer');
       await refuseBeforeBinding(assignment);
       assert.equal(engineerTurns, 0);
       const saved = entries(), receipt = join(assignment.attempt, 'sdk-outcome.json'), receiptBytes = readFileSync(receipt, 'utf8');
-      await refused(owner, request('scope-still-dirty', 'engineer', true), /clean HEAD/, 'dirty checkout still holds a same-count retry');
+      await refused(owner, request('scope-still-dirty', 'engineer'), /clean HEAD/, 'dirty checkout still holds a same-count retry');
       unlinkSync(pending);
       await reopen();
-      await resume('engineer did not start', 'repair: true, with unchanged usage', 'Continue separately authorized work');
-      await refused(owner, request('scope-wrong-flag', 'engineer'), /original Build candidate/, 'retry cannot drop the repair flag');
-      await refused(owner, { ...request('scope-wrong-count', 'engineer', true), repairsUsed: repairsUsed - 1 },
+      await resume('engineer did not start', 'repair: false, with unchanged usage', 'Continue separately authorized work');
+      await refused(owner, request('scope-wrong-flag', 'engineer', true), /original Build candidate/, 'retry cannot add a repair flag');
+      await refused(owner, { ...request('scope-wrong-count', 'engineer'), repairsUsed: repairsUsed + 1 },
         /unchanged repair accounting/, 'retry cannot alter usage');
       faux.setResponses([engineerReply]);
-      const retried = await call(owner, 'fight_build_stage', request('scope-engineer-retry', 'engineer', true));
+      const retried = await call(owner, 'fight_build_stage', request('scope-engineer-retry', 'engineer'));
       assert.equal(retried.isError, false, text(retried));
       const row = JSON.parse(text(retried));
       assert.deepEqual([row.role, row.head, row.repair, row.repairsUsed, row.repairLimit, row.admitted, engineerTurns],
-        ['engineer', head, true, repairsUsed, repairLimit, true, 1]);
+        ['engineer', head, false, repairsUsed, repairLimit, true, 1]);
       assert.deepEqual(entries().slice(0, saved.length), saved);
       assert.equal(readFileSync(receipt, 'utf8'), receiptBytes);
       head = git('rev-parse', branch);
@@ -2757,8 +3130,7 @@ async function qualifyScopeBuild(task, increase, remainingEngineering = false) {
       assert.equal(row.settledCandidate.head, head);
       await reopen();
       await resume();
-      await refused(owner, request('scope-engineer-replay', 'engineer', true), /accounting-changed/, 'bound repair cannot replay at the same count');
-      console.log(`PASS: native unbound scope refusal retried Engineer once at ${repairsUsed}/${repairLimit} with the original reservation`);
+      console.log(`PASS: native unbound scope refusal retried remaining implementation at unchanged ${repairsUsed}/${repairLimit}`);
     }
     for (const role of ['reviewer', 'qa', 'land']) {
       if (role === 'land' && increase) {
