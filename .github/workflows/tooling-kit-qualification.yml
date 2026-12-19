@@ -1,0 +1,101 @@
+name: Tooling kit qualification
+
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - .github/actions/setup-fight-tooling/**
+      - .github/tooling-kit-channels.json
+      - .github/workflows/tooling-kit-qualification.yml
+
+permissions:
+  contents: read
+
+jobs:
+  linux-x86-64:
+    runs-on: ubuntu-latest
+    env:
+      PILOT_KIT: >-
+        {"tag":"tooling-pilot-8ef3cbd","commit":"8ef3cbda3ba4a5e2d529721d8dc9594ab10c9957","manifest_sha256":"e5d5c66ec722796b72a34993ab1613ebd23d93fdbc2c918dcecfde1652f30f6b"}
+      SUBJECT: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ env.SUBJECT }}
+          persist-credentials: false
+      - name: Select the immutable pilot kit once
+        if: github.run_attempt == 1
+        id: resolve
+        uses: ./.github/actions/setup-fight-tooling
+        with:
+          mode: resolve
+          subject: ${{ env.SUBJECT }}
+          kit: ${{ env.PILOT_KIT }}
+      - name: Save the exact selection
+        if: github.run_attempt == 1
+        env:
+          SELECTION: ${{ steps.resolve.outputs.selection }}
+        run: printf '%s\n' "$SELECTION" > "$RUNNER_TEMP/fight-tooling-selection.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: github.run_attempt == 1
+        with:
+          name: tooling-qualification-selection
+          path: ${{ runner.temp }}/fight-tooling-selection.json
+          if-no-files-found: error
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: github.run_attempt != 1
+        with:
+          name: tooling-qualification-selection
+          path: ${{ runner.temp }}
+      - name: Load the original selection
+        id: saved
+        shell: bash
+        run: |
+          jq -cers --argjson kit "$PILOT_KIT" '
+            select(. == [{kit: $kit, source: "override", supplier_revision: null}])
+            | .[0] | "selection=\(.)"
+          ' "$RUNNER_TEMP/fight-tooling-selection.json" >> "$GITHUB_OUTPUT"
+      - name: Refuse an unavailable capability before installing
+        id: missing
+        continue-on-error: true
+        uses: ./.github/actions/setup-fight-tooling
+        with:
+          mode: restore
+          subject: ${{ env.SUBJECT }}
+          saved-selection: ${{ steps.saved.outputs.selection }}
+          capabilities: qualification-unavailable
+      - name: Check refusal produced no installation result
+        env:
+          OUTCOME: ${{ steps.missing.outcome }}
+          PAIR: ${{ steps.missing.outputs.pair }}
+          IDENTITY: ${{ steps.missing.outputs.identity }}
+          LAUNCHER: ${{ steps.missing.outputs.launcher }}
+        run: test "$OUTCOME" = failure && test -z "$PAIR$IDENTITY$LAUNCHER${FIGHT_TOOLING_PAIR:-}${FIGHT_TOOLING_LAUNCHER:-}"
+      - name: Install the saved pair
+        id: installed
+        uses: ./.github/actions/setup-fight-tooling
+        with:
+          mode: restore
+          subject: ${{ env.SUBJECT }}
+          saved-selection: ${{ steps.saved.outputs.selection }}
+          capabilities: planning,retirement,consumer-recheck,configured-mounts,protected-files
+      - name: Verify the native runner and use the published outputs
+        shell: bash
+        env:
+          PAIR: ${{ steps.installed.outputs.pair }}
+          LAUNCHER: ${{ steps.installed.outputs.launcher }}
+          IDENTITY: ${{ steps.installed.outputs.identity }}
+          SAVED: ${{ steps.saved.outputs.selection }}
+          RESTORED: ${{ steps.installed.outputs.selection }}
+        run: |
+          test "$RUNNER_ENVIRONMENT:$RUNNER_ARCH:$(uname -s):$(uname -m)" = github-hosted:X64:Linux:x86_64
+          test "$RESTORED" = "$SAVED"
+          test "$PAIR" = c043b5f6683bae8270ca26034f5a8f4b4d3308faaf5a80e6d2ba4501282ceb1f
+          test "$PAIR:$LAUNCHER" = "$FIGHT_TOOLING_PAIR:$FIGHT_TOOLING_LAUNCHER"
+          jq -e --arg pair "$PAIR" '.pair == $pair and .platform == "linux-x86_64" and .php == "8.5.13"
+            and .provider_sha256 == "69ee5d25a9ef87548d96848a7e29e5d6bd40618b041e174a03f17be401b61164"
+            and .cli_archive_sha256 == "4ca44366c128abdde7a1ce8f26dfcde0f6d26e7c1a6f224f02c01dbdc0eeb35f"
+            and .cli_sha256 == "068e7e9ff91bc26ae1d9f1c37f751e5b27a510e5008f51d9896fa3f52521c03b"' <<< "$IDENTITY"
+          test "$("$LAUNCHER" discover "$PAIR" 1 planning | jq -c .)" = "$IDENTITY"
+          printf '%s\n' '<?php echo PHP_VERSION, "\n";' > "$RUNNER_TEMP/fight-php-version.php"
+          test "$("$LAUNCHER" run "$PAIR" 1 planning "$RUNNER_TEMP/fight-php-version.php")" = 8.5.13

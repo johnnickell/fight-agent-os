@@ -97,11 +97,70 @@ integrity is the issue, retain the affected installation for diagnosis; do not o
 new pair in a recovery record. Restore clean bytes into a separate qualifying store if necessary after
 checking the original ownership evidence and use that store's launcher to select the **same** pair.
 
-#### CI and exact restore
+#### Shared CI action
 
-Use an empty private store for CI. Read the reviewed candidate or release record for the job's platform, full
-commit, digests and pair. Obtain those exact archives and verify `setup.tar` before extracting it. From a
-qualified host or CI runner with native Git, curl, tar and SHA-256 tooling:
+On GitHub-hosted Linux x86-64, check out the project at the intended commit and call the shared installer.
+Use a full **action commit** from Agent OS's qualification handoff. That pin controls the installer code,
+not the kit installed by the action. Updating a compatible kit does not require a consumer workflow edit.
+
+```yaml
+- id: tooling
+  uses: johnnickell/fight-agent-os/.github/actions/setup-fight-tooling@ACTION_COMMIT
+  with:
+    api: '1'
+    capabilities: planning,retirement,consumer-recheck,configured-mounts,protected-files
+    kit: ${{ vars.FIGHT_TOOLING_KIT }}
+```
+
+Name only the capabilities the job needs. `subject` defaults to `github.sha`; set it to the exact PR head
+if checkout explicitly selects that head instead of the merge commit. Both TASK-00040 pilots can use the
+same override, `{"tag":"…","commit":"…","manifest_sha256":"…"}`. Symfony replaces the temporary
+`AGENT_OS_PHP_TOOLING_RELEASE` adapter; Laravel replaces its temporary `setup-ci-tooling` helper. Keep the
+configured `FIGHT_TOOLING_KIT` during qualification. Do not enable channel-based work until a compatible
+kit has been promoted and the project's owner has qualified its commands. Linux arm64 and macOS are not
+covered by this CI action; workstation qualification is separate.
+
+Without the optional override, new work uses `stable` (`channel: preview` opts into preview). The action
+reads [one supplier channel record](../../.github/tooling-kit-channels.json) from the official Agent OS
+repository at the observed `develop` commit. An empty or invalid entry fails; it never falls back to another
+channel or the latest release. After separate qualification and approval, the Agent OS maintainer promotes a
+kit by changing the chosen entry to its exact tag, commit and manifest digest in one reviewed change to
+`develop`. Roll back by restoring that channel's previous exact entry, leaving the other channel alone.
+Publishing a kit does not promote it. Both channels are unpromoted for this pilot.
+
+**Save the selection before starting work that may be retried.** A selection job calls the same pinned
+revision with `mode: resolve`, then writes `steps.tooling.outputs.selection` to a file and uploads that
+file as an artifact for the original run. Put the expression in an `env:` value and write it with
+`printf '%s\n' "$SELECTION"`; do not interpolate JSON into shell code. A same-run dependent job can use a
+`needs` output on the first attempt; use the saved artifact for retries. On a full rerun, skip resolution
+(`if: github.run_attempt == 1` on the original resolution and upload steps) and read the **original run's**
+fixed-name artifact. Check its run and subject before use; do not accept an artifact from unrelated work.
+Pass its JSON to the same pinned action with `mode: restore` and `saved-selection`, **without** `kit`:
+
+```yaml
+- id: tooling
+  uses: johnnickell/fight-agent-os/.github/actions/setup-fight-tooling@ACTION_COMMIT
+  with:
+    mode: restore
+    saved-selection: ${{ steps.saved.outputs.selection }}
+    api: '1'
+    capabilities: planning
+```
+
+The action re-verifies the saved kit against its immutable release and installs afresh in each job. The
+launcher and `FIGHT_TOOLING_LAUNCHER` are job-local, not artifacts. Use `FIGHT_TOOLING_PAIR` and the emitted
+`identity` in the existing evidence; keep the exact `selection` (including channel provenance) for at least
+as long as the work may resume. If an artifact expires, recover the original selection from trusted run or
+operation evidence and restore it. If that evidence or an exact kit is unavailable, stop the affected work;
+do not restart it on the current channel. The [supplier workflow](../../.github/workflows/tooling-kit-qualification.yml)
+shows the pilot override, save and restore steps and the independent expected identities. It does not qualify
+either starter's stock commands or authorize wider rollout.
+
+#### Manual exact restore
+
+For workstation recovery or a supported host outside the GitHub action, read the reviewed candidate or release
+record for the platform, full commit, digests and pair. Obtain those exact archives and verify `setup.tar`
+before extracting it. Use native Git, curl, tar and SHA-256 tooling:
 
 ```sh
 sh "$setup_dir/scripts/install-tooling" --exact "$pair" "$provider_tar" "$provider_sha256" "$private_store"
@@ -149,7 +208,10 @@ both `consumer-recheck` and `configured-mounts`.
 Do not use a capability check as authority. A project passes exact protected paths to `MountGuard` and
 only supplies already-admitted resources to `DockerRetirement`, with a fresh identity callback. Keep
 intent and recovery in the original store and use the existing guarded Worktrunk path for source and refs.
-The common retirement code does not grant storage disposal, publication, Git hook or ingress permission.
+Prove ownership of selected resources before mutation and inspect actual consumers of protected paths, including
+foreign containers. A known unselected image does not need an ownership proof just because it exists. Retain
+ambiguous selected resources and hold unresolved relevant mounts; names alone do not prove ownership. The
+common retirement code does not grant storage disposal, publication, Git hook or ingress permission.
 After publication and other preparation checks, the final consumer check reads two Docker mount inventories
 with host checks between them. Agent OS then checks selected Docker absence, including resources not attached
 to a container. A returned resource holds removal; it does not authorize another teardown. Agent OS still

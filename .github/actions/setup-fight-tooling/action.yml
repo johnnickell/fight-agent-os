@@ -1,0 +1,52 @@
+name: Set up Fight PHP tooling
+description: Resolve or restore an immutable Agent OS kit and install it without changing the default
+inputs:
+  mode:
+    description: install (new work), resolve (save before work), or restore (require saved selection)
+    default: install
+  channel:
+    description: Supplier channel for a new selection (stable or preview)
+    default: stable
+  kit:
+    description: Optional exact FIGHT_TOOLING_KIT JSON for new work (tag, commit, manifest_sha256)
+  saved-selection:
+    description: Exact selection JSON previously emitted by this action (not the kit override)
+  subject:
+    description: Expected checked-out commit (use the exact PR head when checking out that head)
+    default: ${{ github.sha }}
+  api:
+    description: Required provider API major
+    default: '1'
+  capabilities:
+    description: Comma-separated required capabilities (or - for API only)
+    default: '-'
+outputs:
+  selection:
+    description: Exact selection and supplier provenance; save this, not local paths, for retries
+    value: ${{ steps.setup.outputs.selection }}
+  pair:
+    description: Verified installed pair ID
+    value: ${{ steps.setup.outputs.pair }}
+  identity:
+    description: Verified provider and CLI identities and capabilities for this runner
+    value: ${{ steps.setup.outputs.identity }}
+  launcher:
+    description: Verified launcher path, valid only for the current job
+    value: ${{ steps.setup.outputs.launcher }}
+runs:
+  using: composite
+  steps:
+    - name: Set up the exact Agent OS tooling
+      id: setup
+      shell: bash
+      env:
+        FIGHT_SETUP_MODE: ${{ inputs.mode }}
+        FIGHT_SETUP_CHANNEL: ${{ inputs.channel }}
+        FIGHT_SETUP_OVERRIDE: ${{ inputs.kit }}
+        FIGHT_SETUP_SAVED: ${{ inputs.saved-selection }}
+        FIGHT_SETUP_SUBJECT: ${{ inputs.subject }}
+        FIGHT_SETUP_API: ${{ inputs.api }}
+        FIGHT_SETUP_CAPS: ${{ inputs.capabilities }}
+        FIGHT_SETUP_ACTION_REPO: ${{ github.action_repository }}
+        FIGHT_SETUP_ACTION_REF: ${{ github.action_ref }}
+      run: bash "$GITHUB_ACTION_PATH/setup.sh"
