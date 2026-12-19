@@ -117,6 +117,12 @@ these dependencies.
 
 ### Parallel foundation work
 
+**First hosted delivery.** Follow the [approved pilot scope](tickets/00028-TICKET.md#first-hosted-delivery).
+Start human Project access and Planning alongside mail qualification and staging. Use local Pi to deliver
+one task from the hosted board. Keep the full Agent runtime, managed prototype storage and archive search
+off this path. Rehearse on staging and prove production restore before the operator switches Agent OS.
+Historical run cleanup and starter adoption can proceed independently.
+
 **December 13 priority.** Deliver external workspaces and fresh hosted Planning alongside the existing
 codebase improvements. The [Board](tasks/BOARD.md) owns ordering, eligibility and active work. These outcomes
 can overlap as dependencies clear. Use [native Pi subagent streams](../harness/pi/README.md#follow-a-subagent-in-pi)

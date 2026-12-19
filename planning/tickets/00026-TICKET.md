@@ -7,6 +7,8 @@ status: ready-for-agent
 
 # Establish authoritative Planning artifacts and lifecycles
 
+For the [first hosted delivery](00028-TICKET.md#first-hosted-delivery), use immutable references, without managed files. TASK-00087 retains research, prototype and upload integration. Earlier tasks cover only delivered record kinds.
+
 ## December 13 delivery decision
 
 [TASK-00727](../tasks/00727-TASK.md) adds Project-scoped numbering to new hosted artifacts. Keep legacy identifiers in their original Git context. Historical planning documents are not input to new streams.

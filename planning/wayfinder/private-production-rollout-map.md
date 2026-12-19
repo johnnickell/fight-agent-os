@@ -392,9 +392,9 @@ branches and no required retained Git tags are accepted; exact source/digests re
 no existing CI trigger, TASK metadata or publication authority. John also approved TICKET-00122's
 [three-TASK environment split](../tickets/00122-TICKET.md#approved-task-decomposition-and-current-handoff):
 [TASK-00524](../tasks/00524-TASK.md) core staging HTTPS after TASK-00523/00063 and now the approved TASK-00284 supplier,
-[TASK-00525](../tasks/00525-TASK.md) protected staging services/diagnosis after TASK-00524/00346/00487, and
+[TASK-00525](../tasks/00525-TASK.md) enabled Planning services and diagnostics after TASK-00524, and
 [TASK-00526](../tasks/00526-TASK.md) isolated production with Managed PostgreSQL after TASK-00525.
-All are unranked; actual provider/diagnosis/storage holds remain, and early mail/backup interfaces avoid reverse
+Follow the [pilot scope](../tickets/00028-TICKET.md#first-hosted-delivery). Early mail/backup interfaces avoid reverse
 waits for completed delivery. This grants no provisioning, spending, DNS, credential or target-operation authority.
 John also approved TICKET-00123's [two-TASK mail split](../tickets/00123-TICKET.md#approved-task-decomposition-and-current-handoff):
 [TASK-00527](../tasks/00527-TASK.md) actual staging invitation/reset receipt after TASK-00524, then
@@ -404,15 +404,14 @@ Resend Free HTTPS selected and actual account/target/effect holds unchanged. TAS
 real-provider startup cannot use a development fallback. The transport qualifies independently of hosted staging;
 no completed credential/notice journey reverse-blocks it, and no existing status/order changes.
 John also approved TICKET-00124's [two-TASK recovery split](../tickets/00124-TICKET.md#approved-task-decomposition-and-current-handoff):
-[TASK-00529](../tasks/00529-TASK.md) complete staging capture/restore after TASK-00525/00093/00233, then
+[TASK-00529](../tasks/00529-TASK.md) complete staging capture/restore after TASK-00525/00093, then
 [TASK-00530](../tasks/00530-TASK.md) managed-production recovery after TASK-00529/00528, inheriting TASK-00526.
-Reuse existing Planning rebuild/redaction, Agent-authority restoration, mail/provider and diagnosis owners; no
-existing TASK metadata changes, cleared holds or reverse dependencies. Spaces-only custody, human Bitwarden access,
+Reconcile access, redaction and mail. If protected Agent state is present or uncertain, require TASK-00233. Spaces-only custody, human Bitwarden access,
 conditional retention and exact point/loss/target/resource approvals remain. Staging does not wait for production,
 and neither recovery slice performs first launch or the real Planning cutover.
 John also approved TICKET-00125's [two-TASK release split](../tickets/00125-TICKET.md#approved-task-decomposition-and-current-handoff):
 [TASK-00532](../tasks/00532-TASK.md) exact staging/reconciliation/compatible rollback after TASK-00529, then
-[TASK-00533](../tasks/00533-TASK.md) final candidate promotion/browser Wayfinder after TASK-00532/00530/00362/00365/00367.
+[TASK-00533](../tasks/00533-TASK.md) final candidate promotion/browser Wayfinder after TASK-00532/00530/00362/00365/00367/00346/00487/00233.
 Final bytes must be re-staged after suppliers qualify; earlier candidate evidence is not final release approval.
 TASK-00104 remains the real human-operated Planning cutover owner, with early release/recovery readiness and no
 reverse dependency on final browser operation. Preserve frozen Markdown and use database authority for post-cutover
