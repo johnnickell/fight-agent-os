@@ -500,7 +500,7 @@
 | [TASK-00495](00495-TASK.md) | Standardize Pi extension and integration naming | done | — |
 | [TASK-00496](00496-TASK.md) | Manage versioned standing execution policy | needs-info | [TICKET-00032](../tickets/00032-TICKET.md) |
 | [TASK-00497](00497-TASK.md) | Restore optional-Jev workspace startup and child QA instruction reads | done | — |
-| [TASK-00498](00498-TASK.md) | Grant and revoke Project access for Users and Agents | ready-for-agent | [TICKET-00024](../tickets/00024-TICKET.md) |
+| [TASK-00498](00498-TASK.md) | Grant and revoke Project access for Users | ready-for-agent | [TICKET-00024](../tickets/00024-TICKET.md) |
 | [TASK-00499](00499-TASK.md) | Remove harness denials from native file reads | done | — |
 | [TASK-00500](00500-TASK.md) | Restore native file tools and use Terra for Land | done | — |
 | [TASK-00501](00501-TASK.md) | Restore local PHP diagnostics and bound development processes | done | — |
@@ -702,7 +702,7 @@
 | [TASK-00697](00697-TASK.md) | Bring Pi observation PHP into the Fight style check | done | — |
 | [TASK-00698](00698-TASK.md) | Move user administration service tests to React Foundation | done | — |
 | [TASK-00699](00699-TASK.md) | Prove the Pi LOGS selection expiry without sleeping | wontfix | — |
-| [TASK-00700](00700-TASK.md) | Correct the documented Deptrac rule for PSR interfaces | ready-for-agent | — |
+| [TASK-00700](00700-TASK.md) | Correct the documented Deptrac rule for PSR interfaces | done | — |
 | [TASK-00701](00701-TASK.md) | Support safe realtime grant renewal across starter projects | done | [TICKET-00144](../tickets/00144-TICKET.md) |
 | [TASK-00702](00702-TASK.md) | Finish Project encapsulation and establish the PHP refactor rules | done | — |
 | [TASK-00703](00703-TASK.md) | Put Checkout and Worktree persistence behind registered handlers | done | — |
@@ -778,7 +778,7 @@
 | [TASK-00773](00773-TASK.md) | Roll out shared cleanup and align the remaining starters on PHP | ready-for-agent | — |
 | [TASK-00774](00774-TASK.md) | Evaluate fewer host bind mounts for isolated development | done | — |
 | [TASK-00775](00775-TASK.md) | Route a named local app in the zone owner's checkout | done | — |
-| [TASK-00776](00776-TASK.md) | Let the Build coordinator choose work from verified facts | ready-for-agent | — |
+| [TASK-00776](00776-TASK.md) | Let the Build coordinator choose work from verified facts | done | — |
 | [TASK-00777](00777-TASK.md) | Resume only unfinished publication and cleanup work | ready-for-agent | — |
 | [TASK-00778](00778-TASK.md) | Patch Agent OS PHP images and native tooling to 8.5.14 | done | — |
 | [TASK-00779](00779-TASK.md) | Finish a worktree on OrbStack while unrelated bind-mounted projects keep running | done | — |
@@ -798,4 +798,5 @@
 | [TASK-00793](00793-TASK.md) | Expose an exact-checkout ingress lookup and plan v3 adoption | done | — |
 | [TASK-00794](00794-TASK.md) | Adopt atomic Super Admin bootstrap in Fight Agent OS | needs-info | — |
 | [TASK-00795](00795-TASK.md) | Recover independent Review after an interrupted Engineer advances HEAD | done | — |
+| [TASK-00796](00796-TASK.md) | Accept multiline Build scope decisions and explain invalid records | done | — |
 <!-- /planning:records -->

@@ -7,6 +7,8 @@ status: ready-for-agent
 
 # Back up and restore coherent application state
 
+For the [first hosted delivery](00028-TICKET.md#first-hosted-delivery), both restores cover all enabled services. The Agent reconciliation requirements below apply whenever protected state or effects are present or uncertain.
+
 ## Problem statement
 
 Non-HA hosting is acceptable only with usable recovery. VM images and recent managed database backups do not by
@@ -124,10 +126,10 @@ target probes and independent acceptance remain delivery work.
 
 | Slice | Accepted TASK | Blockers | Delivered outcome |
 |---|---|---|---|
-| A | [TASK-00529 — Back up and restore coherent staging state](../tasks/00529-TASK.md) | TASK-00525, TASK-00093, TASK-00233 | Actual consistent staging capture, protected Spaces points, isolated usable Planning/file restoration, independent human recovery access and measured loss/time/cost |
+| A | [TASK-00529 — Back up and restore coherent staging state](../tasks/00529-TASK.md) | TASK-00525, TASK-00093 | Actual consistent staging capture, protected Spaces points, isolated usable Planning/file restoration, independent human recovery access and measured loss/time/cost |
 | B | [TASK-00530 — Recover production state through Managed PostgreSQL and Spaces](../tasks/00530-TASK.md) | TASK-00529, TASK-00528 | Actual managed-production integration, coherent isolated restoration, qualified mail/provider suppression and owner reconciliation, exact approvals and resource disposition |
 
-Both are unranked `feature` TASKs, `ready-for-agent` when their dependencies permit, with blank PR fields. Each owns
+Both are `feature` TASKs, `ready-for-agent` when their dependencies permit, with blank PR fields. Each owns
 a complete capture-and-restore path and its target evidence, not a layer-only component, documentation-only change
 or separate readiness/certification TASK. Use direct owning-tool checks, owned application integration tests where
 applicable, full build and independent Review/QA. No product tests of backup wrappers/configuration or quality tools.
@@ -135,10 +137,8 @@ applicable, full build and independent Review/QA. No product tests of backup wra
 #### Supplier and acceptance boundaries
 
 TASK-00525 supplies staging's concrete storage/service/scheduler/status/diagnosis interfaces. TASK-00093 supplies
-Planning replay/rebuild, projection validation and redaction/backup obligations. TASK-00233 supplies the existing
-controlled Agent-authority restoration contract and independently retained history/witness controls, not complete
-managed-team acceptance or a new credential engine. Their actual qualification holds remain. These suppliers can
-expose early interfaces without waiting for completed backup acceptance; no reverse dependency is added.
+Planning replay/rebuild, projection validation and redaction/backup obligations. Require TASK-00233 when Agent state or pending effects cannot be ruled out.
+Reconcile human access, mail and external effects on every restore. Keep independent recovery evidence for both targets.
 
 TASK-00529 has no production prerequisite. TASK-00530 consumes TASK-00528's actual immediate/scheduled mail
 suppression/reconciliation and inherits TASK-00526's production target, avoiding a redundant direct edge. Staging

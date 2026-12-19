@@ -528,8 +528,10 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
   const exec = execFileSync;
   const mock = t.mock.method(childProcess, 'execFileSync', (name, args, ...rest) => {
     if (name === 'gh') {
+      if (advertised === undefined) throw Error('Controlled forge outage');
       const row = { url: pr, title: task, state: prState, isCrossRepository: false,
-        headRefName: branch, headRefOid: advertised, baseRefName: 'develop', isDraft: false, mergeCommit: { oid: head } };
+        headRefName: branch, headRefOid: advertised, baseRefName: 'develop', isDraft: false,
+        mergeCommit: prState === 'MERGED' ? { oid: head } : null };
       return JSON.stringify(args[1] === 'view' ? row : prState === 'OPEN' ? [row] : []);
     }
     // GitHub identity is controlled; the Git transport uses the disposable bare remote.
@@ -891,6 +893,16 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
   rmSync(pending);
   await resumed.close();
   resumed = await adapter(cwd, resumed.entries, pi.sessionId);
+  advertised = undefined;
+  const local = await resumed.input(command);
+  assert.equal(local?.action, 'transform', resumed.notices.at(-1));
+  assert.match(local.text, /Hosted evidence is pending/);
+  const qa = { ...revision, role: 'qa', attempt: join(run, 'local-qa-during-outage') };
+  const qaBinding = checkPublicationStage(resumed.ctx, qa, resumed.entries);
+  assert.match(qaBinding.publicationIssue, /could not be read/);
+  qaBinding.check();
+  assert.throws(() => checkPublicationStage(resumed.ctx, revision, resumed.entries), /could not be read/);
+  advertised = head;
   const afterUnchanged = await resumed.input(command);
   assert.equal(afterUnchanged?.action, 'transform', resumed.notices.at(-1));
   assert.match(afterUnchanged.text, /0 used, 5 approved/);
@@ -898,14 +910,18 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
   const revised = git(restored, 'rev-parse', 'HEAD');
   assert.equal(readFileSync(declaration, 'utf8'), 'sibling-v1\n');
   assert.throws(() => binding.check(), /candidate changed/);
-  const settle = (role, fields, name = role) => {
+  const settle = (role, fields, name = role, owner = resumed) => {
     const attempt = join(run, name), row = { ...dispatch, ...fields, role, attempt, parent: pi.sessionId, executionSettled: true,
-      state: 'completed', admitted: true, revisionPublication: publication };
+      state: 'completed', upstreamStatus: 'completed', admitted: true, acceptance: false,
+      revisionPublication: fields.revisionPublication ?? publication, effective: { provider: dispatch.provider, model: dispatch.model, thinking: dispatch.thinking },
+      route: 'upstream-sdk-stage', requestDigest: 'a'.repeat(64) };
     mkdirSync(attempt);
     writeFileSync(join(attempt, 'sdk-outcome.json'), JSON.stringify(row));
-    resumed.append('fight-build-sdk-attempt-v1', row);
+    owner.append('fight-build-sdk-attempt-v1', { ...row, executionSettled: false });
+    owner.append('fight-build-sdk-attempt-v1', row);
+    return row;
   };
-  settle('engineer', { settledCandidate: { head: revised, branch } });
+  settle('engineer', { id: randomUUID(), session: randomUUID(), settledCandidate: { head: revised, branch } });
   const deliver = { ...dispatch, head: revised, role: 'land' };
   assert.throws(() => checkPublicationStage(resumed.ctx, deliver, resumed.entries), /fresh independent Review/);
   const review = { ...deliver, role: 'reviewer', reviewBase: head, attempt: join(run, 'review-refused') };
@@ -931,7 +947,7 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
   advertised = head;
   const resumedReview = await reopened.input(command);
   assert.equal(resumedReview?.action, 'transform', reopened.notices.at(-1));
-  assert.match(resumedReview.text, /Choose the next unfinished step/);
+  assert.match(resumedReview.text, /Choose.*(?:authorized|unfinished)/i);
   assert.doesNotMatch(resumedReview.text, /reviewer attempt only/);
   assert.match(resumedReview.text, /0 used, 5 approved/);
   assert.equal(git(cwd, 'worktree', 'list', '--porcelain').replace(revised, head), after);
@@ -950,15 +966,29 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
   assert.deepEqual(preparedRetry.publication.publication, publication);
   preparedRetry.publication.check();
   const reviewer = randomUUID();
-  settle('reviewer', { head: revised, session: reviewer,
+  settle('reviewer', { head: revised, id: randomUUID(), session: reviewer,
     reportObservation: { changed: true, candidate: revised, ownerSession: reviewer } });
   const delivery = checkPublicationStage(reopened.ctx, deliver, reopened.entries);
   assert.deepEqual(delivery.publication, publication);
   delivery.check();
+  advertised = undefined;
+  const revisedQa = { ...deliver, role: 'qa', attempt: join(run, 'revised-local-qa') };
+  const revisedBinding = checkPublicationStage(reopened.ctx, revisedQa, reopened.entries);
+  assert.match(revisedBinding.publicationIssue, /could not be read/);
+  revisedBinding.check();
+  writeFileSync(pending, 'unsettled edit');
+  assert.throws(() => revisedBinding.check(), /checkout is not clean/);
+  rmSync(pending);
+  const revisionWork = { ...revisedQa, role: 'engineer' };
+  assert.throws(() => checkPublicationStage(reopened.ctx, revisionWork, reopened.entries), /could not be read/);
+  advertised = head;
+  checkPublicationStage(reopened.ctx, revisionWork, reopened.entries).check();
+  settle('engineer', { head: revised, id: randomUUID(), session: randomUUID(), settledCandidate: { head: revised, branch } }, 'settled-revised-work');
+  checkPublicationStage(reopened.ctx, revisedQa, reopened.entries).check();
   // A newer completed Land on the same branch ends the interrupted-restoration path.
   git(restored, 'push', 'origin', branch);
   advertised = revised;
-  settle('land', { head: revised, session: randomUUID(), upstreamStatus: 'completed', acceptance: false, reason: null,
+  settle('land', { head: revised, id: randomUUID(), session: randomUUID(), acceptance: false, reason: null,
     publication: { ...publication, head: revised } }, 'revised-land');
   await reopened.close();
   const retained = await adapter(cwd, reopened.entries, pi.sessionId);
@@ -1016,6 +1046,25 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
   }
   assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), retainedRegistrations);
   assert.equal(git(cwd, 'ls-remote', 'origin', ref), `${revised}\t${ref}`);
+  git(restored, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--allow-empty', '-m', 'Retained revision');
+  const retainedHead = git(restored, 'rev-parse', 'HEAD');
+  const retainedRevision = { revisionPublication: nextBinding.publication, id: randomUUID(), session: randomUUID() };
+  const work = settle('engineer', { ...retainedRevision, head: revised, settledCandidate: { head: retainedHead, branch } }, 'retained-work', retained);
+  settle('reviewer', { ...retainedRevision, head: retainedHead, id: randomUUID(), session: randomUUID() }, 'retained-review', retained);
+  const localQa = { ...nextEngineer, role: 'qa', head: retainedHead, attempt: join(run, 'retained-local-qa') };
+  advertised = undefined;
+  const localBinding = checkPublicationStage(retained.ctx, localQa, retained.entries);
+  assert.match(localBinding.publicationIssue, /could not be read/);
+  localBinding.check();
+  const workReceipt = join(work.attempt, 'sdk-outcome.json');
+  writeFileSync(workReceipt, '{}');
+  assert.throws(localBinding.check, /outcome disagrees/);
+  writeFileSync(workReceipt, JSON.stringify(work));
+  git(restored, 'push', 'origin', `${retainedHead}:${ref}`);
+  assert.throws(localBinding.check, /origin branch/);
+  git(restored, 'push', 'origin', `+${revised}:${ref}`);
+  advertised = revised;
+  assert.equal(checkPublicationStage(retained.ctx, localQa, retained.entries).publicationIssue, undefined);
   await retained.close();
 });
 

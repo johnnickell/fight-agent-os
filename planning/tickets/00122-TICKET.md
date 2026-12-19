@@ -7,6 +7,8 @@ status: ready-for-agent
 
 # Operate isolated staging and production environments
 
+For the [first hosted delivery](00028-TICKET.md#first-hosted-delivery), operate only the enabled staging and production services. Full provider, managed file and live/archive requirements below apply to the expanded TASK-00533 release.
+
 ## Problem statement
 
 The private application needs actual secure, maintainable deployment targets, not development Compose relabeled
@@ -129,13 +131,10 @@ provisioning, spending or deployment; Board priority and supplier holds remain.
 | Slice | Accepted TASK | Blockers | Delivered outcome |
 |---|---|---|---|
 | A | [TASK-00524 — Run the staging application behind real HTTPS](../tasks/00524-TASK.md) | TASK-00523, TASK-00063, TASK-00284 | Actual core staging browser/API target with exact CI artifact, public TLS/renewal, private local PostgreSQL, isolation and bounded lifecycle procedures |
-| B | [TASK-00525 — Operate staging's protected services and diagnosis](../tasks/00525-TASK.md) | TASK-00524, TASK-00346, TASK-00487 | Actual qualified private storage/provider/worker/projector/schedule/diagnosis composition, independent status and operator recovery, aggregate resource/retention fit and cost observations |
+| B | [TASK-00525 — Operate staging's protected services and diagnosis](../tasks/00525-TASK.md) | TASK-00524 | Private storage, required workers, schedules and bounded service logs, independent status and operator recovery, aggregate resource/retention fit and cost observations |
 | C | [TASK-00526 — Operate the isolated production target with Managed PostgreSQL](../tasks/00526-TASK.md) | TASK-00525 | Separate production host/managed database, exact-artifact parity, cross-environment denial, production operations/headroom and combined tax-inclusive recurring-cost reconciliation |
 
-All three are unranked `chore` TASKs, `ready-for-agent` only when their dependencies permit. B transitively consumes
-TASK-00374's storage, TASK-00072's installation seams, TASK-00520's connection custody and existing diagnosis/status/
-guide suppliers. Allocation does not resolve TASK-00346/00350 or diagnosis native authority/isolation holds. No
-existing TASK status, order, dependency or qualification requirement is changed; EPIC-00020 retains top priority.
+Use the Board for order and readiness. The pilot does not clear the supplier holds for hosted generation or full diagnosis.
 
 A is a useful core staging target, not complete service/provider/diagnosis readiness. B installs the qualified
 composition rather than creating a capacity-only project; C applies it to the separate real production boundary.

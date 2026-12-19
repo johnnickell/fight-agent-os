@@ -7,6 +7,8 @@ status: ready-for-agent
 
 # Resolve versioned Project context
 
+For the [first hosted delivery](00028-TICKET.md#first-hosted-delivery), TASK-00081–00084 use authenticated User access. Keep configuration, revision checks and fail-closed drift handling. Apply Agent and autonomous policy clauses when those capabilities are enabled.
+
 ## Problem statement
 
 Every registered Project session needs one explainable immutable context without silently overriding application

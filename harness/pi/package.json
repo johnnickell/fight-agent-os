@@ -10,7 +10,7 @@
   "engines": {"node": ">=22"},
   "os": ["darwin", "linux"],
   "bin": {"agent-os-harness": "bin/agent-os-harness", "fight-local": "bin/fight-local", "fight-run-cleanup": "bin/fight-run-cleanup"},
-  "files": ["bin/", "src/", "agents/", "profiles/", "themes/", "agnoster/", "vendor/pi-subagents/src/", "vendor/pi-subagents/package.json", "vendor/pi-subagents/LICENSE", "vendor/pi-subagents/README.md", "vendor/pi-subagents/docs/", "docs/audit-runs/README.md", "docs/audit-runs/audit-report-flow.png", "docs/pi-build-publication/README.md", "docs/pi-build-publication/publication-flow.png", "docs/pi-build-publication/simplify-flow.png", "SUBAGENTS.md", "README.md", "RUN_INVENTORY.md", "RUN_CLEANUP.md", "WORKFLOW.md", "WORKFLOW_RULE.md", "COMPACTION.md", "TOOL_POLICY.md", "LICENSE"],
+  "files": ["bin/", "src/", "agents/", "profiles/", "themes/", "agnoster/", "vendor/pi-subagents/src/", "vendor/pi-subagents/package.json", "vendor/pi-subagents/LICENSE", "vendor/pi-subagents/README.md", "vendor/pi-subagents/docs/", "docs/audit-runs/README.md", "docs/audit-runs/audit-report-flow.png", "docs/pi-build-publication/README.md", "docs/pi-build-publication/publication-flow.png", "docs/pi-build-publication/simplify-flow.png", "build-admission-recovery/README.md", "build-admission-recovery/draft-admission.png", "build-admission-recovery/refused-stage.png", "SUBAGENTS.md", "README.md", "RUN_INVENTORY.md", "RUN_CLEANUP.md", "WORKFLOW.md", "WORKFLOW_RULE.md", "COMPACTION.md", "TOOL_POLICY.md", "LICENSE"],
   "scripts": {"test": "node --test tests/*.test.mjs"},
   "dependencies": {
     "croner": "10.0.1",

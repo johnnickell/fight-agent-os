@@ -110,18 +110,23 @@ proof or granting a waiver.
 The default starting total stays five. [Choosing a total at startup](tasks/00758-TASK.md) is separate from raising it mid-run.
 Use the [Board](tasks/BOARD.md) to select the remaining work.
 
-**High-priority follow-ups.** Give the coordinator
-[one consistent set of facts for choosing work](tasks/00776-TASK.md), then
-[resume only unfinished publication and cleanup](tasks/00777-TASK.md). A temporary failure should
-delay only the actions that depend on it. Preserve independent verification, protection of unique work
-and automatic retirement of eligible resources. The [Board](tasks/BOARD.md) tracks these dependencies.
+**High-priority follow-up.** [Resume only unfinished publication and cleanup](tasks/00777-TASK.md).
+A temporary failure should delay only the actions that depend on it. Preserve independent verification,
+protection of unique work and automatic retirement of eligible resources. The [Board](tasks/BOARD.md) tracks
+these dependencies.
 
 ### Parallel foundation work
 
+**First hosted delivery.** Follow the [approved pilot scope](tickets/00028-TICKET.md#first-hosted-delivery).
+Start human Project access and Planning alongside mail qualification and staging. Use local Pi to deliver
+one task from the hosted board. Keep the full Agent runtime, managed prototype storage and archive search
+off this path. Rehearse on staging and prove production restore before the operator switches Agent OS.
+Historical run cleanup and starter adoption can proceed independently.
+
 **December 13 priority.** Deliver external workspaces and fresh hosted Planning alongside the existing
 codebase improvements. The [Board](tasks/BOARD.md) owns ordering, eligibility and active work. These outcomes
-can overlap as dependencies clear. Keep [Deptrac guidance](tasks/00700-TASK.md) and use
-[native Pi subagent streams](../harness/pi/README.md#follow-a-subagent-in-pi) instead of the retired terminal layout.
+can overlap as dependencies clear. Use [native Pi subagent streams](../harness/pi/README.md#follow-a-subagent-in-pi)
+instead of the retired terminal layout.
 Keep application logs in existing project tools, separate from Pi. Measure fresh local builds against ten minutes separately from
 [hosted verification](tasks/00620-TASK.md). Preserve independent Review, QA and human merge.
 

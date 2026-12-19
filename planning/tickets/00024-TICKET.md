@@ -27,7 +27,7 @@ through generic `TransactionalUnitOfWork` on the exact shared connection; succes
 Resolve local Git locations conservatively from confirmed PostgreSQL links, live approved-root and Git common-directory observations, and normalized source evidence. Require human confirmation before the first durable link and future manual relinks. Do not write a Git marker. Let an authorized user select one linked Worktree as the designated local
 checkout for ordinary Dashboard filesystem operations.
 
-The approved [TASK-00498](../tasks/00498-TASK.md) adds explicit User/Agent Project access grant/revoke as a
+The approved [TASK-00498](../tasks/00498-TASK.md) adds explicit User Project access grant/revoke as a
 separate Project-owned use case. Access Control retains identities, Roles and Permissions; registration,
 configuration, Team membership and Start do not become access writers. This supplies the concrete access boundary
 needed by configuration and execution without introducing multi-workspace assignment or a generic RBAC platform.
@@ -68,7 +68,7 @@ PR, or merge.
 Access management follows [TASK-00498's approved contract](../tasks/00498-TASK.md#approved-operation-permissions):
 target `READ_PROJECT_ACCESS` and `MANAGE_PROJECT_ACCESS` are separate `ADMIN_SAFE` Permissions, each combined with
 current Project access. Super Admin and the initial Workspace Admin Role supply their existing administrator
-access paths; other human/Agent access is explicit. Role definitions, Permission memberships and assignments remain
+access paths; other access is explicit. [TASK-00139](../tasks/00139-TASK.md) extends this policy to signed Agents. Role definitions, Permission memberships and assignments remain
 independent. Existing human Role vocabulary `ROLE_REPOSITORY_ADMIN` and `ROLE_DEVELOPER` are human Roles in the
 [ubiquitous language](../../docs/UBIQUITOUS_LANGUAGE.md#human-roles), not Agent profiles or new access bypasses.
 
@@ -100,7 +100,7 @@ independent. Existing human Role vocabulary `ROLE_REPOSITORY_ADMIN` and `ROLE_DE
 | [TASK-00078](../tasks/00078-TASK.md) | Register and inspect stable repositories | done |
 | [TASK-00079](../tasks/00079-TASK.md) | Confirm and designate checkout and worktree links | done |
 | [TASK-00080](../tasks/00080-TASK.md) | Complete Project reconciliation and lifecycle operations | done |
-| [TASK-00498](../tasks/00498-TASK.md) | Grant and revoke Project access for Users and Agents | ready-for-agent |
+| [TASK-00498](../tasks/00498-TASK.md) | Grant and revoke Project access for Users | ready-for-agent |
 <!-- /planning:children -->
 
 ## Decisions and progress
