@@ -98,7 +98,7 @@ recovery outside DB transactions. Native Pi package/configuration ownership rema
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00321](../tasks/00321-TASK.md) | Install and maintain exact Harness releases | ready-for-agent |
+| [TASK-00321](../tasks/00321-TASK.md) | Install and maintain exact Harness releases | done |
 | [TASK-00322](../tasks/00322-TASK.md) | Configure trusted machine-local connections | ready-for-agent |
 | [TASK-00323](../tasks/00323-TASK.md) | Manage revisioned user Harness profiles | ready-for-agent |
 | [TASK-00324](../tasks/00324-TASK.md) | Connect through qualified protected credential storage | ready-for-agent |

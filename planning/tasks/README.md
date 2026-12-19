@@ -323,7 +323,7 @@
 | [TASK-00318](00318-TASK.md) | Safely reconcile the enrolled local checkout | ready-for-agent | [TICKET-00083](../tickets/00083-TICKET.md) |
 | [TASK-00319](00319-TASK.md) | Inspect review-to-merge history in the Dashboard | needs-info | [TICKET-00083](../tickets/00083-TICKET.md) |
 | [TASK-00320](00320-TASK.md) | Forecast remaining work through PR handoff | ready-for-agent | [TICKET-00083](../tickets/00083-TICKET.md) |
-| [TASK-00321](00321-TASK.md) | Install and maintain exact Harness releases | ready-for-agent | [TICKET-00085](../tickets/00085-TICKET.md) |
+| [TASK-00321](00321-TASK.md) | Install and maintain exact Harness releases | done | [TICKET-00085](../tickets/00085-TICKET.md) |
 | [TASK-00322](00322-TASK.md) | Configure trusted machine-local connections | ready-for-agent | [TICKET-00085](../tickets/00085-TICKET.md) |
 | [TASK-00323](00323-TASK.md) | Manage revisioned user Harness profiles | ready-for-agent | [TICKET-00085](../tickets/00085-TICKET.md) |
 | [TASK-00324](00324-TASK.md) | Connect through qualified protected credential storage | ready-for-agent | [TICKET-00085](../tickets/00085-TICKET.md) |
