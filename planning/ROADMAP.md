@@ -120,8 +120,8 @@ and automatic retirement of eligible resources. The [Board](tasks/BOARD.md) trac
 
 **December 13 priority.** Deliver external workspaces and fresh hosted Planning alongside the existing
 codebase improvements. The [Board](tasks/BOARD.md) owns ordering, eligibility and active work. These outcomes
-can overlap as dependencies clear. Keep [Deptrac guidance](tasks/00700-TASK.md) and use
-[native Pi subagent streams](../harness/pi/README.md#follow-a-subagent-in-pi) instead of the retired terminal layout.
+can overlap as dependencies clear. Use [native Pi subagent streams](../harness/pi/README.md#follow-a-subagent-in-pi)
+instead of the retired terminal layout.
 Keep application logs in existing project tools, separate from Pi. Measure fresh local builds against ten minutes separately from
 [hosted verification](tasks/00620-TASK.md). Preserve independent Review, QA and human merge.
 
