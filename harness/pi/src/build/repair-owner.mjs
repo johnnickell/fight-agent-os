@@ -828,7 +828,6 @@ function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, r
     const removed = checkoutRemoved(land);
     const lastLand = boundLand(previous) ? previous : attempts.findLast(({ data }) =>
       boundLand(data) && data.closeoutFrom === land.attempt)?.data ?? land;
-    // A redraft can only resume readiness at the original published output, not a new local head.
     const settledHead = readinessOnly ? land.publication?.head : lastLand.localLand?.head;
     const head = removed ? settledHead : landCheckout(land, cwd).head;
     if (!head) throw Error('No verified Land output remains for the retired checkout');
@@ -841,29 +840,36 @@ function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, r
         result.removed = true;
         if (!remote) throw Error('The original Land checkout is not available for local assessment');
       }
-      observed ??= remote && !removed ? recoverPublication(land, { head }, false) : land.publication;
+      // A local-only descendant holds source and readiness writes, not proof about the saved publication.
+      const publishedHead = settledHead ?? head;
+      if (head !== publishedHead) {
+        try { git(land.base, '--no-replace-objects', 'merge-base', '--is-ancestor', publishedHead, head); }
+        catch { throw Error('The retained Land checkout does not contain the published head'); }
+        result.localIssue = 'The local HEAD differs from the published head; preserve the checkout and branch';
+      }
+      observed ??= remote && !removed ? recoverPublication(land, { head: publishedHead }, false) : land.publication;
       if (publicationIssue) throw Error(publicationIssue);
       const { pr, branch, baseBranch } = observed ?? {};
       if (!pr || !repo || branch !== land.branch || githubOriginRepo(pr.split('/pull/')[0]) !== repo ||
           baseBranch !== (land.publicationBase ?? land.publication?.baseBranch)) {
         throw Error('Cannot continue PR readiness without the original repository, exact PR and recorded target base');
       }
-      const local = { repo, head };
+      const local = { repo, head: publishedHead };
       if (!historical && (!isDeepStrictEqual(previous.closeoutLocal, local) ||
           (previous.role === 'land' || previous.publicationPR) && previous.publicationPR !== pr)) {
         throw Error('The readiness continuation no longer matches the verified PR and checkout head');
       }
-      Object.assign(result, { localHead: head, repo, input: land.head, baseBranch, pr });
-      if (!removed) {
+      Object.assign(result, { localHead: publishedHead, repo, input: land.head, baseBranch, pr });
+      if (!removed && !result.localIssue) {
         try { cleanLandCheckout(land.checkout); } catch (error) { result.localIssue = error.message; }
       }
       if (!remote) return { ...result, state: 'local' };
       const { historicalPR } = retainedReopening(attempts, land, entries);
-      const history = closeoutHistory(attempts, land, local, head, checkReceipt, historicalPR);
-      const live = observeCloseout({ ...land, publicationBase: baseBranch, closeoutRemoteHead: history.remoteHead }, repo, head,
+      const history = closeoutHistory(attempts, land, local, publishedHead, checkReceipt, historicalPR);
+      const live = observeCloseout({ ...land, publicationBase: baseBranch, closeoutRemoteHead: history.remoteHead }, repo, publishedHead,
         { continuedPR: history.pr ?? pr, historicalPR, settled: removed });
-      if (live.state !== 'open' || live.pr !== pr || live.prHead !== head) {
-        throw Error(`Cannot continue readiness: ${pr} is no longer the exact open PR at ${head}`);
+      if (live.state !== 'open' || live.pr !== pr || live.prHead !== publishedHead) {
+        throw Error(`Cannot continue readiness: ${pr} is no longer the exact open PR at ${publishedHead}`);
       }
       if (live.isDraft) {
         if (removed) throw Error('The checkout was retired while delivery was still a draft');
@@ -1751,8 +1757,6 @@ export function checkPublicationStage(ctx, request, entries, admissions) {
         throw Error(`The original PR ${closeout.pr} was redrafted; this checkpoint does not authorize source changes`);
       }
       if (request.head !== closeout.head) throw Error('Current HEAD differs from the requested Land continuation candidate');
-      if (closeout.localIssue) throw Error(closeout.localIssue);
-      if (request.role === 'engineer' && !request.repair) throw Error('Administrative Land continuation is not an Engineer stage');
       // Remote uncertainty only holds delivery, not independent assessment or actual implementation repair.
       if (request.role === 'land') {
         if (closeout.issue) throw Error(closeout.issue);
@@ -1762,6 +1766,8 @@ export function checkPublicationStage(ctx, request, entries, admissions) {
         const scope = activeScope(entries, request.task);
         if (scope) verifyScope(scope, { head: closeout.head, branch: closeout.branch }, closeout.head);
       }
+      if (closeout.localIssue) throw Error(closeout.localIssue);
+      if (request.role === 'engineer' && !request.repair) throw Error('Administrative Land continuation is not an Engineer stage');
     };
     verify(closing);
     checkLedger();

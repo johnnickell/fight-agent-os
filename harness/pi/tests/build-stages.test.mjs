@@ -1156,8 +1156,44 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     assert.deepEqual(before.closeout.publication, delivered.publication);
     assert.ok(!before.closeout.removed);
 
-    // Reproduce the Git postconditions of guarded finish without touching Docker or a live forge.
     const ref = `refs/heads/${request.branch}`;
+    git(request.checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+      'commit', '--allow-empty', '-m', 'Keep local-only work in the registered checkout');
+    const retainedHead = git(request.checkout, 'rev-parse', 'HEAD');
+    const retained = await resume();
+    assert.deepEqual(retained.closeout.publication, before.closeout.publication, retained.closeout.issue);
+    const sourceHold = /local HEAD differs from the published head/i;
+    assert.match(retained.closeout.localIssue, sourceHold);
+    assert.ok(!retained.closeout.removed);
+    const admitRetained = () => prepareStage(ctx, { ...request, head: retainedHead }, f.options);
+    assert.throws(admitRetained, /already verified.*only eligible cleanup/);
+    prs[0].isDraft = true;
+    assert.throws(admitRetained, sourceHold);
+    assert.equal((await resume()).closeout.publication, undefined);
+    prs[0].isDraft = false;
+    writeFileSync(handoff, previousHandoff);
+    assert.throws(admitRetained, hold);
+    assert.equal((await resume()).closeout.publication, undefined);
+    writeFileSync(handoff, restoredLine);
+
+    // Even if the branch and PR move together to the local commit, the saved action only verifies the old head.
+    git(remote, 'fetch', '--no-write-fetch-head', request.checkout, retainedHead);
+    git(remote, 'update-ref', ref, retainedHead, finalHead);
+    prs[0].headRefOid = retainedHead;
+    const drifted = await resume();
+    assert.equal(drifted.closeout.publication, undefined);
+    assert.match(drifted.closeout.issue, /head changed|not on the verified Land history/i);
+    git(remote, 'update-ref', ref, finalHead, retainedHead);
+    prs[0].headRefOid = finalHead;
+    assert.deepEqual((await resume()).closeout.publication, before.closeout.publication);
+    assert.equal(git(root, 'rev-parse', ref), retainedHead);
+    assert.equal(git(request.checkout, 'rev-parse', 'HEAD'), retainedHead);
+    assert.equal(git(root, 'ls-remote', remote, ref).split('\t')[0], finalHead);
+    assert.deepEqual(readFileSync(handoff), restoredLine);
+    assert.deepEqual([pushes, creates, readinessWrites, retained.repairsUsed, retained.limit], [2, 1, 3, 0, 5]);
+    git(request.checkout, 'reset', '--hard', finalHead); // Reset only the disposable fixture for the remaining cases.
+
+    // Reproduce the Git postconditions of guarded finish without touching Docker or a live forge.
     git(root, 'worktree', 'remove', request.checkout);
     git(root, 'update-ref', '-d', ref, finalHead);
     const after = await resume();
