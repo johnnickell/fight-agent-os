@@ -84,19 +84,14 @@ Run the focused owning tool:
 ./bin/architecture
 ```
 
-`deptrac.php` currently classifies these dependency directions:
+See the [dependency matrix](PHP_CHECKS.md#dependency-matrix) for the full rules enforced by
+[`deptrac.php`](../../deptrac.php). `App\Application` can depend inward and use supported PSR interfaces,
+but it cannot depend on adapters or infrastructure. Deptrac identifies PSR interfaces from Composer's optimized
+class map and treats concrete `Psr\` types as infrastructure. Unclassified dependencies fail the check.
 
-- `App\Domain` may use owned/package Domain contracts and PHP internals.
-- `App\Application` may use owned Domain and public Fight Domain/Application contracts, not adapters/infrastructure.
-- `App\Adapter` may depend inward, on selected package layers and infrastructure; composition constructs the graph.
-- Unclassified dependencies fail rather than silently bypassing collection.
-
-The current collector groups `Psr` with infrastructure and does **not** yet implement the approved supported-PSR
-Application allowance. Its scoped source owner must reconcile the executable rule with actual changes, not weaken
-standards or edit this documentation-only TASK's configuration. No current gate failure is inferred from that
-latent mismatch. Deptrac cannot prove package ownership, descriptive collaborator names, genuine coordination,
-admission timing, required atomic audit, safe results or absence of forwarding aliases: these require review of
-real callers and contracts. Validate tooling directly; never seed invalid product fixtures to test the checker.
+Deptrac cannot prove package ownership, descriptive collaborator names, genuine coordination, admission timing,
+required atomic audit, safe results or absence of forwarding aliases: these require review of real callers and
+contracts. Validate tooling directly; never seed invalid product fixtures to test the checker.
 
 ## Historical TASK-00010 proof
 
