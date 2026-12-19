@@ -1,40 +1,30 @@
 ---
 name: simplify
-description: Assess a selected code, documentation or test boundary for unnecessary complexity and propose evidence-backed simplifications or hand authorized cleanup to work.
+description: Clean up and deliver a selected completed change after Build or Land. Use audit-simplify for findings only.
 ---
 
-# Simplify
+# Simplify a delivered change
 
-Resolve the target repository and requested scope: code, writing, tests, or a named combination. Without a
-boundary, start with the current change or ask which area matters; do not silently audit the whole repository.
-Read the target's rules and the applicable [quality guidance](../../../docs/engineering/QUALITY.md).
+A new request to simplify authorizes scoped cleanup and ordinary PR delivery unless the operator limits it.
+For “review only,” use [audit-simplify](../audit-simplify/SKILL.md) and leave the assignment and files alone.
+Carry earlier and current [delivery limits](../../../docs/engineering/HANDOFFS.md#carry-the-delivery-request);
+old inspection history and saved selections grant nothing. Never merge, release or deploy.
 
-- **Code:** trace real callers and ownership before proposing removal of unused code, forwarding layers,
-  duplicate logic, obsolete fallbacks or needless branching. Similar syntax is not necessarily shared knowledge.
-  Preserve validation, authorization, transaction behavior, public contracts and required data handling.
-- **Writing:** remove repetition, stale explanations and comments that merely narrate obvious code. Retain useful
-  reasons, constraints, public documentation and required docblocks. Apply the shared plain-language rules without
-  changing requirements, technical names or quoted evidence. Do not shorten instructions by hiding conditions.
-- **Tests:** identify each relevant behavior, independently established expectation, plausible failure caught,
-  overlapping protection and runtime/maintenance cost. Look for tautological tests, obsolete scenarios and tests
-  coupled to incidental implementation. Prefer retain, rewrite or consolidate when deletion would lose useful
-  protection. Simple immutable Commands, Queries and Events still carry contracts worth testing.
+Resolve the exact PR, branch, TASK, revision range or current change from the request and verified evidence.
+Prefer the unambiguous Build just completed or PR just inspected when the operator names no target. Ask only
+for a missing choice. Check repository, comparison base, head, ownership, local changes and live publication
+state before acting. A closed unmerged PR, competing writer or contradictory evidence holds the affected work.
+Use the [Build cleanup intake](../build/SKILL.md#simplify-a-completed-change) in this conversation. Do not ask
+for another command, run an automatic cleanup after ordinary Build, or start a second delivery workflow.
 
-Follow the target's mandatory unit-only coverage requirement and its test-count guidance. Ratios, line coverage,
-similar assertions or a passing suite alone never prove a test redundant. Before removal, show where equivalent
-meaningful protection remains or add its replacement in the same authorized change. Preserve distinct failures
-and regressions. Do not add weak tests to inflate the unit count, combine unrelated assertions, or relabel slow
-tests as units. Measure expensive suites and prefer the cheapest boundary that proves the behavior.
+Assign fresh Engineer to read the **whole change** against its verified base, including earlier attempts,
+callers and tests. Remove dead code, stale fallbacks and scaffolding. Finish shortcuts within accepted behavior.
+Share logic where callers share a rule; inline one-use helpers or remove generality where clearer. Remove a
+check only when every caller already gets the guarantee or the ordinary downstream error meets the contract.
+Preserve trust boundaries, permissions, useful errors and public behavior. Before consolidating tests, identify
+what still catches each distinct failure and meets the [quality and coverage rules](../../../docs/engineering/QUALITY.md).
+Aim for less code without a deletion quota.
 
-Focused mutation analysis can help check whether application assertions catch mistakes. Use existing supported
-tools within the authorized scope, measure the cost, and inspect surviving changes; equivalent mutations can
-leave behavior unchanged. Do not install a new tool, create tests of quality tools, or require a whole-project
-mutation run merely to assess a cleanup.
-
-Report a small prioritized set: exact location, practical benefit, evidence, proposed change and protection to
-retain. Separate confirmed redundancy from uncertain reachability or optional taste. No arbitrary deletion quota.
-Assessment selects an inspect workflow and does not edit source. When cleanup is already authorized, preserve
-that decision and hand the bounded scope to [work](../work/SKILL.md) under the target's planning and checkout rules;
-do not silently promote the inspect role. New design decisions belong to [architecture](../architecture/SKILL.md),
-discovered bugs to [fix](../fix/SKILL.md), and independent acceptance to review/QA. End with a concrete
-[Next](../../../docs/engineering/HANDOFFS.md), not an automatic cleanup or publication.
+If nothing warrants changing, report why and stop: no empty commit, repair, Review, QA or PR. Otherwise report
+what changed and why, production and test line deltas separately, verification and actual PR outcome. Use fresh
+independent Review, applicable QA and authorized Land; keep original commits, reports, model pins and repair history.

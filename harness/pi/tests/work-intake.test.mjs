@@ -66,7 +66,7 @@ async function adapter(cwd, entries = [], sessionId = randomUUID()) {
     getSessionDir: () => directory, getSessionFile: () => file };
   const ctx = { cwd, mode: 'tui', isIdle: () => true, getContextUsage: () => undefined, sessionManager: manager,
     ui: { notify: message => notices.push(message), setStatus() {}, setFooter() {} } };
-  runtime.getCommands = () => ['ask', 'what', 'work', 'build', 'writing-for-agents', 'land'].map(skill => ({ source: 'skill', name: `skill:${skill}` }));
+  runtime.getCommands = () => ['ask', 'what', 'work', 'build', 'writing-for-agents', 'land', 'audit-simplify', 'simplify'].map(skill => ({ source: 'skill', name: `skill:${skill}` }));
   runtime.appendEntry = (customType, data) => {
     entries.push({ type: 'custom', customType, data, id: randomUUID(), timestamp: new Date().toISOString() });
     const header = { type: 'session', version: 3, id: sessionId, cwd, timestamp: new Date().toISOString() };
@@ -79,7 +79,8 @@ async function adapter(cwd, entries = [], sessionId = randomUUID()) {
     }
   };
   await invoke('session_start', { reason: 'startup' });
-  const status = async () => (await extension.tools.get('fight_workflow_status').definition.execute('test', {}, undefined, undefined, ctx)).details;
+  const call = name => extension.tools.get(name).definition.execute('test', {}, undefined, undefined, ctx);
+  const status = async () => (await call('fight_workflow_status')).details;
   let commandResult;
   runtime.sendUserMessage = (text, { expandPromptTemplates }) => {
     assert.equal(expandPromptTemplates, true);
@@ -94,7 +95,7 @@ async function adapter(cwd, entries = [], sessionId = randomUUID()) {
     assert.ok(tool, 'Pi exposes a revision operation to the coordinator');
     return (await tool.definition.execute('test', request, undefined, undefined, ctx)).content[0].text;
   };
-  return { invoke, status, revise, settleTurn, input: text => invoke('input', { source: 'interactive', text }), entries, notices, sessionId, ctx, ui: ctx.ui, append: runtime.appendEntry, close: () => invoke('session_shutdown', { reason: 'quit' }) };
+  return { invoke, call, status, revise, settleTurn, input: text => invoke('input', { source: 'interactive', text }), entries, notices, sessionId, ctx, ui: ctx.ui, append: runtime.appendEntry, close: () => invoke('session_shutdown', { reason: 'quit' }) };
 }
 
 const state = path => [git(path, 'rev-parse', 'HEAD'), git(path, 'branch', '--show-current'), git(path, '--no-optional-locks', 'status', '--porcelain')];
@@ -356,7 +357,158 @@ test('Published Build recovers across empty selections and confirms only unchang
   await resumed.close();
 });
 
-test('A full explicit revision restores a retired open-PR checkout in the same Build', async t => {
+const unrelatedDecision = decision => '- Cleanup decision: ' + JSON.stringify({ decision, evidence: 'land.md', limits: [] }) + '\n';
+
+function ordinaryBuildLedger(facts) {
+  return `# Build ${task}\n\n` +
+    `- Request: \`/skill:build ${task}\`. Implement the approved TASK and deliver one ready PR after independent Review and applicable QA. No merge, force push, release, deployment or unrelated work.\n` +
+    `- Prepared start: ${JSON.stringify(facts)}\n` +
+    '- Publication base: develop.\n- TASK is ready-for-agent, standalone and unblocked.\n' +
+    '- Engineer, Reviewer, QA and Land pins: configured model, medium.\n' +
+    '- Repairs: 0 used of 5. Engineer settled and Work handed off; no publication.\n' +
+    '- Canonical Work/Land handoffs: work.md and land.md.\n';
+}
+
+test('Simplify resumes a completed local candidate without resetting the Build or its limits', async t => {
+  const cwd = gitFixture(t, false), build = `/skill:build ${task}`;
+  let pi = await adapter(cwd);
+  await pi.input(build);
+  const { run } = pi.entries.at(-1).data;
+  const checkout = join(cwd, '.runs/worktrees/local'), context = join(run, 'context.md');
+  git(cwd, 'worktree', 'add', '-b', branch, checkout);
+  const base = git(checkout, 'rev-parse', 'HEAD');
+  const facts = { checkout, branch, head: base, repairLimit: 5, repairsUsed: 0 };
+  const ledgerPath = join(run, 'ledger.md');
+  const prepared = ordinaryBuildLedger(facts);
+  const legacy = prepared + '- Operator request: Fix locally, no PR.\n';
+  const ledger = prepared + '- Operator limit: no push\n';
+  writeFileSync(ledgerPath, legacy);
+  writeFileSync(context, 'Controlled local context');
+  const commit = (contents, message) => {
+    writeFileSync(join(checkout, 'change'), contents);
+    git(checkout, 'add', 'change');
+    git(checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', message);
+    return git(checkout, 'rev-parse', 'HEAD');
+  };
+  const head = commit('original scaffolding\n', 'Original implementation');
+  const stage = { ...facts, task, role: 'engineer', workflow: 'build', parent: pi.sessionId, repair: false, base: cwd, context };
+  const settle = (name, input, output, edits = null, extra = {}) => {
+    const attempt = join(run, name);
+    mkdirSync(attempt);
+    const row = { ...stage, attempt, head: input, session: randomUUID(), admitted: true, executionSettled: true,
+      state: 'completed', settledCandidate: { branch, head: output, edits }, ...extra };
+    pi.append('fight-build-sdk-attempt-v1', row);
+    writeFileSync(join(attempt, 'sdk-outcome.json'), JSON.stringify(row));
+  };
+  settle('work', base, head);
+  pi.append('fight-workflow-role-v3', { sessionId: pi.sessionId, launcher: null, role: 'reviewer', taskId: task, checkout, skill: 'simplify' });
+  await pi.close();
+  pi = await adapter(cwd, pi.entries, pi.sessionId);
+  assert.equal((await pi.status()).workflow.skill, 'audit-simplify');
+  const prior = [...pi.entries];
+  await pi.input('/skill:audit-simplify');
+  assert.deepEqual(pi.entries, prior);
+  assert.equal((await pi.status()).workflow.effect, 'inspect');
+  const hold = await pi.input('/skill:simplify');
+  assert.equal(hold.action, 'transform');
+  assert.match(hold.text, /read-only resolution/);
+  assert.deepEqual(pi.entries, prior);
+  assert.equal(existsSync(join(run, '../active')), false);
+  const prose = prepared.replace(/^- Request: .*$/m, '- Request: Implement the approved task and open one ready PR after independent Review and QA.');
+  writeFileSync(ledgerPath, prose);
+  const input = await pi.input('/skill:simplify');
+  assert.match(input.text, /call fight_continue_simplify now/);
+  assert.deepEqual(pi.entries, prior);
+  assert.equal(existsSync(join(run, '../active')), false);
+  await pi.input('/skill:ask'); // Another interactive turn cannot spend the earlier request.
+  await assert.rejects(pi.call('fight_continue_simplify'), /No matching interactive Simplify request/);
+  await pi.input('/skill:simplify');
+  writeFileSync(ledgerPath, prose + '- Operator limit: no push\n');
+  await assert.rejects(pi.call('fight_continue_simplify'), /changed during interpretation/);
+  assert.deepEqual(pi.entries, prior);
+  assert.equal(existsSync(join(run, '../active')), false);
+  writeFileSync(ledgerPath, prose);
+  await pi.input('/skill:simplify');
+  const cleanup = (await pi.call('fight_continue_simplify')).content[0].text;
+  assert.match(cleanup, /fresh Engineer.*repair: false/);
+  assert.doesNotMatch(cleanup, /Publication is excluded/);
+  assert.ok(cleanup.includes(head));
+  assert.equal(readFileSync(ledgerPath, 'utf8'), prose);
+  assert.deepEqual(pi.entries.slice(0, prior.length), prior);
+  const { checkSimplifyStage } = await import('../src/build/simplify.mjs');
+  assert.throws(() => checkSimplifyStage(pi.entries, { ...stage, role: 'reviewer', head }, () => {}), /fresh Engineer/);
+  const { recordedSimplifyLimits } = await import('../src/build/repair-owner.mjs');
+  const limits = () => recordedSimplifyLimits(ledgerPath, task, pi.entries);
+  assert.equal(checkSimplifyStage(pi.entries, { ...stage, head }, () => {}, false, limits), true);
+  writeFileSync(ledgerPath, legacy);
+  assert.throws(() => checkSimplifyStage(pi.entries, { ...stage, head }, () => {}, false, limits), /recorded operator authority is unresolved/);
+  writeFileSync(ledgerPath, ledger);
+  settle('noop', head, head);
+  await pi.close();
+  pi = await adapter(cwd, pi.entries, pi.sessionId);
+  const checkpoint = [...pi.entries];
+  assert.deepEqual(await pi.input(build), { action: 'handled' });
+  assert.match(pi.notices.at(-1), /No cleanup commit/);
+  assert.deepEqual(pi.entries, checkpoint);
+  assert.throws(() => checkSimplifyStage(pi.entries, { ...stage, head }, () => {}), /unchanged candidate/);
+  writeFileSync(join(checkout, 'unrelated'), 'preserve');
+  assert.deepEqual(await pi.input(`/skill:simplify ${task}`), { action: 'handled' });
+  assert.match(pi.notices.at(-1), /pending edits|checkout changed|Reconcile/i);
+  assert.equal(readFileSync(join(checkout, 'unrelated'), 'utf8'), 'preserve');
+  rmSync(join(checkout, 'unrelated'));
+  writeFileSync(ledgerPath, prepared);
+  const next = await pi.input(`/skill:simplify ${task}`);
+  assert.equal(next.action, 'transform', pi.notices.at(-1));
+  assert.match(next.text, /fresh Engineer.*repair: false/);
+  assert.equal(checkSimplifyStage(pi.entries, { ...stage, head }, () => {}), true);
+  const revised = commit('original\n', 'Remove scaffolding');
+  settle('cleanup', head, revised);
+  writeFileSync(ledgerPath, prepared + '- Engineer settled with cleanup; checks are in work.md.\n');
+  await pi.close();
+  pi = await adapter(cwd, pi.entries, pi.sessionId);
+  const resumed = await pi.input(build);
+  assert.equal(resumed.action, 'transform', pi.notices.at(-1));
+  assert.match(resumed.text, /Continue only unfinished effects/);
+  assert.throws(() => checkSimplifyStage(pi.entries, { ...stage, role: 'qa', head: revised }, () => {}), /fresh independent Review/);
+  assert.equal(checkSimplifyStage(pi.entries, { ...stage, role: 'reviewer', head: revised }, () => {}, false, limits), true);
+  const session = randomUUID();
+  settle('review', revised, revised, null, { role: 'reviewer', session,
+    reportObservation: { changed: true, candidate: revised, ownerSession: session } });
+  const land = () => checkSimplifyStage(pi.entries, { ...stage, role: 'land', head: revised }, () => {}, false, limits);
+  assert.equal(land(), true);
+  writeFileSync(ledgerPath, legacy);
+  assert.throws(land, /recorded operator authority is unresolved/);
+  const readingDecision = '- Operator request: Keep the language plain.';
+  for (const limitation of [
+    '- Operator limit: Keep this cleanup local; do not push.',
+    '- Operator request: Engineer can prepare a local commit, but publication is prohibited.',
+  ]) {
+    writeFileSync(ledgerPath, `${prepared}${readingDecision}\n${unrelatedDecision(readingDecision)}${limitation}\n`);
+    assert.throws(land, /recorded operator authority is unresolved/);
+    writeFileSync(ledgerPath, `${prepared}${limitation}\n`);
+    assert.throws(land, /recorded operator authority is unresolved/);
+    assert.match((await pi.input(build)).text, /read-only resolution/);
+  }
+  writeFileSync(ledgerPath, ledger);
+  assert.throws(land, /local only/);
+  writeFileSync(ledgerPath, prepared);
+  assert.equal(land(), true);
+  const localOnly = await pi.input(`/skill:simplify ${task} --no-push`);
+  assert.equal(localOnly.action, 'transform', pi.notices.at(-1));
+  assert.match(localOnly.text, /Publication is excluded/);
+  assert.equal(readFileSync(ledgerPath, 'utf8'), prepared);
+  assert.throws(land, /local only/);
+  writeFileSync(ledgerPath, ledger);
+  assert.equal(pi.entries.filter(entry => entry.customType === 'fight-build-simplify-v1').length, 3);
+  assert.deepEqual(pi.entries.slice(0, prior.length), prior);
+  assert.equal(readFileSync(join(run, 'ledger.md'), 'utf8'), ledger);
+  assert.equal(git(checkout, 'rev-parse', 'HEAD^'), head);
+  await pi.close();
+});
+
+for (const simplifyProse of [false, true]) test(simplifyProse ?
+  'Simplify interprets an ordinary request before restoring the exact open PR' :
+  'A full explicit revision restores a retired open-PR checkout in the same Build', async t => {
   const cwd = gitFixture(t, false), command = '/skill:build ' + task;
   const remote = join(dirname(cwd), 'remote.git'), url = 'git@github.com:fixture/target.git';
   git(cwd, 'init', '--bare', '-b', 'develop', remote);
@@ -372,13 +524,15 @@ test('A full explicit revision restores a retired open-PR checkout in the same B
   mkdirSync(dirname(declaration));
   writeFileSync(declaration, 'sibling-v1\n');
   const publication = { pr, branch, head, baseBranch: 'develop' };
-  let advertised = head;
+  let advertised = head, prState = 'OPEN';
   const exec = execFileSync;
   const mock = t.mock.method(childProcess, 'execFileSync', (name, args, ...rest) => {
     if (name === 'gh') {
       if (advertised === undefined) throw Error('Controlled forge outage');
-      return JSON.stringify([{ url: pr, title: task, state: 'OPEN', isCrossRepository: false,
-        headRefName: branch, headRefOid: advertised, baseRefName: 'develop', isDraft: false }]);
+      const row = { url: pr, title: task, state: prState, isCrossRepository: false,
+        headRefName: branch, headRefOid: advertised, baseRefName: 'develop', isDraft: false,
+        mergeCommit: prState === 'MERGED' ? { oid: head } : null };
+      return JSON.stringify(args[1] === 'view' ? row : prState === 'OPEN' ? [row] : []);
     }
     // GitHub identity is controlled; the Git transport uses the disposable bare remote.
     if (name === 'git' && args[2] === 'remote' && args[3] === 'get-url' && args.at(-1) === 'origin') return url + '\n';
@@ -393,7 +547,7 @@ test('A full explicit revision restores a retired open-PR checkout in the same B
   mkdirSync(attempt);
   const facts = { checkout, branch, head, repairsUsed: 0, repairLimit: 5 };
   writeFileSync(context, 'Original context');
-  writeFileSync(join(run, 'ledger.md'), '- Prepared start: ' + JSON.stringify(facts));
+  writeFileSync(join(run, 'ledger.md'), ordinaryBuildLedger(facts) + '- Land handoff: land.md\n');
   const land = { ...facts, task, workflow: 'build', role: 'land', base: cwd, context, attempt, parent: pi.sessionId,
     state: 'completed', executionSettled: true, admitted: true, session: randomUUID(), upstreamStatus: 'completed',
     acceptance: false, reason: null, publication };
@@ -403,12 +557,93 @@ test('A full explicit revision restores a retired open-PR checkout in the same B
   await pi.close();
   pi = await adapter(cwd, pi.entries, pi.sessionId);
   const before = [...pi.entries], registrations = git(cwd, 'worktree', 'list', '--porcelain');
+  if (simplifyProse) {
+    const ledger = join(run, 'ledger.md'), refs = git(remote, 'show-ref');
+    const prose = readFileSync(ledger, 'utf8').replace(/^- Request: .*$/m, '- Request: Implement the approved task and open one ready PR after independent Review and QA.');
+    writeFileSync(ledger, prose);
+    pi.ui.confirm = async () => assert.fail('No repeat approval for a resolved decision');
+    assert.match((await pi.input('Simplify the PR we just opened.')).text, /call fight_continue_simplify now/);
+    assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), registrations);
+    assert.deepEqual(pi.entries, before);
+    assert.match((await pi.call('fight_continue_simplify')).content[0].text, /fresh Engineer.*repair: false/);
+    assert.deepEqual(state((await pi.status()).workflow.checkout), [head, branch, '']);
+    assert.deepEqual(pi.entries.slice(0, before.length), before);
+    assert.equal(git(remote, 'show-ref'), refs);
+    assert.equal(readFileSync(ledger, 'utf8'), prose);
+    await pi.close();
+    return;
+  }
   assert.deepEqual(await pi.input(command), { action: 'handled' });
   assert.match(pi.notices.at(-1), /Land removed/);
   assert.equal((await pi.status()).workflow.taskId, 'TASK-79112');
   assert.deepEqual(pi.entries, before);
   assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), registrations);
   assert.equal(git(cwd, 'branch', '--list', branch), '');
+  for (const state of ['CLOSED', 'MERGED']) {
+    prState = state;
+    const result = await pi.input(`/skill:simplify ${pr}`);
+    if (state === 'CLOSED') {
+      assert.deepEqual(result, { action: 'handled' });
+      assert.match(pi.notices.at(-1), /closed without a verified merge/);
+    } else {
+      assert.equal(result.action, 'transform', pi.notices.at(-1));
+      assert.match(result.text, /use a linked follow-up, not a reopening/);
+      assert.ok(result.text.includes(pr));
+      const ledger = join(run, 'ledger.md'), original = readFileSync(ledger, 'utf8');
+      const history = original.replace(/^- Request: .*$/m,
+        `- Original request: ${command}. Run Work, independent Review and QA, and Land a ready PR after acceptance. No merge, release or deployment.`) +
+        `- Stage 01 Engineer settled; clean candidate \`${head}\`. Work records the checks.\n` +
+        `- Stage 04 Land settled, published [the ready PR](${pr}). Land retired the checkout. No merge, release or deployment.\n` +
+        '- Operator limit: no push\n';
+      writeFileSync(ledger, history);
+      assert.match((await pi.input(`/skill:simplify ${pr}`)).text, /call fight_continue_simplify now/);
+      const continued = (await pi.call('fight_continue_simplify')).content[0].text;
+      assert.match(continued, /use a linked follow-up, not a reopening/);
+      assert.match(continued, /Publication is excluded/);
+      assert.ok(continued.includes(pr));
+      assert.equal(readFileSync(ledger, 'utf8'), history);
+      writeFileSync(ledger, original);
+    }
+    assert.deepEqual(pi.entries, before);
+    assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), registrations);
+    assert.equal(existsSync(join(run, '../active')), false);
+  }
+  prState = 'OPEN';
+  const ledger = join(run, 'ledger.md'), originalLedger = readFileSync(ledger, 'utf8');
+  const remoteBefore = git(remote, 'show-ref');
+  pi.ui.confirm = async () => assert.fail('Must not ask for generic confirmation to override a retained limit');
+  for (const decision of [
+    '- Operator request: Keep the source retired; don’t bring back the old worktree.',
+    '- Operator limit: Keep the source retired; do not restore the checkout.',
+    '- Operator limit: Review only; do not push.',
+    '- Operator request: Keep the source retired; do not restore the checkout.\n' +
+      unrelatedDecision('- Operator request: Keep the source retired; do not restore the checkout.').trimEnd(),
+  ]) {
+    writeFileSync(ledger, `${originalLedger}\n${decision}\n`);
+    const hold = await pi.input('Simplify the PR we just opened.');
+    assert.equal(hold.action, 'transform');
+    assert.match(hold.text, /read-only resolution/);
+    await assert.rejects(pi.call('fight_continue_simplify'), /No matching interactive Simplify request/);
+    assert.deepEqual(pi.entries, before);
+    assert.equal(existsSync(join(run, '../active')), false);
+    assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), registrations);
+    assert.equal(git(cwd, 'branch', '--list', branch), '');
+    assert.equal(git(remote, 'show-ref'), remoteBefore);
+  }
+  writeFileSync(ledger, originalLedger + '- Operator limit: review only\n- Operator limit: no push\n');
+  const audit = await pi.input('Simplify the PR we just opened.');
+  assert.match(audit.text, /audit-simplify.*\n\nThe recorded review-only limit/);
+  assert.deepEqual(pi.entries, before);
+  assert.equal(existsSync(join(run, '../active')), false);
+  assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), registrations);
+  writeFileSync(ledger, originalLedger + '- Operator limit: do not restore a checkout\n');
+  assert.deepEqual(await pi.input('Simplify the PR we just opened.'), { action: 'handled' });
+  assert.match(pi.notices.at(-1), /checkout.*limit|limit.*checkout/i);
+  assert.deepEqual(pi.entries, before);
+  assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), registrations);
+  assert.equal(git(cwd, 'branch', '--list', branch), '');
+  assert.equal(git(remote, 'show-ref'), remoteBefore);
+  writeFileSync(ledger, originalLedger);
   const copy = 'Revise the validation message on this PR';
   const change = 'Replace the public properties with accessors';
   const fullRevision = `${change} and update the callers. Keep the serialized fields unchanged.`;

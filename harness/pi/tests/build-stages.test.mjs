@@ -13,7 +13,6 @@ import { bindStageSession, closeWorkflow, stageDefinitions, stageIdentity, isSdk
 import { repairAllowance, stageHistory } from '../src/build/history.mjs';
 import { releaseBuilds } from '../src/build/repair-owner.mjs';
 import { WorkflowAccess } from '../src/workflow/access.mjs';
-import { SubagentObserver } from '../src/observation/subagents.mjs';
 
 // Controlled owning Harness contracts, not real independent stage acceptance.
 function fixture(t, role = 'engineer', linked = false, nativeStart = false) {
@@ -68,6 +67,31 @@ function fixture(t, role = 'engineer', linked = false, nativeStart = false) {
 function preparedLedger({ context, checkout, branch, head, repairsUsed, repairLimit }) {
   writeFileSync(join(dirname(context), 'ledger.md'), `- Prepared start: ${JSON.stringify({ checkout, branch, head, repairsUsed, repairLimit })}\n`);
 }
+
+test('local verification decisions are bound to the exact run subject and both Review passes', t => {
+  const f = fixture(t, 'reviewer');
+  const { task, head, branch, context } = f.request;
+  const ledger = join(dirname(context), 'ledger.md'), intake = readFileSync(ledger, 'utf8');
+  const decision = { task, branch, head, decision: 'Skip PHP, Frontend and HTTPS browser smoke for this change.',
+    passes: ['php', 'frontend', 'browser_smoke'], untested: 'Backend, client and browser journeys.' };
+  const row = value => `- Local verification decision: ${JSON.stringify(value)}\n`;
+  const ready = () => prepareStage(f.ctx, f.request, f.options);
+  const original = ready().pair.subject;
+  writeFileSync(ledger, intake + row({ ...decision, task: 'TASK-99999' }) + row({ ...decision, head: '0'.repeat(40) }));
+  assert.deepEqual(ready().pair.subject, original);
+  writeFileSync(ledger, intake + row(decision));
+  assert.match(ready().prompt, /Skip PHP, Frontend and HTTPS browser smoke for this change/);
+  assert.match(ready().prompt, /Backend, client and browser journeys/);
+  assert.notDeepEqual(ready().pair.subject, original);
+  const inputs = ready().pair.subject.inputs;
+  writeFileSync(ledger, intake + row(decision) + row({ ...decision, decision: 'Restore normal verification.', passes: [], untested: '' }));
+  assert.match(ready().prompt, /Restore normal verification/);
+  assert.notEqual(ready().pair.subject.inputs, inputs);
+  for (const invalid of [row({ ...decision, passes: ['unknown'] }), row({ ...decision, head: [head] }), '- Local verification decision: \n']) {
+    writeFileSync(ledger, intake + invalid);
+    assert.throws(ready, /stage-local-verification-decision-invalid/);
+  }
+});
 
 test('native first dispatch uses the prepared allowance, not another valid starting total', t => {
   const f = fixture(t, 'engineer', true, true);
@@ -330,7 +354,7 @@ for (const role of Object.keys(stageDefinitions)) {
     assert.equal(existsSync(join(f.request.attempt, 'dispatch.lock')), false);
   });
 
-  test(`${role} binding and observation derive only from the initialized actual session`, t => {
+  test(`${role} binding and identity derive only from the initialized actual session`, t => {
     const f = fixture(t, role), child = f.child(), sibling = f.child(), before = { ...process.env };
     for (const patch of [{ messages: [{ role: 'user' }] }, { thinkingLevel: 'medium' }, { model: { provider: 'other', id: 'exact-model' } },
       { systemPrompt: 'Missing governing instructions' }]) assert.throws(() => bindStageSession({ ...f.child(), ...patch }, f.assignment), /stage-/);
@@ -340,9 +364,6 @@ for (const role of Object.keys(stageDefinitions)) {
     assert.deepEqual(stageIdentity(child, 'actual-parent'), { task: f.request.task, role, attempt: f.request.attempt });
     assert.equal(stageIdentity(child, 'foreign-parent'), null); assert.equal(stageBinding(sibling.sessionManager), undefined);
     assert.equal(isSdkSession(child.sessionManager), true); assert.equal(sessionWorkflow(f.ctx.sessionManager).skill, 'build');
-    const frames = [], record = { id: 'record', rootSessionId: 'actual-parent', status: 'running', session: child };
-    const observer = new SubagentObserver('actual-parent', frame => frames.push(frame), { registry: () => ({ getRecord: () => record }) });
-    observer.started({ id: record.id }); assert.equal(frames.at(-1).identity.role, role); observer.close();
     assert.throws(() => bindStageSession(child, f.assignment), /not-fresh/);
     closeWorkflow(child.sessionManager); assert.equal(binding.live, false); assert.equal(stageIdentity(child, 'actual-parent'), null);
     assert.deepEqual({ ...process.env }, before);
@@ -534,7 +555,7 @@ test('QA in a linked worktree observes canonical report bytes without accepting 
     assert.equal(outcome.state, 'completed');
     assert.equal(outcome.acceptance, false);
     assert.deepEqual(outcome.reportObservation, { path: report, digest: createHash('sha256').update(bytes).digest('hex'),
-      changed: true, ownerSession: outcome.session, candidate: f.request.head });
+      snapshot: null, changed: true, ownerSession: outcome.session, candidate: f.request.head });
   });
 
 for (const behavior of ['completed', 'error', 'steered', 'aborted', 'timeout', 'abort', 'shutdown', 'record-loss'])
@@ -727,7 +748,8 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     const fresh = (role, name, repairsUsed = request.repairsUsed, repair = false) => {
       const attempt = join(dirname(request.context), name);
       mkdirSync(attempt);
-      writeFileSync(join(attempt, 'request.md'), 'Continue only the original assignment.');
+      writeFileSync(join(attempt, 'request.md'), repair ? '- Repair findings: qa:QA-01\nCorrect the pinned draft defect.' :
+        '- Independent work: Continue only the original assignment.');
       return { ...request, role, attempt, repair, repairsUsed, ...(role === 'reviewer' && { reviewBase: request.head }) };
     };
     if (repair) {
@@ -735,7 +757,6 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
       preparedLedger(request);
       const land = await run(({ record, settle }) => { record.status = 'completed'; settle(); });
       assert.equal(land.publication?.pr, pr);
-      Object.assign(request, fresh('engineer', 'reserve-repair', 1, true));
     }
     const tryBinding = async (spec, beforeBinding, complete, omitExtensions = false) => {
       const e = engine({ ...f, request: spec, ...(omitExtensions && { failExtensions: true }) }, complete);
@@ -745,6 +766,16 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
       append(outcome);
       return outcome;
     };
+    const confirmDefect = () => tryBinding(fresh('qa', 'confirm-draft-defect'), () => {}, ({ record, settle }) => {
+      const path = join(root, '.runs/qa', request.task, 'qa.md');
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, `# QA report: ${request.task}\n- QA disposition: FAIL\n- Candidate: ${request.head}\n- Confirmed defects: ["QA-01"]\n\nQA-01: controlled defect.\n`);
+      record.status = 'completed'; settle();
+    });
+    if (repair) {
+      assert.equal((await confirmDefect()).admitted, true);
+      Object.assign(request, fresh('engineer', 'reserve-repair', 1, true));
+    }
     const refused = await tryBinding(request, () => { remoteUnavailable = true; }, () => assert.fail('Worker bound with unknown live ref'));
     assert.deepEqual([refused.reason, refused.executionSettled, refused.admitted, refused.session, refused.repairsUsed],
       ['stage-publication-changed', true, false, null, repair ? 1 : 0]);
@@ -789,6 +820,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
         () => assert.fail('Land bound on a substitute PR'));
       assert.equal(stopped.reason, 'stage-publication-changed');
       prs[0].url = pr;
+      assert.equal((await confirmDefect()).admitted, true);
       const change = await tryBinding(fresh('engineer', 'draft-repair', 1, true), () => {}, sdk => {
         git(request.checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
           'commit', '--allow-empty', '-m', 'Repair pinned draft');

@@ -56,10 +56,64 @@ nor changes DNS, trust or shared services. The existing supplier/front door must
 `.localhost` name; startup still requires verified HTTPS root/CSRF readiness. Prepare browser smoke normally
 with the existing public CA. Teardown uses the same scoped `bin/down --worktree` command.
 
+### Prepare an isolated TASK for private verification
+
+Use this for ordinary local checks, including browser smoke, without the workstation domain registry or
+shared ingress. First [select the checks](BUILD.md#run-the-local-verification-passes); if only Planning and
+Pi Harness need to run, use their standalone preparation and skip all application commands below. For
+Frontend without PHP or smoke, use the [standalone client setup](BUILD.md#standalone-client-verification).
+
+Run from the registered TASK checkout on the existing Docker context. Inspect before preparing: confirm
+its exact checkout, Compose project, runtime path and current inventory. Do not switch an enrolled or
+shared-prepared checkout to private verification. The commands refuse local enrollment evidence, saved
+shared ingress configuration or incompatible origins; they do not try the registry to prove absence.
+
+```sh
+checkout=$(git rev-parse --show-toplevel)
+./bin/runtime inspect --worktree "$checkout"
+./bin/runtime setup --worktree "$checkout" --private-verification
+./bin/up --worktree "$checkout" --private-verification --build-only
+./bin/composer install --no-interaction --prefer-dist --no-progress
+```
+
+Setup saves independent secrets and the private origin and prepares the locked Pi dependencies. Build-only
+builds just the tooling image; neither command starts the application. Use the project's normal resource
+limits. For PHP, start `web` and export OpenAPI and validation metadata. For HTTPS smoke, also prepare the
+locked client tools, start the owned catcher with `web`, and prepare the private gateway. The full sequence
+continues below; for PHP alone, use `./bin/runtime docker compose up --detach --wait web` instead and skip
+the client, mail and TLS steps. If Pi Harness is selected and its image is missing, run `./bin/harness-check setup`.
+No development schema migration, FPM gateway or shared preview is needed.
+
+```sh
+./bin/client setup
+./bin/client storybook-setup
+./bin/runtime docker compose --profile mail up --detach --wait web mailcatcher
+./bin/openapi export
+./bin/validations export
+./bin/runtime docker compose --profile https pull https # only if the pinned gateway image is missing
+```
+
+Follow [private browser smoke preparation](BROWSER_SMOKE.md#private-verification-in-a-linked-task) for
+TLS, then run the unchanged gate against the actual comparison ref, for example `./bin/verify --base
+refs/heads/develop`. To run every selected check freshly, add `--force`. To select all five regardless of
+scope, use `./bin/verify --full --force` instead of `--base`.
+Record the private topology, origin and evidence separately from shared preview. The private URL is not
+published on the workstation and cannot demonstrate shared routing.
+
+After interruption, inspect the exact project again. Resume with the same setup flag and checkout; do not
+replace the recovery state. If private gateway setup stopped partway, use the browser runbook's scoped removal
+and prepare it again, or retire the whole allocation. After its final consumer exits, save necessary gate
+evidence and run `./bin/down --worktree "$checkout"`. Repeat exact-path down if interrupted; confirm empty
+native inventory and retired output. This removes private gateway, database/catcher data and TLS files in
+runtime output; the original source, saved installation settings and minimal locator remain. A retired runtime
+needs explicit setup again. Down gives no authority to retire a shared route, a domain binding or source.
+
 ### Build and browse an isolated Agent OS checkout
 
-Work prepares the selected checkout and hands the same URL and project to Review and QA. Fresh isolated
-Agent OS source and private runtime go in the [sibling layout](LOCAL_TOOLING.md#worktree-layout-support);
+Use this shared preview procedure when a browser exercise specifically needs the full development stack
+or real shared routing. Use [private verification](#prepare-an-isolated-task-for-private-verification) for
+ordinary local checks. When the full stack is needed, Work prepares the selected checkout and hands the same URL and project to Review
+and QA. Fresh isolated Agent OS source and private runtime go in the [sibling layout](LOCAL_TOOLING.md#worktree-layout-support);
 keep existing registrations and runtime locators in place. Run the following
 from the linked checkout. For an enrolled project, use the existing binding or a branch named for the actual TASK.
 For other branch names, [bind the checkout to its TASK](LOCAL_DOMAINS.md#repository-startup-and-worktree-environments) before setup. If the work has no TASK, apply
@@ -162,7 +216,8 @@ on its recorded candidate. Follow [shared local HTTPS operations](LOCAL_INGRESS.
 Its [scoped task process](LOCAL_INGRESS.md#scoped-task-preparation-and-retirement) owns tool-based leaf/front-door
 preparation and retirement: preserve peers, full-test/gracefully reload with existing privilege, and keep
 referenced leaves when reload is held. App teardown and source retirement remain independent of that hold.
-`bin/up --worktree SELECTOR` requires that separately operated supplier. `bin/up --shared-ingress` explicitly
+Full development startup with `bin/up --worktree SELECTOR` requires that separately operated supplier.
+`--private-verification --build-only` is explicitly different: it builds tooling only and never reads the supplier. `bin/up --shared-ingress` explicitly
 opts main into the same topology; ordinary main up never does. The optional existing-Herd mode in that runbook
 retains standard browser origins while publishing only a selected high supplier HTTPS port; it never makes
 application startup install/reload/stop Herd. Both verified supplier transport and canonical front-door probes

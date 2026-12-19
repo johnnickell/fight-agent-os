@@ -96,25 +96,58 @@ final class DomainBinding
     public static function current(Installation $installation, ?string $supplier = null, bool $remove = false): ?array
     {
         $project = self::inventory($supplier ?? $installation->main)['projects'][$installation->main] ?? null;
-        if ($project === null) {
-            return null;
-        }
-        [$key, , $id, $common] = self::native($installation);
-        if (isset($project['repository_id'])) {
-            self::qualifyRepository($project, $installation, $key === '.' ? $id : self::marker($common)[1]);
-        }
-        $binding = $project['bindings'][$key] ?? null;
-        Native::require(
-            $binding === null || $binding['id'] === $id
-            || ($remove && $installation->isolated && $installation->enrolledLocatorPin === null),
-            'Checkout identity changed; explicitly retire stale registration'
-        );
 
-        $slug = $project['named_app'] ?? null;
+        return $project === null ? null : self::selected($installation, $project, self::native($installation), $remove);
+    }
 
-        return $binding === null || $slug === null ? $binding : $binding + [
-            'named_app' => ['slug' => $slug, 'host' => self::namedHost($project['namespace'], $binding, $slug)]
+    /**
+     * Reports only the selected checkout from one required registry snapshot
+     *
+     * @return array<string,mixed>
+     */
+    public static function lookup(string $supplier, Installation $target, ?string $expected): array
+    {
+        [$availability, $data] = DomainRetirement::inventory($supplier, $expected);
+        Native::require($data !== null, 'Registry is '.$availability);
+        $native = self::native($target);
+        [$key, , $id] = $native;
+        $project = $data['projects'][$target->main] ?? null;
+        $binding = $project === null ? null : self::selected($target, $project, $native);
+        if ($id !== null) {
+            foreach ($data['projects'] as $root => $peer) {
+                Native::require(
+                    ($binding !== null || !in_array($id, array_column($peer['bindings'], 'id'), true))
+                    && (($root === $target->main && $key === '.') || ($peer['repository_id'] ?? null) !== $id),
+                    'Checkout identity conflicts with another registration'
+                );
+            }
+        }
+        $result = [
+            'state'       => $project === null ? 'unenrolled' : ($binding === null ? 'unbound' : 'bound'),
+            'registry_id' => $data['registry_id'] ?? null,
+            'binding'     => null
         ];
+        if ($binding === null) {
+            return $result;
+        }
+        $tools = [];
+        foreach ($binding['tools'] ?? [] as $name => $compose) {
+            if ($compose === $target->project) {
+                $tools[] = ['name' => $name, 'host' => DomainTool::host($name, $binding['host'])];
+            }
+        }
+        $mailpit = ($binding['mailpit'] ?? false) === $target->project ? self::mailHost($binding['host']) : null;
+        $result['binding'] = [
+            'id'              => $binding['id'],
+            'host'            => $binding['host'],
+            'task'            => $binding['task'],
+            'compose_project' => $target->project,
+            'named_app'       => $binding['named_app'] ?? null,
+            'mailpit'         => $mailpit,
+            'tools'           => $tools
+        ];
+
+        return $result;
     }
 
     /**
@@ -658,6 +691,37 @@ final class DomainBinding
     public static function uuid(string $id): bool
     {
         return preg_match('/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/D', $id) === 1;
+    }
+
+    /**
+     * Validates one selected binding against the native checkout identity
+     *
+     * @phpstan-param Project $project
+     * @phpstan-param array{string,string,string|null,string} $native
+     * @return Binding|null
+     */
+    private static function selected(
+        Installation $installation,
+        array $project,
+        array $native,
+        bool $remove = false
+    ): ?array {
+        [$key, , $id, $common] = $native;
+        if (isset($project['repository_id'])) {
+            self::qualifyRepository($project, $installation, $key === '.' ? $id : self::marker($common)[1]);
+        }
+        $binding = $project['bindings'][$key] ?? null;
+        Native::require(
+            $binding === null || $binding['id'] === $id
+            || ($remove && $installation->isolated && $installation->enrolledLocatorPin === null),
+            'Checkout identity changed; explicitly retire stale registration'
+        );
+
+        $slug = $project['named_app'] ?? null;
+
+        return $binding === null || $slug === null ? $binding : $binding + [
+            'named_app' => ['slug' => $slug, 'host' => self::namedHost($project['namespace'], $binding, $slug)]
+        ];
     }
 
     /**

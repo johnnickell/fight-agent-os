@@ -39,11 +39,25 @@ final class Startup
         $build = isset($options['--build-only']);
         $isolated = $installation->isolated;
         $mailpit = isset($options['--mailpit-inbox']);
+        $private = isset($options['--private-verification']);
         Native::require(!$mailpit || !$build, 'Mailpit HTTPS requires full runtime startup');
+        if ($private) {
+            Native::require(
+                $build && $prepareOutputs === null && $maintainApi === null
+                && !isset($options['--task']) && !isset($options['--shared-ingress'])
+                && !isset($options['--unregistered-worktree']),
+                'Private verification up requires --build-only and does not accept domain or preview options'
+            );
+            $installation->requirePrivateVerification();
+        } else {
+            $installation->requireOrdinaryPreparation();
+        }
         // Validate the saved approval model before preparing or starting anything.
         $roots = $build ? null : new ApprovedRoots($installation);
         $task = isset($options['--task']) ? (string) $options['--task'] : null;
-        if ($maintainApi === null) {
+        if ($private) {
+            $registration = null;
+        } elseif ($maintainApi === null) {
             $registration = DomainBinding::ensure($installation, $task, isset($options['--unregistered-worktree']));
         } else {
             $registration = DomainBinding::current($installation);
@@ -66,7 +80,7 @@ final class Startup
         );
         $shared = isset($options['--shared-ingress']) || (!$isolated && $registration !== null);
         $fallback = ($isolated ? $installation->project : 'fight-agent-os').'.localhost';
-        $host = $registration['host'] ?? $fallback;
+        $host = $private ? Installation::VERIFICATION_HOST : ($registration['host'] ?? $fallback);
         RuntimeWorkflow::prepare($installation->admitStorage(...), static function () use (
             $isolated,
             $installation,
@@ -80,16 +94,19 @@ final class Startup
         $environment = Installation::environment($isolated);
         $buildProfile = ['--profile', 'https'];
         if ($build) {
+            $services = $private ? ['web'] : [];
+            $profile = $private ? [] : $buildProfile;
+
             return Recovery::change(
                 $installation,
                 'compose-build',
                 static fn (?string $allocation, array $proof): int => Native::process(
-                    [...$composeArguments, ...$proof, ...$buildProfile, 'build'],
+                    [...$composeArguments, ...$proof, ...$profile, 'build', ...$services],
                     $checkout,
                     $environment
                 )[0],
-                composeOptions: $buildProfile,
-                composeBuild: ['services' => []]
+                composeOptions: $profile,
+                composeBuild: ['services' => $services]
             );
         }
         if ($isolated || $shared) {

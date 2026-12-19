@@ -701,7 +701,7 @@
 | [TASK-00696](00696-TASK.md) | Require the Checkout inspection dependencies used at runtime | wontfix | — |
 | [TASK-00697](00697-TASK.md) | Bring Pi observation PHP into the Fight style check | done | — |
 | [TASK-00698](00698-TASK.md) | Move user administration service tests to React Foundation | done | — |
-| [TASK-00699](00699-TASK.md) | Prove the Pi LOGS selection expiry without sleeping | ready-for-agent | — |
+| [TASK-00699](00699-TASK.md) | Prove the Pi LOGS selection expiry without sleeping | wontfix | — |
 | [TASK-00700](00700-TASK.md) | Correct the documented Deptrac rule for PSR interfaces | ready-for-agent | — |
 | [TASK-00701](00701-TASK.md) | Support safe realtime grant renewal across starter projects | done | [TICKET-00144](../tickets/00144-TICKET.md) |
 | [TASK-00702](00702-TASK.md) | Finish Project encapsulation and establish the PHP refactor rules | done | — |
@@ -761,8 +761,8 @@
 | [TASK-00756](00756-TASK.md) | Honor a request to skip one QA check and continue Build | done | — |
 | [TASK-00757](00757-TASK.md) | Make agents own verification and keep reviewer preferences advisory | done | — |
 | [TASK-00758](00758-TASK.md) | Remove the ten-repair cap at Build startup | done | — |
-| [TASK-00759](00759-TASK.md) | Apply a repair increase from the operator’s own words | ready-for-agent | — |
-| [TASK-00760](00760-TASK.md) | Continue a refused Build stage once its prerequisite is verified | ready-for-agent | — |
+| [TASK-00759](00759-TASK.md) | Apply a repair increase from the operator’s own words | done | — |
+| [TASK-00760](00760-TASK.md) | Continue a refused Build stage once its prerequisite is verified | done | — |
 | [TASK-00761](00761-TASK.md) | Revise an open PR after Land removes its checkout | done | — |
 | [TASK-00762](00762-TASK.md) | Carry the operator’s delivery request across skill handoffs | done | — |
 | [TASK-00763](00763-TASK.md) | Resume an unpublished Land closeout without replaying completed work | done | — |
@@ -782,15 +782,21 @@
 | [TASK-00777](00777-TASK.md) | Resume only unfinished publication and cleanup work | ready-for-agent | — |
 | [TASK-00778](00778-TASK.md) | Patch Agent OS PHP images and native tooling to 8.5.14 | done | — |
 | [TASK-00779](00779-TASK.md) | Finish a worktree on OrbStack while unrelated bind-mounted projects keep running | done | — |
-| [TASK-00780](00780-TASK.md) | Rename the assessment to audit-simplify and let simplify deliver cleanup after Build or Land | ready-for-agent | — |
+| [TASK-00780](00780-TASK.md) | Rename the assessment to audit-simplify and let simplify deliver cleanup after Build or Land | done | — |
 | [TASK-00781](00781-TASK.md) | Run Standards and Spec reviewers in parallel and require reproducible findings | done | — |
 | [TASK-00782](00782-TASK.md) | Patch the Agent OS standalone host PHP CLI to 8.5.14 or later | needs-info | — |
 | [TASK-00783](00783-TASK.md) | Register standalone Harness images before building them in an isolated checkout | done | — |
 | [TASK-00784](00784-TASK.md) | Skip unrelated application checks for Harness changes with architecture and Review documentation | done | — |
 | [TASK-00785](00785-TASK.md) | Restore a retired checkout for a full PR revision request | done | — |
 | [TASK-00786](00786-TASK.md) | Select verification by the consumers of all engineering guidance | done | — |
-| [TASK-00787](00787-TASK.md) | Honor operator-directed local verification exclusions through delivery | ready-for-agent | — |
-| [TASK-00788](00788-TASK.md) | Let fight-run-cleanup move evidence beside unrelated Docker bind aliases | ready-for-agent | — |
-| [TASK-00789](00789-TASK.md) | Verify an isolated TASK without the shared ingress registry | ready-for-agent | — |
-| [TASK-00790](00790-TASK.md) | Resume Sync when develop advances after an unpublished merge | ready-for-agent | — |
+| [TASK-00787](00787-TASK.md) | Honor operator-directed local verification exclusions through delivery | done | — |
+| [TASK-00788](00788-TASK.md) | Let fight-run-cleanup move evidence beside unrelated Docker bind aliases | done | — |
+| [TASK-00789](00789-TASK.md) | Verify an isolated TASK without the shared ingress registry | done | — |
+| [TASK-00790](00790-TASK.md) | Resume Sync when develop advances after an unpublished merge | done | — |
+| [TASK-00791](00791-TASK.md) | Charge Build repairs only for confirmed defects | done | — |
+| [TASK-00792](00792-TASK.md) | Retire fight-workspace and keep subagent streams in Pi | done | — |
+| [TASK-00793](00793-TASK.md) | Expose an exact-checkout ingress lookup and plan v3 adoption | done | — |
+| [TASK-00794](00794-TASK.md) | Adopt atomic Super Admin bootstrap in Fight Agent OS | needs-info | — |
+| [TASK-00795](00795-TASK.md) | Recover independent Review after an interrupted Engineer advances HEAD | done | — |
+| [TASK-00796](00796-TASK.md) | Accept multiline Build scope decisions and explain invalid records | ready-for-agent | — |
 <!-- /planning:records -->

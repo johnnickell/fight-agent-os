@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
 
 import { lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { boundSettlement, sdkTerminalStatus } from './history.mjs';
 
 const oid = /^[0-9a-f]{40}$/;
 const run = (command, args, cwd) => execFileSync(command, args, {
@@ -14,24 +15,72 @@ function readEvidence(path) {
   return readFileSync(path, 'utf8');
 }
 
-function legacyHandoff(request) {
-  // The old task-wide filename can only be read for a settled old Engineer in this run.
-  const { base, task, context, branch, head, sync } = request;
-  const run = dirname(context);
-  const attempts = readdirSync(run, { withFileTypes: true }).flatMap(entry => {
+export const sameSyncSubject = (row, request) =>
+  ['base', 'task', 'context', 'checkout', 'branch'].every(key => row[key] === request[key]) &&
+  ['pr', 'baseBranch', 'publishedHead'].every(key => row.sync?.[key] === request.sync[key]);
+
+function syncAttempts(request) {
+  const root = dirname(request.context);
+  return readdirSync(root, { withFileTypes: true }).flatMap(entry => {
+    if (entry.isSymbolicLink()) throw new Error('sync-run-evidence-unverified');
     if (!entry.isDirectory()) return [];
-    const attempt = join(run, entry.name);
-    try {
-      const row = JSON.parse(readEvidence(join(attempt, 'sdk-outcome.json')));
-      return row.workflow === 'sync' && row.role === 'engineer' && row.base === base && row.task === task &&
-        row.context === context && row.attempt === attempt && row.branch === branch &&
-        ['pr', 'baseHead', 'baseBranch', 'publishedHead'].every(key => row.sync?.[key] === sync[key]) ? [row] : [];
-    } catch { return []; }
+    const attempt = join(root, entry.name);
+    if (attempt === request.attempt) return []; // Own in-flight dispatch at worker binding.
+    let row;
+    try { row = JSON.parse(readEvidence(join(attempt, 'sdk-outcome.json'))); }
+    catch (error) {
+      if (error.code === 'ENOENT' && !readdirSync(attempt).some(name => ['dispatch.lock', 'sessions'].includes(name))) return [];
+      throw new Error('Sync cannot verify that an attempt settled: ' + attempt);
+    }
+    if (row?.executionSettled !== true) throw new Error('Sync cannot verify that an attempt settled: ' + attempt);
+    if (row.workflow !== 'sync' || row.attempt !== attempt || !sameSyncSubject(row, request) ||
+        !oid.test(row.head) || !oid.test(row.sync.baseHead)) throw new Error('sync-pr-subject-changed');
+    if (row.repair !== false || row.repairsUsed !== request.repairsUsed || row.repairLimit !== request.repairLimit) {
+      throw new Error('stage-repair-accounting-changed');
+    }
+    return [row];
   });
-  // Old Sync recorded the input HEAD, not the result of an integration commit.
-  if (attempts.some(row => 'handoff' in row.sync) || !attempts.some(row => row.sync.action === 'verify-integration' &&
-    row.head === head && row.state === 'completed' && row.admitted === true && row.executionSettled === true)) throw new Error();
-  return join(base, '.runs/tasks', task, 'runs/sync-integration.md');
+}
+
+function readHandoff(path) {
+  try { return readEvidence(path); }
+  catch (error) { if (error.code !== 'ENOENT') throw new Error('sync-integration-handoff-unreadable'); }
+}
+
+function retainedIntegration(request, attempts, evidence, git, ancestor) {
+  const { sync, head } = request;
+  const hold = () => { throw new Error('sync-integration-unverified: the clean HEAD is not explained by the settled Engineer merges and run handoff'); };
+  if (attempts.some(row => row.admitted && !ancestor(row.head, head))) hold();
+
+  // Match each step to its own handoff and actual Git parents. A scoped hold does not
+  // erase an older step, and the task-wide file cannot prove work assigned to the scoped file.
+  const integrations = new Map();
+  for (const [text, inputs] of evidence) {
+    const recorded = new Set(text?.match(/\b[0-9a-f]{40}\b/g));
+    for (const candidate of recorded) {
+      const fastForward = inputs.filter(row => row.head !== candidate && row.sync.baseHead === candidate && ancestor(row.head, candidate));
+      let parents;
+      try { parents = git('rev-list', '--parents', '-n1', candidate); }
+      catch { continue; } // The handoff can mention other OIDs, such as an older report subject.
+      const matches = inputs.filter(row => recorded.has(row.sync.baseHead) && parents === `${candidate} ${row.head} ${row.sync.baseHead}`);
+      const possible = matches.length ? matches : fastForward;
+      if (!possible.length) continue;
+      const earlier = integrations.get(candidate);
+      if (earlier) possible.push(earlier);
+      const [row] = possible;
+      if (possible.some(other => other.head !== row.head || other.sync.baseHead !== row.sync.baseHead) || !ancestor(candidate, head)) hold();
+      integrations.set(candidate, row);
+    }
+  }
+  let current = head, laterBase = sync.baseHead;
+  while (current !== sync.publishedHead) {
+    const row = integrations.get(current);
+    if (!row || !ancestor(row.sync.baseHead, laterBase)) hold();
+    try { git('diff', '--check', row.sync.baseHead, current); }
+    catch { throw new Error('sync-integration-unverified: inspect the effective diff of ' + current); }
+    laterBase = row.sync.baseHead;
+    current = row.head;
+  }
 }
 
 // The coordinator owns acceptance and the integration handoff. Bind its request
@@ -42,6 +91,11 @@ export function syncScope(request, evidenceDir) {
   if (!repo || !oid.test(sync.publishedHead) || !oid.test(sync.baseHead) || !sync.baseBranch ||
       role === 'engineer' && request.repair) throw new Error('sync-subject-required');
   const git = (...args) => run('git', args, checkout);
+  const history = (...args) => git('--no-replace-objects', ...args);
+  const ancestor = (older, newer) => {
+    try { history('merge-base', '--is-ancestor', older, newer); return true; }
+    catch { return false; }
+  };
   let pr, remote;
   try {
     const origin = git('remote', 'get-url', 'origin');
@@ -58,34 +112,50 @@ export function syncScope(request, evidenceDir) {
       !new RegExp(`\\b${task}\\b`).test(pr.title) || pr.baseRefName !== sync.baseBranch ||
       remote.get('refs/heads/' + sync.baseBranch) !== sync.baseHead || remote.get('refs/heads/' + branch) !== pr.headRefOid || pr.headRefName !== branch || !oid.test(pr.headRefOid) ||
       (pr.headRefOid !== sync.publishedHead && pr.headRefOid !== head)) throw new Error('sync-pr-subject-changed');
-  if (git('status', '--porcelain') || git('ls-files', '--unmerged')) throw new Error('sync-checkout-not-clean');
-  try {
-    git('merge-base', '--is-ancestor', sync.publishedHead, head);
-    if (role === 'land' || head !== sync.publishedHead) git('merge-base', '--is-ancestor', sync.baseHead, head);
-  } catch { throw new Error('sync-integration-unverified'); }
-  let handoff = join(evidenceDir, 'sync-integration.md');
-  if (role === 'engineer') {
-    if (head !== sync.publishedHead && pr.headRefOid === head) throw new Error('sync-candidate-already-published');
-    return { ...sync, handoff, action: head === sync.publishedHead ? 'integrate' : 'verify-integration' };
+  if (history('status', '--porcelain', '--untracked-files=all') || history('ls-files', '--unmerged') ||
+      ['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'rebase-merge', 'rebase-apply'].some(name =>
+        lstatSync(resolve(checkout, git('rev-parse', '--git-path', name)), { throwIfNoEntry: false }))) {
+    throw new Error('sync-checkout-not-clean');
   }
-  const receipt = `Sync verified: ${head} ${sync.baseHead} ${sync.pr}`;
-  try {
-    let text;
-    try { text = readEvidence(handoff); }
-    catch (error) {
-      if (error.code !== 'ENOENT') throw error;
-      handoff = legacyHandoff(request);
-      text = readEvidence(handoff);
-    }
-    if (text.trimEnd().split('\n').at(-1) !== receipt) throw new Error();
-  } catch { throw new Error('sync-verified-handoff-required'); }
-  const action = pr.headRefOid === head ? 'verify-published' : 'update-pr';
-  return { ...sync, handoff, action };
+  const attempts = syncAttempts(request);
+  if (!attempts.every(row => !row.admitted || ancestor(row.sync.baseHead, sync.baseHead))) {
+    throw new Error('sync-base-not-forward: the live base does not descend from an admitted Sync base');
+  }
+  const inputs = attempts.filter(row => row.role === 'engineer' && row.sync.action === 'integrate' &&
+    boundSettlement(row) && sdkTerminalStatus(row.state) && sdkTerminalStatus(row.upstreamStatus));
+  const scopedPath = join(evidenceDir, 'sync-integration.md');
+  const scoped = readHandoff(scopedPath);
+  const legacyInputs = inputs.filter(row => !Object.hasOwn(row.sync, 'handoff'));
+  const legacyPath = join(request.base, '.runs/tasks', request.task, 'runs/sync-integration.md');
+  const legacy = head !== sync.publishedHead && legacyInputs.length ? readHandoff(legacyPath) : undefined;
+  const evidence = [[scoped, inputs.filter(row => row.sync.handoff === scopedPath)], [legacy, legacyInputs]];
+  const published = pr.headRefOid === head;
+  if (attempts.some(row => row.role === 'land' && row.admitted && row.sync.action === 'verify-published' && row.head !== pr.headRefOid)) {
+    throw new Error('sync-pr-subject-changed');
+  }
+  if (role === 'engineer' && head !== sync.publishedHead && published) throw new Error('sync-candidate-already-published');
+  if (role === 'engineer') {
+    retainedIntegration(request, attempts, evidence, history, ancestor);
+    return { ...sync, handoff: scopedPath, action: head !== sync.publishedHead && ancestor(sync.baseHead, head) ? 'verify-integration' : 'integrate' };
+  }
+  // A scoped hold must not resurrect a historical verification stamp.
+  const handoff = scoped === undefined && legacy !== undefined ? legacyPath : scopedPath;
+  const verified = (scoped ?? legacy ?? '').trimEnd().split('\n').at(-1)?.split(' ');
+  const verifiedBase = verified?.[3];
+  const priorPush = published && attempts.some(row => row.role === 'land' && boundSettlement(row) &&
+    row.head === head && row.sync.action === 'update-pr' && row.sync.baseHead === verifiedBase);
+  if (!oid.test(verifiedBase) || verified.join(' ') !== `Sync verified: ${head} ${verifiedBase} ${sync.pr}` ||
+      !ancestor(verifiedBase, head) || verifiedBase !== sync.baseHead && !priorPush) {
+    throw new Error('sync-verified-handoff-required');
+  }
+  retainedIntegration(request, attempts, evidence, history, ancestor);
+  return { ...sync, handoff, action: published ? 'verify-published' : 'update-pr',
+    ...(verifiedBase !== sync.baseHead && { verifiedBase }) };
 }
 
 export const syncInstructions = {
-  integrate: 'Integrate only the accepted TASK with the bound base. Preserve both intents. If they require a behavior decision, stop and identify it. Never repair or publish. Return the verified integration handoff or the concrete hold.',
+  integrate: 'Merge the bound base into the assigned HEAD, including any retained integration commit. Verify its provenance and effective diff and preserve earlier resolutions. If the intents require a behavior decision, stop and identify it. Never repair or publish. Return the verified integration handoff or the concrete hold.',
   'verify-integration': 'Verify the existing committed integration and the owning gate. Preserve its exact candidate and original reports. Never repeat the merge, repair or publish. Refresh the integration handoff only on verified evidence.',
-  'update-pr': 'Require the verified integration handoff and original independent acceptance. Recheck the same open PR and both heads before a non-force update. Stop if the subject changed. Never create a PR or implement a repair.',
+  'update-pr': 'Require the verified integration handoff and original independent acceptance. Recheck the live base, PR and branch head immediately before a non-force push of the exact verified candidate. Return drift to Sync without merging or publishing. Never create a PR or implement a repair.',
   'verify-published': 'This candidate is already published. Verify the same PR, finish only missing authorized metadata and cleanup. Do not push again, create commits, or repeat integration.',
 };

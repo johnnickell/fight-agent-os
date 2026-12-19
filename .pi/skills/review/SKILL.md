@@ -28,8 +28,10 @@ report and publication procedure.
    source/planning. A bound pass writes only to its assigned private evidence directory and assessment file.
 2. **Reuse, don't multiply.** Follow the one shared [resource procedure](../../../docs/engineering/RESOURCE_LIFECYCLE.md).
    Validate/reuse Work's Compose project/native state; no Docker worker-registration or receipt gate.
-   Missing required source/readiness identity is Unverified, not another setup stack. Own
-   probes have finite `finally` teardown. Keep evidence while roles need it, not permanent source/fixture archives.
+   Use [private verification](../../../docs/engineering/RESOURCE_LIFECYCLE.md#prepare-an-isolated-task-for-private-verification)
+   for ordinary focused reruns, if needed. Verify the route identity in smoke evidence; private localhost
+   is not shared routing evidence. Missing required source/readiness identity is Unverified, not another
+   setup stack. Own probes have finite `finally` teardown. Keep evidence while roles need it, not permanent source/fixture archives.
 3. **Challenge your assigned pass.** [Match verification to the deliverable](../../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable),
    separating the current change from future work. Spec maps every TASK criterion to evidence and
    [challenges criteria that do not reasonably express the intended outcome](../../../docs/engineering/REVIEW.md#challenge-acceptance-criteria).
@@ -47,6 +49,8 @@ report and publication procedure.
    for independence or changed OIDs alone. Own [interactive probes](../qa/SKILL.md#interactive-evidence)
    and report missing prerequisites without asking the operator to run checks. Missing optional CI is not a blocker.
    Required hosted-only gaps route to their authorized evidence owner, not manufactured code edits.
+   Both assessors apply [operator-directed local exclusions](../../../docs/engineering/REVIEW.md#local-gate-and-optional-hosted-checks).
+   Reassess remaining obligations and prior findings without repeating excluded setup or checks.
    Apply the [proof rule](../../../docs/engineering/REVIEW.md#findings-and-verdict) to each finding. On a focused
    challenge, substantiate, downgrade or withdraw that finding without dropping other findings and verification gaps.
    `accept` requires sufficient evidence for all applicable IDs in your pass and no blockers; otherwise `revise`.

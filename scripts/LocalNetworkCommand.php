@@ -162,13 +162,30 @@ function dispatch(string $tool, string $action, array $arguments, Closure $showH
                     DomainBinding::write($supplier, $data ?? ['version' => 1, 'projects' => []]);
                 }
             });
-        } elseif ($action === 'status') {
-            [$selected, $rest] = options($arguments, $showHelp, values: ['--expect-registry']);
+        } elseif ($action === 'status' || $action === 'lookup') {
+            $lookup = $action === 'lookup';
+            [$selected, $rest] = options(
+                $arguments,
+                $showHelp,
+                values: $lookup ? ['--project-root', '--worktree', '--expect-registry'] : ['--expect-registry']
+            );
             $expected = $selected['--expect-registry'] ?? null;
             Native::require(
                 $rest === [] && ($expected === null || DomainBinding::uuid($expected)),
                 'Select an exact expected registry UUID'
             );
+            if ($lookup) {
+                Native::require(isset($selected['--project-root']), 'Checkout lookup requires --project-root');
+                $worktree = $selected['--worktree'] ?? null;
+                Native::require(
+                    $worktree === null || str_starts_with($worktree, '/'),
+                    'Use the exact registered consumer checkout'
+                );
+                $target = IngressClient::target($selected['--project-root'], $worktree);
+                echo Native::json(DomainBinding::lookup($supplier, $target, $expected))."\n";
+
+                return;
+            }
             [$availability, $data] = DomainRetirement::inventory($supplier, $expected);
             $document = $data === null ? [] : json_decode(DomainBinding::document($data), flags: JSON_THROW_ON_ERROR);
             echo Native::json([

@@ -7,7 +7,6 @@
     <file>database</file>
     <file>deptrac.php</file>
     <file>etc</file>
-    <file>harness/pi/src/observation</file>
     <file>migrations.php</file>
     <file>public</file>
     <file>rector.php</file>

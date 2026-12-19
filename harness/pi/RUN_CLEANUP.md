@@ -1,6 +1,6 @@
 # Inspect and recover historical run cleanup
 
-Use `fight-run-cleanup` from the [installed Harness](README.md#install-the-global-workspace-command). It
+Use `fight-run-cleanup` from the [installed Harness](README.md#managed-personal-installation). It
 requires Python 3.11+, Git, and a normal user account. Inventory does not require Docker or `lsof`.
 This is local maintenance, not part of Land. The command never deletes data, moves registered source,
 opens transcript bodies for analysis, changes Git, or touches another repository. Keep its output and
@@ -92,12 +92,19 @@ fight-run-cleanup -C "$main" undo "$batch" "$sha"
 
 Apply and undo serialize this command per repository and recheck ownership, owner locks, Git
 registrations, Docker binds (including stopped containers), visible host open handles, current
-bytes/permissions and destination vacancy for each move. An overlapping parent bind holds too.
-Only a local Unix-socket Docker engine is supported on Linux, or the local OrbStack engine on macOS.
+bytes/permissions and destination vacancy for each move. On a trusted local Unix-socket Docker engine
+on Linux or local OrbStack on macOS, the command checks each bind's configured path and current
+filesystem relationships against both the original and parked locations. A resolvable alias is allowed
+only when both paths are demonstrably separate. A mount into or over either location holds the move.
+Unreadable or ambiguous paths and unresolved running binds hold it too. A stopped missing bind may
+pass only when its readable, unaliased ancestry proves separation. Docker cannot reveal an old mount
+retained after a hidden host path change. Stop affected containers before relocating their mounts;
+the command does not stop peers. This is not a policy for hosted or multi-tenant engines.
+
 Effects need native `lsof`, readable views, and an exclusive no-replace rename. Linux also needs
-`lsattr` for filesystem-flag checks. Incomplete checks,
-unknown volume backing, a consumer, aliases, hard links, unresolved locks, special files or a collision
-hold the affected evidence. No peer service is stopped. Both directions check consumers again after
+`lsattr` for filesystem-flag checks. Incomplete checks, unknown volume backing, a consumer, aliased
+evidence, hard links in evidence, unresolved locks, special files or a collision hold the affected
+evidence. Both directions check consumers again after
 refreshing project state, hashing the selection and saving the manifest if needed. After that scan,
 they recheck the committed rules, whether Git tracks either endpoint, and any overlap with a Git
 registration. They also check for late file changes and owner locks without rehashing. These are

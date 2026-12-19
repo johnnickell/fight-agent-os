@@ -22,6 +22,18 @@ const repoFor = base => {
   catch { return; } // A local-only target cannot supply a GitHub publication binding.
 };
 export { repoFor as originRepo };
+
+// Identify the TASK for an explicit PR; Build recovery still verifies its full publication.
+export function simplifyPR(base, url) {
+  const repo = repoFor(base);
+  if (!repo || prUrl.exec(url)?.[1] !== repo) throw Error('Select a PR in the verified origin repository');
+  const pr = gh(base, 'pr', 'view', url, '--repo', `github.com/${repo}`, '--json', fields);
+  const tasks = pr.title?.match(/\bTASK-\d{5}\b/g);
+  if (pr.url !== url || pr.isCrossRepository !== false || !oid.test(pr.headRefOid) || tasks?.length !== 1 ||
+      !pr.headRefName?.startsWith(`feature/${tasks[0].toLowerCase()}-`)) throw Error('The PR does not identify one owned Build TASK and head');
+  if (!['OPEN', 'MERGED'].includes(pr.state)) throw Error('The PR is closed without a verified merge; no work started');
+  return { task: tasks[0], branch: pr.headRefName, head: pr.headRefOid, baseBranch: pr.baseRefName };
+}
 export const boundLand = row => row?.workflow === 'build' && row.role === 'land' && row.admitted === true &&
   row.executionSettled === true && row.acceptance === false && sessionId.test(row.session) && row.session !== row.parent;
 export const settledLand = row => boundLand(row) && row.state === 'completed' && row.upstreamStatus === 'completed' && !row.reason;
@@ -478,8 +490,7 @@ export function verifyRestoredPublication(land, replacement, onUnavailable) {
   if (!land.publication || land.publicationBase !== undefined && land.publicationBase !== land.publication.baseBranch) {
     fail('The settled Land base does not match its recorded publication');
   }
-  const { base, branch } = land, ref = `refs/heads/${branch}`;
-  const restored = replacement && !checkoutRemoved({ base, checkout: replacement });
+  const restored = replacement && !checkoutRemoved({ base: land.base, checkout: replacement });
   let publication, unavailable;
   try { publication = verifyPublication(land, checkedBase(land, land.publication)); }
   catch (error) {
@@ -488,16 +499,24 @@ export function verifyRestoredPublication(land, replacement, onUnavailable) {
     unavailable = error;
   }
   verifyPublishedCommit(land, publication);
-  if (restored) {
-    requireRegisteredCheckout(base, { base, checkout: replacement });
-    const checkouts = branchCheckouts(base, ref);
-    if (checkouts.length !== 1 || checkouts[0] !== replacement || readCandidate(replacement).branch !== branch) {
-      fail('The original publication branch is not exclusive to the replacement checkout');
-    }
-    verifyOriginHead({ ...land, checkout: replacement }, publication);
-  } else verifyRetiredPublication(land, publication, true);
+  verifyPublicationCheckout(land, publication, replacement);
+  if (restored) verifyOriginHead({ ...land, checkout: replacement }, publication);
   if (unavailable) onUnavailable(unavailable);
   return publication;
+}
+
+function verifyPublicationCheckout(row, publication, checkout) {
+  const { base, branch } = row;
+  if (!checkout || checkoutRemoved({ base, checkout })) {
+    verifyRetiredPublication(row, publication, true);
+    return base;
+  }
+  requireRegisteredCheckout(base, { base, checkout });
+  const checkouts = branchCheckouts(base, `refs/heads/${branch}`);
+  if (checkouts.length !== 1 || checkouts[0] !== checkout || readCandidate(checkout).branch !== branch) {
+    fail('The original publication branch is not exclusive to the verified checkout');
+  }
+  return checkout;
 }
 
 function verifyRetiredPublication(row, publication, recorded) {
@@ -519,12 +538,20 @@ function publishedCandidate(row) {
   return candidate.head;
 }
 
-export function observeMerged(row) {
+export function observeMerged(row, { exactCheckout } = {}) {
   const { base, branch, task } = row, recorded = row.publication;
-  const repo = repoFor(base), priorPR = recorded?.pr;
+  const repo = repoFor(base), priorPR = recorded?.pr, requireExact = exactCheckout !== undefined;
+  if (requireExact && (!repo || !priorPR)) throw Error('The settled Land and exact recorded PR could not be verified');
   if (!repo || recorded === null) return;
   if (recorded && (recorded.branch !== branch || recorded.baseBranch !== 'develop' || !oid.test(recorded.head) ||
       prUrl.exec(priorPR)?.[1] !== repo)) throw Error('Recorded Land publication does not match this repository, branch and develop');
+  if (requireExact) {
+    const checkout = verifyPublicationCheckout(row, recorded, exactCheckout);
+    checkDestination(row, repo, checkout);
+    checkedBase(row, recorded);
+    verifyPublishedCommit(row, recorded);
+    originalPR(row, recorded.head);
+  }
   const options = ['--repo', `github.com/${repo}`, '--json', `${fields},mergeCommit`];
   let rows;
   try {
@@ -536,16 +563,26 @@ export function observeMerged(row) {
   }
   if (!Array.isArray(rows) || rows.length > 1) throw Error('Ambiguous merged publication for the original branch');
   const pr = rows[0];
-  if (!pr || priorPR && pr.state !== 'MERGED') return;
-  if (prUrl.exec(pr.url)?.[1] !== repo || priorPR && pr.url !== priorPR || pr.state !== 'MERGED' ||
+  if (!requireExact && (!pr || priorPR && pr.state !== 'MERGED')) return;
+  if (!pr || prUrl.exec(pr.url)?.[1] !== repo || priorPR && pr.url !== priorPR ||
       pr.isCrossRepository !== false || pr.headRefName !== branch ||
-      !new RegExp(`\\b${task}\\b`).test(pr.title) || !oid.test(pr.headRefOid) || !oid.test(pr.mergeCommit?.oid)) {
-    throw Error('Merged PR does not match the original TASK, repository or branch');
+      !new RegExp(`\\b${task}\\b`).test(pr.title) || !oid.test(pr.headRefOid)) {
+    throw Error('The observed PR does not match the original TASK, repository or branch');
   }
+  if (requireExact && pr.state === 'OPEN' && pr.mergeCommit == null &&
+      pr.baseRefName === recorded.baseBranch && pr.headRefOid === recorded.head) return;
+  if (requireExact && pr.state === 'CLOSED' && pr.mergeCommit == null) {
+    throw Error('The original PR is closed without a verified merge');
+  }
+  if (pr.state !== 'MERGED' || !oid.test(pr.mergeCommit?.oid)) throw Error('The original PR state or merge commit could not be verified');
   if (row.publicationBase !== undefined && row.publicationBase !== pr.baseRefName) {
     throw Error(`Land recorded base ${JSON.stringify(row.publicationBase)}, but the merged PR targeted ${JSON.stringify(pr.baseRefName)}. Verify the original Land and PR before retrying.`);
   }
   if (pr.baseRefName !== 'develop') throw Error('Merged PR does not match the required develop base');
+  if (requireExact) {
+    try { ancestor(base, recorded.head, pr.headRefOid); }
+    catch { throw Error('The merged PR head does not retain the verified Land publication'); }
+  }
   // A historical merge does not rule out another delivery on the same branch.
   const open = observeOpen(row, { repo });
   if (open) competingOpen(open.pr);

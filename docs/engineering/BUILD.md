@@ -64,24 +64,36 @@ The hosted workflows use it before preparing pass tools.
 ./bin/verify --base refs/heads/develop
 ./bin/verify --full
 ./bin/verify --base refs/heads/develop --force=frontend
+./bin/verify --base refs/heads/develop --exclude=php --exclude=frontend --exclude=browser_smoke
 ./bin/verify --full --force
 ```
 
 Use the task's actual comparison ref. The first command includes the current staged, unstaged and untracked
 changes. `--full` selects all four passes and HTTPS smoke; it still reuses verified evidence. `--force`
-invalidates the selected receipts before running, and `--force=planning|php|frontend|pi_harness` forces only
-that selected pass, including smoke if selected with Frontend. Neither option forces an unaffected check.
-Unknown selector scope selects everything; a runner error fails the command rather than skipping checks.
+invalidates selected receipts before running. `--force=PASS` forces only that selected pass, including smoke
+when forcing Frontend and smoke is still selected. Neither option forces an unaffected check. Unknown
+selector scope selects everything; a runner error fails the command rather than skipping checks.
+
+With an [operator decision](EXECUTION.md#operator-directed-local-verification-exclusions), repeat `--exclude=PASS`
+for each named pass: `planning`, `php`, `frontend`, `browser_smoke` or `pi_harness`. This affects only this
+invocation. The runner prints the original selection before reporting each selected exclusion; an unselected
+check remains “not affected.” Exclusions never probe prerequisites, invalidate old receipts, reuse them or
+write new ones. Unknown names, `--force` with any exclusion and forcing a named excluded pass are errors.
+A zero exit applies only to the remaining selection, not to any excluded check.
 
 Each selected pass runs its owning command: `./bin/planning-check`, `./bin/php-pass`, `./bin/client check`,
-or `./bin/harness-check`. Frontend also runs `./bin/browser-smoke all` when smoke is selected and its client
-checks succeeded or have verified evidence. Smoke has separate evidence so a client-only success never counts
-as an HTTPS result. Prepare only the selected owners' prerequisites explicitly; the runner never starts
+or `./bin/harness-check`. The runner separately runs `./bin/browser-smoke all` when smoke is selected and
+selected Frontend checks did not fail. Excluding Frontend does not exclude smoke: smoke still needs the
+checked production bundle, client dependencies and its own HTTPS setup. Excluding smoke leaves selected
+Frontend checks in place. A client-only success never counts as an HTTPS result. Prepare only the selected owners' prerequisites explicitly; the runner never starts
 services or installs application dependencies. The runner and Planning wrapper use the pinned
 host PHP CLI (`./bin/planning-check --setup`). The Planning receipt identifies both the interpreter
 and the loaded provider, so a change to either requires a fresh check.
-See [browser prerequisites](BROWSER_SMOKE.md#explicit-prerequisites-and-isolation) and
-[Harness checks](../../harness/pi/README.md#verification-and-packaging) for the other setup paths.
+For ordinary isolated TASK checks use [private verification preparation](RESOURCE_LIFECYCLE.md#prepare-an-isolated-task-for-private-verification).
+Planning-only needs no application stack. Use [Harness setup](../../harness/pi/README.md#verification-and-packaging)
+only when Harness is selected or needed by the selected runtime. [Browser prerequisites](BROWSER_SMOKE.md#explicit-prerequisites-and-isolation)
+cover the checked bundle and browser tools. Use shared preview only for an obligation that needs the real route;
+record its evidence separately from private HTTPS smoke.
 
 The runner lists reasons and reports `ran`, `reused`, or `not affected`. `Not affected` means no check was run
 and no receipt was claimed. A selected failure exits nonzero; a Frontend failure blocks its smoke. Receipts and
@@ -95,7 +107,8 @@ package. A fresh attempt invalidates old success before running and publishes on
 Missing or changed artifacts miss; missing prerequisites fail with no reusable result. Logs retain original
 warnings; do not treat the receipts as independent acceptance or hosted evidence.
 
-Rearm the selected smoke gateway using the existing public CA (`./bin/browser-smoke setup --ca PATH`).
+Prepare the selected smoke gateway using its public CA: follow the [private TASK path](BROWSER_SMOKE.md#private-verification-in-a-linked-task)
+or, for a routing obligation, the [shared preview path](BROWSER_SMOKE.md#shared-ingress-worktree-or-explicitly-enrolled-main).
 Verification probes the browser's exact HTTPS name, address and CA from the `web` service. The selected
 smoke gateway must answer a static identity endpoint, and the receipt covers the served TLS certificate.
 For a private direct route, verification also checks the gateway's address on the selected Compose network.
@@ -120,8 +133,8 @@ an HTTPS gateway, or running browser checks. It uses the selected checkout’s r
 service, so the host needs neither PHP nor Composer. For a fresh registered worktree, prepare it explicitly:
 
 ```sh
-./bin/runtime setup
-./bin/up --worktree "$PWD" --build-only
+./bin/runtime setup --private-verification
+./bin/up --worktree "$PWD" --private-verification --build-only
 ./bin/composer install --no-interaction --prefer-dist --no-progress
 ./bin/runtime docker compose up --detach --wait web
 ./bin/openapi export
@@ -129,7 +142,7 @@ service, so the host needs neither PHP nor Composer. For a fresh registered work
 ./bin/php-pass
 ```
 
-For main, use `./bin/up --build-only` instead. Starting just `web` also starts its declared PostgreSQL
+For main, use `./bin/runtime setup` and `./bin/up --build-only` without the private verification flag. Starting just `web` also starts its declared PostgreSQL
 services; the pass verifies and resets only the guarded test schema. Repeat the exports when their source
 contracts change. The pass checks source stability and writes the usual backend reports under
 `.runs/build/reports/backend/`. It does not issue a full-build receipt. Replacing backend evidence can cause
@@ -247,9 +260,9 @@ Follow the [explicit Compose lifecycle](RESOURCE_LIFECYCLE.md): `bin/up` selects
 `bin/up --worktree SELECTOR` selects a registered disposable project. Owning wrappers inside a linked checkout
 use that checkout's project; main never infers task mode from a feature branch or stale locator. Later roles
 reuse the same native project/source/settings, not another setup stack. No resource receipt, PID or worker
-registration gates the command. The gate itself never initializes or replaces a runtime. TASK-00553 remains
-the real task/shared-topology HTTPS prerequisite, not a capability delivered by consumer scaffolding; ordinary
-main startup uses its existing direct localhost TLS setup without shared ingress.
+registration gates the command. The gate itself never initializes or replaces a runtime. Ordinary isolated
+verification uses the project's private tooling and direct browser route. A real shared preview still requires
+its independently prepared supplier and route; ordinary main startup retains its direct localhost TLS setup.
 
 ## Explicit setup
 
@@ -287,8 +300,8 @@ readiness proof archives. Independent acceptance, actual publication and worker 
 main PostgreSQL and SeaweedFS data. The `web` service is tooling only. [Runtime setup](PLANNING_RUNTIME.md)
 owns explicit mounted-secret preparation; startup checks existing migrations before admitting gateway traffic. Its explicit `.env`/localhost certificate preflight and verified root/CSRF readiness remain
 independent of shared ingress; normal URL is `https://localhost:18443`. Main loads no generated proxy override.
-`./bin/up --worktree SELECTOR` instead requires TASK-00553's shared ingress and actual-name TLS leaves, reporting
-that missing prerequisite without a fallback or readiness claim. Shared-topology acceptance remains incomplete.
+Full development preview with `./bin/up --worktree SELECTOR` instead requires shared ingress and actual-name
+TLS leaves, reporting missing prerequisites without a fallback or readiness claim.
 Use up again after environment or image/configuration changes. It never installs dependencies, starts shared
 ingress or enrolls trust. [Shared ingress operations](LOCAL_INGRESS.md) now provides the explicit supplier
 commands and main opt-in; its live TLS/full-stack qualification and independent acceptance remain incomplete.
@@ -328,7 +341,8 @@ matching FPM binary/OpenSSL/NSS tools, and explicit [browser gateway setup](BROW
 public CA. Ordinary direct main automatically prepares a private project-local production Nginx at the browser
 origin `https://localhost:18443`, without changing its file-mounted development gateway, reading shared-ingress
 configuration, publishing a port or touching development data. Retire only that fixture after checks with
-`./bin/browser-smoke setup --remove-direct`. Shared-ingress worktrees instead run ordinary `bin/up --worktree
+`./bin/browser-smoke setup --remove-direct`. Ordinary isolated TASK checks use the [private browser route](BROWSER_SMOKE.md#private-verification-in-a-linked-task).
+For shared preview instead run ordinary `bin/up --worktree
 /absolute/selected/checkout`, then `./bin/browser-smoke setup --ca /absolute/existing/public/rootCA.pem`;
 this selects only their real gateway's isolated FPM supplier. Their journeys retain the existing external front
 door and verified shared ingress. Exact setup, capable OpenSSL selection, safe direct qualification and cleanup
@@ -390,7 +404,7 @@ PHP-owned phases in order:
    Vitest or browser-story phase overlaps another phase or a database reset.
 9. [Critical browser smoke](BROWSER_SMOKE.md): five isolated real Nginx/FPM HTTPS platform scenarios, guarded
    test-schema/catcher cleanup, private browser-only trust of the prepared public CA, credential-safe diagnostics
-   and focused source stability. Local task runs exercise the existing shared HTTPS envelope.
+   and focused source stability. The report identifies the private direct or shared preview envelope actually used.
 10. Final index/status/content/executable-mode comparison against the starting tracked and unignored files.
 
 Each mandatory command executes once. Steps 6–8 are one shared `npm run check` pass; step 9 reads that
