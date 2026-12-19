@@ -29,12 +29,10 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 |---|---|---|---|---|---|---|
 | 2 | [TASK-00776](00776-TASK.md) | Let the Build coordinator choose work from verified facts | — (standalone chore) | ready-for-agent | — | — |
 | 3 | [TASK-00772](00772-TASK.md) | Pilot the shared PHP toolchain with Symfony and Laravel | — (standalone chore) | ready-for-agent | — | — |
-| 4 | [TASK-00796](00796-TASK.md) | Accept multiline Build scope decisions and explain invalid records | — (standalone bug) | ready-for-agent | — | — |
 | 8 | [TASK-00086](00086-TASK.md) | Complete Wayfinder decisions and handoff readiness | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
 | 9 | [TASK-00088](00088-TASK.md) | Create and revise EPIC and TICKET artifacts | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
 | 10 | [TASK-00321](00321-TASK.md) | Install and maintain exact Harness releases | [TICKET-00085 — Install and configure the versioned Harness](../tickets/00085-TICKET.md) | ready-for-agent | — | — |
 | 11 | [TASK-00327](00327-TASK.md) | Reconcile and inspect managed static Skills | [TICKET-00086 — Manage versioned Harness resources](../tickets/00086-TICKET.md) | ready-for-agent | — | — |
-| 14 | [TASK-00700](00700-TASK.md) | Correct the documented Deptrac rule for PSR interfaces | — (standalone chore) | ready-for-agent | — | — |
 | 16 | [TASK-00600](00600-TASK.md) | Adopt the shared React frontend in the Slim skeleton | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | ready-for-agent | — | — |
 | 17 | [TASK-00601](00601-TASK.md) | Adopt the shared React frontend in the Laravel skeleton | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | ready-for-agent | — | — |
 | 18 | [TASK-00602](00602-TASK.md) | Adopt the shared React frontend in the Yii skeleton | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | ready-for-agent | — | — |
@@ -544,6 +542,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 4 | [TASK-00758](00758-TASK.md) | Remove the ten-repair cap at Build startup | — (standalone chore) | done | — | [PR #563](https://github.com/johnnickell/fight-agent-os/pull/563) |
 | 4 | [TASK-00759](00759-TASK.md) | Apply a repair increase from the operator’s own words | — (standalone chore) | done | — | [PR #587](https://github.com/johnnickell/fight-agent-os/pull/587) |
 | 4 | [TASK-00761](00761-TASK.md) | Revise an open PR after Land removes its checkout | — (standalone chore) | done | — | [PR #531](https://github.com/johnnickell/fight-agent-os/pull/531) |
+| 4 | [TASK-00796](00796-TASK.md) | Accept multiline Build scope decisions and explain invalid records | — (standalone bug) | done | — | [PR #592](https://github.com/johnnickell/fight-agent-os/pull/592) |
 | 5 | [TASK-00005](00005-TASK.md) | Establish and prove disposable product-design exploration | [TICKET-00005 — Establish disposable product-design exploration](../tickets/00005-TICKET.md) | done | — | [PR #7](https://github.com/johnnickell/fight-agent-os/pull/7) |
 | 5 | [TASK-00133](00133-TASK.md) | Design the CQRS and DDD architecture skill | — (standalone chore) | done | — | — |
 | 5 | [TASK-00568](00568-TASK.md) | Reconcile managed Agent, Team and template plans | [TICKET-00132 — Reconcile every unfinished product plan](../tickets/00132-TICKET.md) | done | — | [PR #227](https://github.com/johnnickell/fight-agent-os/pull/227) |
@@ -607,6 +606,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 13 | [TASK-00672](00672-TASK.md) | Sort unranked Board tasks after every ranked task | — (standalone bug) | done | — | [PR #415](https://github.com/johnnickell/fight-agent-os/pull/415) |
 | 14 | [TASK-00014](00014-TASK.md) | Persist activation grants and replacement races | [TICKET-00009 — Establish authoritative PostgreSQL persistence](../tickets/00009-TICKET.md) | done | — | [PR #23](https://github.com/johnnickell/fight-agent-os/pull/23) |
 | 14 | [TASK-00598](00598-TASK.md) | Integrate the shared frontend candidate into the Symfony skeleton | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | done | — | [PR #391](https://github.com/johnnickell/fight-agent-os/pull/391) |
+| 14 | [TASK-00700](00700-TASK.md) | Correct the documented Deptrac rule for PSR interfaces | — (standalone chore) | done | — | [PR #591](https://github.com/johnnickell/fight-agent-os/pull/591) |
 | 15 | [TASK-00015](00015-TASK.md) | Persist password-reset grants and terminal succession | [TICKET-00009 — Establish authoritative PostgreSQL persistence](../tickets/00009-TICKET.md) | done | — | [PR #21](https://github.com/johnnickell/fight-agent-os/pull/21) |
 | 15 | [TASK-00599](00599-TASK.md) | Publish the first shared frontend package and scoped skeleton handoff | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | done | — | [PR #400](https://github.com/johnnickell/fight-agent-os/pull/400) |
 | 15 | [TASK-00688](00688-TASK.md) | Handle unconfirmed invitation activation without retrying | — (standalone bug) | done | — | [PR #430](https://github.com/johnnickell/fight-agent-os/pull/430) |

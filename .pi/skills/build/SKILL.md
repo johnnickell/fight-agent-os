@@ -126,11 +126,15 @@ below if the TASK itself was also amended. Do not use an exclusion to settle an 
 
 If an operator-approved change to the TASK was committed during Build, compare the full diff with the
 operator’s actual decision and existing obligations. In the original ledger, record the matched change as
-[one Scope decision line](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery), then continue the
-original Build. This records existing authority; do not ask again for a clear decision or derive authority
-from the commit. If a writer is active, wait for that operation to settle. Do not treat source changes,
-unexplained instructions, or unfinished Land publication as TASK scope changes. Preserve both commits and
-name the specific conflict; continue unrelated work that does not depend on it.
+[one Scope decision line](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery). Escape the original
+line breaks in JSON; do not flatten paragraphs or lists. Then continue the original Build without asking
+again for a clear decision or deriving authority from the commit. If Pi refuses adoption, reconcile the
+named ledger line, field or TASK passage against the original approval and full diff. Keep private text out
+of the warning and preserve the original evidence.
+
+If a writer is active, wait for that operation to settle. Do not treat source changes, unexplained
+instructions, or unfinished Land publication as TASK scope changes. Preserve both commits and name the
+specific conflict; continue unrelated work that does not depend on it.
 
 On the adopted commit, use the completed Work handoff where it still applies. If no implementation remains,
 start fresh independent Review, even if Review on the earlier revision errored or already wrote a verdict.
