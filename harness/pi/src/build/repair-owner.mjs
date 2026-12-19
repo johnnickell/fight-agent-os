@@ -142,7 +142,7 @@ export async function checkSyncRepairAccounting(ctx, request, find = () => undef
   }
 }
 
-export async function resolveBuild({ cwd, task, find, current, initialCheckout, sync, simplify }) {
+export async function resolveBuild({ cwd, task, find, current, initialCheckout, sync, simplify, repairIncrease }) {
   const roots = worktreeRoots(cwd), base = roots[0], taskDir = join(base, '.runs/build', task);
   const location = await realpath(taskDir).catch(error => { if (!missing(error)) throw error; });
   if (!location) return { taskDir };
@@ -383,7 +383,9 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
   catch { hold(`the original checkout is unavailable: ${previous.checkout}`); }
   if (checkoutRefusal && revisionEdits(previous.checkout)) hold(dirtyPrerequisiteCheckout);
   const adopting = adoptedScope?.afterEntry === latest.id;
-  const expected = delivery ? { branch: delivery.branch, head: deliveryHead } : revisionReady ? publication : adopting ? adoptedScope : historyCandidate(previous), branch = expected.branch ?? approval?.branch;
+  const expected = delivery ? { branch: delivery.branch, head: deliveryHead } : revisionReady ? publication : adopting ? adoptedScope : historyCandidate(previous);
+  // The existing allowance preflight can pin the branch of an older receipt on its exact recorded commit.
+  const branch = expected.branch ?? approval?.branch ?? (repairIncrease && candidate.head === expected.head ? candidate.branch : undefined);
   const legacyEngineer = !adopting && !refusals.length && !revisionReady && legacyReviewRequired(related.map(entry => entry.data), candidate.head);
   if (!branch || candidate.branch !== branch || approval?.branch && approval.branch !== branch) {
     hold(`checkout branch or HEAD differs from ${branch ?? 'the recorded branch'} at ${expected.head}`);

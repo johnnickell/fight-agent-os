@@ -219,7 +219,7 @@ const sameRefusalSubject = (hold, row) => sameCandidate(hold, row, row) && admis
   ['provider', 'model', 'thinking'].every(key => hold[key] === row[key]);
 const sameRefusalAssignment = (hold, row) => sameRefusalSubject(hold, row) && (!hold.repair || hold.requestDigest === row.requestDigest);
 
-const allowanceType = 'fight-build-repair-allowance-v1';
+export const allowanceType = 'fight-build-repair-allowance-v1';
 export const approvalAfter = (entries, task, attempt) => entries.findLast(entry => entry.type === 'custom' &&
   entry.customType === allowanceType && entry.data.task === task && entry.data.afterEntry === attempt.id)?.data;
 const missingEngineerOutput = attempt => attempt?.role === 'engineer' && !attempt.settledCandidate;

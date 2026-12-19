@@ -3,7 +3,8 @@ import { SessionManager, type ExtensionAPI, type ExtensionContext, type AgentToo
 import { Type } from 'typebox';
 import { continueStage, runStage, type StageOptions, type StageOutcome, type StageRequest } from './build/stages.mjs';
 import { isSdkSession } from './build/authority.mjs';
-import { attemptEntry, correctionType, repairAllowance, repairCorrection } from './build/history.mjs';
+import { correctionType, repairCorrection } from './build/history.mjs';
+import { repairApprovalError, saveRepairAllowance } from './build/repair-approval.ts';
 import { buildTaskDir, claimBuild } from './build/repair-owner.mjs';
 import { stageRole } from './stage-roles.mjs';
 import { inChildSessionContext } from '../vendor/pi-subagents/src/child-context.ts';
@@ -18,35 +19,9 @@ export default function installBuildStages(pi: ExtensionAPI) {
       try {
         if (!match) throw new Error('Usage: /fight-repair-limit TASK-NNNNN TOTAL (a positive whole number)');
         if (running) throw new Error('Wait for the active stage before recording a new repair limit.');
-        const approval = repairAllowance(ctx, match[1], Number(match[2]));
-        const last = ctx.sessionManager.getEntries().findLast(entry => attemptEntry(entry) &&
-          entry.type === 'custom' && entry.data?.task === approval.task && entry.data?.workflow === 'build');
-        const context = last?.type === 'custom' && (last.data as { context?: string }).context;
-        if (!context) throw new Error('build-repair-history-required');
-        claimBuild(buildTaskDir(ctx.cwd, approval.task), ctx.sessionManager.getSessionId(), dirname(context));
-        pi.appendEntry('fight-build-repair-allowance-v1', approval);
-        ctx.ui.setStatus('fight-build-resume', `${approval.task}: ${approval.repairsUsed} used, ${approval.limit} approved, ${approval.limit - approval.repairsUsed} available`);
-        ctx.ui.notify(`${approval.task}: ${approval.repairsUsed} repairs used. Approved total ${approval.limit}; ${approval.limit - approval.repairsUsed} available. No repair started.`, 'info');
+        saveRepairAllowance(pi, ctx, match[1], Number(match[2]));
       } catch (error) {
-        let message = error instanceof Error ? error.message : 'Repair allowance unavailable';
-        if (message === 'build-repair-limit-invalid') {
-          message = 'Enter a larger positive whole number that Pi can store exactly.';
-        }
-        if (message === 'build-repair-checkout-required') {
-          message = 'No new approval recorded. Verify the original registered Build checkout and repository before retrying.';
-        }
-        if (message === 'build-repair-candidate-changed') {
-          message = 'No new approval recorded. The checkout must be on the Build’s recorded branch and commit before increasing this total.';
-        }
-        if (message === 'build-repair-admission-held') {
-          message = `No new approval recorded. Use /skill:build ${match?.[1]} to check the refused stage's prerequisite. A different stage or a higher limit does not resolve the refusal.`;
-        }
-        if (message === 'build-repair-review-required' || message === 'build-repair-review-retry') {
-          const action = message === 'build-repair-review-retry' ? 'Retry' : 'Run';
-          message = `No new approval recorded. ${action} independent Review of the current candidate on the Build branch, using the last stage’s repair total and unchanged usage. Once Review binds and settles, enter /fight-repair-limit again.`;
-        }
-        if (message === 'build-repair-history-required') message = 'No new approval recorded. The requested Build has no matching settled attempt in this history.';
-        ctx.ui.notify(message, 'warning');
+        ctx.ui.notify(repairApprovalError(error, match?.[1]), 'warning');
       }
     },
   });

@@ -456,11 +456,14 @@ startup, for example, “Allow 15 repairs.” Use a positive safe integer (1 thr
 Reject an invalid choice rather than replacing or rounding it. Debit one cycle before an Engineer repair; initial
 implementation is not a repair.
 New processes, QA failures and resumes never reset usage. After the last cycle, allow Review, QA and Land if
-passing; if findings still require repair, wait for the operator. The operator can [raise the approved total](../../../harness/pi/SUBAGENTS.md#dispatch-one-stage)
-with `/fight-repair-limit TASK-NNNNN TOTAL` in the owning Pi Build session. If it is closed, open it by TASK ID
-before asking for a higher total. Preserve all approvals and usage in the existing ledger. Approval starts no
-worker and consumes no repair. Debit one cycle on the next Engineer repair, then obtain fresh independent Review
-and applicable QA. Evidence recovery consumes no repair, but unchanged holds are not unlimited retries.
+passing; if findings still require repair, wait for the operator. Pi can [record a direct increase](../../../harness/pi/SUBAGENTS.md#dispatch-one-stage),
+such as “Give it three more repairs and continue.” Do not send the operator to a command or ask for a second
+approval. Ask only for a missing decision, such as which TASK or how many repairs. A question, a quotation, or
+“continue” alone grants no increase. Use Pi’s verified counts, not an older ledger total or an unsaved chat claim.
+An increase alone starts no worker and consumes no repair. If the operator also asked to continue, reconcile the
+current findings and dispatch only the next eligible step. Normal admission reserves one cycle for an Engineer
+repair before dispatch. Obtain fresh independent Review and applicable QA after a repair. Evidence recovery consumes no repair, but unchanged holds
+are not unlimited retries.
 
 ## Finish the effects
 
