@@ -143,8 +143,9 @@ isolated checkout using the [target layout](../../../docs/engineering/LOCAL_TOOL
 Preserve the original checkout record. Repeat the revision request after an interruption to reuse the same
 saved replacement. Pi rechecks the checkout and publication before dispatch and admission. After revised Work
 settles, a PR lookup outage does not hold eligible independent local assessment on the
-[verified restored subject](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery), even if Work
-was refused before dispatch and left no receipt. Setup and hosted work still need a live PR result.
+[verified revision](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery), whether the checkout
+was retained or restored. A Work preflight refusal need not leave a receipt. Setup and hosted work still
+need a live PR result.
 Changed refs, uncertain retirement or an occupied path hold work. If an
 assignment did not bind, resume the original Build on the same subject. Never reset the branch or fall back to main.
 Start with fresh Engineer on the published commit, not Land's input, without spending a repair. Obtain fresh independent Review,

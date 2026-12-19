@@ -401,9 +401,9 @@ confirmed content again before dispatch and admission and never moves or discard
 
 Pi rechecks the matching run evidence before dispatch and before binding the worker. Initial restoration and
 hosted work need a live read of the exact ready PR. After revised Work has settled, Build may resume and admit
-independent local assessment during a PR lookup outage if the original publication, clean restored candidate
-and live Git destination and ref still match. Work does not need to leave a refusal receipt for local assessment
-to continue. Hosted evidence remains pending. Reconcile changed or uncertain effects rather than treating them
+independent local assessment during a PR lookup outage if the original publication, clean revised candidate
+and live Git destination and ref still match. This applies to retained and restored checkouts. Work does not
+need to leave a refusal receipt. Hosted evidence remains pending. Reconcile changed or uncertain effects rather than treating them
 as an outage.
 Do not replay Land or start a replacement Build. Review and applicable QA assess the revised commit independently;
 verify hosted checks against the exact revised head of that PR.

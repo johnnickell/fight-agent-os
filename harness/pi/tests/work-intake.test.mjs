@@ -675,15 +675,16 @@ test('A full explicit revision restores a retired open-PR checkout in the same B
   const revised = git(restored, 'rev-parse', 'HEAD');
   assert.equal(readFileSync(declaration, 'utf8'), 'sibling-v1\n');
   assert.throws(() => binding.check(), /candidate changed/);
-  const settle = (role, fields, name = role) => {
+  const settle = (role, fields, name = role, owner = resumed) => {
     const attempt = join(run, name), row = { ...dispatch, ...fields, role, attempt, parent: pi.sessionId, executionSettled: true,
-      state: 'completed', upstreamStatus: 'completed', admitted: true, acceptance: false, revisionPublication: publication,
-      effective: { provider: dispatch.provider, model: dispatch.model, thinking: dispatch.thinking },
+      state: 'completed', upstreamStatus: 'completed', admitted: true, acceptance: false,
+      revisionPublication: fields.revisionPublication ?? publication, effective: { provider: dispatch.provider, model: dispatch.model, thinking: dispatch.thinking },
       route: 'upstream-sdk-stage', requestDigest: 'a'.repeat(64) };
     mkdirSync(attempt);
     writeFileSync(join(attempt, 'sdk-outcome.json'), JSON.stringify(row));
-    resumed.append('fight-build-sdk-attempt-v1', { ...row, executionSettled: false });
-    resumed.append('fight-build-sdk-attempt-v1', row);
+    owner.append('fight-build-sdk-attempt-v1', { ...row, executionSettled: false });
+    owner.append('fight-build-sdk-attempt-v1', row);
+    return row;
   };
   settle('engineer', { id: randomUUID(), session: randomUUID(), settledCandidate: { head: revised, branch } });
   const deliver = { ...dispatch, head: revised, role: 'land' };
@@ -810,6 +811,25 @@ test('A full explicit revision restores a retired open-PR checkout in the same B
   }
   assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), retainedRegistrations);
   assert.equal(git(cwd, 'ls-remote', 'origin', ref), `${revised}\t${ref}`);
+  git(restored, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--allow-empty', '-m', 'Retained revision');
+  const retainedHead = git(restored, 'rev-parse', 'HEAD');
+  const retainedRevision = { revisionPublication: nextBinding.publication, id: randomUUID(), session: randomUUID() };
+  const work = settle('engineer', { ...retainedRevision, head: revised, settledCandidate: { head: retainedHead, branch } }, 'retained-work', retained);
+  settle('reviewer', { ...retainedRevision, head: retainedHead, id: randomUUID(), session: randomUUID() }, 'retained-review', retained);
+  const localQa = { ...nextEngineer, role: 'qa', head: retainedHead, attempt: join(run, 'retained-local-qa') };
+  advertised = undefined;
+  const localBinding = checkPublicationStage(retained.ctx, localQa, retained.entries);
+  assert.match(localBinding.publicationIssue, /could not be read/);
+  localBinding.check();
+  const workReceipt = join(work.attempt, 'sdk-outcome.json');
+  writeFileSync(workReceipt, '{}');
+  assert.throws(localBinding.check, /outcome disagrees/);
+  writeFileSync(workReceipt, JSON.stringify(work));
+  git(restored, 'push', 'origin', `${retainedHead}:${ref}`);
+  assert.throws(localBinding.check, /origin branch/);
+  git(restored, 'push', 'origin', `+${revised}:${ref}`);
+  advertised = revised;
+  assert.equal(checkPublicationStage(retained.ctx, localQa, retained.entries).publicationIssue, undefined);
   await retained.close();
 });
 
