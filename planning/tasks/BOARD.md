@@ -542,7 +542,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 4 | [TASK-00725](00725-TASK.md) | Inventory historical run directories and prove reversible cleanup | [TICKET-00167 — Keep task source and disposable runtime outside shared development mounts](../tickets/00167-TICKET.md) | done | — | [PR #498](https://github.com/johnnickell/fight-agent-os/pull/498) |
 | 4 | [TASK-00750](00750-TASK.md) | Explain when a refused Build stage can be retried | — (standalone chore) | done | — | [PR #516](https://github.com/johnnickell/fight-agent-os/pull/516) |
 | 4 | [TASK-00758](00758-TASK.md) | Remove the ten-repair cap at Build startup | — (standalone chore) | done | — | [PR #563](https://github.com/johnnickell/fight-agent-os/pull/563) |
-| 4 | [TASK-00759](00759-TASK.md) | Apply a repair increase from the operator’s own words | — (standalone chore) | done | — | — |
+| 4 | [TASK-00759](00759-TASK.md) | Apply a repair increase from the operator’s own words | — (standalone chore) | done | — | [PR #587](https://github.com/johnnickell/fight-agent-os/pull/587) |
 | 4 | [TASK-00761](00761-TASK.md) | Revise an open PR after Land removes its checkout | — (standalone chore) | done | — | [PR #531](https://github.com/johnnickell/fight-agent-os/pull/531) |
 | 5 | [TASK-00005](00005-TASK.md) | Establish and prove disposable product-design exploration | [TICKET-00005 — Establish disposable product-design exploration](../tickets/00005-TICKET.md) | done | — | [PR #7](https://github.com/johnnickell/fight-agent-os/pull/7) |
 | 5 | [TASK-00133](00133-TASK.md) | Design the CQRS and DDD architecture skill | — (standalone chore) | done | — | — |
