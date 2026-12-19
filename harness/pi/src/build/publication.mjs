@@ -359,8 +359,9 @@ export function capturePublication(row, expected, exactHead, closeout, historica
   if (publication.pr === historicalPR || pr && pr !== publication.pr) competingOpen(publication.pr);
   if (knownDraft && !live) verifyOriginHead(row, publication);
   const previouslyReady = expected?.readinessOnly && row.closeoutFrom === expected.attempt && publication.head === exactHead;
-  if (knownDraft || publication.draft && !previouslyReady) draftCloseoutHead(row, publication);
-  if (!publication.draft && knownDraft) verifyDraftReadiness(row, publication);
+  const needsReadiness = !publication.draft && (knownDraft || closeout?.readinessOnly);
+  if (knownDraft || needsReadiness || publication.draft && !previouslyReady) draftCloseoutHead(row, publication);
+  if (needsReadiness) verifyDraftReadiness(row, publication);
   return publication;
 }
 

@@ -721,18 +721,25 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
       headRefName: request.branch, headRefOid: git(request.checkout, 'rev-parse', 'HEAD'), baseRefName: 'develop' });
     creates++;
   };
+  const folder = taskEvidenceDir(root, request.task, dirname(request.context));
+  const handoff = join(folder, 'land.md');
+  const readinessLine = () => `Readiness: ${JSON.stringify({ attempt: request.attempt, pr,
+    baseBranch: 'develop', head: prs[0].headRefOid, action: 'mark-ready-attempted',
+    hosted: { status: 'not-required', policy: 'Fixture: no required hosted checks' } })}\n`;
+  let readinessWrites = 0;
+  const markReady = () => {
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(handoff, readinessLine());
+    prs[0].isDraft = false;
+    readinessWrites++;
+  };
   const readyPR = (recordAction = true) => {
     writeFileSync(request.record, taskRecord('done', pr));
     commit('Record the PR on the final closeout');
     push();
     prs[0].headRefOid = git(request.checkout, 'rev-parse', 'HEAD');
-    prs[0].isDraft = false;
-    if (!recordAction) return; // An external ready flag is not a Land action.
-    const folder = taskEvidenceDir(root, request.task, dirname(request.context));
-    mkdirSync(folder, { recursive: true });
-    writeFileSync(join(folder, 'land.md'), `Readiness: ${JSON.stringify({ attempt: request.attempt, pr,
-      baseBranch: 'develop', head: prs[0].headRefOid, action: 'mark-ready-attempted',
-      hosted: { status: 'not-required', policy: 'Fixture: no required hosted checks' } })}\n`);
+    if (recordAction) markReady();
+    else prs[0].isDraft = false; // An external ready flag is not a Land action.
   };
   if (sharedDrift || pushDrift) {
     git(root, 'remote', 'set-url', 'origin', replacement);
@@ -1010,7 +1017,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     const redrafted = await run(({ record, settle }) => { record.status = 'aborted'; settle(); });
     assert.equal(redrafted.closeoutFrom, delivered.attempt);
     freshLand('finish-pinned-readiness', finalHead);
-    const ready = await run(({ record, settle }) => { prs[0].isDraft = false; record.status = 'completed'; settle(); });
+    const ready = await run(({ record, settle }) => { markReady(); record.status = 'completed'; settle(); });
     assert.deepEqual(ready.publication, delivered.publication);
     assert.deepEqual(readFileSync(receipt), bytes);
     assert.deepEqual([pushes, creates, ready.repairsUsed, ready.repairLimit], [4, 1, 0, 5]);
@@ -1104,16 +1111,41 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     assert.equal(stillDraft.publication, undefined);
     freshLand('finish-readiness', finalHead);
     const ready = await run(({ record, settle }) => {
-      prs[0].isDraft = false;
+      markReady();
       record.status = 'completed'; settle();
     });
     assert.deepEqual(ready.publication, delivered.publication);
-    assert.deepEqual([pushes, creates, ready.repairsUsed, ready.repairLimit], [2, 1, 0, 5]);
+    assert.equal(ready.landReadiness.attempt, ready.attempt);
+    assert.deepEqual([pushes, creates, readinessWrites, ready.repairsUsed, ready.repairLimit], [2, 1, 2, 0, 5]);
   }
   freshLand('do-not-replay', finalHead);
   const cleanup = prepareStage(ctx, request, f.options);
   assert.equal(cleanup.publication.cleanupOnly, true);
   assert.match(cleanup.prompt, /Do not edit or close out the TASK, commit, push, change the PR/);
+  if (firstDraft) {
+    prs[0].isDraft = true;
+    freshLand('redraft-with-unread-action', finalHead);
+    const restoredLine = readinessLine();
+    const previousHandoff = readFileSync(handoff);
+    const unexplained = await run(({ record, settle }) => {
+      prs[0].isDraft = false;
+      record.status = 'completed'; settle();
+    });
+    const hold = /reconcile the original readiness action/;
+    freshLand('check-redraft-hold', finalHead);
+    assert.throws(() => prepareStage(ctx, request, f.options), hold);
+    assert.match(unexplained.publicationError, hold);
+    assert.equal(unexplained.publication, undefined);
+    assert.equal(unexplained.landReadiness, undefined);
+    const local = prepareStage(ctx, { ...request, role: 'reviewer', reviewBase: finalHead }, f.options).publication;
+    assert.equal(local.closeout.localHead, finalHead);
+    local.check();
+    assert.deepEqual(readFileSync(handoff), previousHandoff);
+    // The exact attempt's evidence becomes readable; there is no new PR write or Land attempt.
+    writeFileSync(handoff, restoredLine);
+    assert.throws(() => prepareStage(ctx, request, f.options), /already verified.*only eligible cleanup/);
+    assert.deepEqual([pushes, creates, readinessWrites, unexplained.repairsUsed, unexplained.repairLimit], [2, 1, 2, 0, 5]);
+  }
   assert.equal(git(request.checkout, 'rev-parse', 'HEAD'), finalHead);
 });
 

@@ -1590,7 +1590,10 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   const resumedReady = await resolve();
   assert.deepEqual([resumedReady.closeout.pr, resumedReady.closeout.remoteHead, resumedReady.closeout.isDraft, resumedReady.repairsUsed],
     [pr, b, false, 1]);
-  checkPublicationStage(ctx, { ...readyRequest, attempt: join(recovered.run, '27-land') }, [entry, extra]).check();
+  assert.equal(resumedReady.closeout.publication, undefined);
+  assert.match(resumedReady.closeout.issue, /reconcile the original readiness action/);
+  assert.throws(() => checkPublicationStage(ctx, { ...readyRequest, attempt: join(recovered.run, '27-land') }, [entry, extra]),
+    /reconcile the original readiness action/);
   writeFileSync(file, savedReady);
   rmSync(interrupted.attempt, { recursive: true });
   assert.equal((await resolve()).publication.head, b);

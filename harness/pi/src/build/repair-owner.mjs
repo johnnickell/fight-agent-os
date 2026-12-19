@@ -835,7 +835,7 @@ function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, r
     try { repo = originalBuildRepo(land, entries); }
     catch (error) { publicationIssue = error.message; }
     if (readinessOnly) {
-      observed ??= recoverPublication(land, { head }, false);
+      observed ??= remote ? recoverPublication(land, { head }, false) : land.publication;
       if (publicationIssue) throw Error(publicationIssue);
       const { pr, baseBranch } = observed ?? {};
       if (!pr || !repo || githubOriginRepo(pr.split('/pull/')[0]) !== repo ||
@@ -843,12 +843,13 @@ function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, r
         throw Error('Cannot continue PR readiness without the original repository, exact PR and recorded target base');
       }
       const local = { repo, head };
-      if (!historical && (!isDeepStrictEqual(previous.closeoutLocal, local) || previous.publicationPR !== pr)) {
+      if (!historical && (!isDeepStrictEqual(previous.closeoutLocal, local) ||
+          (previous.role === 'land' || previous.publicationPR) && previous.publicationPR !== pr)) {
         throw Error('The readiness continuation no longer matches the verified PR and checkout head');
       }
       Object.assign(result, { localHead: head, repo, input: land.head, baseBranch, pr });
       try { cleanLandCheckout(land.checkout); } catch (error) { result.localIssue = error.message; }
-      if (!remote) return { ...result, state: 'open', isDraft: observed.draft === true };
+      if (!remote) return { ...result, state: 'local' };
       const { historicalPR } = retainedReopening(attempts, land, entries);
       const history = closeoutHistory(attempts, land, local, head, checkReceipt, historicalPR);
       const live = observeCloseout({ ...land, publicationBase: baseBranch, closeoutRemoteHead: history.remoteHead }, repo, head,
@@ -856,8 +857,11 @@ function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, r
       if (live.state !== 'open' || live.pr !== pr || live.prHead !== head) {
         throw Error(`Cannot continue readiness: ${pr} is no longer the exact open PR at ${head}`);
       }
-      if (historical && !live.isDraft) return;
-      return { ...result, ...live };
+      if (live.isDraft) return { ...result, ...live };
+      // The old ready outcome predates the redraft. Only the continued Land attempt can explain the new flag.
+      const current = lastLand.closeoutFrom === land.attempt ? lastLand : undefined;
+      const evidenceDir = taskEvidenceDir(land.base, land.task, dirname(land.context));
+      return { ...result, ...live, ...verifyRetainedCloseoutReady(current, live, false, evidenceDir) };
     }
     const local = land.localLand ?? previous.closeoutLocal ?? { head: legacyLocalHead(land), repo: repo ?? null };
     if (previous.closeoutFrom && !isDeepStrictEqual(previous.closeoutLocal, local) ||
@@ -1731,11 +1735,10 @@ export function checkPublicationStage(ctx, request, entries, admissions) {
         throw Error('The continuation does not match the original Land checkout and a fresh attempt');
       }
       if (!closeout) throw Error('Land closeout changed since dispatch preflight');
-      if (closeout.issue && closeout.readinessOnly) throw Error(closeout.issue);
-      if (closeout.readinessOnly && request.role !== 'land') {
-        throw Error(`The original PR ${closeout.pr ?? ''} was draft; only the outstanding Land readiness work can continue from this checkpoint`);
-      }
       if (!closeout.localHead) throw Error(closeout.issue);
+      if (closeout.readinessOnly && request.role === 'engineer') {
+        throw Error(`The original PR ${closeout.pr} was redrafted; this checkpoint does not authorize source changes`);
+      }
       if (request.head !== closeout.head) throw Error('Current HEAD differs from the requested Land continuation candidate');
       if (closeout.localIssue) throw Error(closeout.localIssue);
       if (request.role === 'engineer' && !request.repair) throw Error('Administrative Land continuation is not an Engineer stage');

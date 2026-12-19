@@ -759,7 +759,10 @@ async function runWorker(pi, ctx, request, options, prepared, assignment, identi
       const settledCloseout = prepared.publication?.closeoutHead;
       const exactHead = closeout?.readinessOnly ? request.head : request.head === settledCloseout ? settledCloseout : undefined;
       const draft = identity.landAdmission ?? identity.deliveryPublication;
-      if (!identity.cleanupOnly) landReadiness = readinessObservation(prepared.evidenceDir);
+      if (!identity.cleanupOnly) {
+        const proof = readinessObservation(prepared.evidenceDir);
+        if (proof?.attempt === identity.attempt) landReadiness = proof;
+      }
       if (!reason && record?.status === 'completed') {
         try {
           const captured = identity.cleanupOnly ? verifyReadyCleanup(identity, prepared.expectedPublication) :
