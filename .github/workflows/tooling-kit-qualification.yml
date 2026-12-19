@@ -51,6 +51,7 @@ jobs:
         if: steps.resolve.outputs.artifact-id != ''
         with:
           artifact-ids: ${{ steps.resolve.outputs.artifact-id }}
+          merge-multiple: true
           github-token: ${{ github.token }}
           run-id: ${{ github.run_id }}
           path: ${{ runner.temp }}
