@@ -28,7 +28,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
 | 2 | [TASK-00776](00776-TASK.md) | Let the Build coordinator choose work from verified facts | — (standalone chore) | ready-for-agent | — | — |
-| 2 | [TASK-00793](00793-TASK.md) | Expose an exact-checkout ingress lookup and plan v3 adoption | — (standalone chore) | ready-for-agent | — | — |
 | 3 | [TASK-00772](00772-TASK.md) | Pilot the shared PHP toolchain with Symfony and Laravel | — (standalone chore) | ready-for-agent | — | — |
 | 4 | [TASK-00759](00759-TASK.md) | Apply a repair increase from the operator’s own words | — (standalone chore) | ready-for-agent | — | — |
 | 5 | [TASK-00760](00760-TASK.md) | Continue a refused Build stage once its prerequisite is verified | — (standalone chore) | ready-for-agent | — | — |
@@ -516,6 +515,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 2 | [TASK-00787](00787-TASK.md) | Honor operator-directed local verification exclusions through delivery | — (standalone chore) | done | — | [PR #572](https://github.com/johnnickell/fight-agent-os/pull/572) |
 | 2 | [TASK-00788](00788-TASK.md) | Let fight-run-cleanup move evidence beside unrelated Docker bind aliases | — (standalone bug) | done | — | [PR #570](https://github.com/johnnickell/fight-agent-os/pull/570) |
 | 2 | [TASK-00791](00791-TASK.md) | Charge Build repairs only for confirmed defects | — (standalone bug) | done | — | [PR #584](https://github.com/johnnickell/fight-agent-os/pull/584) |
+| 2 | [TASK-00793](00793-TASK.md) | Expose an exact-checkout ingress lookup and plan v3 adoption | — (standalone chore) | done | — | [PR #580](https://github.com/johnnickell/fight-agent-os/pull/580) |
 | 3 | [TASK-00003](00003-TASK.md) | Establish and prove independent implementation review | [TICKET-00003 — Establish independent implementation review](../tickets/00003-TICKET.md) | done | — | [PR #2](https://github.com/johnnickell/fight-agent-os/pull/2) |
 | 3 | [TASK-00131](00131-TASK.md) | Design the project-local audit skill | — (standalone chore) | done | — | — |
 | 3 | [TASK-00566](00566-TASK.md) | Reconcile Workspace and Planning plans | [TICKET-00132 — Reconcile every unfinished product plan](../tickets/00132-TICKET.md) | done | — | [PR #222](https://github.com/johnnickell/fight-agent-os/pull/222) |
