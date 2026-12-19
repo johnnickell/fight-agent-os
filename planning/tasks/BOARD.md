@@ -29,6 +29,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 |---|---|---|---|---|---|---|
 | 2 | [TASK-00776](00776-TASK.md) | Let the Build coordinator choose work from verified facts | — (standalone chore) | ready-for-agent | — | — |
 | 3 | [TASK-00772](00772-TASK.md) | Pilot the shared PHP toolchain with Symfony and Laravel | — (standalone chore) | ready-for-agent | — | — |
+| 4 | [TASK-00796](00796-TASK.md) | Accept multiline Build scope decisions and explain invalid records | — (standalone bug) | ready-for-agent | — | — |
 | 8 | [TASK-00086](00086-TASK.md) | Complete Wayfinder decisions and handoff readiness | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
 | 9 | [TASK-00088](00088-TASK.md) | Create and revise EPIC and TICKET artifacts | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
 | 10 | [TASK-00321](00321-TASK.md) | Install and maintain exact Harness releases | [TICKET-00085 — Install and configure the versioned Harness](../tickets/00085-TICKET.md) | ready-for-agent | — | — |
