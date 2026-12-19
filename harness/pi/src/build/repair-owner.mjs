@@ -422,10 +422,20 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
 
 const scopePath = task => `planning/tasks/${task.slice(5)}-TASK.md`;
 function scopeDecision(ledger, from, head) {
-  const matching = [...ledger.matchAll(/^- Scope decision: (.+)$/gm)].map(([, value]) => {
-    try { return JSON.parse(value); } catch { throw Error('A Scope decision line in the original ledger is not valid JSON'); }
-  }).filter(row => row?.from === from && row.head === head);
-  if (matching.length !== 1) throw Error(`HEAD changed from ${from} to ${head} without one matching operator scope decision in the original ledger. Compare the actual diff with the operator’s decision before continuing`);
+  const label = '- Scope decision:', matching = [];
+  for (const [index, line] of ledger.split(/\r?\n/).entries()) {
+    if (line !== label && !line.startsWith(`${label} `)) continue;
+    const location = `Scope decision on ledger.md line ${index + 1}`;
+    let row;
+    try { row = JSON.parse(line.slice(label.length)); }
+    catch { throw Error(`${location} is not valid JSON; compare the original approval and record it as one JSON object on one line`); }
+    if (!row || typeof row !== 'object' || Array.isArray(row)) {
+      throw Error(`${location} must be a JSON object with from, head, decision and edits; verify those fields against the original approval`);
+    }
+    if (row.from === from && row.head === head) matching.push(row);
+  }
+  if (!matching.length) throw Error(`HEAD changed from ${from} to ${head} without one matching operator scope decision in the original ledger. Verify the from and head fields against the settled candidate, actual diff and original approval`);
+  if (matching.length > 1) throw Error('Multiple Scope decision lines match the same from and head in ledger.md; reconcile the duplicate records against the original approval before resuming');
   const { decision, edits } = matching[0];
   return { from, head, decision, edits };
 }
@@ -449,19 +459,34 @@ function verifyScope(scope, candidate = readCandidate(scope.checkout), expectedH
   }
   const original = gitOutput(checkout, '--no-replace-objects', 'show', `${from}:${path}`);
   const header = /^---\r?\n[\s\S]*?\r?\n---\r?\n/.exec(original)?.[0];
-  let body = original.slice(header?.length);
-  if (!header?.split(/\r?\n/).includes(`id: ${task}`) || !printable(decision) || !decision.trim() ||
-      !Array.isArray(edits) || !edits.length) throw Error('The operator scope decision or original TASK record is incomplete');
-  for (const edit of edits) {
+  const ids = header?.split(/\r?\n/).filter(line => line.startsWith('id:'));
+  if (ids?.length !== 1 || ids[0] !== `id: ${task}`) {
+    throw Error(`The original TASK frontmatter must contain exactly one id field for ${task}; verify the record at the settled candidate before resuming`);
+  }
+  if (typeof decision !== 'string' || !decision.trim() || !printable(decision.replace(/\r?\n/g, ''))) {
+    throw Error('The decision field must contain non-blank operator text with only LF or CRLF line breaks and no other control characters; recover the exact words from the original approval');
+  }
+  if (!Array.isArray(edits) || !edits.length) {
+    throw Error('The edits field must be a non-empty array; compare the TASK body diff with the original approval and record the exact replacements in order');
+  }
+  let body = original.slice(header.length);
+  for (const [index, edit] of edits.entries()) {
+    const field = `edits[${index}]`;
     const { before, after } = edit ?? {};
-    const offset = typeof before === 'string' && before.length ? body.indexOf(before) : -1;
-    if (offset < 0 || body.indexOf(before, offset + 1) !== -1 || typeof after !== 'string' || before === after) {
-      throw Error('A recorded scope edit does not match exactly one passage in the TASK body');
+    if (typeof before !== 'string' || !before.length) {
+      throw Error(`${field}.before must be a non-empty string; verify the original TASK passage at this step`);
+    }
+    if (typeof after !== 'string' || before === after) {
+      throw Error(`${field}.after must be a replacement string different from before; verify the approved TASK passage at this step`);
+    }
+    const offset = body.indexOf(before);
+    if (offset < 0 || body.indexOf(before, offset + 1) !== -1) {
+      throw Error(`${field}.before does not match exactly one passage in the TASK body; verify the exact passage and edit order`);
     }
     body = body.slice(0, offset) + after + body.slice(offset + before.length);
   }
   if (header + body !== gitOutput(checkout, '--no-replace-objects', 'show', `${head}:${path}`)) {
-    throw Error('The TASK commit contains changes not explained by the recorded operator scope decision');
+    throw Error('The TASK commit contains changes not explained by the recorded operator scope decision; compare the full diff with the approved edits and unchanged frontmatter before resuming');
   }
 }
 

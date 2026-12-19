@@ -509,7 +509,7 @@ test('recovers an unbound legacy Review without applying its historical approval
   await assert.rejects(resolve, /checkout branch or HEAD differs/);
 });
 
-test('locates a clean TASK scope commit after Engineer and a settled Review error', async t => {
+function scopeRecoveryFixture(t, id = 'TASK-00317') {
   const { resolve, build, checkout, git, task, attemptEntry } = fixture(t);
   const path = `planning/tasks/${task.slice(5)}-TASK.md`, record = join(checkout, path);
   const commit = message => {
@@ -518,7 +518,9 @@ test('locates a clean TASK scope commit after Engineer and a settled Review erro
     return git('-C', checkout, 'rev-parse', 'HEAD');
   };
   const before = '- Run optional browser probe.', after = '- Browser probe excluded by operator; not tested.';
-  const original = `---\nid: ${task}\nstatus: ready-for-agent\n---\n\n## Verification\n${before}\n`;
+  const edits = [{ before, after }, { before: `${after}\n- Attach screenshots.`, after: `${after}\n- Report the exclusion.` }];
+  const decision = 'Skip the optional browser probe.\n\nContinue the Build with the remaining checks.\n- Report the exclusion.';
+  const original = `---\nid: ${id}\nstatus: ready-for-agent\n---\n\n## Verification\n${before}\n- Attach screenshots.\n`;
   mkdirSync(join(checkout, 'planning/tasks'), { recursive: true });
   writeFileSync(record, original);
   const from = commit('Engineer candidate');
@@ -533,10 +535,17 @@ test('locates a clean TASK scope commit after Engineer and a settled Review erro
   const save = () => writeFileSync(file, [{ type: 'session', id: parent, cwd: checkout }, ...entries].map(value => JSON.stringify(value) + '\n').join(''));
   save();
   const originalLedger = readFileSync(ledger, 'utf8');
-  const amended = original.replace(before, after);
-  const recordScope = head => writeFileSync(ledger, `${originalLedger}\n- Scope decision: ${JSON.stringify({ from, head,
-    decision: 'Skip the optional browser probe and continue.', edits: [{ before, after }] })}\n`);
+  const amended = original.replace(before, after).replace('- Attach screenshots.', '- Report the exclusion.');
+  const line = (head, patch) => `- Scope decision: ${JSON.stringify({ from, head, decision, edits, ...patch })}`;
+  const writeScope = (...lines) => writeFileSync(ledger, [originalLedger, ...lines, ''].join('\n'));
   const request = (head, role = 'reviewer', patch = {}) => ({ ...row, role, head, record, repair: false, ...patch });
+  return { resolve, checkout, git, attemptEntry, record, commit, edits, decision, from, parent, row, run, ledger,
+    approval, entries, save, originalLedger, amended, line, writeScope, request };
+}
+
+test('locates a clean TASK scope commit after Engineer and a settled Review error', async t => {
+  const { resolve, checkout, git, attemptEntry, record, commit, edits, decision, from, parent, row, run, ledger,
+    approval, entries, save, originalLedger, amended, line, writeScope, request } = scopeRecoveryFixture(t);
   // Independent negative branches share the same original receipt and commit.
   for (const [extra, diagnostic] of [
     ['instructions', /not explained/], ['source', /modify only the regular TASK record/], ['frontmatter', /not explained/],
@@ -548,20 +557,43 @@ test('locates a clean TASK scope commit after Engineer and a settled Review erro
     const unexpected = commit(`Fixture: ${extra}`);
     git('update-ref', `refs/heads/${row.branch}`, unexpected);
     git('-C', checkout, 'switch', row.branch);
-    recordScope(unexpected);
+    writeScope(line(unexpected));
     await assert.rejects(resolve, diagnostic);
     assert.throws(() => checkScopeStage(request(unexpected), entries), /reconcile the changed commit/);
   }
   git('-C', checkout, 'switch', '--detach', from);
   writeFileSync(record, amended);
   const head = commit('Record authorized probe exclusion');
-  recordScope(head);
+  writeScope(line(head));
   await assert.rejects(resolve, /checkout branch or HEAD differs/);
   git('update-ref', `refs/heads/${row.branch}`, head);
   git('-C', checkout, 'switch', row.branch);
   writeFileSync(ledger, originalLedger);
   await assert.rejects(resolve, /without one matching operator scope decision/);
-  recordScope(head);
+  const privateText = 'Private fixture decision';
+  for (const [lines, diagnostic] of [
+    [['- Scope decision:'], /ledger\.md line 2 is not valid JSON.*one JSON object on one line/],
+    [[`- Scope decision: {"decision":"${privateText}`], /is not valid JSON/],
+    [[`- Scope decision: ${JSON.stringify(privateText)}`], /must be a JSON object with from, head, decision and edits/],
+    [[line(head, { head: `${head}\n` })], /Verify the from and head fields/],
+    [[line(head), line(head)], /Multiple Scope decision lines.*reconcile the duplicate records/],
+    ...[undefined, '  \r\n\n ', 42, ...['\t', '\r', '\x1b', '\u2028', '\u202e'].map(char => `${privateText}${char}continued`)]
+      .map(value => [[line(head, { decision: value })], /decision field.*recover the exact words/]),
+    ...[undefined, {}, []].map(value => [[line(head, { edits: value })], /edits field.*record the exact replacements in order/]),
+    [[line(head, { edits: [null] })], /edits\[0\]\.before must be a non-empty string/],
+    [[line(head, { edits: [{ before: edits[0].before, after: 42 }] })], /edits\[0\]\.after must be a replacement string/],
+    [[line(head, { edits: [edits[0], { ...edits[1], before: 'e' }] })], /edits\[1\]\.before does not match exactly one passage/],
+    [[line(head, { edits: edits.toReversed() })], /edits\[0\]\.before does not match exactly one passage.*edit order/],
+  ]) {
+    writeScope(...lines);
+    await assert.rejects(resolve, error => {
+      assert.match(error.message, diagnostic);
+      assert.ok(!error.message.includes(privateText) && !error.message.includes(edits[0].before));
+      return true;
+    });
+    assert.throws(() => checkScopeStage(request(head), entries), /reconcile the changed commit/);
+  }
+  writeScope(line(head));
   const unrelated = attemptEntry({ ...row, task: 'TASK-99999', checkout: '/unrelated', executionSettled: false });
   entries.push(unrelated); save();
   writeFileSync(join(checkout, 'active-edit.txt'), 'Preserve this writer’s work.');
@@ -575,9 +607,25 @@ test('locates a clean TASK scope commit after Engineer and a settled Review erro
     const append = (customType, data) => { entries.push({ ...attemptEntry(data), customType }); save(); };
     const pending = attemptEntry({ ...row, executionSettled: false });
     assert.throws(() => adoptScope(located, append, [...entries, pending]), /settle/);
-    adoptScope(located, append, entries);
-    const reopened = await resolve();
-    assert.deepEqual([reopened.scope, reopened.needsScopeCheckpoint, reopened.repairsUsed, reopened.limit], [located.scope, false, 0, 5]);
+    const decisions = ['Skip the optional browser probe and continue.', decision.replaceAll('\n', '\r\n'), decision];
+    for (const [index, approved] of decisions.entries()) {
+      writeScope(line(head, { decision: approved }));
+      const ready = await resolve();
+      assert.deepEqual([ready.scope.decision, ready.scope.edits], [approved, edits]);
+      const ledgerBytes = readFileSync(ledger);
+      adoptScope(ready, append, entries);
+      const reopened = await resolve();
+      assert.deepEqual([reopened.scope, reopened.needsScopeCheckpoint, reopened.repairsUsed, reopened.limit], [ready.scope, false, 0, 5]);
+      adoptScope(reopened, () => assert.fail('resume must not append another checkpoint'), entries);
+      checkScopeStage(request(head), entries)();
+      assert.equal(entries.filter(entry => entry.customType === 'fight-build-task-scope-v1').length, 1);
+      assert.deepEqual(readFileSync(ledger), ledgerBytes);
+      if (index < decisions.length - 1) { entries.pop(); save(); }
+    }
+    const scope = entries.at(-1);
+    const invalid = { ...scope, data: { ...scope.data, decision: `${privateText}\x1b` } };
+    assert.throws(() => checkScopeStage(request(head), [...entries.slice(0, -1), invalid]),
+      error => /decision field/.test(error.message) && !error.message.includes(privateText));
     assert.throws(() => stageHistory(entries, request(head, 'qa'), parent), /fresh independent Review/);
     assert.throws(() => stageHistory(entries, request(head, 'engineer', { repair: true }), parent), /accounting-changed/);
     assert.doesNotThrow(() => stageHistory(entries, request(head, 'engineer', { repair: true, repairsUsed: 1 }), parent));
@@ -588,6 +636,14 @@ test('locates a clean TASK scope commit after Engineer and a settled Review erro
     assert.throws(() => stageHistory(entries, request(head), parent), /accounting-changed/);
     assert.doesNotThrow(() => stageHistory(entries, request(head, 'reviewer', { repairLimit: 8 }), parent));
   } finally { releaseBuilds(parent, located.taskDir); }
+});
+
+test('identifies invalid original TASK identity without quoting its frontmatter', async t => {
+  const { resolve, record, commit, amended, line, writeScope } = scopeRecoveryFixture(t, 'TASK-99999');
+  writeFileSync(record, amended);
+  writeScope(line(commit('Amend TASK with invalid original identity')));
+  await assert.rejects(resolve, error => /frontmatter.*id field for TASK-00317.*verify the record/.test(error.message) &&
+    !error.message.includes('TASK-99999'));
 });
 
 test('prepared recovery holds if the registered branch advances before the first dispatch', async t => {
