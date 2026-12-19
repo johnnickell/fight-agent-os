@@ -231,6 +231,16 @@ export function recoverDraftDelivery(row, expected, removed) {
   return publication;
 }
 
+export function verifyRetainedCloseoutReady(row, live, removed, evidenceDir) {
+  const publication = { pr: live.pr, baseBranch: live.baseBranch, branch: live.branch, head: live.prHead };
+  const evidence = row && (Object.hasOwn(row, 'landReadiness') ? row : { ...row, landReadiness: readinessObservation(evidenceDir) });
+  const issue = draftReadinessHold(evidence, publication, evidenceDir);
+  if (issue) return { issue };
+  draftCloseoutHead(row, publication);
+  if (removed) verifyRetiredPublication(row, publication, true);
+  return { publication };
+}
+
 export function verifyReadyCleanup(row, expected, removed = checkoutRemoved(row)) {
   const publication = recoverDraftDelivery(row, expected, removed);
   if (publication.draft) fail('The ready PR reverted to a draft');
@@ -317,21 +327,26 @@ function verifyDraftReadiness(row, publication) {
   if (hold) fail(hold);
 }
 
-export function capturePublication(row, expected, exactHead) {
+export function capturePublication(row, expected, exactHead, closeout) {
   const retired = checkoutRemoved(row);
   const cwd = retired ? row.base : row.checkout;
   const repo = expected?.repo ?? prUrl.exec(expected?.pr)?.[1];
   if (repo) checkDestination(row, repo, cwd);
   else if (repoFor(row.base) || repoFor(cwd)) throw Error('The original Build repository is missing or changed');
-  const publication = observeOpen(row, checkedBase(row, expected));
+  const head = () => retired ? exactRef(row.base, `refs/heads/${row.branch}`) : publishedCandidate(row);
+  const published = closeout && (retired ? landOutputHead(row, true) : head());
+  const live = closeout && observeCloseout({ ...row, head: closeout.input ?? row.head }, closeout.repo, published,
+    { settled: true, continuedPR: closeout.pr });
+  if (live && (live.state !== 'open' || live.prHead !== published)) fail('Land did not verify the exact PR and origin head');
+  const publication = live ? { pr: live.pr, baseBranch: live.baseBranch, branch: live.branch, head: live.prHead,
+    ...(live.isDraft && { draft: true }) } : observeOpen(row, checkedBase(row, expected));
   if (!publication) {
-    const head = retired ? exactRef(row.base, `refs/heads/${row.branch}`) : publishedCandidate(row);
-    if (repoFor(row.base) && head !== row.head) fail('No open PR was found for the Land output');
+    if (repoFor(row.base) && head() !== row.head) fail('No open PR was found for the Land output');
     return null;
   }
   if (retired && publication.draft) fail('The checkout was retired while delivery was still a draft');
   if (exactHead && exactHead !== publication.head) fail('The closeout draft head changed during delivery');
-  const knownDraft = expected?.draft || row.deliveryPublication?.draft;
+  const knownDraft = expected?.draft || row.deliveryPublication?.draft || closeout && !closeout.readinessOnly;
   if (knownDraft) verifyLandOutput(row, publication, retired);
   else {
     if (retired) verifyRetiredPublication(row, publication, false);
@@ -340,7 +355,7 @@ export function capturePublication(row, expected, exactHead) {
   }
   const pr = originalPR(row, publication.head, { continuedPR: expected?.pr });
   if (pr && pr !== publication.pr) competingOpen(publication.pr);
-  if (knownDraft) verifyOriginHead(row, publication);
+  if (knownDraft && !live) verifyOriginHead(row, publication);
   const previouslyReady = expected?.readinessOnly && row.closeoutFrom === expected.attempt && publication.head === exactHead;
   if (knownDraft || publication.draft && !previouslyReady) draftCloseoutHead(row, publication);
   if (!publication.draft && knownDraft) verifyDraftReadiness(row, publication);
@@ -384,10 +399,9 @@ export function cleanLandCheckout(checkout) {
   }
 }
 
-export function recordLocalLand(row, repo, observedPR) {
+export function recordLocalLand(row, repo) {
   if (!repo || checkoutRemoved(row)) return;
   const { head } = landCheckout(row, row.base);
-  if (head === row.head && !row.closeoutFrom && !observedPR) return;
   ancestor(row.base, row.head, head);
   return { repo, head };
 }

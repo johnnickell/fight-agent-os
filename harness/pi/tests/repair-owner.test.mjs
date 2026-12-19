@@ -13,7 +13,7 @@ import { taskEvidenceDir } from '../src/build/target.mjs';
 import { publishWorkflow, stageBinding } from '../src/build/authority.mjs';
 import { revisionSnapshot } from '../src/build/revision-edits.mjs';
 import { fileURLToPath } from 'node:url';
-import { capturePublication, initialPublication, landOutputHead, publicationDiff, recoverPublication, reopenedTask } from '../src/build/publication.mjs';
+import { capturePublication, initialPublication, landOutputHead, publicationDiff, recordLocalLand, recoverPublication, reopenedTask } from '../src/build/publication.mjs';
 
 const readiness = (attempt, { pr, baseBranch, head }) => ({ attempt, pr, baseBranch, head,
   action: 'mark-ready-attempted', hosted: { status: 'passed', runs: [{ url: 'https://github.com/fixture/target/actions/runs/1', head }] } });
@@ -242,6 +242,9 @@ test('reconciles a legacy unpublished Land closeout without losing three of five
   const after = await resolve();
   assert.deepEqual([after.closeout.state, after.closeout.isDraft, after.repairsUsed, after.limit, pushes, creates],
     ['open', false, 3, 5, 1, 1]);
+  assert.match(after.closeout.issue, /appears ready without a matching Land outcome/);
+  assert.throws(() => checkPublicationStage(ctx, request, entries), /appears ready without a matching Land outcome/);
+  checkPublicationStage(ctx, review, entries).check();
   assert.deepEqual(retained.map(path => readFileSync(path, 'utf8')), original);
   const pinnedEntries = saveOutcome({ ...row, publicationPR: pr.url }, prior);
   for (const isDraft of [false, true]) {
@@ -283,15 +286,17 @@ test('reconciles a legacy unpublished Land closeout without losing three of five
     history = [{ ...pr, headRefOid: descendant, isDraft }];
     const match = await resolve();
     assert.deepEqual([match.closeout.pr, match.closeout.localHead, match.closeout.isDraft], [pr.url, linked, isDraft]);
-    const prepared = checkPublicationStage(ctx, continuation, entries);
-    prepared.check();
+    const prepare = () => checkPublicationStage(ctx, continuation, entries);
+    const prepared = isDraft ? prepare() : undefined;
+    if (isDraft) prepared.check();
+    else assert.throws(prepare, /appears ready without a matching Land outcome/);
     history[0].url = 'https://github.com/fixture/target/pull/94';
     const conflict = await resolve();
     assert.deepEqual([conflict.closeout.state, conflict.closeout.localHead, conflict.repairsUsed, conflict.limit],
       ['uncertain', linked, 3, 5]);
     assert.match(conflict.closeout.issue, /recorded PR.*\/93/);
     assert.throws(() => checkPublicationStage(ctx, continuation, entries), /recorded PR.*\/93/);
-    assert.throws(prepared.check, /recorded PR.*\/93/);
+    if (prepared) assert.throws(prepared.check, /recorded PR.*\/93/);
     checkPublicationStage(ctx, { ...review, head: descendant }, entries).check();
     const recorded = { ...row, head: descendant, closeoutLocal: { head: linked, repo: 'fixture/target' },
       publication: { pr: history[0].url, head: descendant, branch: row.branch, baseBranch: 'develop' } };
@@ -301,6 +306,30 @@ test('reconciles a legacy unpublished Land closeout without losing three of five
   const missing = await resolve();
   assert.deepEqual([missing.closeout.state, missing.repairsUsed, missing.limit], ['uncertain', 3, 5]);
   assert.match(missing.closeout.issue, /exact local closeout commit/);
+
+  // If Land pushed before making its first local closeout commit, its settled input can still be the retained output.
+  const localLand = recordLocalLand({ ...row, head: descendant }, 'fixture/target');
+  assert.deepEqual(localLand, { repo: 'fixture/target', head: descendant });
+  saveOutcome({ ...row, head: descendant, localLand }, prior);
+  history = [];
+  assert.equal((await resolve()).closeout.state, 'branch-only');
+
+  writeFileSync(record, note(task, 'Accepted subject', 'done').replace('pr:\n', `pr: ${pr.url}\n`));
+  const final = commit(work, 'Record the PR on the final closeout');
+  publishBranch();
+  history = [{ ...pr, headRefOid: final, isDraft: false }];
+  const publication = { pr: pr.url, baseBranch: 'develop', branch: row.branch, head: final };
+  const modern = { ...row, localLand: { repo: 'fixture/target', head: final } };
+  const modernEntries = saveOutcome(modern, prior);
+  const finalRequest = { ...request, head: final };
+  assert.throws(() => checkPublicationStage(ctx, finalRequest, modernEntries), /matching Land outcome|reconcile the original readiness/);
+  writeFileSync(land, `Readiness: ${JSON.stringify(readiness(row.attempt, publication))}\n`);
+  assert.deepEqual((await resolve()).closeout.publication, publication);
+  assert.throws(() => checkPublicationStage(ctx, finalRequest, modernEntries), /already verified.*only eligible cleanup/);
+  work('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--allow-empty', '-m', 'Unique unpublished work');
+  const unique = work('rev-parse', 'HEAD');
+  assert.deepEqual((await resolve()).closeout.publication, publication, 'source-only hold does not erase delivery proof');
+  assert.equal(work('rev-parse', 'HEAD'), unique);
 });
 
 test('holds an uncertain dispatch, a conflicting receipt, and a drifted checkout', async t => {

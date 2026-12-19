@@ -12,6 +12,7 @@ import { bindStageSession, closeWorkflow, stageDefinitions, stageIdentity, isSdk
   publishWorkflow, sessionWorkflow, stageBinding, rememberSdkSession } from '../src/build/authority.mjs';
 import { repairAllowance, stageHistory } from '../src/build/history.mjs';
 import { releaseBuilds } from '../src/build/repair-owner.mjs';
+import { taskEvidenceDir } from '../src/build/target.mjs';
 import { WorkflowAccess } from '../src/workflow/access.mjs';
 
 // Controlled owning Harness contracts, not real independent stage acceptance.
@@ -719,6 +720,18 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
       headRefName: request.branch, headRefOid: git(request.checkout, 'rev-parse', 'HEAD'), baseRefName: 'develop' });
     creates++;
   };
+  const readyPR = () => {
+    writeFileSync(request.record, taskRecord('done', pr));
+    commit('Record the PR on the final closeout');
+    push();
+    prs[0].headRefOid = git(request.checkout, 'rev-parse', 'HEAD');
+    prs[0].isDraft = false;
+    const folder = taskEvidenceDir(root, request.task, dirname(request.context));
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, 'land.md'), `Readiness: ${JSON.stringify({ attempt: request.attempt, pr,
+      baseBranch: 'develop', head: prs[0].headRefOid, action: 'mark-ready-attempted',
+      hosted: { status: 'not-required', policy: 'Fixture: no required hosted checks' } })}\n`);
+  };
   if (sharedDrift || pushDrift) {
     git(root, 'remote', 'set-url', 'origin', replacement);
     if (pushDrift) writeFileSync(request.context, `- Target: \`fixture/other\`; origin \`${replacement}\`.\n`);
@@ -954,20 +967,21 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
       const local = prepareStage(ctx, { ...request, role: 'reviewer', reviewBase: request.head }, f.options).publication.closeout;
       assert.deepEqual([local.state, local.localHead, local.head], ['local', head, descendant]);
     }
-    prs[0].url = pr;
+    Object.assign(prs[0], { url: pr, isDraft: true });
     const refused = await run(({ record, settle }) => {
       prs[0].url = pr.replace('/71', '/72');
       record.status = 'completed'; settle();
     });
-    assert.match(refused.publicationError, /competing open PR.*\/72/);
+    assert.match(refused.publicationError, /PR history reports.*\/72.*recorded PR.*\/71/);
     assert.equal(refused.publication, undefined);
     assert.equal(refused.publicationPR, pr);
     prs[0].url = pr;
     freshLand('deliver-pinned-pr', descendant);
-    const delivered = await run(({ record, settle }) => { record.status = 'completed'; settle(); });
+    const delivered = await run(({ record, settle }) => { readyPR(); record.status = 'completed'; settle(); });
     assert.equal(delivered.publication?.pr, pr);
-    assert.equal(delivered.publication?.head, descendant);
-    freshLand('recheck-completed-history', descendant);
+    assert.equal(delivered.publication?.head, prs[0].headRefOid);
+    const finalHead = delivered.publication.head;
+    freshLand('recheck-completed-history', finalHead);
     const cleanup = prepareStage(ctx, request, f.options);
     assert.equal(cleanup.publication.cleanupOnly, true);
     assert.match(cleanup.prompt, /Do not edit or close out the TASK, commit, push, change the PR/);
@@ -984,11 +998,11 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     prs[0].isDraft = true;
     const redrafted = await run(({ record, settle }) => { record.status = 'aborted'; settle(); });
     assert.equal(redrafted.closeoutFrom, delivered.attempt);
-    freshLand('finish-pinned-readiness', descendant);
+    freshLand('finish-pinned-readiness', finalHead);
     const ready = await run(({ record, settle }) => { prs[0].isDraft = false; record.status = 'completed'; settle(); });
     assert.deepEqual(ready.publication, delivered.publication);
     assert.deepEqual(readFileSync(receipt), bytes);
-    assert.deepEqual([pushes, creates, ready.repairsUsed, ready.repairLimit], [3, 1, 0, 5]);
+    assert.deepEqual([pushes, creates, ready.repairsUsed, ready.repairLimit], [4, 1, 0, 5]);
     return;
   }
   if (conflictingPR) {
@@ -997,9 +1011,8 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     assert.throws(() => prepareStage(ctx, request, f.options), /recorded PR.*\/72/);
     assert.equal(prepareStage(ctx, { ...request, role: 'reviewer', reviewBase: request.head }, f.options).publication.closeout.localHead, head);
     prs[0].url = pr.replace('/71', '/72');
-    const delivered = await run(({ record, settle }) => { record.status = 'completed'; settle(); });
-    assert.equal(delivered.publication?.pr, prs[0].url);
-    assert.deepEqual([pushes, creates, delivered.repairsUsed], [1, 1, 0]);
+    assert.throws(() => prepareStage(ctx, request, f.options), /reconcile the original readiness action/);
+    assert.deepEqual([pushes, creates, first.repairsUsed], [1, 1, 0]);
     return;
   }
   if (uncertainReady) {
@@ -1038,7 +1051,12 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     writeFileSync(receipt, bytes);
     git(root, 'remote', 'set-url', 'origin', original);
   }
-  if (!firstDraft && !pushDrift && !uncertainReady) {
+  if (pushDrift || uncertainReady) {
+    assert.throws(() => prepareStage(ctx, request, f.options), /reconcile the original readiness action/);
+    assert.deepEqual([pushes, creates, first.repairsUsed], [1, 1, 0]);
+    return;
+  }
+  if (!firstDraft) {
     const interrupted = await run(({ record, settle }) => {
       push();
       record.status = 'aborted'; settle();
@@ -1050,23 +1068,22 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     freshLand('continue-after-push');
   }
   const closeout = prepareStage(ctx, request, f.options).publication.closeout;
-  const existingPR = firstDraft || pushDrift || uncertainReady;
-  assert.equal(closeout.state, existingPR ? 'open' : 'branch-only');
-  assert.equal(closeout.pr, existingPR ? pr : undefined);
-  assert.equal(closeout.isDraft, existingPR ? firstDraft : undefined);
+  assert.equal(closeout.state, firstDraft ? 'open' : 'branch-only');
+  assert.equal(closeout.pr, firstDraft ? pr : undefined);
   const delivered = await run(({ record, settle }) => {
-    if (firstDraft) prs[0].isDraft = false;
-    else if (!existingPR) create(false);
+    if (!firstDraft) create(true);
+    readyPR();
     record.status = 'completed'; settle();
   });
-  assert.deepEqual([pushes, creates], [1, 1]);
-  assert.equal(delivered.publication?.pr, pr);
-  assert.equal(delivered.publication?.head, head);
+  assert.deepEqual([pushes, creates], [2, 1]);
+  assert.equal(delivered.publication?.pr, pr, delivered.publicationError ?? delivered.reason);
+  assert.equal(delivered.publication?.head, prs[0].headRefOid);
+  const finalHead = delivered.publication.head;
   assert.equal(delivered.acceptance, false);
   assert.deepEqual([first, delivered].map(row => [row.repairsUsed, row.repairLimit]), [[0, 5], [0, 5]]);
   if (firstDraft) {
     prs[0].isDraft = true;
-    freshLand('continue-redrafted-published-pr');
+    freshLand('continue-redrafted-published-pr', finalHead);
     const retry = prepareStage(ctx, request, f.options);
     assert.equal(retry.publication.closeout.readinessOnly, true);
     assert.match(retry.prompt, /Do not commit, push or create a PR/);
@@ -1074,19 +1091,19 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     assert.equal(stillDraft.reason, 'stage-publication-unverified');
     assert.match(stillDraft.publicationError, /exact draft PR/);
     assert.equal(stillDraft.publication, undefined);
-    freshLand('finish-readiness');
+    freshLand('finish-readiness', finalHead);
     const ready = await run(({ record, settle }) => {
       prs[0].isDraft = false;
       record.status = 'completed'; settle();
     });
     assert.deepEqual(ready.publication, delivered.publication);
-    assert.deepEqual([pushes, creates, ready.repairsUsed, ready.repairLimit], [1, 1, 0, 5]);
+    assert.deepEqual([pushes, creates, ready.repairsUsed, ready.repairLimit], [2, 1, 0, 5]);
   }
-  freshLand('do-not-replay');
+  freshLand('do-not-replay', finalHead);
   const cleanup = prepareStage(ctx, request, f.options);
   assert.equal(cleanup.publication.cleanupOnly, true);
   assert.match(cleanup.prompt, /Do not edit or close out the TASK, commit, push, change the PR/);
-  assert.equal(git(request.checkout, 'rev-parse', 'HEAD'), head);
+  assert.equal(git(request.checkout, 'rev-parse', 'HEAD'), finalHead);
 });
 
 test('an error reading final metadata preserves observed settlement without accepting the stage', async t => {

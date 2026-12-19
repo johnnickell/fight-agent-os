@@ -58,10 +58,9 @@ subjects may continue.
    Reuse the exact subject draft if one exists. If target policy requires hosted proof before readiness, verify the
    scoped run on Land's own final head, not just the implementation head; keep that PR in draft while required
    proof is pending, failed or unverified. Verify live identity again before marking the same PR ready once.
-   When bound to Build on a draft, [record the actual readiness attempt](#record-the-build-readiness-attempt)
-   in the existing Land handoff before cleanup. On interruption inspect the existing remote ref, PR and run, and finish only missing effects. If the exact
-   closeout is already pushed, use the original implementation's acceptance evidence and the verified
-   administrative delta. Do not recreate closeout or ask for fresh Review just to finish readiness. If required
+   When bound to Build, [record the actual readiness attempt](#record-the-build-readiness-attempt)
+   in the existing Land handoff before cleanup. For a resumed Build follow the [retained closeout route](#continue-a-retained-closeout).
+   If required
    checks reveal an in-scope defect, keep the same PR in draft while Work repairs it. If QA needs a hosted run
    on the repair, Build can assign [the draft update to Work](../work/SKILL.md#supply-a-publication-prerequisite)
    after fresh independent Review. Land verifies that Review and applicable QA before finishing delivery.
@@ -124,7 +123,7 @@ subjects may continue.
 
 ## Record the Build readiness attempt
 
-When Build admitted Land on a draft, use `land.md` in the assigned canonical TASK run. Immediately after
+For any Build Land that marks a PR ready, including one that created the draft, use `land.md` in the assigned canonical TASK run. Immediately after
 actually invoking the readiness write, record one `Readiness: ` line with a single JSON object. Do this before
 cleanup, even if the write's response is lost; preserve the other handoff evidence. Use the exact absolute
 `attempt` from the trusted stage binding, the canonical `pr` URL, `baseBranch`, full final `head`, and
@@ -138,28 +137,24 @@ or a forge flag that changed without this Land action. Replace a stale `Readines
 Build matches this handoff to the settled attempt and verifies the live result separately. If the original
 handoff was unreadable, inspect the original action and applicable exact-head proof without changing the PR or
 using a new Land attempt. Restore only the original evidence to the same `land.md`; do not reconstruct it from a
-ready flag or a later green check, or replace proof already saved in the SDK outcome. Build rechecks the same run
-on `/skill:build TASK-NNNNN` or stage admission. Keep delivery and cleanup on hold until verified.
+ready flag or a later green check, or replace proof already saved in the SDK outcome. Return the restored
+observation to the active Build so it can reassess the hold in the same run. Keep delivery and cleanup on hold
+until verified.
+
 ## Continue a retained closeout
 
-Use this route when Build assigns the unfinished delivery of a settled Land attempt in its original checkout.
-If Build assigns only readiness after a previously ready PR became a draft, keep the exact head, branch and PR.
-Recheck them and the original destination, then make that same PR ready if still needed and authorized. Verify
-ready status and matching PR and origin heads before finishing any eligible unfinished cleanup. Do not integrate,
-commit, push or create a PR for this assignment. If a prerequisite changed, report the affected step to Build.
+Build reconciles the settled Land attempt and chooses the missing authorized effect. Use the assigned observation
+and the original request, handoff and reports. Recheck the exact origin ref, PR identity/state and required checks
+at the affected operation. If they changed, return the observation to Build without replaying a write. An
+unavailable check holds only the effects that need it; do not wait or retry unchanged evidence in Land.
 
-For other unfinished closeout work, read the saved request, handoff and independent reports. Compare the exact input, retained output and current
-candidate; apply the normal [advancing-base rules](../../../docs/engineering/LANDING.md#reconcile-an-advancing-base)
-and verify any extra commits against the operator’s decision. Keep acceptance for administrative-only changes
-when the evidence still applies. If substantive changes lack independent acceptance, return the gap to Build
-without publishing. Recheck live origin refs and exact PR history immediately before the affected operation:
-
-- No branch or PR: push and open only if still authorized and both are verified absent.
-- Exact branch, no PR: reuse the branch. Push only a missing descendant by non-force push, then open one PR.
-- Exact open PR: update it only as needed, make it ready if required and verify the final head and state. Reuse
-  completed effects, including PR-linked TASK metadata and previously verified cleanup.
-- Closed, merged, competing or unverified PR or branch: do not republish or change the PR. Record the exact
-  disposition and continue only independent effects, including eligible cleanup under the ordinary rules.
+Keep acceptance for administrative-only changes when it still applies. Follow the [advancing-base rules](../../../docs/engineering/LANDING.md#reconcile-an-advancing-base)
+if the local candidate changed; substantive changes need their own acceptance. Reuse the exact verified ref and PR.
+Push only the missing authorized descendant without force. Create a draft only after an authoritative check shows
+no PR on that branch. If assigned readiness only, do not integrate, commit, push or create a PR. Recheck required
+hosted proof at the final head before marking the same draft ready. Do not reopen or replace an ended PR.
+If delivery is already verified, follow [automatic cleanup continuation](../../../docs/engineering/LANDING.md#automatic-cleanup-continuation)
+for only the remaining resources; do not send publication through Land again.
 
 If work stops after committing locally, record ``- Local closeout: `<full commit ID>` `` in the original
 canonical `land.md`. Record the checkout, base, acceptance bridge, current publication facts and remaining

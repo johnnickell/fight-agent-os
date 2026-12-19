@@ -154,7 +154,8 @@ export default function installWorkflow(pi: ExtensionAPI) {
       return `${start} Pi verified that ${run.publication.pr} into ${run.publication.baseBranch} is ready at ${run.publication.head}. Check the remaining cleanup. If needed, finish it directly or assign cleanup-only Land within the original authority. Do not repeat closeout, push, readiness or independent assessment for cleanup. Keep ${counts(run)} unchanged.`;
     }
     if (run.closeout) {
-      const { localHead, head, attempt, issue, localIssue, state, remoteHead, pr, isDraft, readinessOnly } = run.closeout;
+      const { localHead, head, attempt, issue, localIssue, state, remoteHead, pr, isDraft, readinessOnly, publication, removed } = run.closeout;
+      if (publication) return `${start} Pi verified the original Land readiness at ${publication.head} on ${publication.pr} into ${publication.baseBranch}. Do not dispatch Land or repeat publication. From the safe checkout, follow automatic cleanup continuation for the exact original path ${run.checkout}. ${removed ? 'Source and registration are already absent; inspect only remaining saved runtime and ref effects.' : 'Verify task Docker state first; a source hold does not block eligible teardown.'} Keep ${counts(run)} unchanged.`;
       if (readinessOnly) {
         const remaining = issue || localIssue ? `Hold Land: ${issue ?? localIssue}.` :
           isDraft ? `Use Land to make the same PR ${pr} ready at ${remoteHead}, if authorized, then finish only eligible unfinished cleanup.` :

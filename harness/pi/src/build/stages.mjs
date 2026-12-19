@@ -9,7 +9,7 @@ import { activeScope, admissionPrerequisite, admissionRefusal, attemptEntry, bui
 import { checkBuildOwner, checkPreparedStage, checkPublicationStage, checkScopeStage, checkSyncRepairAccounting, claimBuild, initialLandPublication, ownsBuild, recordedSimplifyLimits, reopeningEntry, releaseBuilds, revisionEdits } from './repair-owner.mjs';
 import { checkSimplifyStage } from './simplify.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
-import { capturePublication, landOutputHead, observeCloseout, readinessObservation, recordLocalLand, verifyOriginHead, verifyReadyCleanup } from './publication.mjs';
+import { capturePublication, landOutputHead, readinessObservation, recordLocalLand, verifyOriginHead, verifyReadyCleanup } from './publication.mjs';
 import { assessment, passInstructions, publishReview, reviewPasses, reviewPassPath, reviewSubject } from './review-pair.mjs';
 import { canonical, git, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, taskEvidenceDir } from './target.mjs';
 import { stageRole } from '../stage-roles.mjs';
@@ -759,22 +759,15 @@ async function runWorker(pi, ctx, request, options, prepared, assignment, identi
       const settledCloseout = prepared.publication?.closeoutHead;
       const exactHead = closeout?.readinessOnly ? request.head : request.head === settledCloseout ? settledCloseout : undefined;
       const draft = identity.landAdmission ?? identity.deliveryPublication;
+      if (!identity.cleanupOnly) landReadiness = readinessObservation(prepared.evidenceDir);
       if (!reason && record?.status === 'completed') {
         try {
-          if (!identity.cleanupOnly && draft?.draft) landReadiness = readinessObservation(prepared.evidenceDir);
           const captured = identity.cleanupOnly ? verifyReadyCleanup(identity, prepared.expectedPublication) :
-            capturePublication({ ...identity, landReadiness }, prepared.expectedPublication, exactHead);
+            capturePublication({ ...identity, landReadiness }, prepared.expectedPublication, exactHead, closeout);
           observedPR = captured?.pr;
           if (prepared.publication?.reopening && !captured) fail('The replacement Land did not verify a new open PR');
-          if (closeout) {
-            if (!captured) fail('Land did not verify the outstanding PR');
-            const live = observeCloseout({ ...identity, head: closeout.input ?? identity.head }, closeout.repo, captured.head,
-              { settled: true, continuedPR: captured.pr });
-            if (live.state !== 'open' || live.pr !== captured.pr || live.prHead !== captured.head || live.isDraft !== !!captured.draft) {
-              fail('Land did not verify the exact PR and origin head');
-            }
-            if (closeout.readinessOnly && captured.draft) fail('Land has an exact draft PR that is not ready');
-          } else if (captured && !identity.cleanupOnly && !draft?.draft) verifyOriginHead(identity, captured);
+          if (closeout?.readinessOnly && captured.draft) fail('Land has an exact draft PR that is not ready');
+          if (!closeout && captured && !identity.cleanupOnly && !draft?.draft) verifyOriginHead(identity, captured);
           publication = captured;
         } catch (error) {
           publicationError = error.message;
@@ -783,9 +776,8 @@ async function runWorker(pi, ctx, request, options, prepared, assignment, identi
           }
         }
       }
-      if (!publication && !prepared.publication?.reopening && !identity.revisionPublication &&
-          !identity.cleanupOnly && !draft?.draft) {
-        try { localLand = recordLocalLand(identity, prepared.expectedPublication?.repo, observedPR); }
+      if (!publication && !identity.revisionPublication && !identity.cleanupOnly && !draft?.draft) {
+        try { localLand = recordLocalLand(identity, prepared.expectedPublication?.repo); }
         catch (error) { publicationError ??= error.message; }
       }
     }
