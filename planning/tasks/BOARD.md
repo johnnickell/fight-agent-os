@@ -54,7 +54,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
 | 2 | [TASK-00777](00777-TASK.md) | Resume only unfinished publication and cleanup work | — (standalone chore) | ready-for-agent | [TASK-00776](00776-TASK.md) | — |
-| 3 | [TASK-00773](00773-TASK.md) | Roll out shared cleanup and align the remaining starters on PHP | — (standalone chore) | ready-for-agent | [TASK-00772](00772-TASK.md) | — |
+| 4 | [TASK-00773](00773-TASK.md) | Roll out shared cleanup and align the remaining starters on PHP | — (standalone chore) | ready-for-agent | [TASK-00772](00772-TASK.md) | — |
 | 12 | [TASK-00498](00498-TASK.md) | Grant and revoke Project access for Users and Agents | [TICKET-00024 — Register Projects and designated checkouts](../tickets/00024-TICKET.md) | ready-for-agent | [TASK-00242](00242-TASK.md) | — |
 | 15 | [TASK-00089](00089-TASK.md) | Create and revise implementation TASK artifacts | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | [TASK-00088](00088-TASK.md) | — |
 | 21 | [TASK-00523](00523-TASK.md) | Build and deliver the exact production candidate through GitHub CI | [TICKET-00121 — Build an immutable production application artifact](../tickets/00121-TICKET.md) | ready-for-agent | [TASK-00522](00522-TASK.md) | — |
