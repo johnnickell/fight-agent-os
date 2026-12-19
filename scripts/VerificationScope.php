@@ -114,12 +114,17 @@ function scopeIgnoredClientAndHarnessPaths(): ?array
  */
 function scopeReport(string $baseRef, ?string $headRef): array
 {
+    $head = $headRef === null ? null : (VerificationSelection::commit($headRef) ?? '');
     $result = VerificationSelection::report(
         $baseRef,
-        $headRef,
+        $head ?? $headRef,
         ['php', 'frontend', 'pi_harness', 'planning', 'browser_smoke'],
-        static function (string $path, bool $mayDisappear): array {
+        static function (string $path, bool $mayDisappear) use ($head): array {
             $owners = scopeOwners($path);
+            // A deleted map has no view left to validate; keep the unknown-path fallback.
+            if ($owners === [] && !$mayDisappear && scopeWayfinderMap($path, $head)) {
+                return ['planning'];
+            }
             if (
                 $owners !== [] && $mayDisappear && str_ends_with($path, '.md') && !in_array('planning', $owners, true)
             ) {
@@ -128,7 +133,8 @@ function scopeReport(string $baseRef, ?string $headRef): array
 
             return $owners;
         },
-        scopePlanningPath(...),
+        // The owner callback has already verified the content of any map it admitted.
+        static fn (string $path): bool => scopePlanningPath($path) || PlanningPortfolio::isWayfinderMapPath($path),
         static function (array $visible): array {
             $root = getcwd();
             $ignored = scopeIgnoredClientAndHarnessPaths();
@@ -164,4 +170,22 @@ function scopeReport(string $baseRef, ?string $headRef): array
     $result['passes'] = $passes;
 
     return $result;
+}
+
+/**
+ * Checks the Planning owner's map label in the working file or exact candidate blob
+ */
+function scopeWayfinderMap(string $path, ?string $head): bool
+{
+    if ($head === '' || !PlanningPortfolio::isWayfinderMapPath($path)) {
+        return false;
+    }
+    if ($head === null) {
+        $absolute = getcwd().'/'.$path;
+        $text = realpath($path) === $absolute && is_file($path) ? @file_get_contents($path) : false;
+    } else {
+        $text = VerificationSelection::git(['show', $head.':'.$path, '--']);
+    }
+
+    return is_string($text) && PlanningPortfolio::hasWayfinderMapLabel($text);
 }

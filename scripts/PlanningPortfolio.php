@@ -51,6 +51,23 @@ final class PlanningPortfolio
     }
 
     /**
+     * Identifies Markdown paths eligible for a generated Wayfinder map view
+     */
+    public static function isWayfinderMapPath(string $path): bool
+    {
+        return str_starts_with($path, 'planning/wayfinder/') && str_ends_with($path, '.md')
+            && !str_starts_with(basename($path), '_');
+    }
+
+    /**
+     * Identifies the label used to discover Wayfinder maps
+     */
+    public static function hasWayfinderMapLabel(string $text): bool
+    {
+        return preg_match(self::MAP, $text) === 1;
+    }
+
+    /**
      * Lists checkout-relative Markdown considered by the Planning owner, including ignored paths
      *
      * @return list<string>
@@ -500,7 +517,7 @@ final class PlanningPortfolio
             }
             $owner = self::links($data['Map'])[0] ?? '';
             $map = $owner === '' ? false : self::resolve($path, $owner);
-            if ($map === false || !is_file($map) || !preg_match(self::MAP, $this->read($map))) {
+            if ($map === false || !is_file($map) || !self::hasWayfinderMapLabel($this->read($map))) {
                 $errors[] = "$source: requires an owning Wayfinder map";
             }
             $dependencies = [];
@@ -731,11 +748,11 @@ final class PlanningPortfolio
         $directory = $this->planning.'/wayfinder';
         $maps = [[], []];
         foreach ($this->markdown($directory) as $path) {
-            if (str_starts_with(basename($path), '_')) {
+            if (!self::isWayfinderMapPath($this->relative($path))) {
                 continue;
             }
             $text = $this->read($path);
-            if (!preg_match(self::MAP, $text)) {
+            if (!self::hasWayfinderMapLabel($text)) {
                 continue;
             }
             $rows = [];
