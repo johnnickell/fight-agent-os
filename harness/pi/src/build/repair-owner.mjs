@@ -1740,12 +1740,13 @@ export function checkPublicationStage(ctx, request, entries, admissions) {
         hold('The revised head has no fresh independent Review attempt');
       }
     }
-    return { observed, delivery, closeoutHead, cleanupOnly, readinessHold, landRefusal, publicationIssue };
+    return { observed, delivery, revisionReady, closeoutHead, cleanupOnly, readinessHold, landRefusal, publicationIssue };
   };
   const result = check();
   const { removed: _removed, ...publication } = result.observed ?? {};
-  return { publication: result.observed ? publication : undefined, delivery: result.delivery, closeoutHead: result.closeoutHead,
-    cleanupOnly: result.cleanupOnly, readinessHold: result.readinessHold, publicationIssue: result.publicationIssue, landRefusal: result.landRefusal, reopening, restoration,
+  return { publication: result.observed ? publication : undefined, delivery: result.delivery, revisionReady: result.revisionReady,
+    closeoutHead: result.closeoutHead, cleanupOnly: result.cleanupOnly, readinessHold: result.readinessHold,
+    publicationIssue: result.publicationIssue, landRefusal: result.landRefusal, reopening, restoration,
     continueEdits: pinned?.entry === latest.id && !!pinned.edits,
     check() { if (!isDeepStrictEqual(check(), result)) hold('Publication changed since dispatch preflight'); } };
 }

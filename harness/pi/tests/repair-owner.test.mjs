@@ -2204,6 +2204,17 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
               assert.equal(binding.cleanupOnly, true);
               assert.deepEqual(binding.publication, ready);
               binding.check();
+              const revisionAttempt = join(recovered.run, 'revise-ready-replacement');
+              mkdirSync(revisionAttempt); saved.push(revisionAttempt);
+              writeFileSync(join(revisionAttempt, 'request.md'), 'Revise this exact ready PR locally. No push.');
+              const registry = { capabilities: { beforeSessionStart: true, boundRootSession: true },
+                hasRunning: () => false, getRecord: () => undefined, spawn: assert.fail };
+              const revision = { ...request, head: closed, attempt: revisionAttempt, timeout: 10 };
+              const stageContext = { ...ctx, sessionManager: { ...ctx.sessionManager, getEntries: () => [...history, ...settledReady] },
+                modelRegistry: { find: (provider, id) => ({ provider, id, reasoning: true }) }, getSystemPrompt: () => 'Project rules' };
+              const editable = prepareStage(stageContext, revision, { registry });
+              editable.publication.check();
+              assert.doesNotMatch(editable.prompt, /Same-head prerequisite only/);
               state = 'CLOSED';
               await assert.rejects(resolve, /original merged publication changed/i);
               assert.throws(binding.check, /original merged publication changed/i);

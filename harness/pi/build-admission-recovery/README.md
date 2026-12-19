@@ -5,7 +5,7 @@
 ![Build checks the retained draft and Git subject, separates local evidence from hosted work, and rechecks before binding](draft-admission.png)
 
 Existing implementation at `b5dd64a9f76e96b81a62b21b0a2eed55d27ffcd5`.
-Editable source: [`draft-admission.py`](https://github.com/johnnickell/fight-agent-os/blob/develop/harness/pi/build-admission-recovery/draft-admission.py) in the repository, not in the installed package.
+Editable source: [`draft-admission.py`](https://github.com/johnnickell/fight-agent-os/blob/a66680c426e8355785cfb3fc0daf513184ffba4a/harness/pi/build-admission-recovery/draft-admission.py) in the repository, not in the installed package.
 [Build recovery instructions](../SUBAGENTS.md#outcomes-reports-and-recovery)
 
 | Step | Source at the named revision | What it checks |
