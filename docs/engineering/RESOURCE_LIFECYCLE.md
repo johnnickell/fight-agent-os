@@ -60,8 +60,9 @@ with the existing public CA. Teardown uses the same scoped `bin/down --worktree`
 
 Use `--verification` for ordinary isolated checks, including on a resumed checkout. It defaults to private
 verification for new isolated worktrees and keeps a compatible saved runtime on its original settings.
-First [select the checks](BUILD.md#run-the-local-verification-passes); if only Planning and Pi Harness need to
-run, use their standalone preparation and skip all application commands below. For Frontend without PHP
+First [select the checks](BUILD.md#run-the-local-verification-passes). Planning-only never uses this runtime
+procedure. If only Planning and Pi Harness need to run, use their standalone preparation and skip all
+application commands below. For Frontend without PHP
 or smoke, use the [standalone client setup](BUILD.md#standalone-client-verification).
 
 Run from the registered TASK checkout on the existing Docker context. Inspect its exact checkout, Compose

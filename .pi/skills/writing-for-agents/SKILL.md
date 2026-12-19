@@ -69,7 +69,9 @@ one commit containing the records and their derived changes. Each TASK can still
 implementation PR. Prioritize the user’s chosen scope over per-record approval or commit prompts.
 
 Inspect pending edits before refreshing views. Isolate overlapping work when needed and stage only the
-requested changes. For other writing, check the resulting content, links and any affected project contracts.
+requested changes. Before setup, use the [target's selected verification](../../../docs/engineering/EXECUTION.md#run-and-report-the-checks).
+Recognized planning-only work needs offline planning and whitespace checks, not application preparation.
+For other writing, check the resulting content, links and any affected project contracts.
 
 Carry out the requested Git actions in this session. “Commit” ends at a local commit. “Commit and push”
 includes a non-force push to the intended branch. If asked to open a PR, use the target’s publication rules

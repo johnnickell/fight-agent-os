@@ -108,7 +108,11 @@ runs:
         if [[ "$comparison_base" == "$unknown_base" ]]; then
           echo 'Could not verify the event comparison; use the selector’s unknown-base fallback.'
         fi
-        report=$(php scripts/verification_scope.php --base "$comparison_base" --head "$GITHUB_SHA")
+        arguments=(--base "$comparison_base" --head "$GITHUB_SHA")
+        if [[ "$PASS" == planning ]]; then
+          arguments+=(--check-planning-whitespace)
+        fi
+        report=$(php scripts/verification_scope.php "${arguments[@]}")
         printf '%s\n' "$report"
         # Validate one complete report before setting any outputs.
         result=$(jq -ers --arg pass "$PASS" --arg head "$GITHUB_SHA" --arg base "$comparison_base" \
@@ -120,6 +124,11 @@ runs:
           if has("fallback") and has("base_tip") and has("comparison_base") and
             .base_ref == $base and .candidate == $head and .scope == "commit" and
             ($decisions | all(decision)) and (.passes[$pass] | decision) and
+            (.planning_only | type == "boolean") and
+            (if .planning_only then
+              .fallback == null and .passes.planning.selected and
+              ([$decisions[0,1,2,4]] | all(.selected == false))
+            else true end) and
             (if .fallback == null then
               $base != $unknown and .comparison_base == $base and .base_tip == $base
             else
@@ -133,15 +142,18 @@ runs:
               end)
             end) and
             (if .passes.frontend.browser_smoke.selected then .passes.frontend.selected else true end)
-          then [.passes[$pass].selected, .passes.frontend.browser_smoke.selected, (.fallback != null)] | @tsv
+          then [.passes[$pass].selected, .passes.frontend.browser_smoke.selected, (.fallback != null),
+            .planning_only] | @tsv
           else error("Invalid selector report") end
         ' <<< "$report")
-        IFS=$'\t' read -r selected smoke fallback <<< "$result"
+        IFS=$'\t' read -r selected smoke fallback planning_only <<< "$result"
         printf 'selected=%s\nsmoke=%s\n' "$selected" "$smoke" >> "$GITHUB_OUTPUT"
         if [[ "$selected" == false ]]; then
           echo "$PASS: not affected; no pass tools or checks ran."
         elif [[ "$fallback" == true ]]; then
           echo "$PASS: unknown scope; running conservatively."
+        elif [[ "$PASS:$planning_only" == planning:true ]]; then
+          echo 'Planning-only whitespace passed; running the owning Planning validation.'
         else
           echo "$PASS: affected; running the owning checks."
         fi

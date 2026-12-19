@@ -21,10 +21,9 @@ and untracked inputs. It also selects checks for Git-ignored Markdown found by P
 by the PHP owner, and ignored source in the mounted client and Harness trees. Those files have no Git
 baseline. The working-tree selection excludes installed dependencies and build outputs from these source
 scans. With `--head`, it ignores checkout changes. Both paths of a rename count.
-A deleted `.md` path (including the old path of a rename), a `.md` path whose file type changes, or a
-committed retarget of a `.md` symlink also selects Planning: a planning record may link to that path.
-The committed comparison uses Git's file modes, not the checkout, to detect symlinks. Content-only
-edits to regular files keep their usual owners.
+Deleting a Markdown link target also selects Planning. Changes to symlinks, submodules or other
+nonregular Git entries take the conservative path. The committed comparison uses Git's file modes, not
+checkout contents, to make that decision.
 Before marking Planning unaffected in a working tree, the selector uses the Planning owner's link rules.
 A missing local Markdown destination selects Planning even if Git cannot see the deletion. Unchanged valid
 links do not select it.
@@ -39,11 +38,16 @@ select Frontend without smoke.
 |---|---|---|
 | `ARCHITECTURE.md` and Markdown under `docs/engineering/` and `docs/design/`, including nested guides, templates and indexes | Pi Harness, except for the shared controls below | Pi intake and skills use these as instructions or source references. For example, Simplify reads `QUALITY.md`, Work and Review use `STANDARDS.md`, and Design Review reads the design standards. The Harness receipt tracks these inputs; the check does not parse every guide or exercise the application it describes. |
 | `AGENTS.md`, `README.md`, `BUILD.md`, `EXECUTION.md`, `LOCAL_TOOLING.md`, `RESOURCE_LIFECYCLE.md` and the `docs/engineering/planning-validation/` walkthrough and its assets | All passes, including smoke | These are shared instructions for invoking, preparing or validating the gates across owners. Changing a shared control (including the selector itself) also invalidates every pass's receipt. |
-| Planning Markdown | Planning | The validator reads the records and checks their structure, generated views and link destinations. It does not read the contents of guides linked from a record. |
+| Recognized planning records and generated views | Planning | The validator checks their structure, generated views and link destinations. Other Markdown under `planning/` does not make a change planning-only. |
 
 For example, changing a Simplify worker, its skill, a TASK and the quality guide selects Pi Harness and
 Planning only. No web stack or browser fixture is needed. Adding application changes takes the union of
-owners and can add smoke, once.
+owners and can add smoke, once. When all changed paths are recognized planning records or generated views,
+`planning_only` is true. `./bin/verify` then checks whitespace across committed and pending changes and
+runs the offline planning owner. It does not resolve an application runtime, prepare Docker, install
+Composer or frontend dependencies, start a database, or prepare ingress or HTTPS. The Planning check
+in hosted CI makes the same decision against the verified event candidate and checks its committed whitespace.
+Required check names and protection do not change: checks outside scope report “not affected.”
 
 When adding or moving a guide, check who reads, packages or executes it. Keep ordinary agent guidance
 in an owned Markdown location. If a guide becomes a shared control or a tool starts consuming its contents,
@@ -56,7 +60,20 @@ Invalid invocation exits 2. A valid selection exits 0; this only means a decisio
 any check passed. Missing or ambiguous history, an untrustworthy path list, or an unknown path yields a
 non-null `fallback` reason and selects all passes, including smoke. A consumer must not treat a command or
 JSON parsing failure as permission to skip. The selector runs no checks and writes no receipts.
-The hosted workflows use it before preparing pass tools.
+The hosted workflows use it before preparing pass tools. An event that cannot prove the identity of the
+current PR candidate fails the check; it never skips passes or qualifies a different revision.
+
+Consumers use the managed API 1 `verification-selection` capability. From the project root, call
+`Fight\Tooling\VerificationSelection::report($base, $head, $passes, $owners, $planning, $localInputs)` locally
+and in CI. Pass `null` for `$head` locally (include pending changes) and the verified candidate SHA in CI.
+Supply a list of pass keys including `planning`, an owner callback returning pass keys for each path, and a
+callback recognizing only the project's planning records and generated views. Use an empty owner list for
+unknown paths. The optional local inventory callback adds source inputs intentionally ignored by Git, not
+installed dependencies or build artifacts. When the report says `planning_only`, use its comparison and
+candidate with `VerificationSelection::whitespace($comparison, $candidate, $pending)` and the consumer's
+own offline planning command. Each consumer supplies its checks and baseline policy, not another diff or
+scope algorithm. For deliberate full verification, select all owning checks. If a runner cannot interpret
+the report, it must run conservatively or fail; it must not mark a required check unaffected.
 
 ## Run the local verification passes
 
@@ -68,7 +85,9 @@ The hosted workflows use it before preparing pass tools.
 ./bin/verify --full --force
 ```
 
-Use the task's actual comparison ref. The first command includes the current staged, unstaged and untracked
+Use the task's actual comparison ref. A planning-only priority edit can use this command during ordinary
+[planning publication](LANDING.md#publish-planning-and-documentation), with no runtime setup. The first
+command includes the current staged, unstaged and untracked
 changes. `--full` selects all four passes and HTTPS smoke; it still reuses verified evidence. `--force`
 invalidates selected receipts before running. `--force=PASS` forces only that selected pass, including smoke
 when forcing Frontend and smoke is still selected. Neither option forces an unaffected check. Unknown

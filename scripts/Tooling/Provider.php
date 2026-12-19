@@ -15,7 +15,7 @@ final class Provider
     public const array CAPABILITIES = [
         'runtime', 'retirement', 'ingress', 'build', 'planning', 'archive',
         'runtime-workflow', 'consumer-recheck', 'ingress-workflow', 'build-workflow',
-        'configured-mounts', 'protected-files'
+        'configured-mounts', 'protected-files', 'verification-selection'
     ];
 
     /**
