@@ -151,9 +151,11 @@ The release identity is `@fight/agent-os-pi` on `https://registry.npmjs.org/`, b
 Pi and Agent OS. This source does not publish the package or claim that it is available on the registry yet.
 
 Run as your normal user on macOS or Linux with npm, Node 22+ and a Pi that supports that Node runtime and
-can load this package. Use the same `PI_CODING_AGENT_DIR` as your intended Pi profile (default `~/.pi/agent`).
-The launchers in `~/.local/bin` point to one selected profile. Do not run installation commands as part of a
-repository setup script. Installation and selection are explicit personal operations.
+can load this package. Leave `PI_CODING_AGENT_DIR` unset for the default (`~/.pi/agent`), or set it to the
+same absolute path, `~`, or `~/…` path for the installer and Pi. The installer rejects relative paths and
+file URLs; use the corresponding absolute path instead. Do not override the profile with Pi's `--agent-dir`
+at launch. The launchers in `~/.local/bin` point to one selected profile. Do not run installation commands
+as part of a repository setup script. Installation and selection are explicit personal operations.
 
 #### Install or update one exact release
 
@@ -196,11 +198,13 @@ agent-os-harness inspect && pi --no-approve
 ```
 
 Do not install this package through `pi install npm:…`, `npm install -g`, or project settings. The selected local
-package path keeps Pi from reconciling it against npm. `--no-approve` tells Pi to ignore project-local
-configuration for that launch; this is the supported no-substitution path. It also omits trust-gated project
-resources. Ordinary Pi with project resources enabled follows [Pi's own precedence rules](https://pi.dev/docs/latest/packages#understand-scope-and-identity)
-and can load another package beside the selected one. Do not treat that as a verified exact launch.
-The installer does not edit project settings or override Pi trust.
+package path keeps Pi from reconciling the Harness against npm. `--no-approve` skips trust-gated project
+configuration and resources, including project packages, so a project package cannot substitute for the
+selected Harness in this launch. Pi still reads any project `sessionDir` setting during startup and loads
+context files such as `AGENTS.md` unless you pass `--no-context-files`. See [Pi's project trust rules](https://pi.dev/docs/latest/security#project-trust).
+Pi still manages unrelated personal packages normally. With trust-gated project resources enabled,
+[Pi's package precedence rules](https://pi.dev/docs/latest/packages#understand-scope-and-identity) apply;
+do not treat that as a verified exact launch. The installer does not edit project settings or override Pi trust.
 
 Use `agent-os-harness inspect-release "$version" "$integrity"` to inspect a retained target, then
 `agent-os-harness select "$version" "$integrity"` to roll back or select it again. Neither command fetches

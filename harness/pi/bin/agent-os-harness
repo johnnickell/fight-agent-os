@@ -12,7 +12,8 @@ const versionPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const integrityPattern = /^sha512-[A-Za-z0-9+/]{85}[AQgw]==$/;
 const commands = ['agent-os-harness', 'fight-local', 'fight-run-cleanup'];
 const home = homedir();
-const agent = resolve(process.env.PI_CODING_AGENT_DIR || join(home, '.pi/agent'));
+const profile = (process.env.PI_CODING_AGENT_DIR || join(home, '.pi/agent')).replace(/^~(?=\/|$)/, () => home);
+const agent = resolve(profile);
 const settings = join(agent, 'settings.json');
 const store = join(agent, 'fight-harness');
 const releases = join(store, 'releases');
@@ -240,7 +241,8 @@ function activate(path) {
 function development(checkout) {
   if (!isAbsolute(checkout ?? '') || fs.realpathSync(checkout) !== checkout ||
       run('git', ['rev-parse', '--show-toplevel'], { cwd: checkout }) !== checkout ||
-      ![repository, `${repository}.git`, 'git@github.com:johnnickell/fight-agent-os.git']
+      ![repository, `${repository}.git`, 'git@github.com:johnnickell/fight-agent-os.git',
+        'ssh://git@github.com/johnnickell/fight-agent-os.git']
         .includes(run('git', ['remote', 'get-url', 'origin'], { cwd: checkout }))) {
     fail('Select a canonical Agent OS checkout with the first-party origin.');
   }
@@ -261,6 +263,7 @@ function main() {
       action === 'select' && !archive && integrity || action === 'install' && archive)) {
     fail('Usage: agent-os-harness inspect | inspect-release VERSION SHA512 | install VERSION SHA512 ARCHIVE | select VERSION SHA512 | development ABSOLUTE_CHECKOUT');
   }
+  if (!isAbsolute(profile)) fail('Use an absolute path, ~, or a ~/ path for PI_CODING_AGENT_DIR, or leave it unset.');
   for (const path of [agent, store, releases, launchers]) directory(path);
   const { selected } = registration();
   if (action === 'inspect' && !selected) fail('No exact personal Harness is selected. Inspect pi list --no-approve.');
