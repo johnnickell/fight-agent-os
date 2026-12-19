@@ -141,8 +141,10 @@ one `fight-tooling-selection` artifact per run, with no overwrite. For `select`,
 `FIGHT_CHECKPOINT_TOKEN` (`actions: read` in the calling repository); `FIGHT_SETUP_TOKEN` is optional for
 supplier lookups. Keep the two named select and upload steps so the original run's job history identifies
 those effects. On a new selection, `save` binds the selection to the repository, run ID and subject before
-upload. A linked or retried job downloads the original run's artifact by ID and uses `load` to validate the
-binding. Only the selection job may select anew, and only when every prior attempt is observable and shows
+upload. A linked or retried job downloads the original run's one verified artifact ID and uses `load` to
+validate the binding. With `actions/download-artifact` v4 and `artifact-ids`, set `merge-multiple: true` so
+that single artifact's JSON lands directly in the load directory, not under an artifact-name subdirectory.
+Only the selection job may select anew, and only when every prior attempt is observable and shows
 failure before successful selection with upload explicitly skipped. Unknown history, missing or duplicate
 jobs, cancellation, uncertain upload and an expired or lost completed checkpoint all hold the operation.
 Pass the verified JSON to the same pinned action with `mode: restore` and `saved-selection`, **without** `kit`:
@@ -166,6 +168,18 @@ input of an authorized recovery run; do not edit consumer repositories, synthesi
 run, or resolve a channel. If that evidence or an exact kit is unavailable, hold the affected work. The [supplier workflow](../../.github/workflows/tooling-kit-qualification.yml)
 shows the pilot override, save and restore steps and the independent expected identities. The [flow diagram](tooling-kit/README.md)
 shows what the action and caller each own. Neither qualifies a starter's stock commands or authorizes rollout.
+
+The [immutable selector pilot kit](https://github.com/johnnickell/fight-agent-os/releases/tag/tooling-pilot-0a78c36)
+contains API 1 `verification-selection`. The qualified action pin is
+`1ac1171a617b5685f516752f91184d9f4c890813`. The kit source is
+`0a78c365db470680716159f25593467c8f371110` and its manifest SHA-256 is
+`6ae95a47eca8b21f71d01bc9884d261e887672124f7e98df7c5c5b0f8a25e74e`.
+The [GitHub-hosted qualification](https://github.com/johnnickell/fight-agent-os/actions/runs/50539394777)
+installed the exact Linux x86-64 pair, ran the installed selector and refused an unavailable capability.
+A later [retry](https://github.com/johnnickell/fight-agent-os/actions/runs/50541554987/attempts/2) found the
+original artifact without resolving again, but the old download layout blocked loading. The corrected
+workflow still needs a hosted retry. This kit is an explicit pilot override; it was not promoted to either channel.
+The [Linux ingress supplier](tooling-kit/pilot-ingress.md) is separate from both the action and the kit.
 
 #### Manual exact restore
 
