@@ -21,7 +21,8 @@ subjects may continue.
    enters [ended-handoff recovery](../../../docs/engineering/LANDING.md#resume-an-ended-delivery-handoff).
    For interactive publication of planning or documentation, including cancellation, follow
    [Publish planning and documentation](../../../docs/engineering/LANDING.md#publish-planning-and-documentation),
-   then continue at step 4 for applicable owned resources and step 5 for the handoff. A Build or Sync worker
+   without application preparation for a planning-only selection. Then continue at step 4 for applicable owned
+   resources and step 5 for the handoff. A Build or Sync worker
    stays bound to its assigned implementation. For implementation publication, check current independent Review and applicable QA
    PASS/criterion-specific N/A against the [current deliverable](../../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable).
    Do not turn future live checks in a plan into delivery conditions for the edit, or count a walkthrough as live proof.

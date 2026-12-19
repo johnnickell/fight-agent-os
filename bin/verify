@@ -52,4 +52,7 @@ for excluded do
 done
 
 cd "$(dirname "$0")/.."
+# Inspect this checkout, not a caller's index or Git directory.
+git_context=$(git rev-parse --local-env-vars)
+unset $git_context
 exec sh scripts/runtime-php scripts/local_verification.php "$base" "$force" "$@"

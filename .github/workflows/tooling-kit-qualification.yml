@@ -1,0 +1,116 @@
+name: Tooling kit qualification
+
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - .github/actions/setup-fight-tooling/**
+      - .github/tooling-kit-channels.json
+      - .github/workflows/tooling-kit-qualification.yml
+      - .github/workflows/probe-installed-selector.sh
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  linux-x86-64:
+    runs-on: ubuntu-latest
+    env:
+      PILOT_KIT: >-
+        {"tag":"tooling-pilot-0a78c36","commit":"0a78c365db470680716159f25593467c8f371110","manifest_sha256":"6ae95a47eca8b21f71d01bc9884d261e887672124f7e98df7c5c5b0f8a25e74e"}
+      SUBJECT: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ env.SUBJECT }}
+          persist-credentials: false
+      - name: Select the Fight tooling checkpoint
+        id: resolve
+        env:
+          FIGHT_CHECKPOINT_JOB: linux-x86-64
+          FIGHT_CHECKPOINT_TOKEN: ${{ github.token }}
+          FIGHT_SETUP_TOKEN: ${{ github.token }}
+          FIGHT_SETUP_SUBJECT: ${{ env.SUBJECT }}
+          FIGHT_SETUP_OVERRIDE: ${{ env.PILOT_KIT }}
+        run: bash .github/actions/setup-fight-tooling/checkpoint.sh select
+      - name: Save the exact selection
+        if: steps.resolve.outputs.selection != ''
+        env:
+          FIGHT_SETUP_SUBJECT: ${{ env.SUBJECT }}
+          SELECTION: ${{ steps.resolve.outputs.selection }}
+        run: bash .github/actions/setup-fight-tooling/checkpoint.sh save "$RUNNER_TEMP/fight-tooling-selection.json"
+      - name: Upload the Fight tooling checkpoint
+        if: steps.resolve.outputs.selection != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: fight-tooling-selection
+          path: ${{ runner.temp }}/fight-tooling-selection.json
+          if-no-files-found: error
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: steps.resolve.outputs.artifact-id != ''
+        with:
+          artifact-ids: ${{ steps.resolve.outputs.artifact-id }}
+          github-token: ${{ github.token }}
+          run-id: ${{ github.run_id }}
+          path: ${{ runner.temp }}
+      - name: Load the original selection
+        id: saved
+        env:
+          FIGHT_SETUP_SUBJECT: ${{ env.SUBJECT }}
+        run: bash .github/actions/setup-fight-tooling/checkpoint.sh load "$RUNNER_TEMP/fight-tooling-selection.json"
+      - name: Confirm missing-capability refusal and empty outputs
+        shell: bash
+        env:
+          FIGHT_SETUP_TOKEN: ${{ github.token }}
+          FIGHT_SETUP_MODE: restore
+          FIGHT_SETUP_SUBJECT: ${{ env.SUBJECT }}
+          FIGHT_SETUP_SAVED: ${{ steps.saved.outputs.selection }}
+          FIGHT_SETUP_CAPS: qualification-unavailable
+        run: |
+          output=$(mktemp)
+          changes=$(mktemp)
+          diagnostic=$(mktemp)
+          if GITHUB_OUTPUT="$output" GITHUB_ENV="$changes" bash .github/actions/setup-fight-tooling/setup.sh 2>"$diagnostic"; then
+            echo 'Unexpectedly admitted an unavailable capability.' >&2
+            exit 1
+          fi
+          cat "$diagnostic"
+          grep -Fxq 'Fight tooling setup: the linux-x86_64 proof lacks required API 1 or capabilities: qualification-unavailable' "$diagnostic"
+          test ! -s "$output" && test ! -s "$changes"
+      - name: Install the saved pair
+        id: installed
+        uses: ./.github/actions/setup-fight-tooling
+        with:
+          mode: restore
+          subject: ${{ env.SUBJECT }}
+          saved-selection: ${{ steps.saved.outputs.selection }}
+          github-token: ${{ github.token }}
+          capabilities: planning,retirement,consumer-recheck,configured-mounts,protected-files,verification-selection
+      - name: Verify the native runner and use the published outputs
+        shell: bash
+        env:
+          PAIR: ${{ steps.installed.outputs.pair }}
+          LAUNCHER: ${{ steps.installed.outputs.launcher }}
+          IDENTITY: ${{ steps.installed.outputs.identity }}
+          SAVED: ${{ steps.saved.outputs.selection }}
+          RESTORED: ${{ steps.installed.outputs.selection }}
+        run: |
+          test "$RUNNER_ENVIRONMENT:$RUNNER_ARCH:$(uname -s):$(uname -m)" = github-hosted:X64:Linux:x86_64
+          test "$RESTORED" = "$SAVED"
+          jq -e --argjson kit "$PILOT_KIT" '. == {kit: $kit, source: "override", supplier_revision: null}' <<< "$SAVED"
+          test "$PAIR" = 372fa65551101730e98f1c11ec1f09d3b1d80a628029cffe8363cb62e3df3169
+          test "$PAIR:$LAUNCHER" = "$FIGHT_TOOLING_PAIR:$FIGHT_TOOLING_LAUNCHER"
+          jq -e --arg pair "$PAIR" '.pair == $pair and .platform == "linux-x86_64" and .php == "8.5.13"
+            and .provider_sha256 == "2fc1af216a2a715b5c6152ff02faf74a0835630d456fdd970194269ad124b65a"
+            and .cli_archive_sha256 == "4ca44366c128abdde7a1ce8f26dfcde0f6d26e7c1a6f224f02c01dbdc0eeb35f"
+            and .cli_sha256 == "068e7e9ff91bc26ae1d9f1c37f751e5b27a510e5008f51d9896fa3f52521c03b"' <<< "$IDENTITY"
+          test "$("$LAUNCHER" discover "$PAIR" 1 planning,verification-selection | jq -c .)" = "$IDENTITY"
+          printf '%s\n' '<?php echo PHP_VERSION, "\n";' > "$RUNNER_TEMP/fight-php-version.php"
+          test "$("$LAUNCHER" run "$PAIR" 1 planning "$RUNNER_TEMP/fight-php-version.php")" = 8.5.13
+      - name: Exercise installed selection in a disposable Git fixture
+        shell: bash
+        run: |
+          git archive --format=tar "$SUBJECT" > "$RUNNER_TEMP/selector-source.tar"
+          bash .github/workflows/probe-installed-selector.sh \
+            "$FIGHT_TOOLING_LAUNCHER" "$FIGHT_TOOLING_PAIR" "$RUNNER_TEMP/selector-source.tar"

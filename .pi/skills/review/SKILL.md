@@ -27,8 +27,10 @@ report and publication procedure.
    implementation/evidence contributions: a contributor cannot independently accept. Review is read-only over
    source/planning. A bound pass writes only to its assigned private evidence directory and assessment file.
 2. **Reuse, don't multiply.** Follow the one shared [resource procedure](../../../docs/engineering/RESOURCE_LIFECYCLE.md).
-   Validate/reuse Work's Compose project/native state; no Docker worker-registration or receipt gate.
-   Use [private verification](../../../docs/engineering/RESOURCE_LIFECYCLE.md#prepare-an-isolated-task-for-private-verification)
+   Check the [selection for the complete change](../../../docs/engineering/BUILD.md#select-affected-verification-passes).
+   A planning-only change has no application prerequisites. If a selected probe needs a runtime,
+   validate/reuse Work's Compose project/native state; no Docker worker-registration or receipt gate.
+   Use [isolated verification](../../../docs/engineering/RESOURCE_LIFECYCLE.md#prepare-an-isolated-task-for-private-verification)
    for ordinary focused reruns, if needed. Verify the route identity in smoke evidence; private localhost
    is not shared routing evidence. Missing required source/readiness identity is Unverified, not another
    setup stack. Own probes have finite `finally` teardown. Keep evidence while roles need it, not permanent source/fixture archives.

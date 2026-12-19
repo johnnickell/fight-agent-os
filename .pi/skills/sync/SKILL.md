@@ -62,8 +62,10 @@ head. Unexplained local commits, divergence or an unsafe checkout hold integrati
   or switch main to the feature branch to recover a checkout.
 
 Verify the resulting Git registration, branch, clean status and head before dispatch. Record the actual
-checkout and ownership in the existing ledger. Follow the target's runtime preparation and guarded cleanup
-procedures for that checkout. Preserve the original Build ledger and independent reports.
+checkout and ownership in the existing ledger. Select verification on the complete integration change before
+runtime setup. For an exclusively planning change, use offline planning and whitespace checks without
+preparing an application. For other cases follow the target's selected prerequisites and guarded cleanup.
+Preserve the original Build ledger and independent reports.
 
 ## Delegate integration, then delivery
 

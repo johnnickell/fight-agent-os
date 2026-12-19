@@ -45,10 +45,10 @@ in the Work handoff without taking on later effects.
    diff and report what stayed untested.
    For Agent OS, use the [selected gate runbook](../../../docs/engineering/BUILD.md#run-the-local-verification-passes)
    to resolve the original selection for the approved comparison ref and find the owning prerequisites.
-   If only Planning and Pi Harness remain, use their standalone setup on a miss; no application or HTTPS
-   setup is needed. When just a subset of app checks remains, use its owning setup, including any required
+   Recognized planning-only changes use offline planning and whitespace checks. If only Planning and Pi
+   Harness remain, use their standalone setup on a miss; no application or HTTPS setup is needed. When just a subset of app checks remains, use its owning setup, including any required
    smoke prerequisites even if Frontend checks are excluded. Use the
-   [private verification procedure](../../../docs/engineering/RESOURCE_LIFECYCLE.md#prepare-an-isolated-task-for-private-verification)
+   [isolated verification procedure](../../../docs/engineering/RESOURCE_LIFECYCLE.md#prepare-an-isolated-task-for-private-verification)
    for ordinary isolated PHP and HTTPS smoke. Reserve the [shared preview](../../../docs/engineering/RESOURCE_LIFECYCLE.md#build-and-browse-an-isolated-agent-os-checkout)
    for obligations that need the real route; private smoke does not prove that route. `bin/up`/`bin/down` select main; `--worktree SELECTOR` selects a
    registered disposable project. Reuse that project across roles/repairs when needed. No resource receipt, branch/PID or worker-registration gate. Keep active-role

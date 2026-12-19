@@ -81,7 +81,10 @@ next agent-owned action. Continue checks and work that do not depend on that gap
 
 ### Run and report the checks
 
-Use focused owning checks while iterating. On the finished implementation and in later local roles, use the
+Before setup, select checks from the complete change against the approved base. A recognized planning-only
+change requires offline planning validation and whitespace checks, without runtime or application preparation.
+Read [the selection and preparation rules](BUILD.md#select-affected-verification-passes). Use focused owning
+checks while iterating. On the finished implementation and in later local roles, use the
 target's verification command. For Agent OS TASKs, run `./bin/verify --base refs/heads/develop` (or use the
 actual approved base ref); use `./bin/verify --full` when all passes are required. The runner validates reuse
 and accepts `--force` for fresh execution. Apply [gate evidence reuse](#gate-evidence-reuse) when reporting
@@ -112,7 +115,9 @@ Record which selected passes ran or reused verified evidence and their original 
 affected. An unaffected pass did not pass or fail. Review, QA and Land still perform their own checks and make
 their own decisions. For other targets, follow their owning gate.
 
-For consumers of the legacy Agent OS build, run `./bin/build` normally. It owns automatic reuse; agents do not
+For application checks in consumers still using the legacy Agent OS build, use the owning `./bin/build`
+command. Do not use it as a planning-only prerequisite in projects that have adopted shared selection.
+It owns automatic reuse; agents do not
 calculate hashes, select an old green run, or manually compare installed tool versions. Planning validation runs freshly every time. Ordinary planning
 record updates can reuse the application result; governing instructions, code and dependency contents remain covered
 by the [build contract](BUILD.md#automatic-build-reuse). A cache hit exits successfully and names the original

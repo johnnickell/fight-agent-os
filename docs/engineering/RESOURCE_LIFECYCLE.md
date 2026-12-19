@@ -58,28 +58,42 @@ with the existing public CA. Teardown uses the same scoped `bin/down --worktree`
 
 ### Prepare an isolated TASK for private verification
 
-Use this for ordinary local checks, including browser smoke, without the workstation domain registry or
-shared ingress. First [select the checks](BUILD.md#run-the-local-verification-passes); if only Planning and
-Pi Harness need to run, use their standalone preparation and skip all application commands below. For
-Frontend without PHP or smoke, use the [standalone client setup](BUILD.md#standalone-client-verification).
+Use `--verification` for ordinary isolated checks, including on a resumed checkout. It defaults to private
+verification for new isolated worktrees and keeps a compatible saved runtime on its original settings.
+First [select the checks](BUILD.md#run-the-local-verification-passes). Planning-only never uses this runtime
+procedure. If only Planning and Pi Harness need to run, use their standalone preparation and skip all
+application commands below. For Frontend without PHP
+or smoke, use the [standalone client setup](BUILD.md#standalone-client-verification).
 
-Run from the registered TASK checkout on the existing Docker context. Inspect before preparing: confirm
-its exact checkout, Compose project, runtime path and current inventory. Do not switch an enrolled or
-shared-prepared checkout to private verification. The commands refuse local enrollment evidence, saved
-shared ingress configuration or incompatible origins; they do not try the registry to prove absence.
+Run from the registered TASK checkout on the existing Docker context. Inspect its exact checkout, Compose
+project, runtime path and inventory before preparing.
 
 ```sh
 checkout=$(git rev-parse --show-toplevel)
 ./bin/runtime inspect --worktree "$checkout"
-./bin/runtime setup --worktree "$checkout" --private-verification
-./bin/up --worktree "$checkout" --private-verification --build-only
+./bin/runtime setup --worktree "$checkout" --verification
+./bin/up --worktree "$checkout" --verification --build-only
 ./bin/composer install --no-interaction --prefer-dist --no-progress
 ```
 
-Setup saves independent secrets and the private origin and prepares the locked Pi dependencies. Build-only
-builds just the tooling image; neither command starts the application. Use the project's normal resource
-limits. For PHP, start `web` and export OpenAPI and validation metadata. For HTTPS smoke, also prepare the
-locked client tools, start the owned catcher with `web`, and prepare the private gateway. The full sequence
+Setup saves independent secrets and the origin only for a new installation and prepares the locked Pi
+dependencies. Build-only builds just the tooling image; neither command starts the application. They report
+which runtime they selected:
+
+- **Private verification:** `https://localhost:18443` without reading the workstation domain registry or
+  starting shared ingress. Use `--private-verification` instead when a command must refuse any saved shared
+  setup without consulting the registry.
+- **Retained verification:** keeps the saved origin, Compose project and recovery allocation. An enrolled
+  origin requires a read-only check of the original registry and native checkout identity. The old
+  `<project>.localhost` origin checks for a conflicting binding, allowing a provably absent registry for an
+  unenrolled installation. Neither path creates a binding, changes the original tooling selection or
+  prepares a route. Do not replace missing settings, swap in a registry, or convert the saved origin to
+  work around a hold. Restore the original settings or registration, or use a separate isolated checkout.
+  Exact-path down remains separately available.
+
+Use the project's normal resource limits. For PHP, start `web` and export OpenAPI and validation metadata.
+For HTTPS smoke, also prepare the locked client tools and start the owned catcher with `web`. Prepare the
+private gateway only for a private runtime. The full sequence
 continues below; for PHP alone, use `./bin/runtime docker compose up --detach --wait web` instead and skip
 the client, mail and TLS steps. If Pi Harness is selected and its image is missing, run `./bin/harness-check setup`.
 No development schema migration, FPM gateway or shared preview is needed.
@@ -93,8 +107,10 @@ No development schema migration, FPM gateway or shared preview is needed.
 ./bin/runtime docker compose --profile https pull https # only if the pinned gateway image is missing
 ```
 
-Follow [private browser smoke preparation](BROWSER_SMOKE.md#private-verification-in-a-linked-task) for
-TLS, then run the unchanged gate against the actual comparison ref, for example `./bin/verify --base
+For TLS, follow [private smoke preparation](BROWSER_SMOKE.md#private-verification-in-a-linked-task) for a
+private runtime. For retained shared settings, smoke needs the [existing shared gateway and public CA](BROWSER_SMOKE.md#shared-ingress-worktree-or-explicitly-enrolled-main);
+verification preparation does not start or restore that gateway. Run the unchanged gate against the actual
+comparison ref, for example `./bin/verify --base
 refs/heads/develop`. To run every selected check freshly, add `--force`. To select all five regardless of
 scope, use `./bin/verify --full --force` instead of `--base`.
 Record the private topology, origin and evidence separately from shared preview. The private URL is not
@@ -217,7 +233,8 @@ Its [scoped task process](LOCAL_INGRESS.md#scoped-task-preparation-and-retiremen
 preparation and retirement: preserve peers, full-test/gracefully reload with existing privilege, and keep
 referenced leaves when reload is held. App teardown and source retirement remain independent of that hold.
 Full development startup with `bin/up --worktree SELECTOR` requires that separately operated supplier.
-`--private-verification --build-only` is explicitly different: it builds tooling only and never reads the supplier. `bin/up --shared-ingress` explicitly
+`--verification --build-only` builds tooling only. It reads the domain registry only to validate compatible
+retained settings; `--private-verification --build-only` never reads it. `bin/up --shared-ingress` explicitly
 opts main into the same topology; ordinary main up never does. The optional existing-Herd mode in that runbook
 retains standard browser origins while publishing only a selected high supplier HTTPS port; it never makes
 application startup install/reload/stop Herd. Both verified supplier transport and canonical front-door probes

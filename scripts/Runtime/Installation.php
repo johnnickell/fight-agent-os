@@ -471,31 +471,74 @@ final class Installation
     }
 
     /**
-     * Checks local compatibility without consulting domain registration
+     * Resolves the saved verification origin without converting the runtime
      */
-    public function requirePrivateVerification(): void
+    public function verificationHost(bool $privateOnly): string
     {
-        Native::require($this->isolated, 'Private verification requires a registered linked worktree');
+        Native::require($this->isolated, 'Verification requires a registered linked worktree');
         $this->verifyLinkedCheckout();
         $state = $this->state();
-        Native::require(
-            DomainBinding::native($this)[2] === null && $this->enrolledLocatorPin === null
-            && !Native::exists($state.'/ingress.yaml') && !$this->hasLegacyLocator(),
-            'Preserve existing domain or legacy runtime state; private verification needs a compatible checkout'
-        );
         $settings = $this->preparedSettings();
-        if ($settings !== null) {
-            foreach (['APP_BROWSER_ORIGIN', 'APP_ACTIVATION_ORIGIN', 'APP_PASSWORD_RESET_ORIGIN'] as $key) {
-                $values = array_values(array_filter($settings, static fn (string $line): bool => str_starts_with(
-                    $line,
-                    $key.'='
-                )));
+        $host = self::VERIFICATION_HOST;
+        $expected = 'Restore the original task.env or use a separate isolated checkout; settings were preserved';
+        if ($settings === null) {
+            Native::require(
+                !Native::exists($state.'/override.yaml') && !Native::exists($state.'/allocation.json'),
+                'Saved task.env is missing from a prepared runtime; restore its original settings before verification'
+            );
+        } else {
+            $browser = self::originSettings($settings, 'APP_BROWSER_ORIGIN');
+            Native::require(
+                count($browser) === 1 && preg_match(
+                    "~^APP_BROWSER_ORIGIN='https://([a-z0-9.:-]+)'$~D",
+                    $browser[0],
+                    $match
+                ) === 1,
+                'Saved APP_BROWSER_ORIGIN is missing, duplicated or unsupported. '.$expected
+            );
+            $host = $match[1];
+            foreach (['APP_ACTIVATION_ORIGIN', 'APP_PASSWORD_RESET_ORIGIN'] as $key) {
                 Native::require(
-                    $values === [$key."='https://".self::VERIFICATION_HOST."'"],
-                    'Prepared origins differ from private verification; preserve existing settings'
+                    self::originSettings($settings, $key) === [$key."='https://".$host."'"],
+                    'Saved '.$key.' does not match APP_BROWSER_ORIGIN. '.$expected
                 );
             }
         }
+        $id = DomainBinding::native($this)[2];
+        if ($host === self::VERIFICATION_HOST) {
+            Native::require(
+                $id === null && $this->enrolledLocatorPin === null
+                && !Native::exists($state.'/ingress.yaml') && !$this->hasLegacyLocator(),
+                'Saved domain or legacy state conflicts with private verification. '.$expected
+            );
+
+            return $host;
+        }
+        Native::require(!$privateOnly, 'Saved origin is not private; use --verification to check compatible state');
+        $fallback = $host === $this->project.'.localhost';
+        Native::require(
+            $fallback || DomainBinding::namespace($host) !== null,
+            'Saved origin is not a supported worktree origin. '.$expected
+        );
+        try {
+            $binding = DomainBinding::current($this, required: !$fallback);
+        } catch (JsonException | RuntimeException $error) {
+            throw new RuntimeException(
+                'Restore the original registry or checkout identity, then retry --verification: '.$error->getMessage(),
+                previous: $error
+            );
+        }
+        if ($fallback) {
+            $compatible = $binding === null && $id === null && $this->enrolledLocatorPin === null;
+        } else {
+            $compatible = $binding !== null && $binding['host'] === $host;
+        }
+        Native::require(
+            $compatible,
+            'Saved origin conflicts with its binding. Restore the original registration. '.$expected
+        );
+
+        return $host;
     }
 
     /**
@@ -615,6 +658,20 @@ final class Installation
         );
 
         return $data;
+    }
+
+    /**
+     * Finds all declarations of the requested generated origin
+     *
+     * @phpstan-param list<string> $settings
+     * @return list<string>
+     */
+    private static function originSettings(array $settings, string $key): array
+    {
+        return array_values(array_filter($settings, static fn (string $line): bool => preg_match(
+            '~^\h*(?:export\h+)?'.$key.'\h*(?:[=:]|$)~D',
+            $line
+        ) === 1));
     }
 
     /**

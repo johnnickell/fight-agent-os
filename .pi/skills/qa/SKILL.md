@@ -31,8 +31,10 @@ Include required release scenarios and return to that coordinator; TASK routing 
 2. **Select proportionate scenarios.** [Match verification to the current deliverable](../../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable).
    Separate procedure walkthroughs from any required live observation. Apply standards' applicability/adversarial guidance: intended use plus
    likely/high-impact failures and forbidden effects, with independently derived expectations. No UI does not mean
-   no QA. Reuse Work's one Compose project/native state (no Docker worker-registration/receipt gate) under the shared [resource procedure](../../../docs/engineering/RESOURCE_LIFECYCLE.md).
-   Use [private verification](../../../docs/engineering/RESOURCE_LIFECYCLE.md#prepare-an-isolated-task-for-private-verification)
+   no QA. A planning-only edit does not need the future application's scenarios or runtime. When an applicable
+   scenario needs a runtime, reuse Work's Compose project/native state under the shared
+   [resource procedure](../../../docs/engineering/RESOURCE_LIFECYCLE.md).
+   Use [isolated verification](../../../docs/engineering/RESOURCE_LIFECYCLE.md#prepare-an-isolated-task-for-private-verification)
    for ordinary isolated checks. If the scenario needs real shared routing, exercise the explicit preview
    and report that route separately; a private smoke receipt cannot satisfy it.
    Missing identity/prerequisites are INCOMPLETE, never another stack or shared/production fallback. Authorized
