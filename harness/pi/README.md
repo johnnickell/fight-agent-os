@@ -61,8 +61,8 @@ semantic maintenance stays an explicit scoped Graphify skill operation. No graph
 
 Use [an exact npm release](#managed-personal-installation) for normal use or opt into
 [mutable checkout development](#mutable-checkout-development). Neither path grants trust, permissions,
-credentials or managed Agent access. Follow the [bundled-agent profile and standalone-companion migration](SUBAGENTS.md#select-the-supported-profile)
-before launching. Never load two engines.
+credentials or managed Agent access. For the registered personal package, follow the [bundled-agent profile and
+standalone-companion migration](SUBAGENTS.md#select-the-supported-profile) before launching. Never load two engines.
 
 The Harness routes loaded audit and retrospective skills to inspection. Use `/skill:audit-code` for source
 conformance and `/skill:audit-runs` to explain execution from [authorized run evidence](RUN_INVENTORY.md).
@@ -224,8 +224,8 @@ No command deletes sessions, transcripts, account preferences or evaluator recor
 
 ### Mutable checkout development
 
-Use a separate Pi profile without an installed Harness. From the canonical checkout, prepare only its
-locked runtime dependencies, then explicitly load it for one invocation:
+Use a separate Pi profile without an installed Harness or a standalone subagent engine. From the canonical
+checkout, prepare only its locked runtime dependencies, then explicitly load it for one invocation:
 
 ```sh
 npm --prefix harness/pi ci --ignore-scripts --legacy-peer-deps --no-audit --no-fund
@@ -233,8 +233,11 @@ npm --prefix harness/pi ci --ignore-scripts --legacy-peer-deps --no-audit --no-f
 ```
 
 The preflight prints `development-mutable`, the checkout commit and whether Harness source has local edits.
-It has no release digest; edits can affect later loads. The command does not register the checkout or switch a
-personal release. If development loading fails, diagnose it; do not treat an installed release as a substitute.
+It has no release digest; edits can affect later loads. Pi loads the checkout's declared extensions and themes
+for this invocation. This does not register the checkout or switch a personal release. The bundled engine can
+load as an extension, but it cannot discover the Harness's packaged worker agents through `-e` alone. Use the
+[registered package profile](SUBAGENTS.md#select-the-supported-profile) when you need those workers.
+If development loading fails, diagnose it; do not treat an installed release as a substitute.
 See [Pi's CLI package and resource options](https://pi.dev/docs/latest/cli) and [package commands](https://pi.dev/docs/latest/packages).
 
 ## Module path migration
