@@ -471,7 +471,7 @@ final class Installation
     }
 
     /**
-     * Selects the saved verification origin without converting the runtime
+     * Resolves the saved verification origin without converting the runtime
      */
     public function verificationHost(bool $privateOnly): string
     {
@@ -480,13 +480,13 @@ final class Installation
         $state = $this->state();
         $settings = $this->preparedSettings();
         $host = self::VERIFICATION_HOST;
+        $expected = 'Restore the original task.env or use a separate isolated checkout; settings were preserved';
         if ($settings === null) {
             Native::require(
                 !Native::exists($state.'/override.yaml') && !Native::exists($state.'/allocation.json'),
                 'Saved task.env is missing from a prepared runtime; restore its original settings before verification'
             );
         } else {
-            $expected = 'Restore the original task.env or use a separate isolated checkout; settings were preserved';
             $browser = self::originSettings($settings, 'APP_BROWSER_ORIGIN');
             Native::require(
                 count($browser) === 1 && preg_match(
@@ -509,8 +509,7 @@ final class Installation
             Native::require(
                 $id === null && $this->enrolledLocatorPin === null
                 && !Native::exists($state.'/ingress.yaml') && !$this->hasLegacyLocator(),
-                'Private verification conflicts with saved enrollment, ingress or legacy ownership evidence. '
-                .'Restore the original settings or use a separate isolated checkout; do not remove the evidence'
+                'Saved domain or legacy state conflicts with private verification. '.$expected
             );
 
             return $host;
@@ -525,33 +524,21 @@ final class Installation
             $binding = DomainBinding::current($this, required: !$fallback);
         } catch (JsonException | RuntimeException $error) {
             throw new RuntimeException(
-                'Cannot verify the saved origin against the original registry: '.$error->getMessage()
-                .'. Restore the original registry and checkout identity, then retry --verification',
+                'Restore the original registry or checkout identity, then retry --verification: '.$error->getMessage(),
                 previous: $error
             );
         }
+        if ($fallback) {
+            $compatible = $binding === null && $id === null && $this->enrolledLocatorPin === null;
+        } else {
+            $compatible = $binding !== null && $binding['host'] === $host;
+        }
         Native::require(
-            $fallback ? ($binding === null && $id === null && $this->enrolledLocatorPin === null)
-                : ($binding !== null && $binding['host'] === $host),
-            'Saved origin conflicts with the checkout binding. Restore the original settings and registration '
-            .'or use a separate isolated checkout; scoped down is still available'
+            $compatible,
+            'Saved origin conflicts with its binding. Restore the original registration. '.$expected
         );
 
         return $host;
-    }
-
-    /**
-     * Finds all declarations of the requested generated origin
-     *
-     * @phpstan-param list<string> $settings
-     * @return list<string>
-     */
-    private static function originSettings(array $settings, string $key): array
-    {
-        return array_values(array_filter($settings, static fn (string $line): bool => preg_match(
-            '~^\h*(?:export\h+)?'.$key.'\h*(?:[=:]|$)~D',
-            $line
-        ) === 1));
     }
 
     /**
@@ -671,6 +658,20 @@ final class Installation
         );
 
         return $data;
+    }
+
+    /**
+     * Finds all declarations of the requested generated origin
+     *
+     * @phpstan-param list<string> $settings
+     * @return list<string>
+     */
+    private static function originSettings(array $settings, string $key): array
+    {
+        return array_values(array_filter($settings, static fn (string $line): bool => preg_match(
+            '~^\h*(?:export\h+)?'.$key.'\h*(?:[=:]|$)~D',
+            $line
+        ) === 1));
     }
 
     /**

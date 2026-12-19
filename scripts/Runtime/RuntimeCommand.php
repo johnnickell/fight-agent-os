@@ -233,7 +233,7 @@ final class RuntimeCommand
     }
 
     /**
-     * Selects verification instead of combining verification and ordinary startup modes
+     * Resolves verification options without combining them with ordinary startup modes
      *
      * @phpstan-param array<string,string|true> $options
      */
@@ -246,14 +246,17 @@ final class RuntimeCommand
         }
         Native::require(
             !($automatic && $privateOnly) && !isset($options['--unregistered-worktree'])
-            && !isset($options['--task']) && !isset($options['--shared-ingress']) && !isset($options['--mailpit-inbox']),
+            && !isset($options['--task']) && !isset($options['--shared-ingress'])
+            && !isset($options['--mailpit-inbox']),
             'Select one verification mode without domain or preview options'
         );
         Native::require(!$up || isset($options['--build-only']), 'Verification up requires --build-only');
         $host = $installation->verificationHost($privateOnly);
-        echo $host === Installation::VERIFICATION_HOST
-            ? "Private verification: no local-domain registry access.\n"
-            : "Retained verification: checked the saved origin against the local-domain registry without writing it.\n";
+        if ($host === Installation::VERIFICATION_HOST) {
+            echo "Private verification: no local-domain registry access.\n";
+        } else {
+            echo "Retained verification: used the saved origin and a read-only local-domain registry check.\n";
+        }
 
         return $host;
     }

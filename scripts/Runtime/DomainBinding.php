@@ -99,8 +99,8 @@ final class DomainBinding
         bool $remove = false,
         bool $required = false
     ): ?array {
-        $project = self::inventory($supplier ?? $installation->main, $required)['projects'][$installation->main]
-            ?? null;
+        $data = self::inventory($supplier ?? $installation->main, $required);
+        $project = $data['projects'][$installation->main] ?? null;
         if ($project === null) {
             return null;
         }
