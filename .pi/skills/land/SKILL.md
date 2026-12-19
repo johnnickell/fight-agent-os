@@ -138,8 +138,8 @@ Build matches this handoff to the settled attempt and verifies the live result s
 handoff was unreadable, inspect the original action and applicable exact-head proof without changing the PR or
 using a new Land attempt. Restore only the original evidence to the same `land.md`; do not reconstruct it from a
 ready flag or a later green check, or replace proof already saved in the SDK outcome. Return the restored
-observation to the active Build so it can reassess the hold in the same run. Keep delivery and cleanup on hold
-until verified.
+observation to the original Build to recheck the hold. If it is active, continue in the same run without a new
+request. Keep delivery and cleanup on hold until verified.
 
 ## Continue a retained closeout
 

@@ -1661,7 +1661,7 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
   const a = commit('ready-for-agent', '# Original requirement');
   commit('done', '# Original requirement'); // Older Land recorded status and then the PR link.
   const b = commit('done', '# Original requirement', pr);
-  const c = commit('ready-for-agent', '# Revised requirement');
+  const c = commit('ready-for-agent', '# Revised requirement', pr);
   const later = commit('in-progress', '# Work already underway on the original branch');
   const merge = git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit-tree',
     `${c}^{tree}`, '-p', row.head, '-p', c, '-m', 'Merge the later PR head');
@@ -2120,6 +2120,31 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
       const recovered = await resolve();
       assert.deepEqual([recovered.previous.attempt, recovered.repairsUsed], [push.at(-1).data.attempt, 1]);
       checkPublicationStage(ctx, { ...review, role: 'engineer' }, afterPush).check();
+      await t.test('a retained first Land push does not pin the merged predecessor as the replacement PR', async () => {
+        const savedHistory = readFileSync(file, 'utf8');
+        const land = { ...review, role: 'land', publicationBase: 'develop' };
+        const resume = { ...land, attempt: join(resumed.run, 'resume-replacement-land') };
+        const savedCount = saved.length;
+        assert.equal(initialPublication(land, 'develop', path, pr).pr, undefined);
+        const localLand = recordLocalLand(land, 'fixture/target');
+        assert.equal(localLand.head, candidate);
+        try {
+          const interrupted = settle('replacement-land-push', { ...land, ...effectsError,
+            state: 'aborted', upstreamStatus: 'aborted', localLand });
+          const admission = checkPublicationStage(ctx, resume, [...afterPush, ...interrupted]);
+          assert.deepEqual([admission.closeout.state, admission.closeout.pr, admission.closeout.remoteHead], ['branch-only', undefined, candidate]);
+          admission.check();
+          const recovered = await resolve();
+          assert.deepEqual(recovered.closeout, admission.closeout);
+          assert.equal(recovered.repairsUsed, 1);
+          const pinned = settle('replacement-land-push-with-pin', { ...land, ...effectsError,
+            state: 'aborted', upstreamStatus: 'aborted', localLand, publicationPR: openPR });
+          assert.throws(() => checkPublicationStage(ctx, resume, [...afterPush, ...pinned]), /PR history is missing the recorded PR.*\/50/);
+        } finally {
+          writeFileSync(file, savedHistory);
+          while (saved.length > savedCount) rmSync(saved.pop(), { recursive: true });
+        }
+      });
       const untracked = join(data.checkout, 'unexplained.txt');
       writeFileSync(untracked, 'not verified\n');
       try {
@@ -2301,7 +2326,7 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
         // Only the missing closeout changes the draft's head; the prior reports/usage are not replaced.
         const record = join(data.checkout, path);
         const original = readFileSync(record, 'utf8');
-        writeFileSync(record, original.replace(/^status: .+$/m, 'status: done').replace(/^pr: *$/m, `pr: ${openPR}`));
+        writeFileSync(record, original.replace(/^status: .+$/m, 'status: done').replace(/^pr:.*$/m, `pr: ${openPR}`));
         git('-C', data.checkout, 'add', path);
         git('-C', data.checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'Close exact draft');
         const closed = git('-C', data.checkout, 'rev-parse', 'HEAD');

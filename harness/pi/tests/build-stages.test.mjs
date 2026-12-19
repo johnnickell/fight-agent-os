@@ -661,12 +661,13 @@ test('Land settles after retiring its own linked checkout', async t => {
 });
 
 for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'changed worktree push URL',
-  'missing ready ref', 'mismatched ready ref', 'unavailable ready refs', 'ready after retirement',
+  'missing ready ref', 'mismatched ready ref', 'unavailable ready refs', 'ready after retirement', 'unexplained first readiness',
   'conflicting committed PR', 'interrupted PR checkpoint', 'first draft refusal', 'reserved repair refusal']) test(`Land settlement and admission: ${scenario}`, async t => {
   const firstDraft = scenario === 'draft', sharedDrift = scenario === 'changed shared origin';
   const pushDrift = scenario === 'changed worktree push URL';
   const uncertainReady = scenario.endsWith('ready ref') || scenario === 'unavailable ready refs';
   const retiredReady = scenario === 'ready after retirement';
+  const unexplainedReady = scenario === 'unexplained first readiness';
   const conflictingPR = scenario === 'conflicting committed PR';
   const f = fixture(t, 'land', true), { root, request, entries, ctx } = f;
   const execute = execFileSync;
@@ -720,12 +721,13 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
       headRefName: request.branch, headRefOid: git(request.checkout, 'rev-parse', 'HEAD'), baseRefName: 'develop' });
     creates++;
   };
-  const readyPR = () => {
+  const readyPR = (recordAction = true) => {
     writeFileSync(request.record, taskRecord('done', pr));
     commit('Record the PR on the final closeout');
     push();
     prs[0].headRefOid = git(request.checkout, 'rev-parse', 'HEAD');
     prs[0].isDraft = false;
+    if (!recordAction) return; // An external ready flag is not a Land action.
     const folder = taskEvidenceDir(root, request.task, dirname(request.context));
     mkdirSync(folder, { recursive: true });
     writeFileSync(join(folder, 'land.md'), `Readiness: ${JSON.stringify({ attempt: request.attempt, pr,
@@ -899,8 +901,9 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
   const first = await run(({ record, settle }) => {
     writeFileSync(request.record, taskRecord('done', conflictingPR ? pr.replace('/71', '/72') : ''));
     commit('Close the accepted TASK locally');
-    if (firstDraft || pushDrift || retiredReady || conflictingPR || scenario === 'unavailable ready refs') push();
-    if (firstDraft || pushDrift || retiredReady || uncertainReady || conflictingPR) create(firstDraft);
+    if (firstDraft || pushDrift || retiredReady || unexplainedReady || conflictingPR || scenario === 'unavailable ready refs') push();
+    if (firstDraft || pushDrift || retiredReady || unexplainedReady || uncertainReady || conflictingPR) create(firstDraft || retiredReady || unexplainedReady);
+    if (retiredReady || unexplainedReady) readyPR(!unexplainedReady);
     if (scenario === 'mismatched ready ref') git(request.checkout, 'push', remote, `${request.head}:refs/heads/${request.branch}`);
     remoteUnavailable = scenario === 'unavailable ready refs';
     if (retiredReady) git(root, 'worktree', 'remove', request.checkout);
@@ -929,6 +932,14 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     request.head = input;
   };
   freshLand('continue-after-closeout');
+  if (unexplainedReady) {
+    assert.equal(first.landReadiness, undefined);
+    assert.match(first.publicationError, /reconcile the original readiness action/);
+    assert.throws(() => prepareStage(ctx, request, f.options), /reconcile the original readiness action/);
+    assert.equal(prepareStage(ctx, { ...request, role: 'reviewer', reviewBase: head }, f.options).publication.closeout.state, 'local');
+    assert.deepEqual([pushes, creates, first.repairsUsed], [2, 1, 0]);
+    return;
+  }
   if (scenario === 'interrupted PR checkpoint') {
     const interrupted = await run(({ record, settle }) => {
       push();

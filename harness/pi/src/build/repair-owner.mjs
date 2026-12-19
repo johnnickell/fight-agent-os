@@ -714,7 +714,7 @@ function legacyLocalHead(row) {
   return heads[0][1];
 }
 
-function closeoutHistory(attempts, land, local, head, checkReceipt = () => {}) {
+function closeoutHistory(attempts, land, local, head, checkReceipt, historicalPR) {
   const mismatch = () => Error('A settled Land checkpoint disagrees with the original Build, checkout or local closeout');
   const anchors = new Map();
   let row = land, index = attempts.findIndex(entry => entry.data === row);
@@ -773,7 +773,20 @@ function closeoutHistory(attempts, land, local, head, checkReceipt = () => {}) {
       remoteHead = data.closeoutRemoteHead;
     }
   }
-  return { pr: originalPR(land, head, { input: completedLand(row) && row.publication ? undefined : row.head, checkpoints }), remoteHead };
+  return { pr: originalPR(land, head, { input: completedLand(row) && row.publication ? undefined : row.head,
+    checkpoints, historicalPR }), remoteHead };
+}
+
+function retainedReopening(attempts, land, entries) {
+  const reopening = entries.findLast(entry => reopeningEntry(entry) && entry.data.checkout === land.checkout)?.data;
+  if (!reopening) return {};
+  const index = attempts.findIndex(({ id }) => id === reopening.afterEntry);
+  const old = attempts[index]?.data;
+  if (!completedLand(old) || index >= attempts.findIndex(({ data }) => data === land) || !validReopening(old, reopening) ||
+      reopening.task !== land.task || reopening.context !== land.context || reopening.branch !== land.branch ||
+      old.base !== land.base || old.parent !== land.parent) throw Error('The reopened TASK does not match the retained Land target');
+  checkOutcomeReceipt(old);
+  return { reopening, old, historicalPR: reopening.merged.pr };
 }
 
 function checkCompletedCloseout(attempts, land, entries, checkReceipt) {
@@ -781,7 +794,9 @@ function checkCompletedCloseout(attempts, land, entries, checkReceipt) {
   const repo = originalBuildRepo(land, entries), head = land.publication?.head;
   if (!repo || !head || !land.publication.pr) throw Error('Completed Land is missing its original repository, PR or output');
   const index = attempts.findIndex(entry => entry.data === land);
-  closeoutHistory(attempts.slice(0, index + 1), land, { repo, head }, head, checkReceipt);
+  const history = attempts.slice(0, index + 1);
+  const { historicalPR } = retainedReopening(history, land, entries);
+  closeoutHistory(history, land, { repo, head }, head, checkReceipt, historicalPR);
 }
 
 function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, remote = true, recheckReadiness = false } = {}) {
@@ -834,9 +849,10 @@ function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, r
       Object.assign(result, { localHead: head, repo, input: land.head, baseBranch, pr });
       try { cleanLandCheckout(land.checkout); } catch (error) { result.localIssue = error.message; }
       if (!remote) return { ...result, state: 'open', isDraft: observed.draft === true };
-      const history = closeoutHistory(attempts, land, local, head, checkReceipt);
+      const { historicalPR } = retainedReopening(attempts, land, entries);
+      const history = closeoutHistory(attempts, land, local, head, checkReceipt, historicalPR);
       const live = observeCloseout({ ...land, publicationBase: baseBranch, closeoutRemoteHead: history.remoteHead }, repo, head,
-        { continuedPR: history.pr ?? pr });
+        { continuedPR: history.pr ?? pr, historicalPR });
       if (live.state !== 'open' || live.pr !== pr || live.prHead !== head) {
         throw Error(`Cannot continue readiness: ${pr} is no longer the exact open PR at ${head}`);
       }
@@ -861,16 +877,17 @@ function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, r
     if (!local.repo) publicationIssue ??= 'The original Build repository could not be verified for the local closeout';
     if (!remote && !removed) return { ...result, state: 'local', ...(publicationIssue && { issue: publicationIssue }) };
     if (publicationIssue) throw Error(publicationIssue);
-    const history = closeoutHistory(attempts, land, local, head, checkReceipt);
-    const live = observeCloseout({ ...land, closeoutLocal: local, closeoutRemoteHead: history.remoteHead },
-      local.repo, head, { continuedPR: history.pr, settled: removed });
-    const reopening = entries.findLast(entry => reopeningEntry(entry) && entry.data.checkout === land.checkout)?.data;
+    const { reopening, old, historicalPR } = retainedReopening(attempts, land, entries);
+    let predecessor;
     if (reopening) {
-      const old = attempts.find(({ id }) => id === reopening.afterEntry)?.data;
-      if (!validReopening(old, reopening)) throw Error('The reopened TASK does not match the retained Land target');
       checkPriorLand(dirname(reopening.context), old, entries, reopening.prepared);
-      const { onto } = replacementPredecessor(old, reopening);
-      const remoteHead = verifyReplacementRef(old, reopening, onto, { supplied: live.remoteHead });
+      predecessor = replacementPredecessor(old, reopening);
+    }
+    const history = closeoutHistory(attempts, land, local, head, checkReceipt, historicalPR);
+    const live = observeCloseout({ ...land, closeoutLocal: local, closeoutRemoteHead: history.remoteHead },
+      local.repo, head, { continuedPR: history.pr, settled: removed, historicalPR });
+    if (predecessor) {
+      const remoteHead = verifyReplacementRef(old, reopening, predecessor.onto, { supplied: live.remoteHead });
       if ((remoteHead ?? null) !== live.remoteHead) throw Error('The replacement branch changed during observation');
     }
     if (live.state === 'open' && !live.isDraft) {
@@ -881,7 +898,7 @@ function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, r
       return { ...result, ...live, ...ready };
     }
     if (removed) throw Error('The checkout disappeared before verified ready delivery');
-    return { ...result, ...live };
+    return { ...result, ...live, ...(historicalPR && { historicalPR }) };
   } catch (error) { return { ...result, state: 'uncertain', issue: error.message }; }
 }
 
@@ -1146,7 +1163,7 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
       }
     } else {
       try {
-        actual = unread ? recoverDraftDelivery(unread, published, removed) :
+        actual = unread ? recoverDraftDelivery(unread, published, removed, retainedReopening(attempts, unread, entries).historicalPR) :
           removed && !recovered && published.head === anchor.publication.head && !supplied ? recoverPublication(anchor, candidate, true) :
           reconcileDraft(anchor, published, supplied, recovered || !closeoutHead);
       } catch (error) { actual = offlineDraft(error); }

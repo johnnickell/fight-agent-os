@@ -88,7 +88,7 @@ const taskRecord = (base, head, path) => {
   try { return record(base, head, path); } catch { return null; }
 };
 
-export function originalPR(row, head, { input, continuedPR, checkpoints = [] } = {}) {
+export function originalPR(row, head, { input, continuedPR, checkpoints = [], historicalPR } = {}) {
   const { base, task } = row;
   const retained = row.closeoutLocal?.head;
   if (retained) ancestor(base, retained, head);
@@ -97,7 +97,8 @@ export function originalPR(row, head, { input, continuedPR, checkpoints = [] } =
   for (const commit of new Set([input, retained, head, ...checkpoints.map(point => point.head)])) {
     if (!oid.test(commit)) continue;
     const doc = taskRecord(base, commit, path), pr = field(doc, 'pr');
-    if (field(doc, 'id') === task && pr) pins.add(pr);
+    if (field(doc, 'id') === task && pr && !(pr === historicalPR &&
+        ['ready-for-agent', 'in-progress'].includes(field(doc, 'status')))) pins.add(pr);
   }
   if (pins.size > 1) fail('The Land receipt and committed TASK contain conflicting original PR identities');
   return pins.values().next().value;
@@ -184,11 +185,12 @@ function observeExactPR(row, expected, allowMissing) {
   return observeOpen(row, expected, allowMissing);
 }
 
-function observeRecordedPublication(row, expected, allowMissing = false) {
+function observeRecordedPublication(row, expected, allowMissing = false, historicalPR) {
   if (!expected?.pr || !expected.baseBranch || expected.branch !== row.branch || !oid.test(expected.head)) {
     fail('Recorded publication is missing its exact PR, base, branch or head');
   }
-  const pr = originalPR(row, expected.head, { continuedPR: expected.pr });
+  const pr = originalPR(row, expected.head, { continuedPR: expected.pr, historicalPR });
+  if (pr === historicalPR && historicalPR) competingOpen(pr);
   const actual = observeExactPR(row, checkedBase(row, { ...expected, pr }), allowMissing);
   if (!actual && allowMissing) return null;
   if (!actual || actual.head !== expected.head || actual.branch !== expected.branch) fail('The exact open PR head changed');
@@ -224,8 +226,8 @@ function verifyLandOutput(row, publication, removed) {
   verifyPublishedCommit(row, publication);
 }
 
-export function recoverDraftDelivery(row, expected, removed) {
-  const publication = observeRecordedPublication(row, expected);
+export function recoverDraftDelivery(row, expected, removed, historicalPR) {
+  const publication = observeRecordedPublication(row, expected, false, historicalPR);
   if (removed && publication.draft) fail('The checkout was retired while delivery was still a draft');
   verifyLandOutput(row, publication, removed);
   return publication;
@@ -317,17 +319,17 @@ export function draftReadinessHold(row, publication, evidenceDir) {
     hosted?.status === 'not-required' && typeof hosted.policy === 'string' && hosted.policy.trim() && hosted.runs === undefined;
   if (!row.attempt || attempt !== row.attempt || action !== 'mark-ready-attempted' ||
       pr !== publication.pr || baseBranch !== publication.baseBranch || head !== publication.head || !proof) {
-    const next = evidenceDir ? `. Read-only: check the original Land attempt, hosted proof and ${join(evidenceDir, 'land.md')}. If the exact original handoff was unavailable, restore it and rerun /skill:build ${row.task} to recheck. Do not replace recorded proof or dispatch a worker to replay the action` : '';
+    const next = evidenceDir ? `. Read-only: check the original Land attempt, hosted proof and ${join(evidenceDir, 'land.md')}. If the exact original handoff was unavailable, restore it and return the observation to the original Build to recheck the hold. Do not replace recorded proof or dispatch a worker to replay the action` : '';
     return `${required}: authorized Land must reconcile the original readiness action and required proof for ${publication.pr} at ${publication.head} (attempt ${row.attempt}), without writing to the PR${next}`;
   }
 }
 
-function verifyDraftReadiness(row, publication) {
+export function verifyDraftReadiness(row, publication) {
   const hold = draftReadinessHold(row, publication);
   if (hold) fail(hold);
 }
 
-export function capturePublication(row, expected, exactHead, closeout) {
+export function capturePublication(row, expected, exactHead, closeout, historicalPR) {
   const retired = checkoutRemoved(row);
   const cwd = retired ? row.base : row.checkout;
   const repo = expected?.repo ?? prUrl.exec(expected?.pr)?.[1];
@@ -336,7 +338,7 @@ export function capturePublication(row, expected, exactHead, closeout) {
   const head = () => retired ? exactRef(row.base, `refs/heads/${row.branch}`) : publishedCandidate(row);
   const published = closeout && (retired ? landOutputHead(row, true) : head());
   const live = closeout && observeCloseout({ ...row, head: closeout.input ?? row.head }, closeout.repo, published,
-    { settled: true, continuedPR: closeout.pr });
+    { settled: true, continuedPR: closeout.pr, historicalPR });
   if (live && (live.state !== 'open' || live.prHead !== published)) fail('Land did not verify the exact PR and origin head');
   const publication = live ? { pr: live.pr, baseBranch: live.baseBranch, branch: live.branch, head: live.prHead,
     ...(live.isDraft && { draft: true }) } : observeOpen(row, checkedBase(row, expected));
@@ -353,8 +355,8 @@ export function capturePublication(row, expected, exactHead, closeout) {
     else if (publishedCandidate(row) !== publication.head) fail('Land output and published PR head disagree');
     verifyPublishedCommit(row, publication);
   }
-  const pr = originalPR(row, publication.head, { continuedPR: expected?.pr });
-  if (pr && pr !== publication.pr) competingOpen(publication.pr);
+  const pr = originalPR(row, publication.head, { continuedPR: expected?.pr, historicalPR });
+  if (publication.pr === historicalPR || pr && pr !== publication.pr) competingOpen(publication.pr);
   if (knownDraft && !live) verifyOriginHead(row, publication);
   const previouslyReady = expected?.readinessOnly && row.closeoutFrom === expected.attempt && publication.head === exactHead;
   if (knownDraft || publication.draft && !previouslyReady) draftCloseoutHead(row, publication);
@@ -436,7 +438,7 @@ export function verifyOriginHead(row, publication) {
 }
 
 /** Observe effects without fetching, mutating GitHub, or inferring acceptance from a commit. */
-export function observeCloseout(row, repo, head, { settled = false, continuedPR } = {}) {
+export function observeCloseout(row, repo, head, { settled = false, continuedPR, historicalPR } = {}) {
   const { base, branch, task, publicationBase: baseBranch } = row;
   // Settlement can observe a ready PR after Land has already retired its checkout.
   const cwd = settled && checkoutRemoved(row) ? base : row.checkout;
@@ -459,14 +461,14 @@ export function observeCloseout(row, repo, head, { settled = false, continuedPR 
   } catch { throw Error(`Could not read PR history for ${branch} in ${repo}`); }
   if (!Array.isArray(rows) || rows.length > 1) throw Error('PR history for the original branch is ambiguous');
   const pr = rows[0], binding = { repo, branch, baseBranch, baseHead, remoteHead };
-  const recorded = originalPR(row, head, { input: row.head, continuedPR });
+  const recorded = originalPR(row, head, { input: row.head, continuedPR, historicalPR });
   if (!pr && !recorded) {
     if (!remoteHead && row.closeoutRemoteHead) throw Error('The origin branch verified in the earlier Land attempt is now missing');
     return { ...binding, state: remoteHead ? 'branch-only' : 'unpublished' };
   }
   if (recorded && !pr) throw Error(`PR history is missing the recorded PR ${recorded}`);
   if (recorded && recorded !== pr.url) throw Error(`PR history reports ${pr.url} instead of the recorded PR ${recorded}`);
-  if (prUrl.exec(pr.url)?.[1] !== repo ||
+  if (pr.url === historicalPR || prUrl.exec(pr.url)?.[1] !== repo ||
       pr.isCrossRepository !== false || pr.headRefName !== branch || pr.baseRefName !== baseBranch ||
       !new RegExp(`\\b${task}\\b`).test(pr.title) || !['OPEN', 'CLOSED', 'MERGED'].includes(pr.state) ||
       (pr.state === 'MERGED' ? !oid.test(pr.mergeCommit?.oid) : pr.mergeCommit != null)) {
