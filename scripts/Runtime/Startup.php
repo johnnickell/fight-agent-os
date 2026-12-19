@@ -23,6 +23,7 @@ final class Startup
      * @param array $options Startup options
      * @param callable|null $prepareOutputs Explicit dependency and asset maintenance
      * @param callable|null $maintainApi Explicit API-container maintenance before gateway startup
+     * @param string|null $verificationHost Admitted verification origin host
      *
      * @phpstan-param array<string,string|true> $options
      * @phpstan-param (callable():void)|null $prepareOutputs
@@ -32,30 +33,27 @@ final class Startup
         Installation $installation,
         array $options,
         ?callable $prepareOutputs = null,
-        ?callable $maintainApi = null
+        ?callable $maintainApi = null,
+        ?string $verificationHost = null
     ): int {
         Provider::require(1, ['runtime-workflow']);
         $checkout = $installation->checkout;
         $build = isset($options['--build-only']);
         $isolated = $installation->isolated;
         $mailpit = isset($options['--mailpit-inbox']);
-        $private = isset($options['--private-verification']);
         Native::require(!$mailpit || !$build, 'Mailpit HTTPS requires full runtime startup');
-        if ($private) {
+        if ($verificationHost !== null) {
             Native::require(
-                $build && $prepareOutputs === null && $maintainApi === null
-                && !isset($options['--task']) && !isset($options['--shared-ingress'])
-                && !isset($options['--unregistered-worktree']),
-                'Private verification up requires --build-only and does not accept domain or preview options'
+                $build && $prepareOutputs === null && $maintainApi === null,
+                'Verification up requires --build-only; prepare shared preview separately'
             );
-            $installation->requirePrivateVerification();
         } else {
             $installation->requireOrdinaryPreparation();
         }
         // Validate the saved approval model before preparing or starting anything.
         $roots = $build ? null : new ApprovedRoots($installation);
         $task = isset($options['--task']) ? (string) $options['--task'] : null;
-        if ($private) {
+        if ($verificationHost !== null) {
             $registration = null;
         } elseif ($maintainApi === null) {
             $registration = DomainBinding::ensure($installation, $task, isset($options['--unregistered-worktree']));
@@ -80,7 +78,7 @@ final class Startup
         );
         $shared = isset($options['--shared-ingress']) || (!$isolated && $registration !== null);
         $fallback = ($isolated ? $installation->project : 'fight-agent-os').'.localhost';
-        $host = $private ? Installation::VERIFICATION_HOST : ($registration['host'] ?? $fallback);
+        $host = $verificationHost ?? $registration['host'] ?? $fallback;
         RuntimeWorkflow::prepare($installation->admitStorage(...), static function () use (
             $isolated,
             $installation,
@@ -94,8 +92,8 @@ final class Startup
         $environment = Installation::environment($isolated);
         $buildProfile = ['--profile', 'https'];
         if ($build) {
-            $services = $private ? ['web'] : [];
-            $profile = $private ? [] : $buildProfile;
+            $services = $verificationHost === null ? [] : ['web'];
+            $profile = $verificationHost === null ? $buildProfile : [];
 
             return Recovery::change(
                 $installation,

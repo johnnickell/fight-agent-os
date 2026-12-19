@@ -46,10 +46,10 @@ final class RuntimeCommand
         $options = [];
         $positionals = [];
         $flags = match ($action) {
-            'setup' => ['--unregistered-worktree', '--private-verification'],
+            'setup' => ['--unregistered-worktree', '--verification', '--private-verification'],
             'up' => [
                 '--unregistered-worktree', '--build-only', '--shared-ingress', '--mailpit-inbox',
-                '--private-verification'
+                '--verification', '--private-verification'
             ],
             default => [],
         };
@@ -127,14 +127,14 @@ final class RuntimeCommand
         );
         switch ($action) {
             case 'setup':
-                self::setup(
-                    $installation,
-                    isset($options['--unregistered-worktree']),
-                    isset($options['--private-verification'])
-                );
+                self::setup($installation, $options);
                 break;
             case 'up':
-                return Startup::up($installation, $options);
+                return Startup::up(
+                    $installation,
+                    $options,
+                    verificationHost: self::verificationHost($installation, $options, up: true)
+                );
             case 'down':
                 return Teardown::down($installation);
             case 'finish':
@@ -206,22 +206,23 @@ final class RuntimeCommand
 
     /**
      * Initializes settings and locked tooling without starting the app
+     *
+     * @phpstan-param array<string,string|true> $options
      */
-    private static function setup(Installation $installation, bool $unregistered, bool $private): void
+    private static function setup(Installation $installation, array $options): void
     {
-        if ($private) {
-            Native::require(!$unregistered, 'Select only one worktree preparation mode');
-            $installation->requirePrivateVerification();
-        } else {
+        $unregistered = isset($options['--unregistered-worktree']);
+        $host = self::verificationHost($installation, $options);
+        if ($host === null) {
             $installation->requireOrdinaryPreparation();
-        }
-        if ($unregistered) {
-            DomainBinding::ensure($installation, null, true);
+            if ($unregistered) {
+                DomainBinding::ensure($installation, null, true);
+            }
         }
         $environment = Installation::environment($installation->isolated);
         RuntimeWorkflow::prepare(
             $installation->admitStorage(...),
-            static fn () => self::configure($installation, $environment, $unregistered, $private),
+            static fn () => self::configure($installation, $environment, $unregistered, $host),
             static fn () => Native::run(
                 [$installation->checkout.'/bin/pi-dependencies', 'setup'],
                 $installation->checkout,
@@ -229,6 +230,32 @@ final class RuntimeCommand
             )
         );
         echo "Installation configuration and Pi dependencies prepared; no application service or migration started.\n";
+    }
+
+    /**
+     * Selects verification instead of combining verification and ordinary startup modes
+     *
+     * @phpstan-param array<string,string|true> $options
+     */
+    private static function verificationHost(Installation $installation, array $options, bool $up = false): ?string
+    {
+        $automatic = isset($options['--verification']);
+        $privateOnly = isset($options['--private-verification']);
+        if (!$automatic && !$privateOnly) {
+            return null;
+        }
+        Native::require(
+            !($automatic && $privateOnly) && !isset($options['--unregistered-worktree'])
+            && !isset($options['--task']) && !isset($options['--shared-ingress']) && !isset($options['--mailpit-inbox']),
+            'Select one verification mode without domain or preview options'
+        );
+        Native::require(!$up || isset($options['--build-only']), 'Verification up requires --build-only');
+        $host = $installation->verificationHost($privateOnly);
+        echo $host === Installation::VERIFICATION_HOST
+            ? "Private verification: no local-domain registry access.\n"
+            : "Retained verification: checked the saved origin against the local-domain registry without writing it.\n";
+
+        return $host;
     }
 
     /**
@@ -240,10 +267,10 @@ final class RuntimeCommand
         Installation $installation,
         array $environment,
         bool $unregistered,
-        bool $private
+        ?string $verificationHost
     ): void {
-        if ($private) {
-            $installation->prepare(Installation::VERIFICATION_HOST, initialize: true);
+        if ($verificationHost !== null) {
+            $installation->prepare($verificationHost, initialize: true);
         } elseif ($installation->isolated) {
             $registration = $unregistered ? null : DomainBinding::ensure($installation, null, false);
             $installation->prepare($registration['host'] ?? $installation->project.'.localhost', initialize: true);

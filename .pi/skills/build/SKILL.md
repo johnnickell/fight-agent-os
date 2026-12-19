@@ -221,9 +221,9 @@ For Agent OS, give Work the selected checkout, comparison ref and verification g
 original selection, apply any applicable operator decision, then prepare only missing prerequisites for the
 remaining checks. With PHP, Frontend and HTTPS smoke excluded, prepare only the standalone Planning and
 Pi Harness prerequisites when selected; do not run application setup. Use the
-[private verification procedure](../../../docs/engineering/RESOURCE_LIFECYCLE.md#prepare-an-isolated-task-for-private-verification)
-for ordinary isolated PHP and HTTPS smoke. Request shared preview only when the behavior needs real routing;
-keep its evidence separate from private smoke. For browser work, exercise the requested action at the verified
+[isolated verification procedure](../../../docs/engineering/RESOURCE_LIFECYCLE.md#prepare-an-isolated-task-for-private-verification)
+for ordinary isolated PHP and HTTPS smoke. Keep a compatible retained runtime in its original mode.
+Request shared preview only when the behavior needs real routing; keep its evidence separate from private smoke. For browser work, exercise the requested action at the verified
 URL. Review and QA reuse the same project if needed. Main up/down and registered `--worktree` up/down are separate;
 Docker lifecycle has no receipt/PID/worker-registration gate. Inspect actual handoffs/native resources, not
 per-stage proof trees. Missing browser prerequisites hold affected advancement, not explicit task teardown.

@@ -89,7 +89,7 @@ Frontend checks in place. A client-only success never counts as an HTTPS result.
 services or installs application dependencies. The runner and Planning wrapper use the pinned
 host PHP CLI (`./bin/planning-check --setup`). The Planning receipt identifies both the interpreter
 and the loaded provider, so a change to either requires a fresh check.
-For ordinary isolated TASK checks use [private verification preparation](RESOURCE_LIFECYCLE.md#prepare-an-isolated-task-for-private-verification).
+For ordinary isolated TASK checks use [isolated verification preparation](RESOURCE_LIFECYCLE.md#prepare-an-isolated-task-for-private-verification).
 Planning-only needs no application stack. Use [Harness setup](../../harness/pi/README.md#verification-and-packaging)
 only when Harness is selected or needed by the selected runtime. [Browser prerequisites](BROWSER_SMOKE.md#explicit-prerequisites-and-isolation)
 cover the checked bundle and browser tools. Use shared preview only for an obligation that needs the real route;
@@ -130,11 +130,11 @@ checkout; they share report and generated-output paths. Keep the runtime stable 
 
 `./bin/php-pass` runs the same PHP checks as the full build without installing client dependencies, starting
 an HTTPS gateway, or running browser checks. It uses the selected checkout’s running Compose `web` tooling
-service, so the host needs neither PHP nor Composer. For a fresh registered worktree, prepare it explicitly:
+service, so the host needs neither PHP nor Composer. To prepare a fresh or retained registered worktree:
 
 ```sh
-./bin/runtime setup --private-verification
-./bin/up --worktree "$PWD" --private-verification --build-only
+./bin/runtime setup --verification
+./bin/up --worktree "$PWD" --verification --build-only
 ./bin/composer install --no-interaction --prefer-dist --no-progress
 ./bin/runtime docker compose up --detach --wait web
 ./bin/openapi export
@@ -142,7 +142,7 @@ service, so the host needs neither PHP nor Composer. For a fresh registered work
 ./bin/php-pass
 ```
 
-For main, use `./bin/runtime setup` and `./bin/up --build-only` without the private verification flag. Starting just `web` also starts its declared PostgreSQL
+For main, use `./bin/runtime setup` and `./bin/up --build-only` without a verification flag. Starting just `web` also starts its declared PostgreSQL
 services; the pass verifies and resets only the guarded test schema. Repeat the exports when their source
 contracts change. The pass checks source stability and writes the usual backend reports under
 `.runs/build/reports/backend/`. It does not issue a full-build receipt. Replacing backend evidence can cause
