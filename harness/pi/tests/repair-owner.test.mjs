@@ -2186,7 +2186,7 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
               for (const attempt of saved.splice(savedBeforeQA - 1)) rmSync(attempt, { recursive: true, force: true });
             }
           });
-          await t.test('captured readiness allows authorized cleanup on the exact replacement', async () => {
+          await t.test('captured readiness allows authorized cleanup on the exact replacement', async t => {
             const beforeReady = readFileSync(file);
             const settledReady = settle('replacement-ready-captured', attempt => {
               const deliveryPublication = { ...recoveredBinding.publication, draft: true };
@@ -2215,6 +2215,70 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
               const editable = prepareStage(stageContext, revision, { registry });
               editable.publication.check();
               assert.doesNotMatch(editable.prompt, /Same-head prerequisite only/);
+              await t.test('a settled ready replacement revision keeps local QA available during either lookup outage', async () => {
+                const savedHistory = readFileSync(file);
+                const savedAttempts = saved.length;
+                const published = replacementPR;
+                const revised = git('-C', data.checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+                  'commit-tree', `${closed}^{tree}`, '-p', closed, '-m', 'Local revision');
+                git('-C', data.checkout, 'update-ref', 'HEAD', revised, closed);
+                const settlement = { state: 'completed', reason: null, id: 'fixture-revision', upstreamStatus: 'completed',
+                  session: randomUUID(), effective: { provider: request.provider, model: request.model, thinking: request.thinking },
+                  revisionPublication: ready };
+                const qa = { ...review, role: 'qa', head: revised };
+                try {
+                  const work = settle('ready-replacement-revised', { ...revision, ...settlement,
+                    settledCandidate: { head: revised, branch: data.branch, edits: null } });
+                  const reviewed = settle('ready-replacement-reviewed', { ...review, ...settlement, head: revised,
+                    session: randomUUID(), settledCandidate: undefined });
+                  const attempts = [...history, ...settledReady, ...work, ...reviewed];
+                  const check = patch => checkPublicationStage(ctx, { ...qa, ...patch }, attempts);
+                  const unavailable = /Could not check the merged PR|could not be read/i;
+                  for (const [predecessor, replacement] of [[true, false], [false, true], [true, true]]) {
+                    mergedUnavailable = predecessor;
+                    replacementUnavailable = replacement;
+                    const local = check();
+                    local.check();
+                    assert.match(local.publicationIssue, unavailable);
+                    const resumed = await resolve();
+                    assert.equal(resumed.publicationIssue, local.publicationIssue);
+                    assert.equal(resumed.repairsUsed, 1);
+                    assert.throws(() => check({ role: 'engineer' }), unavailable);
+                    assert.throws(() => check({ role: 'land', publicationBase: 'develop' }), unavailable);
+                  }
+                  const receipt = join(work.at(-1).data.attempt, 'sdk-outcome.json');
+                  replacementUnavailable = false;
+                  writeFileSync(receipt, '{}');
+                  assert.throws(check, /outcomes? disagree/i);
+                  writeFileSync(receipt, JSON.stringify(work.at(-1).data));
+                  malformedLookup = 'replacement';
+                  assert.throws(check, /invalid GitHub response/i);
+                  malformedLookup = undefined;
+                  replacementPR = { ...published, isDraft: true };
+                  assert.throws(check, /ready|draft/i);
+                  replacementPR = published;
+                  mergedUnavailable = false;
+                  replacementUnavailable = true;
+                  malformedLookup = 'predecessor';
+                  assert.throws(check, /Invalid merged PR response/i);
+                  malformedLookup = undefined;
+                  oldBranchOpen = true;
+                  assert.throws(check, conflict);
+                  oldBranchOpen = replacementUnavailable = false;
+                  assert.equal((await resolve()).publicationIssue, undefined);
+                  assert.equal(check().publicationIssue, undefined);
+                  check({ role: 'engineer' }).check();
+                  assert.equal(git('-C', data.checkout, 'rev-parse', 'HEAD'), revised);
+                  assert.equal(remoteGit('rev-parse', replacementRef), closed);
+                } finally {
+                  mergedUnavailable = replacementUnavailable = oldBranchOpen = false;
+                  malformedLookup = undefined;
+                  replacementPR = published;
+                  git('-C', data.checkout, 'update-ref', 'HEAD', closed, revised);
+                  writeFileSync(file, savedHistory);
+                  for (const attempt of saved.splice(savedAttempts)) rmSync(attempt, { recursive: true });
+                }
+              });
               state = 'CLOSED';
               await assert.rejects(resolve, /original merged publication changed/i);
               assert.throws(binding.check, /original merged publication changed/i);

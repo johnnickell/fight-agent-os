@@ -66,7 +66,9 @@ the exact hosted subject without source changes or a repair debit. The no-start 
 or cleanup authority. Do not replay a possibly started assignment. If a verified Work no-start leaves the
 forge lookup pending, keep collecting authorized local Review or QA evidence on the verified candidate.
 Do not treat the saved branch or PR details as a current forge result. When the lookup returns, verify the
-exact subject and use Work only for the missing hosted prerequisite; leave existing verdicts and repair usage intact.
+exact subject and retry the original authorized Work. If it was a local edit, keep it editable and carry the
+original limits, including no push. If it was only a hosted prerequisite, keep the candidate, existing verdicts
+and repair usage unchanged.
 
 If Land stopped with an exact draft, use the TASK-only Build command to continue the original run.
 A ready flag alone does not establish delivery, even if Land previously captured the PR as a draft. If Build
@@ -174,13 +176,14 @@ with `repair: false`, then obtain fresh independent Review, applicable QA and La
 Keep the old PR, prior report bytes, role pins and repair accounting. Build still checks the approved TASK on
 `origin/develop`. Before replacement Land, an unavailable read of either PR holds hosted work, not eligible
 independent local assessment on the [verified replacement candidate](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery),
-including before the first draft. Keep hosted proof pending. Once Work has committed the replacement,
-non-repair Work on that head supplies only an authorized publication prerequisite. Work's implementation evidence and Land's closeout on the replacement branch do
-not change upstream approval. If the upstream record is closed or superseded, preserve the candidate and
-resolve the scope with the maintainer before continuing. If the remote moved, refresh and reconcile the base
-before retrying. After interruption, continue after the last verified effect. If a worker was refused before
-binding and the refusal settled, use the TASK-only command to recover the run. Pi rechecks the saved attempt
-and current proof. A refused prerequisite holds only the work that depends on it; other authorized work can
+including before the first draft. Keep hosted proof pending. After Work commits the replacement and while
+its delivery is still unfinished, non-repair Work on that head supplies only an authorized publication
+prerequisite. A later authorized edit to the exact ready replacement PR follows [open PR revision](#revise-an-open-pr).
+Work's implementation evidence and Land's closeout on the replacement branch do not change upstream approval.
+If the upstream record is closed or superseded, preserve the candidate and resolve the scope with the
+maintainer before continuing. If the remote moved, refresh and reconcile the base before retrying. After
+interruption, continue after the last verified effect. If a worker was refused before binding and the refusal
+settled, use the TASK-only command to recover the run. Pi rechecks the saved attempt and current proof. A refused prerequisite holds only the work that depends on it; other authorized work can
 continue on the verified candidate. Preserve unexpected files in the replacement checkout and reconcile them
 before the first Engineer starts. Missing or conflicting proof holds; do not reconstruct the old checkout, replay a settled
 stage or start a second run. See the
