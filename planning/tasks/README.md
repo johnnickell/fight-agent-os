@@ -701,7 +701,7 @@
 | [TASK-00696](00696-TASK.md) | Require the Checkout inspection dependencies used at runtime | wontfix | — |
 | [TASK-00697](00697-TASK.md) | Bring Pi observation PHP into the Fight style check | done | — |
 | [TASK-00698](00698-TASK.md) | Move user administration service tests to React Foundation | done | — |
-| [TASK-00699](00699-TASK.md) | Prove the Pi LOGS selection expiry without sleeping | ready-for-agent | — |
+| [TASK-00699](00699-TASK.md) | Prove the Pi LOGS selection expiry without sleeping | wontfix | — |
 | [TASK-00700](00700-TASK.md) | Correct the documented Deptrac rule for PSR interfaces | ready-for-agent | — |
 | [TASK-00701](00701-TASK.md) | Support safe realtime grant renewal across starter projects | done | [TICKET-00144](../tickets/00144-TICKET.md) |
 | [TASK-00702](00702-TASK.md) | Finish Project encapsulation and establish the PHP refactor rules | done | — |
@@ -791,9 +791,11 @@
 | [TASK-00786](00786-TASK.md) | Select verification by the consumers of all engineering guidance | done | — |
 | [TASK-00787](00787-TASK.md) | Honor operator-directed local verification exclusions through delivery | done | — |
 | [TASK-00788](00788-TASK.md) | Let fight-run-cleanup move evidence beside unrelated Docker bind aliases | done | — |
-| [TASK-00789](00789-TASK.md) | Verify an isolated TASK without the shared ingress registry | ready-for-agent | — |
+| [TASK-00789](00789-TASK.md) | Verify an isolated TASK without the shared ingress registry | done | — |
 | [TASK-00790](00790-TASK.md) | Resume Sync when develop advances after an unpublished merge | done | — |
-| [TASK-00791](00791-TASK.md) | Charge Build repairs only for confirmed defects | ready-for-agent | — |
-| [TASK-00792](00792-TASK.md) | Retire fight-workspace and keep subagent streams in Pi | ready-for-agent | — |
+| [TASK-00791](00791-TASK.md) | Charge Build repairs only for confirmed defects | done | — |
+| [TASK-00792](00792-TASK.md) | Retire fight-workspace and keep subagent streams in Pi | done | — |
 | [TASK-00793](00793-TASK.md) | Expose an exact-checkout ingress lookup and plan v3 adoption | ready-for-agent | — |
+| [TASK-00794](00794-TASK.md) | Adopt atomic Super Admin bootstrap in Fight Agent OS | needs-info | — |
+| [TASK-00795](00795-TASK.md) | Recover independent Review after an interrupted Engineer advances HEAD | done | — |
 <!-- /planning:records -->

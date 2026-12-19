@@ -349,6 +349,25 @@ describe("FleetList navigation", () => {
     expect(h.render()).toEqual([]);
   });
 
+  it("shows the first running child as soon as its session is ready", () => {
+    vi.useFakeTimers();
+    const record = makeRecord({ session: undefined });
+    const h = harness([record]);
+    try {
+      h.fleet.ensureTimer();
+      h.fleet.update();
+      expect(h.render()).toEqual([]);
+      expect(h.press(DOWN)).toBeUndefined();
+      record.session = FAKE_SESSION as AgentRecord["session"];
+      vi.advanceTimersByTime(250);
+      expect(h.render().some(line => line.includes(record.description))).toBe(true);
+      expect(h.press(DOWN)).toEqual({ consume: true });
+    } finally {
+      h.fleet.dispose();
+      vi.useRealTimers();
+    }
+  });
+
   it("re-arms the refresh timer when the list is re-shown (toggle off→on)", () => {
     vi.useFakeTimers();
     try {

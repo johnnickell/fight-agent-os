@@ -126,7 +126,7 @@ name the specific conflict; continue unrelated work that does not depend on it.
 
 On the adopted commit, use the completed Work handoff where it still applies. If no implementation remains,
 start fresh independent Review, even if Review on the earlier revision errored or already wrote a verdict.
-Send remaining implementation to Engineer and debit only a repair under normal accounting. Carry the exact
+Send remaining implementation to Engineer with unchanged repair usage. Carry the exact
 exclusion, still-untested behavior, remaining requirements, earlier findings and any separate limits into Review,
 QA and Land. Do not run the excluded check again or count it as passed. Require current independent verdicts
 for the revised subject; retain earlier reports and approvals without applying old acceptance to the new scope.
@@ -221,9 +221,10 @@ For Agent OS, give Work the selected checkout, comparison ref and verification g
 original selection, apply any applicable operator decision, then prepare only missing prerequisites for the
 remaining checks. With PHP, Frontend and HTTPS smoke excluded, prepare only the standalone Planning and
 Pi Harness prerequisites when selected; do not run application setup. Use the
-[full isolated app and browser procedure](../../../docs/engineering/RESOURCE_LIFECYCLE.md#build-and-browse-an-isolated-agent-os-checkout)
-only when a remaining obligation needs it. For browser work, exercise the requested action at the verified
-URL. Review and QA reuse the project if needed. Main up/down and registered `--worktree` up/down are separate;
+[private verification procedure](../../../docs/engineering/RESOURCE_LIFECYCLE.md#prepare-an-isolated-task-for-private-verification)
+for ordinary isolated PHP and HTTPS smoke. Request shared preview only when the behavior needs real routing;
+keep its evidence separate from private smoke. For browser work, exercise the requested action at the verified
+URL. Review and QA reuse the same project if needed. Main up/down and registered `--worktree` up/down are separate;
 Docker lifecycle has no receipt/PID/worker-registration gate. Inspect actual handoffs/native resources, not
 per-stage proof trees. Missing browser prerequisites hold affected advancement, not explicit task teardown.
 When a remaining check needs shared HTTPS, carry [scoped ingress preparation/retirement](../../../docs/engineering/LOCAL_INGRESS.md#scoped-task-preparation-and-retirement)
@@ -344,11 +345,19 @@ GitHub-backed Land, pass `publicationBase`: the target's intended PR base from i
 verified local branch of that name. Do not select it from the PR being checked. Use the original ledger and
 verified stage outcomes for `repairLimit` and `repairsUsed`. Unknown accounting prevents guessing a debit,
 not unrelated work.
-Set `repair: true` only for Engineer repair and reserve its cycle **before** dispatch. If Pi verifies that
-Engineer never bound, retry the original repair on the same candidate in a fresh attempt. Copy the original
-`request.md` unchanged and use the reserved count, even if no further repairs are available. Other stages
-carry unchanged usage with `repair: false`. A fresh host does not reset the ledger, and an uncertain attempt
-cannot reuse a reservation. Runtime
+Set `repair: true` and propose one additional cycle only when `request.md` assigns Engineer to fix confirmed
+Review or QA defects on this TASK and candidate. Include a line such as `- Repair findings: reviewer:SP-01, qa:QA-02`
+using the exact IDs from the bound report's opening confirmed defects list. Pi checks that list, not the
+report body, before reserving one cycle for the assignment. If an older report has only prose markers, have
+the independent role reconfirm the findings in a current report. Do not edit it or route the fix as free work.
+Evidence gaps, advisories and remaining implementation leave usage unchanged with `repair: false`, even at
+the approved total. If a current report also has confirmed defects,
+make the entire free `request.md` one `- Independent work: …` line with the separate scope. Put shared
+context in the existing `context.md`. Never assign a confirmed fix in that line or combine the two scope forms.
+If Pi verifies Engineer never bound, retry the original repair on the same candidate in a fresh attempt. Copy
+`request.md` unchanged and use the reserved count, even at exhaustion. Do not replay an uncertain attempt.
+See [correcting a legacy debit](../../../harness/pi/SUBAGENTS.md#correct-a-legacy-repair-debit) for evidence-backed
+correction in the original Build; it does not raise the total or start a worker. Runtime
 `reportObservation` records canonical bytes changed during the bound owner, not verdict validity or OS-enforced
 writer provenance. Missing/unchanged/wrong-candidate reports, negative verdicts and SDK completed/steered/error
 states cannot substitute for the report inspection below. Do not assign ready publication to Land without current independent acceptance and the original invocation's

@@ -10,7 +10,9 @@ import { adoptScope, claimBuild, checkBuildOwner, checkPublicationStage, checkSc
 import { stageHistory } from '../src/build/history.mjs';
 import { prepareStage, runStage } from '../src/build/stages.mjs';
 import { taskEvidenceDir } from '../src/build/target.mjs';
-import { publishWorkflow } from '../src/build/authority.mjs';
+import { publishWorkflow, stageBinding } from '../src/build/authority.mjs';
+import { revisionSnapshot } from '../src/build/revision-edits.mjs';
+import { fileURLToPath } from 'node:url';
 import { capturePublication, initialPublication, landOutputHead, publicationDiff, recoverPublication, reopenedTask } from '../src/build/publication.mjs';
 
 const readiness = (attempt, { pr, baseBranch, head }) => ({ attempt, pr, baseBranch, head,
@@ -337,6 +339,152 @@ test('recovers an advanced legacy Engineer only for independent Review at unchan
   git('-C', checkout, 'switch', '-c', 'incorrect');
   await assert.rejects(resolve, /checkout branch or HEAD differs/);
 });
+
+for (const [name, repairsUsed] of [['clean repair', 5], ['partial implementation', 2]]) {
+  test(`dispatches fresh Review after an interrupted Engineer: ${name}`, async t => {
+    const { resolve, build, checkout, git, task, taskDir, attemptEntry } = fixture(t);
+    const work = (...args) => git('-C', checkout, ...args);
+    const commit = message => {
+      work('add', '.');
+      work('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', message);
+      return work('rev-parse', 'HEAD');
+    };
+    const record = join(checkout, 'task.md'), tracked = join(checkout, 'code.txt');
+    writeFileSync(record, `# ${task}\n`);
+    writeFileSync(tracked, 'Original work');
+    const input = commit('Earlier successful Engineer output');
+    const model = { provider: 'fixture', id: 'review-fixture', reasoning: true };
+    const { row, parent, run, receipt, file, approval } = build('interrupted', { role: 'engineer', head: input,
+      state: 'error', upstreamStatus: 'error', repair: true, repairsUsed, repairLimit: 5, acceptance: false, session: randomUUID(),
+      route: 'upstream-sdk-stage', provider: model.provider, model: model.id, thinking: 'medium' });
+    const earlier = { ...row, attempt: join(run, '01-engineer'), head: work('rev-parse', 'develop'), state: 'completed',
+      upstreamStatus: 'completed', repair: false, repairsUsed: 0, settledCandidate: { head: input, branch: row.branch } };
+    mkdirSync(earlier.attempt);
+    const earlierReceipt = join(earlier.attempt, 'sdk-outcome.json');
+    writeFileSync(earlierReceipt, JSON.stringify(earlier));
+    const entries = [attemptEntry(earlier), { ...attemptEntry(row), id: approval.data.afterEntry },
+      { ...approval, data: { ...approval.data, previousLimit: 5, repairsUsed, limit: 8 } }];
+    const save = () => writeFileSync(file, [{ type: 'session', id: parent, cwd: checkout }, ...entries]
+      .map(value => JSON.stringify(value) + '\n').join(''));
+    const append = data => { entries.push(attemptEntry(data)); save(); };
+    save();
+    mkdirSync(taskEvidenceDir(row.base, task, run), { recursive: true });
+    writeFileSync(tracked, 'Interrupted Engineer committed output');
+    const head = commit('Advance before upstream error');
+    if (repairsUsed === 2) {
+      writeFileSync(tracked, 'Pending tracked edit');
+      for (const path of ['draft-a', 'draft-b', 'draft-c']) writeFileSync(join(checkout, path), path);
+    }
+    const snapshot = revisionSnapshot(checkout);
+    const status = repairsUsed === 2 ? ' M code.txt\n?? draft-a\n?? draft-b\n?? draft-c' : 'clean';
+    assert.equal(snapshot.digest === null, status === 'clean');
+    const originalReceipts = [readFileSync(earlierReceipt), readFileSync(receipt)];
+    const resume = async () => {
+      const selected = await resolve();
+      assert.deepEqual([selected.parent, selected.run, selected.reviewHead, selected.repairsUsed, selected.limit],
+        [parent, run, head, repairsUsed, 5]);
+      return { ...row, head: selected.reviewHead, role: 'reviewer', record, reviewBase: earlier.head,
+        timeout: 10, repair: false, repairsUsed: selected.repairsUsed, repairLimit: selected.limit };
+    };
+    const fresh = (request, name) => {
+      const attempt = join(run, name);
+      mkdirSync(attempt);
+      writeFileSync(join(attempt, 'request.md'), 'Inspect the exact retained subject.');
+      return { ...request, attempt };
+    };
+    const bindings = [], records = new Map();
+    let refuse = repairsUsed === 2 ? 'stage-review-subject-changed' : 'stage-model-mismatch';
+    const registry = { capabilities: { beforeSessionStart: true, boundRootSession: true },
+      hasRunning: () => false, backgroundCapacity: () => 2, getRecord: id => records.get(id),
+      spawn(_pi, _ctx, profile, _prompt, { beforeSessionStart, sessionDir, inheritContext, signal }) {
+        assert.equal(profile, 'fight-reviewer');
+        assert.equal(inheritContext, false);
+        const id = randomUUID(), worker = { id, rootSessionId: parent, status: 'running', startedAt: 1,
+          abortController: new AbortController() };
+        records.set(id, worker);
+        if (refuse === 'stage-review-subject-changed') writeFileSync(join(checkout, 'draft-a'), 'Changed after preflight');
+        worker.promise = Promise.resolve().then(() => {
+          const session = randomUUID();
+          const manager = { getSessionId: () => session, getCwd: () => checkout, getSessionDir: () => sessionDir,
+            getSessionFile: () => join(sessionDir, `${session}.jsonl`), getEntries: () => [] };
+          const child = { sessionManager: manager, messages: [], model: refuse === 'stage-model-mismatch' ? { ...model, id: 'unbound' } : model,
+            thinkingLevel: 'medium', systemPrompt: 'Fixture instructions', subscribe() {},
+            extensionRunner: { hasHandlers: () => true }, resourceLoader: { getExtensions: () => ({ errors: [], extensions:
+              ['workflow-extension.ts', 'build-stages-extension.ts'].map(path => ({ path: fileURLToPath(new URL(`../src/${path}`, import.meta.url)) })) }) } };
+          if (refuse) {
+            assert.throws(() => beforeSessionStart(child, signal), { message: refuse });
+            assert.equal(stageBinding(manager), undefined);
+            worker.status = 'error';
+            return;
+          }
+          beforeSessionStart(child, signal);
+          const binding = stageBinding(manager);
+          bindings.push(binding);
+          binding.admitted = true; // Simulate upstream admitting the bound child's first prompt.
+          worker.session = child;
+          writeFileSync(join(binding.attempt, 'assessment.md'),
+            `pass: ${binding.reviewPass}\nhead_commit: ${binding.head}\nverdict: revise\n\nFixture assessment; not independent acceptance.\n`);
+          worker.status = 'completed';
+        });
+        return id;
+      } };
+    const ctx = { cwd: row.base, sessionManager: { getSessionId: () => parent, getEntries: () => entries },
+      getSystemPrompt: () => '<project_context>\nFixture instructions\n</project_context>', modelRegistry: { find: () => model } };
+    const dispatch = async request => {
+      const outcome = await runStage({ events: { on: () => () => {}, emit() {} } }, ctx, request,
+        { registry, dispatched: identity => append({ ...identity, executionSettled: false }) });
+      append(outcome);
+      return outcome;
+    };
+    const request = fresh(await resume(), '02-review-refused');
+    await assert.rejects(dispatch({ ...request, checkout: row.base }), /stage-target-changed/);
+    work('switch', '-c', 'wrong-branch');
+    await assert.rejects(resolve, /checkout branch or HEAD differs/);
+    await assert.rejects(dispatch(request), /stage-candidate-changed/);
+    work('switch', row.branch);
+    work('update-ref', 'HEAD', input, head);
+    await assert.rejects(dispatch(request), /stage-candidate-changed/);
+    work('update-ref', 'HEAD', head, input);
+    append({ ...request, executionSettled: false });
+    await assert.rejects(resolve, /Cannot verify.*settled/);
+    await assert.rejects(dispatch(request), /stage-execution-unreconciled/);
+    entries.pop(); save();
+    const lastEngineer = entries[1];
+    lastEngineer.data = { ...row, settledCandidate: { head: input, branch: row.branch } };
+    writeFileSync(receipt, JSON.stringify(lastEngineer.data)); save();
+    await assert.rejects(resolve, /without one matching operator scope decision/);
+    await assert.rejects(dispatch({ ...request, repairLimit: 8 }), /accounting-changed/);
+    const staleApproval = entries.pop();
+    await assert.rejects(dispatch(request), /The Build candidate changed/);
+    entries.push(staleApproval);
+    lastEngineer.data = row; writeFileSync(receipt, originalReceipts[1]); save();
+    assert.equal(records.size, 0);
+
+    try {
+      const refused = await dispatch(request);
+      if (repairsUsed === 2) writeFileSync(join(checkout, 'draft-a'), 'draft-a');
+      assert.deepEqual([refused.admitted, refused.executionSettled, refused.repair, refused.repairsUsed, refused.repairLimit],
+        [false, true, false, repairsUsed, 5]);
+      const retry = await resume();
+      await assert.rejects(dispatch({ ...retry, repairLimit: 8 }), /legacy-engineer-review-required/);
+      for (const role of ['qa', 'land', 'engineer']) {
+        await assert.rejects(dispatch({ ...retry, role, reviewBase: undefined }), /legacy-engineer-review-required/);
+      }
+      assert.equal(records.size, 2);
+      refuse = null;
+      const result = await dispatch(fresh(retry, '03-review'));
+      assert.deepEqual([result.state, result.admitted, result.executionSettled, result.acceptance, result.repair,
+        result.repairsUsed, result.repairLimit], ['completed', true, true, false, false, repairsUsed, 5]);
+      assert.deepEqual([result.reviewSubject.head, result.reviewSubject.branch, result.reviewSubject.snapshot, result.reviewSubject.status],
+        [head, row.branch, snapshot.digest, status]);
+      assert.deepEqual(bindings.map(binding => [binding.reviewPass, binding.parent, binding.head, binding.checkout]),
+        ['standards', 'spec'].map(pass => [pass, parent, head, checkout]));
+      assert.equal(new Set(bindings.map(binding => binding.sessionId)).size, 2);
+      assert.deepEqual(revisionSnapshot(checkout), snapshot);
+      assert.deepEqual([readFileSync(earlierReceipt), readFileSync(receipt)], originalReceipts);
+    } finally { releaseBuilds(parent, taskDir); }
+  });
+}
 
 test('recovers an unbound legacy Review without applying its historical approval', async t => {
   const { resolve, build, checkout, git, attemptEntry } = fixture(t);

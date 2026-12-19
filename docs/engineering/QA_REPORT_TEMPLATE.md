@@ -1,15 +1,23 @@
 # QA report: TASK-NNNNN
+- QA disposition: PASS | FAIL | INCOMPLETE | N/A
+- Candidate: full implementation commit
+- Confirmed defects: []
+
+For TASK reports, keep these four opening lines in order, then a blank line and the report body. Fill in
+one disposition and the full candidate commit. Use a JSON list of actual finding IDs, such as `["QA-01"]`,
+for demonstrated, in-scope defects that need an Engineer fix. Use `[]` when there are none. Do not list
+advisories, withdrawn findings or evidence-only gaps. Build reads only this opening list, not report prose.
+Remove these template instructions from the finished report.
 
 For release subjects, title this report with the actual version and apply
 [release acceptance](../../.pi/skills/release/references/acceptance.md): replace TASK identity/criteria with
 repository/version, candidate-packet digest and release criteria; use its canonical path and release resume route.
-Keep the remaining evidence, independence and disposition fields.
+Omit the TASK repair list for a release. Keep the disposition, candidate identity, independence and evidence fields.
 
 ## Identity and disposition
 
 - Report version: 1
 - Run ID and state: running | complete | interrupted
-- QA disposition: PASS | FAIL | INCOMPLETE | N/A
 - Repository, TASK and requirements revision:
 - PR URL and observed base/head (if applicable):
 - Branch, baseline commit, implementation commit and working-tree state:
@@ -43,7 +51,8 @@ retained prior report and untested behavior.
 
 For each stable QA finding: ID, severity/impact, affected criterion, exact subject, reproducible steps, expected
 and actual results, evidence references, and prior-finding disposition on reruns. State whether this is a confirmed
-product defect or an environment/evidence limitation; identify scope decisions that require a human.
+product defect or an environment/evidence limitation; identify scope decisions that require a human. Explain
+each ID in the opening confirmed defects list here.
 
 ## Evidence manifest
 

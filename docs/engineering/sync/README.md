@@ -8,7 +8,7 @@ Existing implementation at `7d987887ea1e51a4490066b9af2821e7efd64fe6`. [Editable
 The [coordinator](../../../.pi/skills/sync/SKILL.md#delegate-integration-then-delivery) admits one accepted TASK and requests each stage separately.
 [`syncScope`](../../../harness/pi/src/build/sync.mjs) checks live refs, the checkout and the publication handoff.
 [`runStage`](../../../harness/pi/src/build/stages.mjs) binds the selected role before the SDK starts its fresh session.
-The view omits passive observation and native cleanup. Actual delivery requires the existing PR and its remote head to agree.
+The view omits the live Pi viewer and native cleanup. Actual delivery requires the existing PR and its remote head to agree.
 
 <a id="current-php-process-flow"></a>
 
@@ -27,9 +27,9 @@ Use `git show 909d9e7bb56663a3555d11f47ee594a3fe76b6d7:PATH` for the traced sour
 | Flow | Source and meaning |
 |---|---|
 | 1. Select package | [Provider launcher at the traced revision](https://github.com/johnnickell/fight-agent-os/blob/909d9e7bb56663a3555d11f47ee594a3fe76b6d7/.pi/skills/build/scripts/run-stage.php) uses native inventory and registration, then execs the single selected monitor. A selection or admission failure does not choose a fallback. |
-| 2–3. Start or cancel | [`StageChild` and `runStage`](../../../harness/pi/src/observation/run-stage.php) start a bootstrap that makes its own session and waits on a pipe. The monitor releases it only after checking group ownership; cancellation before release closes the pipe without authorizing Pi exec. Later group signals require a live leader and a matching group. |
-| 4. Collect evidence | [`runStage`](../../../harness/pi/src/observation/run-stage.php) reads child events and stderr into private files, and records separate child and monitor exits. |
-| Observe only | [`PassiveStageObservation`](../../../harness/pi/src/observation/stage-observation.php) forwards bounded progress to the [discovery helper](../../../harness/pi/src/observation/stage-discovery.php). The [native custodian](../../../harness/pi/src/observation/native-observation.mjs) owns admission; visibility loss does not control stage execution. |
+| 2–3. Start or cancel | [`StageChild` and `runStage`](https://github.com/johnnickell/fight-agent-os/blob/909d9e7bb56663a3555d11f47ee594a3fe76b6d7/harness/pi/src/observation/run-stage.php) start a bootstrap that makes its own session and waits on a pipe. The monitor releases it only after checking group ownership; cancellation before release closes the pipe without authorizing Pi exec. Later group signals require a live leader and a matching group. |
+| 4. Collect evidence | [`runStage`](https://github.com/johnnickell/fight-agent-os/blob/909d9e7bb56663a3555d11f47ee594a3fe76b6d7/harness/pi/src/observation/run-stage.php) reads child events and stderr into private files, and records separate child and monitor exits. |
+| Observe only | [`PassiveStageObservation`](https://github.com/johnnickell/fight-agent-os/blob/909d9e7bb56663a3555d11f47ee594a3fe76b6d7/harness/pi/src/observation/stage-observation.php) forwards bounded progress to the [discovery helper](https://github.com/johnnickell/fight-agent-os/blob/909d9e7bb56663a3555d11f47ee594a3fe76b6d7/harness/pi/src/observation/stage-discovery.php). The [native custodian](https://github.com/johnnickell/fight-agent-os/blob/909d9e7bb56663a3555d11f47ee594a3fe76b6d7/harness/pi/src/observation/native-observation.mjs) owns admission; visibility loss does not control stage execution. |
 
 The optional legacy observation socket and detailed custody checks are omitted. This is a source trace, not
 proof that a live stage ran or that the candidate was accepted.
@@ -50,7 +50,7 @@ are separate fresh contexts. Sync retains coordination and never supplies indepe
 ## Source and arrow trace
 
 All source rows refer to the full implementation revision above; retrieve with `git show REVISION:PATH`.
-For the PHP replacements from TASK-00617, use the [current process trace](#current-php-process-flow).
+For the PHP replacements from TASK-00617, use the [historical PHP process trace](#current-php-process-flow).
 
 | Arrow | Source at that revision | Meaning and evidence limit |
 |---|---|---|

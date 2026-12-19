@@ -1,9 +1,9 @@
 // Qualify the installed public runtime's actual teardown/context contract.
 // This SDK check does not qualify interactive TUI route continuity.
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const modules = resolve(process.argv[2]), evidence = resolve(process.argv[3]);
 mkdirSync(evidence, { recursive: true });
@@ -16,13 +16,12 @@ const models = await sdk.ModelRuntime.create({ authPath: join(agentDir, 'auth.js
 let credentialReads = 0, providerRequests = 0, cancel = false;
 models.getApiKeyForProvider = async () => { credentialReads++; throw new Error('Unexpected credential resolution'); };
 const model = models.getModel('openai-codex', 'gpt-6.1-sol'); assert.ok(model);
-const observer = resolve(dirname(fileURLToPath(import.meta.url)), '../../src/native-observation-extension.ts');
 const events = [], contexts = [], errors = [], cases = [];
 const settings = sdk.SettingsManager.inMemory({ compaction: { enabled: false }, retry: { enabled: false } });
 const createRuntime = async ({ sessionManager, sessionStartEvent }) => {
   const loader = new sdk.DefaultResourceLoader({ cwd: root, agentDir, settingsManager: settings,
     noExtensions: true, noSkills: true, noPromptTemplates: true, noThemes: true, noContextFiles: true,
-    additionalExtensionPaths: [observer], extensionFactories: [pi => {
+    extensionFactories: [pi => {
       pi.on('session_before_switch', () => cancel ? { cancel: true } : undefined);
       pi.on('session_before_fork', () => cancel ? { cancel: true } : undefined);
       pi.on('session_start', (event, ctx) => { contexts.push(ctx); events.push(event); });
@@ -32,7 +31,7 @@ const createRuntime = async ({ sessionManager, sessionStartEvent }) => {
   const { session } = await sdk.createAgentSession({ cwd: root, agentDir, sessionManager, sessionStartEvent,
     settingsManager: settings, resourceLoader: loader, modelRuntime: models, model });
   session.agent.streamFunction = async () => { providerRequests++; throw new Error('Unexpected provider request'); };
-  return { session, services: { cwd: root, agentDir }, diagnostics: [] };
+  return { session, services: { cwd: root, agentDir, modelRuntime: models }, diagnostics: [] };
 };
 const host = await sdk.createAgentSessionRuntime(createRuntime, { cwd: root, agentDir, sessionManager: sdk.SessionManager.inMemory(root) });
 const bind = async session => session.bindExtensions({ mode: 'tui', uiContext: { notify() {} }, onError: error => errors.push(error) });
@@ -69,7 +68,6 @@ try {
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(current.sessionManager.getSessionId(), currentId);
   assert.deepEqual(errors, []);
-  assert.equal(existsSync(join(root, 'var/terminal/native')), false, 'SDK host cannot invent a native registration');
   cases.push({ name: 'replacement-and-late-old-notifications', staleContextRefused: true, currentRuntimeUnchanged: true });
 } finally { await host.dispose(); }
 await new Promise(resolve => setImmediate(resolve));

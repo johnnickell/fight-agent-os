@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { bindStageSession, checkStageExtensions, isSdkSession, stageDefinition, stageIdentity } from './authority.mjs';
-import { activeScope, admissionPrerequisite, admissionRefusals, attemptEntry, checkOutcomeReceipt, dirtyPrerequisiteCheckout, priorReportChangedError, priorReportReadError, reconcileStage, restorationTransition, sdkTerminalStatus, stageHistory } from './history.mjs';
+import { activeScope, admissionPrerequisite, admissionRefusals, attemptEntry, checkOutcomeReceipt, dirtyPrerequisiteCheckout, engineerRepairEvidence, priorReportChangedError, priorReportReadError, reconcileStage, restorationTransition, sdkTerminalStatus, stageHistory } from './history.mjs';
 import { checkPreparedStage, checkPublicationStage, checkScopeStage, checkSyncRepairAccounting, claimBuild, initialLandPublication, ownsBuild, recordedSimplifyLimits, reopeningEntry, releaseBuilds, revisionEdits } from './repair-owner.mjs';
 import { checkSimplifyStage } from './simplify.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
@@ -136,6 +136,7 @@ export function prepareStage(ctx, request, { registry }) {
   if (!Number.isSafeInteger(request.timeout) || request.timeout < 1 || request.timeout > 21600) fail('stage-timeout-invalid');
   const requestFile = join(request.attempt, 'request.md'), assignment = document(requestFile), requestDigest = digest(assignment);
   if (refusal?.repair && refusal.requestDigest !== requestDigest) fail('Use the original reserved repair assignment on the exact candidate');
+  const repairEvidence = engineerRepairEvidence(entries, request, ctx.sessionManager.getSessionId(), assignment, refusal);
   if (['sdk-outcome.json', 'events.jsonl', 'sessions', 'pi-exit-code', 'exit-code', 'process.json', 'progress.log']
     .some(path => existsSync(join(request.attempt, path)))) fail('stage-attempt-not-fresh');
   const governing = ctx.getSystemPrompt?.()?.trim();
@@ -193,7 +194,7 @@ export function prepareStage(ctx, request, { registry }) {
     if (refusal) checkReportRecovery(current, refusal);
   };
   const prepared = { workflow, sync, evidenceDir, publication, checkScope, checkSimplify, simplification, verification, retainReport, initial, expectedPublication, model, prompt, instructions, requiredExtensions, base, role,
-    definition, report, reportBefore, reportEvidence, pair, refusal, checkRefusals, checkPrerequisiteCheckout, sameHeadPrerequisite, requestDigest };
+    definition, report, reportBefore, reportEvidence, pair, refusal, checkRefusals, checkPrerequisiteCheckout, sameHeadPrerequisite, requestDigest, repairEvidence };
   if (lstatSync(join(request.attempt, 'dispatch.lock'), { throwIfNoEntry: false })) {
     throw reconcileStage({ ...request, parent: ctx.sessionManager.getSessionId() });
   }
@@ -471,11 +472,18 @@ export async function runStage(pi, ctx, request, options) {
   const registry = options.registry;
   if (isSdkSession(ctx.sessionManager)) fail('stage-sdk-worker-cannot-dispatch');
   const prepared = prepareStage(ctx, request, options);
+  request = { ...request, role: prepared.role, workflow: prepared.workflow };
   if (prepared.refusal) {
     await checkAdmissionRecovery(ctx, request.task, registry, prepared.refusal);
     prepared.publication?.check();
+    if (prepared.repairEvidence) {
+      const assignment = document(join(request.attempt, 'request.md'));
+      const current = engineerRepairEvidence(ctx.sessionManager.getEntries(), request, ctx.sessionManager.getSessionId(), assignment, prepared.refusal);
+      if (digest(assignment) !== prepared.requestDigest || !isDeepStrictEqual(current, prepared.repairEvidence)) {
+        fail('stage-repair-evidence: the confirmed assignment changed during recovery; verify it before retrying');
+      }
+    }
   }
-  request = { ...request, role: prepared.role, workflow: prepared.workflow };
   if (prepared.sync) await checkSyncRepairAccounting(ctx, request, options.findSession);
   const parent = ctx.sessionManager.getSessionId();
   const runDir = dirname(request.context), taskDir = dirname(runDir);
@@ -511,6 +519,7 @@ async function runPreparedStage(pi, ctx, request, options, prepared, parent) {
     role: prepared.role, checkout: request.checkout, base: prepared.base, branch: request.branch, head: request.head,
     provider: request.provider, model: request.model, thinking: request.thinking,
     repair: request.repair, repairsUsed: request.repairsUsed, repairLimit: request.repairLimit, requestDigest: prepared.requestDigest,
+    ...(prepared.repairEvidence && { repairEvidence: prepared.repairEvidence }),
     ...(prepared.publication?.delivery ? { deliveryPublication: { ...prepared.expectedPublication, draft: true } } :
       !prepared.publication?.cleanupOnly && prepared.publication?.publication && { revisionPublication: prepared.publication.publication }),
     ...(prepared.publication?.replacementPublication && { replacementPublication: prepared.publication.replacementPublication }),
@@ -548,7 +557,7 @@ async function runWorker(pi, ctx, request, options, prepared, assignment, identi
   const build = prepared.workflow === 'build';
   const retentionEvidence = error => ({ reportRetentionError: error.message, ...(error.code && { reportRetentionCode: error.code }),
     priorReportExpected: prepared.reportEvidence ?? prepared.reportBefore });
-  let id, session, binding, observedRecord, run, watchedPromise, terminalSeen = false;
+  let id, session, binding, observedRecord, run, watchedPromise, qaSnapshot, terminalSeen = false;
   let executionSettled = false, publicationAdmissionError, scopeAdmissionError, priorReport, priorReportError, retentionError, extensionRefusal = false;
   let reason = null, settled = false, unknown = false, spawnCalled = false, dirtyAtBinding = false;
   const cancel = code => { reason ??= code; controller.abort(); };
@@ -614,6 +623,10 @@ async function runWorker(pi, ctx, request, options, prepared, assignment, identi
           if (prepared.sync && !isDeepStrictEqual(syncScope(request, prepared.evidenceDir), prepared.sync)) fail('sync-pr-subject-changed');
           observedRecord = record;
           if (!watchRun(record)) fail('stage-run-changed');
+          if (build && prepared.role === 'qa') {
+            try { qaSnapshot = revisionSnapshot(request.checkout).digest; }
+            catch { /* An unverifiable checkout can be reported, but cannot prove a repair. */ }
+          }
           try {
             binding = bindStageSession(child, assignment, () => {
               if (review) {
@@ -715,6 +728,13 @@ async function runWorker(pi, ctx, request, options, prepared, assignment, identi
         catch (error) { publicationError ??= error.message; }
       }
     }
+    let reportSubject;
+    if (qaSnapshot !== undefined && binding?.admitted && report?.digest) {
+      try {
+        candidate(request);
+        if (qaSnapshot === revisionSnapshot(request.checkout).digest) reportSubject = { snapshot: qaSnapshot };
+      } catch { /* No repair evidence when QA's candidate cannot be verified at settlement. */ }
+    }
     const outcome = { ...identity, ...(!publication && observedPR && { publicationPR: observedPR }),
       ...(settledCandidate && { settledCandidate }), ...(localLand && { localLand }),
       ...(publication !== undefined && { publication }), ...(publicationError && { publicationError }), ...(landHead && { landHead }),
@@ -734,7 +754,7 @@ async function runWorker(pi, ctx, request, options, prepared, assignment, identi
         (record?.error ? /^[a-z-]{1,100}$/.test(record.error) && record.error !== dirtyPrerequisiteCheckout ? record.error : 'upstream-execution-error' : null),
       executionSettled, acceptance: false,
       ...(review && { startedAt: record?.startedAt ?? null, completedAt: record?.completedAt ?? null }),
-      reportObservation: report ? { ...report, changed: !!report.digest && report.digest !== prepared.reportBefore.digest,
+      reportObservation: report ? { ...report, ...reportSubject, changed: !!report.digest && report.digest !== prepared.reportBefore.digest,
         ownerSession: session?.sessionManager.getSessionId() ?? null, candidate: request.head } : null,
       next: unknown ? 'Reconcile this exact SDK attempt and external effects before replacement. No executor fallback.' :
         publicationError ? `${publicationError}. Read the original Land handoff and route missing evidence to its authorized owner; do not repeat publication.` :

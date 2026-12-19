@@ -1,11 +1,11 @@
-# Bundled subagents and Fight observation
+# Bundled subagents in Pi
 
 ## Component and current qualification
 
 `vendor/pi-subagents/` is the one Fight-maintained MIT-licensed upstream engine, not a submodule, separate
 installation, second scheduler or alternate session engine. Its [README](vendor/pi-subagents/README.md) records
 upstream 0.23.1/base `50460b5df6934c4237983a504808a04ee0f8a0a0`, attribution and maintained hooks. Fight owns
-workflow policy and observation; the engine owns SDK execution. Automatic worktree management, scheduling,
+workflow policy; the engine owns SDK execution and the live Pi view. Automatic worktree management, scheduling,
 workflows and nesting stay disabled in the supported profile.
 
 TASK-00560's real Engineer/Herdr journey has independent acceptance recorded in its TASK. TASK-00561 extends that
@@ -31,7 +31,7 @@ Before starting a deliberately selected new installation:
    install declared dependencies. Pi is capability-qualified, never version-equality gated.
 3. In upstream `/agents`, confirm worktree isolation/workflows/scheduling/nesting disabled, strict agent files,
    no fallback/default agents and only Fight package agents. Inspect local agent-definition collisions rather
-   than assuming a package name proves provenance. Read `/fight-subagents` for passive observation diagnostics.
+   than assuming a package name proves provenance.
 4. Restart only the intended client at a safe boundary. Preserve operator credentials, account settings, existing
    sessions and historical receipts. Applying this candidate to a shared everyday installation is a separate
    explicit operator action, not a Work/Build side effect. See [installation/recovery](README.md#install).
@@ -146,7 +146,7 @@ directory. The coordinator uses its normal Pi session settings. Resolve provider
 through the existing supported operator/SDK path; never copy credential files into the private directory or logs.
 Unavailable auth holds real qualification, not permission to use a faux provider as real acceptance.
 
-Start native Pi in an owned Herdr terminal, in the operator-selected registered checkout:
+Start `pi` in the operator-selected registered checkout:
 
 ```sh
 PI_CODING_AGENT_DIR="$private_agent_dir" pi \
@@ -190,9 +190,12 @@ Call `fight_build_stage` with:
   and verified recovery evidence. The first dispatch uses the operator's prepared starting total, or five if
   none was set. It must be a positive safe integer (1 through 9,007,199,254,740,991); do not round or
   substitute an invalid total. Only an Engineer repair sets `repair: true`. Its first dispatch reserves one
-  repair; a verified no-start can retry the same assignment without another debit under the
-  [Build rules](../../.pi/skills/build/SKILL.md#pin-models-then-launch-fresh-roles). Other stages carry unchanged
-  usage and `repair: false`.
+  repair; a verified no-start can retry the exact assignment on the same candidate without another debit.
+  Current bound reports must still confirm the named findings, but they need not be the original reports.
+  See the [Build rules](../../.pi/skills/build/SKILL.md#pin-models-then-launch-fresh-roles). Other stages carry unchanged
+  usage and `repair: false`. If a current report has confirmed defects, the entire free `request.md` must be
+  one `- Independent work: …` line. Do not include instructions to fix those defects; keep shared context in
+  the existing `context.md`.
 
 Once the worker has settled, the operator can enter `/fight-repair-limit TASK-NNNNN TOTAL` in the owning
 Pi Build session. If it is closed, open Pi in the same repository and enter `/skill:build TASK-NNNNN` first.
@@ -223,6 +226,25 @@ but before extension binding, `session_start` and prompting. It verifies actual 
 model/thinking, task-private storage, loaded Fight extensions and inherited native governing instructions, then
 binds the actual role/skill/TASK/checkout/attempt/effects. The input handler verifies that binding, not the
 selection cache, before recording worker admission. An unbound child is not an independent stage owner.
+
+### Correct a legacy repair debit
+
+In the original Pi session, compare the charged attempt's unchanged `request.md`, SDK outcome and earlier
+assessment history. If they prove the assignment was ordinary work, enter
+`/fight-repair-correct TASK-NNNNN ATTEMPT REASON`, using the attempt directory name and a reason that names the
+work and evidence. Correct one proven charge at a time. If the first attempt never started, Pi checks the
+original reservation and the exact retry that completed. Either directory name identifies the same charge;
+keep both requests and SDK receipts. Pi recognizes a narrow form of original implementation scope, for example
+`- Independent work: Finish remaining implementation.` or
+`Finish remaining implementation from the original request; no independent defect correction.`
+The second form can include a help-text-only detail such as `Only update the help text for the supplier command.`
+A label or exclusion attached to other instructions is not proof. Keep contradictory, unclear or unrecognized
+requests charged. Pi checks the original bytes; never add a declaration to an old request. A reason cannot
+make an ambiguous assignment explicit. An earlier assessment neither proves nor rules out ordinary work.
+Pi appends the attempt, evidence and adjusted usage,
+reports used, approved and available, and changes no original files or approvals. No worker starts. If proof
+is unavailable, a worker is active, or an admission is unresolved, keep the charge intact and continue separate
+authorized work using the verified count. A fork cannot correct the original Build.
 
 ### Standalone TASK Review
 
@@ -499,77 +521,30 @@ TASK-00561's remaining final-assessment or actual-delivery requirements.
 
 ## Supported observation boundary
 
-The passive bridge resolves actual manager records with exact native-root custody, stable record/session objects,
-registered worktrees and no nested/workflow ownership. Foreign/rootless/replaced records remain refused. Event/tool
-input is only a lookup candidate. Foreground resume, which has no upstream started event, waits for an actual
-record run transition; its display attempt is fresh without executing/recreating the SDK session.
-
-At most eight records are sampled once a second. The activity history shows finalized assistant messages and
-provider-supplied reasoning summaries when Pi exposes them for OpenAI Responses or Codex. Tool events and idle
-heartbeats stay out of the output history. Raw reasoning, tool arguments, tool results and transcript files stay
-outside the observation bridge. The reader recovers early and final output from the live session. Transport
-coalescing preserves recent output and terminal state. Slow legitimate session initialization produces a
-finite delayed diagnostic while retaining only that same owned record; five seconds is not an execution deadline.
-Record replacement, actual terminal absence or shutdown still detaches it. Execution owns cancellation/deadlines.
-
-AGENTS automatically follows a newer already-terminal SDK stage even when it completed between polls. A genuine
-explicit history choice or pin stays selected. Preferences preserve automatic-versus-explicit intent through
-reader recreation; recreating a companion must not silently pin an automatically followed completed stage.
-Selection changes reset frozen output and carry only verified existing worktree/log context. Lost custody removes
-log authority. Native daemon exit/disconnect becomes unavailable; it never replaces or replays a worker.
-
-Existing eight-child history retirement preserves selected/pinned terminal entries, active SDK work and connected
-process monitors. Capacity refusal detaches display only. SDK outcomes remain distinct from real process exits.
-Closing/reopening readers is passive; reopening after native runtime reload requires new context/custody.
-No pane output enters the model, and missing display cannot establish execution success.
+The bundled [fleet list](vendor/pi-subagents/src/ui/fleet-list.ts) and
+[conversation viewer](vendor/pi-subagents/src/ui/conversation-viewer.ts) display the live SDK sessions in Pi.
+[Follow a subagent](README.md#follow-a-subagent-in-pi) with the keyboard. Viewing and closing do not change
+execution or acceptance. The list does not use external panes, observation sockets or a log tail. Build and
+Sync keep their stage-owner checks and private evidence independently of what is open in the terminal.
 
 ## Owning qualification and retirement inventory
 
-Run with new canonical task-private evidence and an explicit private copied package:
+Run with new task-private evidence and a copied package:
 
 ```sh
-node --test harness/pi/tests/build-stages.test.mjs harness/pi/tests/subagents.test.mjs harness/pi/tests/registered-children.test.mjs
+node --test harness/pi/tests/build-stages.test.mjs
 # Historical, single-reviewer SDK fixture; use a copied pre-pair package.
 node harness/pi/tests/native/build-stages.mjs "$PI_SDK_MODULES" "$stage_evidence" "$older_harness"
 FIGHT_QUALIFICATION_HARNESS="$installed_harness" node harness/pi/tests/native/module-loading.mjs "$PI_SDK_MODULES" "$loading_evidence"
 ```
 
-The historical copied SDK probe includes same-PR publication, a conflicting integration, and recovery after
-lost push acknowledgement against a disposable remote. It does not drive the current Review pair. Follow
-[TASK-00781's verification scenarios](../../planning/tasks/00781-TASK.md#verification-and-evidence) for that boundary.
+The historical SDK probe covers private role sessions, publication to a disposable remote and recovery after
+lost push acknowledgement. It does not drive the current Review pair; see
+[TASK-00781](../../planning/tasks/00781-TASK.md#verification-and-evidence) for that boundary. The
+module-loading probe checks shipped defaults without pre-seeding settings. Neither probe is interactive
+terminal evidence, a live provider run or independent acceptance.
 
-For changes to the legacy process monitor's startup or early cancellation, run
-`node harness/pi/tests/native/stage-shutdown.mjs` with Node and 64-bit PHP 8.2+ CLI (`pcntl` and `posix`) on
-`PATH`. It checks missing Pi, a missing interpreter, a genuine exit 127 from an inert executable, and
-cancellation before Pi can execute. It starts no Pi session or provider turn. The routine Harness pass does
-not replace this diagnostic or the other historical process, portable startup and installed observation checks
-recorded in [TASK-00617](../../planning/tasks/00617-TASK.md).
-
-The module-loading probe leaves private/project subagent settings absent and checks the emitted defaults against
-those shipped in the copied package; no settings pre-seeding may hide missing composition injection. The wrapper
-is the engine's one registration, not an additional Fight registration. The all-role probe exercises actual
-copied engine/SDK/Fight initialization and seven fresh controlled role/repair
-sessions, a normal model/tool pipeline, canonical negative/incomplete fixture reports, per-role pins, unbound
-siblings, provider errors, timeout and reload holds. It never writes real TASK acceptance or performs publication.
-Controlled launcher fixtures are **not** genuine operator selection, real provider Work, independent Review/QA,
-Herdr capture or the required all-role delivery journey. Record source/install/model identity and limitations.
-Use real native/installed interaction and inspected comparable captures for applicable changed boundaries, then
-normal `./bin/build` and independent Review/applicable QA. Bootstrap native captures retain their original subject;
-changed final defaults/admission need final-source qualification. Missing evidence leaves TASK-00561 incomplete.
-
-| Path | Actual current caller / retirement decision |
-|---|---|
-| `src/build-stages-extension.ts`, `src/build/{stages,authority,history}.mjs` | Manifest and sole fresh Build default; one engine, no scheduling/acceptance replacement |
-| Former Engineer-only extension/module and two native probes | Replaced by qualified copied all-role source/probe; removed, without compatibility wrappers |
-| Bootstrap flag, `stageRoutes`, `selectStageRoute` / `stageRouteSelected`, `selected` dispatch option and opt-in checks/docs | Superseded Build-only selector removed; default/unbound/subordinate/capability checks replace it |
-| Former provider process launcher and its inventory probe | Removed after Sync adopted the shared SDK route. |
-| `src/observation/run-stage.php`, `stage-observation.php`, `stage-discovery.php`, process-birth/custodian/stage-presentation and owning checks | Existing process custody and native qualification; role/alias fixtures retain shared vocabulary contracts |
-| `session-file-birth.php` and native session custody | Shared native parent/session-file witness, not process-only launch code |
-| Native custody/observer and `workspace/registered-children.mjs`, Herdr activity/logs | Shared passive path for both routes, not replaced launchers |
-
-No release-version dispatch is added: the release protocol explicitly uses independent standalone sessions when
-its version-owned dispatcher is unavailable. The TASK-only tool cannot supply release authority. Prior explicit-socket
-JavaScript readers were retired by TASK-00554; its historical 657/657 observation run and later recovery/repair
-receipts remain with that TASK, not fresh all-role qualification. Final complete-implementation assessment and
-actual same-TASK delivery remain separate obligations. Ordinary installation/adoption is always explicit;
-retaining shared custody does not retain a permanent Build process alternative.
+[TASK-00792](../../planning/tasks/00792-TASK.md) retires the separate workspace launcher, companion panes,
+passive observation transport and the process monitor left behind after Sync adopted the SDK route.
+Historical verification remains in its original TASK records. The shared SDK engine, role vocabulary and
+independent evidence rules remain in effect; no release-version dispatcher or execution fallback was added.
