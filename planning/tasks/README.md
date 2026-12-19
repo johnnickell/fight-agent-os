@@ -702,7 +702,7 @@
 | [TASK-00697](00697-TASK.md) | Bring Pi observation PHP into the Fight style check | done | — |
 | [TASK-00698](00698-TASK.md) | Move user administration service tests to React Foundation | done | — |
 | [TASK-00699](00699-TASK.md) | Prove the Pi LOGS selection expiry without sleeping | wontfix | — |
-| [TASK-00700](00700-TASK.md) | Correct the documented Deptrac rule for PSR interfaces | ready-for-agent | — |
+| [TASK-00700](00700-TASK.md) | Correct the documented Deptrac rule for PSR interfaces | done | — |
 | [TASK-00701](00701-TASK.md) | Support safe realtime grant renewal across starter projects | done | [TICKET-00144](../tickets/00144-TICKET.md) |
 | [TASK-00702](00702-TASK.md) | Finish Project encapsulation and establish the PHP refactor rules | done | — |
 | [TASK-00703](00703-TASK.md) | Put Checkout and Worktree persistence behind registered handlers | done | — |
