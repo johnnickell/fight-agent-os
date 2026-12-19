@@ -26,7 +26,7 @@ To update the image, copy `draft-admission.py` to a temporary directory under `d
 ![Active Build or ordinary resume verifies the saved refusal and live prerequisite. It holds or dispatches one successor, with no automatic retry of a second refusal.](refused-stage.png)
 
 Existing implementation at `e06001b0a5ac75f09277589c6df5d81a22e3a91d`. Dotted arrows show control flow,
-not static dependencies. [Editable Python source](https://github.com/johnnickell/fight-agent-os/blob/e06001b0a5ac75f09277589c6df5d81a22e3a91d/harness/pi/build-admission-recovery/refused-stage.py) ·
+not static dependencies. [Editable Python source](https://github.com/johnnickell/fight-agent-os/blob/ff3a5ae2203b8d8871bb288bdf9f440de23fc3ff/harness/pi/build-admission-recovery/refused-stage.py) ·
 [Build recovery instructions](../SUBAGENTS.md#continue-a-refused-stage)
 
 | Step | Source at the implementation revision | What the code does |
