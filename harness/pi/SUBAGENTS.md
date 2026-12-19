@@ -197,22 +197,29 @@ Call `fight_build_stage` with:
   one `- Independent work: …` line. Do not include instructions to fix those defects; keep shared context in
   the existing `context.md`.
 
-Once the worker has settled, the operator can enter `/fight-repair-limit TASK-NNNNN TOTAL` in the owning
-Pi Build session. If it is closed, open Pi in the same repository and enter `/skill:build TASK-NNNNN` first.
-Enter a whole number larger than the current approved total that Pi can store exactly. The command
-checks the registered checkout against the latest settled attempt before recording approval. The commit and any
-recorded branch must match. Older entries without a branch can still qualify on the recorded commit; the approval
-then pins the current branch. The command shows the used, approved and available counts and starts no worker.
-Use the recorded approval for the same candidate and context, not a guess from stale Markdown. If the
-count is unknown, do not charge a repair; continue independent actions that do not need that count. The approval belongs to the original saved Build session, not another run or a fork.
-A rejected preflight launches no worker.
+Once the worker has settled, the operator can type “Add three repairs,” “Set the total to seven,” or
+“Give it three more repairs and continue” in Pi. Additive requests raise the approved total, not the used count.
+If the current session does not identify one Build, include its TASK ID: “Add three repairs for TASK-12345.”
+Pi can reopen the owning session from the same repository without starting a new Build. Questions, quoted or
+model-generated suggestions, and “continue” alone do not authorize an increase.
+
+`/fight-repair-limit TASK-NNNNN TOTAL` still sets the total in the owning session without continuing. Both paths
+require a larger whole-number total that Pi can store exactly. They check the registered checkout and the latest
+settled attempt before saving approval; the commit and any recorded branch must match. With older entries that
+record only the commit, the approval pins the current branch. Pi shows the used, approved and available counts.
+
+An increase alone starts no worker. Adding “and continue” goes through normal Build admission using the saved
+counts. A replay does not add the same amount again or repeat a dispatch; to request more after a prior increase,
+give a new amount or a higher total. The approval stays in the original saved Build session, not another run or a
+fork. Do not use stale Markdown to infer it. If the count is unknown, do not charge a repair; continue independent
+actions that do not need it. A rejected preflight launches no worker.
 
 If an older Engineer attempt did not record its output commit and the checkout no longer matches its input,
-the command defers approval. If the original terminal is closed, reopen the same Build by TASK ID; Pi admits
+Pi defers approval. If the original terminal is closed, reopen the same Build by TASK ID; Pi admits
 only the Review retry on the verified Build branch. Run ordinary independent Review of the current candidate with
 the last settled stage’s `repairLimit`, unchanged `repairsUsed`, and `repair: false`. If Review fails before
 binding to the candidate, no increase is recorded: retry Review on the Build branch at the same total and usage.
-Once Review binds and settles on the current candidate, enter `/fight-repair-limit` again. An earlier increase
+Once Review binds and settles on the current candidate, request the increase again. An earlier increase
 recorded against the unverified Engineer output or the unbound attempt stays in history but does not apply to
 the retry. Approval does not require a positive Review verdict and is not permission to skip independent acceptance.
 
