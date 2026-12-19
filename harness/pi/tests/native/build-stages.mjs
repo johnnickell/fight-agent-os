@@ -3,6 +3,7 @@
 // Usage: node build-stages.mjs PI_NODE_MODULES TASK_EVIDENCE INSTALLED_HARNESS [NEW_HARNESS_FOR_LEGACY_READ]
 // Sync only: use --sync-only [NEW_HARNESS_FOR_LEGACY_READ [--legacy-unpublished]] instead of the optional argument.
 // Current repair accounting: use --repair-accounting [PRE_CHANGE_HARNESS] instead.
+// Current one-shot admission recovery: use --admission-continuation with a copied candidate package.
 import { exerciseSync } from './sync-stages.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -22,7 +23,8 @@ process.env.FIGHT_WORKFLOW_PHASE = 'build'; process.env.FIGHT_WORKFLOW_TASK = 'T
 const load = path => import(pathToFileURL(path));
 const accountingOnly = process.argv[5] === '--repair-accounting';
 const syncOnly = process.argv[5] === '--sync-only';
-const candidateHarness = accountingOnly ? undefined : syncOnly ? process.argv[6] : process.argv[5];
+const admissionContinuation = process.argv[5] === '--admission-continuation';
+const candidateHarness = accountingOnly || admissionContinuation ? undefined : syncOnly ? process.argv[6] : process.argv[5];
 const candidateScope = candidateHarness && (await load(join(resolve(candidateHarness), 'src/build/sync.mjs'))).syncScope;
 const sdk = await load(join(modules, '@earendil-works/pi-coding-agent/dist/index.js'));
 const ai = await load(join(modules, '@earendil-works/pi-ai/dist/index.js'));
@@ -94,6 +96,171 @@ async function refused(session, request, reason, label) {
   const before = starts, result = await call(session, 'fight_build_stage', request);
   assert.equal(result.isError, true, label); assert.match(text(result), reason, label); assert.equal(starts, before, label);
   assert.equal(existsSync(join(request.attempt, 'dispatch.lock')), false, label); cases.push({ refused: label });
+}
+if (admissionContinuation) {
+  writeFileSync(join(root, '.git/info/exclude'), '/.runs/\n');
+  const notices = [], tui = { mode: 'tui', notify: text => notices.push(text) };
+  let { session: owner } = await create(undefined, tui);
+  faux.setResponses([ai.fauxAssistantMessage('Controlled coordinator starts.')]);
+  await owner.prompt('Controlled Build fixture. No publication authority.', { source: 'interactive' });
+  const sessionFile = owner.sessionManager.getSessionFile();
+  assert.ok(existsSync(sessionFile));
+  const report = join(root, '.runs/qa/TASK-00561/qa.md');
+  mkdirSync(dirname(report), { recursive: true });
+  const prior = 'Controlled original QA bytes; not an independent verdict.\n';
+  const success = ai.fauxAssistantMessage('Controlled worker completed.');
+  const evidenceRows = [];
+  const stage = async request => JSON.parse(text(await call(owner, 'fight_build_stage', request)));
+  const resume = request => call(owner, 'fight_build_continue_stage', { task: request.task, attempt: request.attempt });
+  const hold = async (request, reason) => {
+    const before = starts, attempts = readdirSync(dirname(request.attempt)), result = await resume(request);
+    assert.equal(result.isError, true, text(result));
+    assert.match(text(result), reason);
+    assert.equal(starts, before);
+    assert.deepEqual(readdirSync(dirname(request.attempt)), attempts);
+  };
+  const refuseLoading = () => {
+    const manager = globalThis[Symbol.for('pi-subagents:manager')], { spawn } = manager;
+    const omitWorkflow = loaded => ({ ...loaded, extensions: loaded.extensions.filter(row => !row.path.endsWith('/workflow-extension.ts')) });
+    manager.spawn = function (pi, ctx, agent, prompt, options) {
+      return spawn.call(this, pi, ctx, agent, prompt, { ...options, beforeSessionStart(child, signal) {
+        const loader = child.resourceLoader, { getExtensions } = loader;
+        loader.getExtensions = () => omitWorkflow(getExtensions.call(loader));
+        try { return options.beforeSessionStart(child, signal); }
+        finally { loader.getExtensions = getExtensions; }
+      } });
+    };
+    return () => { manager.spawn = spawn; };
+  };
+  const checkContinued = async (request, prerequisite, invoke = () => resume(request), reportPath = report) => {
+    const file = join(request.attempt, 'sdk-outcome.json'), original = readFileSync(file), priorBytes = readFileSync(reportPath);
+    const before = starts, result = await invoke();
+    assert.equal(result.isError, false, text(result));
+    const row = JSON.parse(text(result));
+    assert.deepEqual([row.role, row.head, row.repair, row.repairsUsed, row.repairLimit, row.admitted, row.acceptance],
+      [request.role, request.head, request.repair, request.repairsUsed, request.repairLimit, true, false]);
+    assert.equal(row.admissionRecovery.from, request.attempt);
+    assert.equal(row.admissionRecovery.prerequisite, prerequisite);
+    assert.notEqual(row.attempt, request.attempt);
+    assert.deepEqual(readFileSync(join(row.attempt, 'request.md')), readFileSync(join(request.attempt, 'request.md')));
+    assert.equal(starts - before, request.role === 'reviewer' ? 2 : 1);
+    await hold(request, /already continued/i);
+    assert.deepEqual(readFileSync(file), original);
+    if (request.role !== 'reviewer') assert.deepEqual(readFileSync(reportPath), priorBytes);
+    if (request.role !== 'engineer') assert.deepEqual(readFileSync(join(row.attempt, 'prior-report.md')), priorBytes);
+    evidenceRows.push({ prerequisite, role: row.role, logicalAttempts: 1, sdkStarts: starts - before, originalOutcomeUnchanged: true,
+      originalReportPreserved: true, repair: row.repair, repairsUsed: row.repairsUsed, repairLimit: row.repairLimit });
+  };
+  try {
+    faux.setResponses([() => { writeFileSync(report, prior); return success; }]);
+    assert.equal((await stage(fresh('qa-owner', 'qa'))).admitted, true);
+    const ext = fresh('qa-extension-refusal', 'qa'), restore = refuseLoading();
+    try {
+      faux.setResponses([() => assert.fail('Refused QA must not reach the model')]);
+      assert.equal((await stage(ext)).reason, 'stage-fight-extensions-unavailable');
+    } finally { restore(); }
+    const manager = globalThis[Symbol.for('pi-subagents:manager')], { checkExtensions, hasRunning } = manager;
+    manager.checkExtensions = async () => { throw Error('Controlled extension loading failure'); };
+    try { await hold(ext, /current Pi process has not verified.*extensions/i); }
+    finally { manager.checkExtensions = checkExtensions; }
+    manager.hasRunning = () => true;
+    try { await hold(ext, /work-already-running/); } finally { manager.hasRunning = hasRunning; }
+    git('switch', '--detach', ext.head);
+    try { await hold(ext, /candidate-changed/); } finally { git('switch', ext.branch); }
+    const receipt = join(ext.attempt, 'sdk-outcome.json'), withheld = `${receipt}.fixture-held`;
+    renameSync(receipt, withheld);
+    try { await hold(ext, /reconcile the qa SDK attempt/i); } finally { renameSync(withheld, receipt); }
+    const originalContext = readFileSync(ext.context);
+    writeFileSync(ext.context, 'Different assignment context.');
+    try { await hold(ext, /reconcile the qa SDK attempt/i); } finally { writeFileSync(ext.context, originalContext); }
+    faux.setResponses([success]);
+    await checkContinued(ext, 'extensions');
+
+    const backup = fresh('qa-occupied-backup', 'qa'), occupied = join(backup.attempt, 'prior-report.md');
+    writeFileSync(occupied, 'Keep these occupied bytes.');
+    assert.equal((await stage(backup)).reason, 'stage-report-retention-unverified');
+    await hold(backup, /backup.*occupied/i);
+    renameSync(occupied, `${occupied}.preserved`);
+    writeFileSync(report, 'Conflicting report; not the original QA evidence.');
+    await hold(backup, /original qa report owner/i);
+    writeFileSync(report, prior);
+    assert.equal(readFileSync(`${occupied}.preserved`, 'utf8'), 'Keep these occupied bytes.');
+    await owner.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); owner.dispose();
+    ({ session: owner } = await create(sdk.SessionManager.open(sessionFile, settingsData.sessionDir), tui));
+    await checkContinued(backup, 'retention', async () => {
+      owner.setActiveToolsByName([...owner.getActiveToolNames(), 'fight_build_continue_stage']);
+      faux.setResponses([({ messages }) => {
+        assert.match(JSON.stringify(messages.findLast(message => message.role === 'user')), /fight_build_continue_stage/);
+        return ai.fauxAssistantMessage([ai.fauxToolCall('fight_build_continue_stage', { task: backup.task, attempt: backup.attempt })], { stopReason: 'toolUse' });
+      }, success, success]);
+      await owner.prompt(`/skill:build ${backup.task}`, { source: 'interactive' });
+      const result = owner.messages.findLast(message => message.role === 'toolResult' && message.toolName === 'fight_build_continue_stage');
+      assert.ok(result, `Ordinary Build resume needs no second operator command: ${JSON.stringify(notices)}`);
+      return { result, isError: result.isError };
+    });
+
+    const review = label => ({ ...fresh(label, 'reviewer'), reviewBase: git('rev-parse', 'HEAD') });
+    const assess = ({ messages }) => {
+      const message = messages.findLast(message => message.role === 'user');
+      const prompt = typeof message.content === 'string' ? message.content : message.content.map(block => block.text).join('\n');
+      const [, pass] = /Bound (standards|spec) assessment/.exec(prompt);
+      const [, path] = /Write your complete independent assessment to (.+)\. Start/.exec(prompt);
+      writeFileSync(path, `pass: ${pass}\nhead_commit: ${git('rev-parse', 'HEAD')}\nverdict: accept\nconfirmed_defects: []\n\nControlled ${pass} assessment.\n`);
+      return success;
+    };
+    faux.setResponses([assess, assess]);
+    const ownerReview = await stage(review('report-owner'));
+    assert.equal(ownerReview.admitted, true);
+    const canonical = ownerReview.reportObservation.path, saved = readFileSync(canonical);
+    const changed = review('review-report-refusal');
+    writeFileSync(canonical, 'Different bytes; cannot replace the original independent report.');
+    assert.equal((await stage(changed)).reason, 'stage-prior-report-unverified');
+    await hold(changed, /original reviewer report owner/i);
+    writeFileSync(canonical, saved);
+    faux.setResponses([assess, assess]);
+    await checkContinued(changed, 'report', () => resume(changed), canonical);
+
+    const qaFinding = fresh('qa-confirmed-finding', 'qa');
+    faux.setResponses([() => {
+      writeFileSync(report, `# QA report: ${qaFinding.task}\n- QA disposition: FAIL\n- Candidate: ${qaFinding.head}\n- Confirmed defects: ["QA-01"]\n\nControlled repair evidence.\n`);
+      return success;
+    }]);
+    assert.equal((await stage(qaFinding)).admitted, true);
+    const repair = fresh('engineer-repair-refused', 'engineer', 1, true);
+    writeFileSync(join(repair.attempt, 'request.md'), 'Controlled repair.\n- Repair findings: qa:QA-01\n');
+    const restoreRepair = refuseLoading();
+    try {
+      faux.setResponses([() => assert.fail('Refused Engineer must not reach the model')]);
+      assert.equal((await stage(repair)).reason, 'stage-fight-extensions-unavailable');
+    } finally { restoreRepair(); }
+    faux.setResponses([success]);
+    await checkContinued(repair, 'extensions');
+
+    const again = fresh('qa-new-refusal', 'qa', 1), restoreAgain = refuseLoading();
+    try {
+      faux.setResponses([() => assert.fail('New refusal must not reach the model')]);
+      assert.equal((await stage(again)).reason, 'stage-fight-extensions-unavailable');
+      const before = starts, result = await resume(again);
+      assert.equal(result.isError, true, text(result));
+      const row = JSON.parse(text(result));
+      assert.equal(row.reason, 'stage-fight-extensions-unavailable');
+      assert.equal(starts - before, 1);
+      await hold(row, /already.*continuation/i);
+      await hold(again, /already continued/i);
+    } finally { restoreAgain(); }
+    const uncertain = fresh('qa-uncertain', 'qa', 1);
+    const broken = globalThis[Symbol.for('pi-subagents:manager')], originalSpawn = broken.spawn;
+    broken.spawn = () => { throw Error('Controlled lost startup result'); };
+    try { assert.equal((await stage(uncertain)).executionSettled, false); }
+    finally { broken.spawn = originalSpawn; }
+    await hold(uncertain, /reconcile the qa SDK attempt/i);
+    assert.deepEqual(errors, []);
+    writeFileSync(join(evidence, 'admission-continuation.json'), JSON.stringify({ cases: evidenceRows,
+      unchangedOrUncertainExtraDispatches: 0, repeatedContinuationExtraDispatches: 0, secondRefusalDispatches: 1,
+      boundary: 'Copied Pi SDK and Harness, scripted model, controlled extension availability and report state; no real verdict or publication.' }, null, 2) + '\n');
+    console.log('PASS: native active and resumed continuations preserve assignments, receipts, reports and repair totals; duplicates and uncertainty do not dispatch');
+  } finally { await owner.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); owner.dispose(); }
+  process.exit(0);
 }
 // The current pair/QA route uses a private candidate package. The historical suite
 // below still runs the single-reviewer producer when qualifying old receipts.

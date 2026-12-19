@@ -337,6 +337,23 @@ wrong-candidate, REVISE, FAIL or INCOMPLETE reports do not advance; no older PAS
 completed/steered/error labels, process exits and pane state never supply acceptance. Native tools are trusted-local
 responsibilities, not filesystem/OS isolation.
 
+#### Continue a refused stage
+
+In an active Build, after the owner corrects an extension, report identity or backup hold, use
+`fight_build_continue_stage` with the TASK ID and the original refusal's absolute attempt path.
+Use the same tool on ordinary `/skill:build TASK-NNNNN` resume. Do not ask the operator to enter another
+command, select a mode or approve the assignment again. Check the current request and limits first;
+continuation does not authorize new work. Do not create a replacement request or edit the original one.
+
+Pi verifies the exact no-start, live candidate and failed prerequisite, then runs the original assignment once
+through normal SDK admission. The new receipt links the refusal and the proof checked before dispatch.
+An unchanged prerequisite or a restart claim on its own starts nothing. Relay only the specific hold and
+its owner: the Pi operator for extension loading, the original independent owner for report identity, or the
+Build coordinator for backup storage. Do not restore someone else's verdict. Keep separately authorized
+work moving under its own rules. If the continuation itself is refused, stop that retry and reconcile the new
+hold. An active worker, uncertain start, partial effects or changed candidate requires reconciliation, not replay.
+Older receipts without the original dispatch inputs still use the existing verified fresh-attempt procedure.
+
 ### Local verification decisions
 
 In the existing private `ledger.md`, append one `- Local verification decision: ` line followed by a JSON

@@ -2,7 +2,10 @@
 
 ![Flow from a saved refusal to a hold or fresh attempt](refused-stage.png)
 
-Existing implementation at `c468aa9912c89f89cf23051b02ceedcd4971aa07`.
+The diagram traces the original admission checks at `c468aa9912c89f89cf23051b02ceedcd4971aa07`.
+[One-shot continuation](../SUBAGENTS.md#continue-a-refused-stage) uses those same checks and the normal
+SDK dispatch. It copies the saved assignment into one new attempt after verifying the correction, and
+links the original refusal in the new outcome. It does not choose a different stage or candidate.
 [Editable Python source](refused-stage.py) · [Build recovery instructions](../SUBAGENTS.md#outcomes-reports-and-recovery)
 
 | Step | Source at the named revision | What it checks |

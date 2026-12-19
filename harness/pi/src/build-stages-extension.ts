@@ -1,7 +1,7 @@
 import { dirname } from 'node:path';
-import { SessionManager, type ExtensionAPI } from '@earendil-works/pi-coding-agent';
+import { SessionManager, type ExtensionAPI, type ExtensionContext, type AgentToolUpdateCallback } from '@earendil-works/pi-coding-agent';
 import { Type } from 'typebox';
-import { runStage, type StageRequest } from './build/stages.mjs';
+import { continueStage, runStage, type StageOptions, type StageOutcome, type StageRequest } from './build/stages.mjs';
 import { isSdkSession } from './build/authority.mjs';
 import { attemptEntry, correctionType, repairAllowance, repairCorrection } from './build/history.mjs';
 import { buildTaskDir, claimBuild } from './build/repair-owner.mjs';
@@ -77,6 +77,38 @@ export default function installBuildStages(pi: ExtensionAPI) {
   pi.on('session_shutdown', () => {
     for (const cancel of shutdown) cancel(); shutdown.clear();
   });
+  const executeStage = async (task: string, showAccounting: boolean, signal: AbortSignal | undefined,
+    update: AgentToolUpdateCallback<unknown> | undefined, ctx: ExtensionContext, run: (options: StageOptions) => Promise<StageOutcome>) => {
+    if (running) throw new Error('A Build or Sync stage is still running.');
+    if (isSdkSession(ctx.sessionManager) || inChildSessionContext()) throw new Error('stage-sdk-worker-cannot-dispatch');
+    running = true;
+    try {
+      const directory = ctx.sessionManager.getSessionDir();
+      const outcome = await run({ registry: (globalThis as Record<symbol, unknown>)[Symbol.for('pi-subagents:manager')], signal,
+        findSession: (cwd, id) => SessionManager.findById(cwd, id, directory) ?? SessionManager.findById(cwd, id),
+        dispatched(identity: unknown) {
+          pi.appendEntry('fight-build-sdk-attempt-v1', { ...(identity as object), executionSettled: false });
+        },
+        onShutdown(cancel: () => void) { shutdown.add(cancel); return () => shutdown.delete(cancel); },
+        progress(value: unknown) { update?.({ content: [{ type: 'text', text: JSON.stringify(value) }], details: value }); },
+      });
+      pi.appendEntry('fight-build-sdk-attempt-v1', outcome);
+      if (showAccounting && ctx.hasUI) {
+        const { repairsUsed, repairLimit } = outcome;
+        ctx.ui.setStatus('fight-build-resume', `${task}: ${repairsUsed} used, ${repairLimit} approved, ${repairLimit - repairsUsed} available`);
+      }
+      return { content: [{ type: 'text' as const, text: JSON.stringify(outcome) }], details: outcome,
+        isError: !outcome.admitted || outcome.state !== 'completed' || !!outcome.reason || !outcome.executionSettled };
+    } finally { running = false; }
+  };
+  pi.registerTool({ name: 'fight_build_continue_stage', label: 'Continue a refused Build stage', defaultActive: !inChildSessionContext(),
+    description: 'For an already authorized Build in its owning session, recheck one settled extension, report identity or backup refusal and continue the exact assignment once if corrected. Use the original attempt path. No worker starts while proof is missing. Do not call again after a new refusal; route the missing prerequisite to its owner. Neither this tool nor a restart claim authorizes new effects.',
+    parameters: Type.Object({ task: Type.String({ pattern: '^TASK-\\d{5}$' }), attempt: Type.String() }, { additionalProperties: false }),
+    executionMode: 'sequential',
+    execute(_id, refused, signal, update, ctx) {
+      return executeStage(refused.task, true, signal, update, ctx, options => continueStage(pi, ctx, refused, options));
+    },
+  });
   pi.registerTool({ name: 'fight_build_stage', label: 'Build or Sync stage (SDK)', defaultActive: !inChildSessionContext(),
     description: 'Run one Work, Review, QA or Land stage on a verified TASK. Reviewer dispatch runs independent Standards and Spec workers concurrently; supply reviewBase (exact comparison commit). For standalone TASK Review set standaloneReview. Retry an incomplete pair on the same subject to reuse its intact pass; use reviewRetry only to challenge named findings in one pass. Include sync only for accepted integration or updating the same PR. SDK workers cannot dispatch nested stages. Read canonical reports; execution does not establish acceptance.',
     prepareArguments(args) {
@@ -98,27 +130,9 @@ export default function installBuildStages(pi: ExtensionAPI) {
       repair: Type.Boolean(), repairsUsed: Type.Integer({ minimum: 0 }), repairLimit: Type.Integer({ minimum: 1 }),
     }, { additionalProperties: false }),
     executionMode: 'sequential',
-    async execute(_id, request, signal, update, ctx) {
-      if (running) throw new Error('A Build or Sync stage is still running.');
-      if (isSdkSession(ctx.sessionManager)) throw new Error('stage-sdk-worker-cannot-dispatch');
-      running = true;
-      try {
-        const directory = ctx.sessionManager.getSessionDir();
-        const outcome = await runStage(pi, ctx, request, { registry: (globalThis as Record<symbol, unknown>)[Symbol.for('pi-subagents:manager')], signal,
-          findSession: (cwd, id) => SessionManager.findById(cwd, id, directory) ?? SessionManager.findById(cwd, id),
-          dispatched(identity: unknown) {
-            pi.appendEntry('fight-build-sdk-attempt-v1', { ...(identity as object), executionSettled: false });
-          },
-          onShutdown(cancel: () => void) { shutdown.add(cancel); return () => shutdown.delete(cancel); },
-          progress(value: unknown) { update?.({ content: [{ type: 'text', text: JSON.stringify(value) }], details: value }); },
-        });
-        pi.appendEntry('fight-build-sdk-attempt-v1', outcome);
-        if (!request.sync && !request.standaloneReview && ctx.hasUI) {
-          ctx.ui.setStatus('fight-build-resume', `${request.task}: ${request.repairsUsed} used, ${request.repairLimit} approved, ${request.repairLimit - request.repairsUsed} available`);
-        }
-        return { content: [{ type: 'text', text: JSON.stringify(outcome) }], details: outcome,
-          isError: !outcome.admitted || outcome.state !== 'completed' || !!outcome.reason || !outcome.executionSettled };
-      } finally { running = false; }
+    execute(_id, request, signal, update, ctx) {
+      return executeStage(request.task, !request.sync && !request.standaloneReview, signal, update, ctx,
+        options => runStage(pi, ctx, request, options));
     },
   });
 
