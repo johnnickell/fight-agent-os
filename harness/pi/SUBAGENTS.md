@@ -410,8 +410,14 @@ before retrying. Once the retry settles, read its new result and continue the or
 For an exact verified draft with a clean retained candidate, a Land refusal before binding holds Land, not
 authorized independent Review or QA. Pi keeps the refused Land attempt in the same history while assessors
 run. A later Land retry still checks the original prerequisite and live PR custody. This does not change
-readiness, cleanup, replacement intake, or assessor report rules.
-See the [recovery flow and source trace](build-admission-recovery/README.md).
+readiness, cleanup, replacement intake, or assessor report rules. A failed Work lookup before dispatch need
+not leave an attempt. Independent local Review or QA can still use a verified retained draft when the checkout
+and live Git ref match. For a reopened TASK, Pi checks the recorded merged predecessor, upstream approval,
+settled history and live Git refs. Before the first draft, local evidence work can proceed on the clean settled
+candidate if there is no replacement ref and no Work attempt that could have supplied the publication. Hosted
+work still requires a live lookup. An unreadable forge result is not proof that a PR is absent, current or ready.
+Conflicting evidence, unresolved writes or an uncertain start still need reconciliation.
+See the [active retained-draft flow and source trace](build-admission-recovery/README.md).
 
 A completed Build Land records the same-repository open GitHub PR URL, base branch, branch and published
 head in the settled outcome. First Land checks the independently resolved base and any recorded or already
@@ -463,10 +469,14 @@ inspect the staged, unstaged, deleted and untracked files. Continue from them on
 that they belong to the revision. Older outcomes lack file fingerprints; do not guess ownership. Pi checks the
 confirmed content again before dispatch and admission and never moves or discards files.
 
-Pi rechecks the matching run evidence and exact PR before dispatch and before binding the worker. If the PR
-changed, reconcile its current state before retrying an attempt that never bound. Do not replay Land or start a
-replacement Build. Review and applicable QA assess the revised commit independently; verify hosted checks against
-the exact revised head of that PR.
+Pi rechecks the matching run evidence before dispatch and before binding the worker. Initial restoration and
+hosted work need a live read of the exact ready PR. After revised Work has settled, Build may resume and admit
+independent local assessment during a PR lookup outage if the original publication, clean revised candidate
+and live Git destination and ref still match. This applies to retained and restored checkouts. Work does not
+need to leave a refusal receipt. Hosted evidence remains pending. Reconcile changed or uncertain effects rather than treating them
+as an outage.
+Do not replay Land or start a replacement Build. Review and applicable QA assess the revised commit independently;
+verify hosted checks against the exact revised head of that PR.
 All **open-PR** revision stages stay on the original branch. Before admitting a revised Review or QA owner, Build retains
 any existing canonical report bytes as `prior-report.md` in the new attempt and records their digest and source
 in `priorReport`. Where the old run observed a report digest, the bytes must match it. If the bytes are missing
@@ -508,12 +518,15 @@ If a later bound, non-repair Engineer errors during publication preparation, Pi 
 implementation when the local subject is unchanged and the live ref and draft reconcile. A failed lookup,
 conflicting effect or unsettled worker is not proof that an operation can be replayed.
 Preparation checks the original Land receipt and matches the prepared start to that exact Build run, not
-a settled Sync for the same TASK. Every replacement stage preflight and SDK admission rechecks that evidence,
-the lock, exact merged PR, absence of a competing open PR, upstream TASK revision and replacement target.
-It repeats the live original-branch check and compares local `origin/develop` to the live remote. A stale
-tracking ref holds until refreshed and reconciled. A verified base advance with the same TASK is not an upstream revision. Work's evidence and
-Land's authorized closeout on the replacement branch do not supersede upstream approval. A closed or changed upstream record holds the next dispatch without discarding
-saved work. A conflicting recorded open-PR subject also holds, even if the original checkout is gone.
+a settled Sync for the same TASK. Before dispatch and SDK admission, Pi rechecks that evidence, the lock,
+the upstream TASK revision and the replacement target. It checks the live original branch and compares local
+`origin/develop` to the live remote. Setup and hosted work also need live PR checks, including the absence of a
+competing open PR. Before replacement Land, independent local assessment can continue on a verified retained
+draft if either PR lookup is unavailable: the saved merge and draft binding, clean checkout and live Git refs
+must still match. A conflicting or invalid live result holds the action; an unavailable read is not hosted proof.
+A stale tracking ref holds until refreshed and reconciled. A verified base advance with the same TASK is not an
+upstream revision. Work's evidence and Land's closeout do not supersede upstream approval. A closed or changed
+upstream record holds dispatch without discarding saved work.
 Keep the merged PR and its acceptance as history. Use unchanged repair accounting and role pins, fresh
 Engineer and independent Review, applicable QA, and one new PR to `develop` through Land. Follow the
 [Build skill](../../.pi/skills/build/SKILL.md#bound-one-delivery) for operator restrictions and delivery scope.

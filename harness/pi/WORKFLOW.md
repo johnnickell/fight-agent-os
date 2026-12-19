@@ -121,15 +121,17 @@ node harness/pi/tests/native/session-lifecycle.mjs "$PI_SDK_MODULES" "$task_evid
 node harness/pi/tests/native/native-executor.mjs "$PI_SDK_MODULES" "$task_evidence/executor"
 # Exercise historical single-reviewer production using a copied pre-pair package:
 node harness/pi/tests/native/build-stages.mjs "$PI_SDK_MODULES" "$task_evidence/older-stages" "$older_harness" "$candidate_harness"
+node harness/pi/tests/native/build-stages.mjs "$PI_SDK_MODULES" "$task_evidence/work-refusals" "$candidate_harness" --work-refusal
 ```
 
 The retirement probe covers clean and previously enrolled fixtures through the actual Pi CLI, byte-preserved
 retained state, selection restore and native tool effects. Controlled responses qualify
 only the observed local behavior, not live-provider behavior, production publication or independent acceptance. The SDK probes
 exercise fresh all-role binding, subordinate non-promotion, shared repair/pin preservation, replay/refusal,
-provider failure and timeout/reload uncertainty. The installed runtime version/capabilities, exact counts, warnings, failures and retained locators
-belong in the owning TASK/handoff. `build-stages.mjs` scripts the older single-reviewer requests; it is not a
-qualification for the current pair. For changes to Review dispatch, exercise the current private package with
+provider failure and timeout/reload uncertainty. The installed runtime version, capabilities, results and
+retained evidence belong in the owning TASK handoff. `--work-refusal` runs current Work and QA with a
+historical single-owner Review fixture; it verifies refusal recovery, not current paired Review. For changes
+to Review dispatch, exercise the current private package with
 disposable requests as in [TASK-00781](../../planning/tasks/00781-TASK.md#verification-and-evidence).
 Independent Review/QA and rollout remain separate.
 

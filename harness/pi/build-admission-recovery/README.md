@@ -1,9 +1,32 @@
-# When Build can retry a refused stage
+# Build admission and recovery
+
+## Local evidence while a draft lookup is unavailable
+
+![Build checks the retained draft and Git subject, separates local evidence from hosted work, and rechecks before binding](draft-admission.png)
+
+Existing implementation at `b5dd64a9f76e96b81a62b21b0a2eed55d27ffcd5`.
+Editable source: [`draft-admission.py`](https://github.com/johnnickell/fight-agent-os/blob/a66680c426e8355785cfb3fc0daf513184ffba4a/harness/pi/build-admission-recovery/draft-admission.py) in the repository, not in the installed package.
+[Build recovery instructions](../SUBAGENTS.md#outcomes-reports-and-recovery)
+
+| Step | Source at the named revision | What it checks |
+|---|---|---|
+| 1 | [`repair-owner.mjs`](../src/build/repair-owner.mjs), `resolveBuild`, `publicationCheckpoint`; [`history.mjs`](../src/build/history.mjs), `buildAdmissions` | Resume and dispatch use the existing checkpoint, settled candidate and attempt evidence. A Work preflight refusal leaves no SDK attempt to replay. |
+| 2–3 | `repair-owner.mjs`, `publicationCheckpoint` → `offlineDraft`; [`publication.mjs`](../src/build/publication.mjs), `initialPublication`, `reconcileDraft`, `verifyOriginHead` | A forge outage differs from an invalid or conflicting result. The recorded destination, exact live Git ref and clean candidate must match. An unresolved Land write prevents this fallback. |
+| 4 | `repair-owner.mjs`, `checkPublicationStage`; [`stages.mjs`](../src/build/stages.mjs), `prepareStage`; [`workflow-extension.ts`](../src/workflow-extension.ts), Build resume | An outage leaves hosted proof pending. Independent local Review or QA may proceed. If the forge returns and the exact draft matches, a non-repair Work assignment for unfinished draft delivery is limited to the same-head prerequisite. Existing scope, authority and report checks still apply. |
+| 5 | `stages.mjs`, `beforeSessionStart` and `checkRefusals`; `repair-owner.mjs`, `checkPublicationStage` recheck | Admission rechecks the relevant facts before binding; the preflight result is not a permission or a promise that the worker will start. |
+
+This is a static source trace of the active retained-draft path, not a runtime observation, acceptance verdict or proof of readiness. It omits reopened and restored checkouts, report writing, repair accounting and publication effects. Retrieve the exact represented code with `git show b5dd64a9f76e96b81a62b21b0a2eed55d27ffcd5:harness/pi/src/build/repair-owner.mjs`.
+
+The active flow still follows these steps. In current source, `offlineDraft` calls `verifyRetainedDraft` for the live Git ref and clean checkout checks. `replacementCheckpoint` also calls that verifier for a reopened TASK, after checking the merged predecessor, approved replacement and matching draft binding from a settled stage. The diagram does not show those reopening checks. It also does not show ready-PR revisions. Initial restoration requires the exact live ready PR. After revised Work settles, `verifySettledReadyRevision` checks the same candidate and Work receipt in retained and restored checkouts. Recovery and admission check the live Git destination and ref before allowing independent local assessment during a PR lookup outage. Hosted work still waits for a live PR result.
+
+To update the image, copy `draft-admission.py` to a temporary directory under `docs/` (the renderer's mount), run `./bin/diagrams render docs/<temporary-directory>/draft-admission.py`, inspect the PNG and copy it back beside the source. Remove the temporary copy.
+
+## Historical view: retrying a refused stage
 
 ![Active Build or ordinary resume verifies the saved refusal and live prerequisite. It holds or dispatches one successor, with no automatic retry of a second refusal.](refused-stage.png)
 
 Existing implementation at `e06001b0a5ac75f09277589c6df5d81a22e3a91d`. Dotted arrows show control flow,
-not static dependencies. [Editable Python source](refused-stage.py) ·
+not static dependencies. [Editable Python source](https://github.com/johnnickell/fight-agent-os/blob/ff3a5ae2203b8d8871bb288bdf9f440de23fc3ff/harness/pi/build-admission-recovery/refused-stage.py) ·
 [Build recovery instructions](../SUBAGENTS.md#continue-a-refused-stage)
 
 | Step | Source at the implementation revision | What the code does |

@@ -12,6 +12,7 @@ const fields = 'url,state,title,isCrossRepository,baseRefName,headRefName,headRe
 const openFields = `${fields},isDraft`;
 const fail = reason => { throw new Error(`${reason}. Reconcile the original Land attempt and exact open PR before dispatch; do not replay Land`); };
 const competingOpen = pr => fail(`Found a competing open PR ${pr} on the original branch`);
+export class ForgeUnavailable extends Error {}
 const gh = (cwd, ...args) => JSON.parse(execFileSync('gh', args, {
   cwd, encoding: 'utf8', timeout: 10000, maxBuffer: 128 * 1024, stdio: ['ignore', 'pipe', 'pipe'],
 }));
@@ -52,7 +53,10 @@ function observeOpen({ base, branch, task }, expected, allowMissing = false, req
   let rows;
   try {
     rows = gh(base, 'pr', 'list', '--state', 'open', '--head', branch, '--limit', '2', ...options);
-  } catch { fail('Publication could not be read from GitHub'); }
+  } catch (error) {
+    if (error instanceof SyntaxError) fail('Publication could not be read: invalid GitHub response');
+    throw new ForgeUnavailable('Publication could not be read from GitHub');
+  }
   if (!Array.isArray(rows) || rows.length > 1) fail('Ambiguous publication for the original branch');
   if (!rows.length) {
     if (expected?.pr && !allowMissing) fail('The original PR is no longer the open PR for this branch');
@@ -481,14 +485,23 @@ function branchCheckouts(base, ref) {
 
 const branchRegistered = (base, ref) => branchCheckouts(base, ref).length > 0;
 
-export function verifyRestoredPublication(land, replacement) {
+export function verifyRestoredPublication(land, replacement, onUnavailable) {
   if (!checkoutRemoved(land)) fail('The original checkout is not retired');
   if (!land.publication || land.publicationBase !== undefined && land.publicationBase !== land.publication.baseBranch) {
     fail('The settled Land base does not match its recorded publication');
   }
-  const publication = verifyPublication(land, checkedBase(land, land.publication));
+  const restored = replacement && !checkoutRemoved({ base: land.base, checkout: replacement });
+  let publication, unavailable;
+  try { publication = verifyPublication(land, checkedBase(land, land.publication)); }
+  catch (error) {
+    if (!(error instanceof ForgeUnavailable) || !onUnavailable || !restored) throw error;
+    publication = requireReadyPublication(land.publication);
+    unavailable = error;
+  }
   verifyPublishedCommit(land, publication);
   verifyPublicationCheckout(land, publication, replacement);
+  if (restored) verifyOriginHead({ ...land, checkout: replacement }, publication);
+  if (unavailable) onUnavailable(unavailable);
   return publication;
 }
 
@@ -544,7 +557,10 @@ export function observeMerged(row, { exactCheckout } = {}) {
   try {
     rows = priorPR ? [gh(base, 'pr', 'view', priorPR, ...options)] :
       gh(base, 'pr', 'list', '--state', 'merged', '--head', branch, '--limit', '2', ...options);
-  } catch { throw Error(`Could not check the merged PR for ${branch} in ${repo}`); }
+  } catch (error) {
+    if (error instanceof SyntaxError) throw Error('Invalid merged PR response from GitHub');
+    throw new ForgeUnavailable(`Could not check the merged PR for ${branch} in ${repo}`);
+  }
   if (!Array.isArray(rows) || rows.length > 1) throw Error('Ambiguous merged publication for the original branch');
   const pr = rows[0];
   if (!requireExact && (!pr || priorPR && pr.state !== 'MERGED')) return;

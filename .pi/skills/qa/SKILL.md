@@ -55,8 +55,9 @@ Include required release scenarios and return to that coordinator; TASK routing 
    When the target requires hosted results, use `gh` to identify and watch the required run for the exact
    candidate. Verify the workflow, event, tested checkout (including any synthetic merge revision), relevant
    jobs and result under target policy. A prior green run or the PR's aggregate status is not proof. If the
-   head changes, reconcile the subject before deciding. Return a missing draft, access or run to the coordinator
-   as a prerequisite, not a product defect or permission to publish.
+   head changes, reconcile the subject before deciding. If a forge lookup is unavailable but the local subject
+   is verified, collect the authorized local evidence and report the required hosted result as pending. Return a
+   missing draft, access or run to the coordinator as a prerequisite, not a product defect or permission to publish.
 4. **Judge without repairing.** Confirm defects; distinguish product failures from environment/tool prerequisites.
    Use PASS/FAIL/INCOMPLETE/criterion-specific N/A accurately. Count authorized skips separately and disclose
    untested behavior in the handoff. Give findings stable IDs, severity, criterion,

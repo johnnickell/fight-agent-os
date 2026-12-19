@@ -4,6 +4,7 @@
 // Sync only: use --sync-only [NEW_HARNESS_FOR_LEGACY_READ [--legacy-unpublished]] instead of the optional argument.
 // Current repair accounting: use --repair-accounting [PRE_CHANGE_HARNESS] instead.
 // Current one-shot admission recovery: use --admission-continuation with a copied candidate package.
+// Work and QA refusal orders using historical Review: use --work-refusal.
 // Direct repair input: use --repair-accounting --direct-add, --direct-total, or --direct-continue.
 import { exerciseSync } from './sync-stages.mjs';
 import assert from 'node:assert/strict';
@@ -25,7 +26,8 @@ const load = path => import(pathToFileURL(path));
 const accountingOnly = process.argv[5] === '--repair-accounting';
 const syncOnly = process.argv[5] === '--sync-only';
 const admissionContinuation = process.argv[5] === '--admission-continuation';
-const candidateHarness = accountingOnly || admissionContinuation ? undefined : syncOnly ? process.argv[6] : process.argv[5];
+const workRefusal = process.argv[5] === '--work-refusal';
+const candidateHarness = workRefusal || accountingOnly || admissionContinuation ? undefined : syncOnly ? process.argv[6] : process.argv[5];
 const candidateScope = candidateHarness && (await load(join(resolve(candidateHarness), 'src/build/sync.mjs'))).syncScope;
 const sdk = await load(join(modules, '@earendil-works/pi-coding-agent/dist/index.js'));
 const ai = await load(join(modules, '@earendil-works/pi-ai/dist/index.js'));
@@ -540,6 +542,20 @@ if (accountingOnly) {
     await refused(owner, qaFix('repair-qa-drift'), /verify the current independent qa report/,
       'QA drift between binding and settlement leaves no repair evidence');
     await status(1);
+    git('restore', '--', 'work-items/assigned.md');
+    await qa('qa-finding-before-no-start', 1, 'FAIL', 'QA-01: controlled defect.', ['QA-01']);
+    const beforeRefusal = readFileSync(qaReport, 'utf8');
+    const deniedQA = fresh('qa-no-start-after-finding', 'qa', 1);
+    await withoutWorkerExtensions(() => call(owner, 'fight_build_stage', deniedQA));
+    await restart();
+    await refused(owner, fresh('unnamed-work-after-qa-no-start', 'engineer', 1), /name the confirmed findings/,
+      'a verified QA no-start cannot hide the current finding after restart');
+    await dispatch(assignment(fresh('separate-work-after-qa-no-start', 'engineer', 1),
+      '- Independent work: Collect missing evidence.'), () => ai.fauxAssistantMessage('Controlled evidence collected.'));
+    assert.equal(readFileSync(qaReport, 'utf8'), beforeRefusal);
+    await status(1);
+    await qa('qa-successor-after-no-start', 1, 'FAIL', 'QA-01: reconfirmed in a bound successor.', ['QA-01']);
+    writeFileSync(input, dirty);
     const dirtyQA = await qa('negative-qa', 1, 'FAIL', [
       '```markdown', '<!--', '- Confirmed defect: QA-EXAMPLE', '```', '',
       'Withdrawn example: <!--', '- Confirmed defect: QA-WITHDRAWN', '-->', '',
@@ -768,8 +784,8 @@ if (syncOnly) {
   await syncProbe();
   process.exit(0);
 }
-let { session } = await create();
-try {
+let { session } = workRefusal ? {} : await create();
+if (!workRefusal) try {
   const status = JSON.parse(text(await call(session, 'fight_workflow_status', {})));
   assert.equal(status.workflow.skill, 'build');
   const original = sessionWorkflow(session.sessionManager);
@@ -1124,7 +1140,7 @@ const repairs = async () => {
   } finally { await other.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); other.dispose(); }
   console.log('PASS: controlled repair command, legacy history, exact resume, stage accounting and authority');
 };
-await repairs();
+if (!workRefusal) await repairs();
 for (const key of ['FIGHT_WORKFLOW_PHASE', 'FIGHT_WORKFLOW_TASK', 'FIGHT_WORKFLOW_CHECKOUT']) delete process.env[key];
 
 // Pi dispatches the registered command and then projects the next user turn to a local faux model.
@@ -1221,9 +1237,9 @@ async function continuePausedBuild() {
   } finally { await stop(fork); }
   console.log('PASS: Pi command then plain continue launched one repair and settled at 6/6 without a turn-start repair hold');
 }
-await continuePausedBuild();
-({ session } = await create());
-try {
+if (!workRefusal) await continuePausedBuild();
+if (!workRefusal) ({ session } = await create());
+if (!workRefusal) try {
   assert.ok(session.getActiveToolNames().includes('fight_build_stage'));
   const task = 'TASK-00764', taskDir = join(root, '.runs/build', task), run = join(taskDir, 'unselected'),
     context = join(run, 'context.md'), record = join(run, 'record.md');
@@ -1386,7 +1402,8 @@ const verifyPublishedLand = async (retained = false, coordinator, loseRetiredCap
   const heldDraft = firstLand === 'retained-draft' || advancedDraft;
   const loseRead = firstLand && firstLand !== 'unchanged-captured' && !heldDraft && !capturedReady && !lateFirst;
   const keepCheckout = unchanged || capturedReady || heldDraft || lateFirst;
-  const task = simplifyJourney ? (retainNoOp ? 'TASK-00731' : 'TASK-00716') : advancedDraft ? 'TASK-00728' : capturedReady ? 'TASK-00727' : unchanged ? firstLand === 'unchanged-lost' ? 'TASK-00726' : 'TASK-00725' : heldDraft ? 'TASK-00723' : keepCheckout ? 'TASK-00724' : coordinator ? 'TASK-00720' : retained ? 'TASK-00718' : firstLand === 'no-pr' ? 'TASK-00722' :
+  const task = workRefusal ? { 'work-first': 'TASK-00776', 'qa-first': 'TASK-00779', 'preflight-first': 'TASK-00780' }[firstLand] :
+    simplifyJourney ? (retainNoOp ? 'TASK-00731' : 'TASK-00716') : advancedDraft ? 'TASK-00728' : capturedReady ? 'TASK-00727' : unchanged ? firstLand === 'unchanged-lost' ? 'TASK-00726' : 'TASK-00725' : heldDraft ? 'TASK-00723' : keepCheckout ? 'TASK-00724' : coordinator ? 'TASK-00720' : retained ? 'TASK-00718' : firstLand === 'no-pr' ? 'TASK-00722' :
     firstLand ? 'TASK-00721' : loseRetiredCapture ? 'TASK-00719' : 'TASK-00730';
   const branch = `feature/publication-${task.toLowerCase()}`;
   const checkout = join(fixture, `land-checkout-${task}`), bin = join(fixture, `land-bin-${task}`);
@@ -1466,7 +1483,9 @@ if (${mergedJourney} && fs.existsSync(mergeFile)) {
 }
 console.log(JSON.stringify(view ? row : mode === 'all' || row.state === 'OPEN' ? [row] : []));
 `, { mode: 0o700 });
-  const owner = coordinator ?? (await create(loseRetiredCapture ? sdk.SessionManager.create(checkout, settingsData.sessionDir) : undefined)).session;
+  const notices = [];
+  const owner = coordinator ?? (await create(loseRetiredCapture ? sdk.SessionManager.create(checkout, settingsData.sessionDir) : undefined,
+    workRefusal ? { mode: 'tui', notify: message => notices.push(message) } : undefined)).session;
   const parent = owner.sessionId, run = join(root, '.runs/build', task, `land-run-${retained}`), attempt = join(run, '01-land');
   let ownerStopped = false, revisionHost, statusHost, originalViewer, cleanupResume;
   const stop = async session => {
@@ -1560,6 +1579,158 @@ console.log(JSON.stringify(view ? row : mode === 'all' || row.state === 'OPEN' ?
         return bytes.toString();
       };
       owner.setActiveToolsByName([...owner.getActiveToolNames(), 'fight_build_stage']);
+      const interruptStartup = async (request, interrupt) => {
+        const manager = globalThis[Symbol.for('pi-subagents:manager')], { spawn } = manager;
+        manager.spawn = function (pi, ctx, agent, prompt, options) {
+          return Reflect.apply(spawn, this, [pi, ctx, agent, prompt, { ...options, beforeSessionStart(child, signal) {
+            return interrupt(child, () => options.beforeSessionStart(child, signal));
+          } }]);
+        };
+        try {
+          faux.setResponses([() => assert.fail('A refused worker must not bind')]);
+          const outcome = await call(owner, 'fight_build_stage', request);
+          assert.equal(outcome.isError, true, text(outcome));
+          const row = JSON.parse(text(outcome));
+          assert.deepEqual([row.admitted, row.executionSettled, row.session, row.repairsUsed], [false, true, null, request.repairsUsed]);
+          return row;
+        } finally { manager.spawn = spawn; }
+      };
+      if (workRefusal) {
+        const execute = async (request, ...steps) => {
+          faux.setResponses([readSkill(request.role === 'engineer' ? 'work' : 'qa', child), ...steps, response]);
+          const result = await call(owner, 'fight_build_stage', request);
+          assert.equal(result.isError, false, text(result));
+          const row = JSON.parse(text(result));
+          assert.deepEqual([row.admitted, row.executionSettled, row.acceptance, row.repairsUsed, row.head], [true, true, false, 0, a]);
+          return row;
+        };
+        await execute(prepare('engineer', 'candidate', 'Keep the controlled candidate at this exact HEAD.'), () => shell(`test "$(git rev-parse HEAD)" = ${a}`));
+        // Seed the supported historical single-owner report format; the probe does not test paired Review.
+        const review = prepare('reviewer', 'review-fixture', 'Controlled prior Review of this exact local candidate.');
+        writeFileSync(reviewPath, reviewReport(a, 'accept', 'No fixture findings.'));
+        const reviewOwner = randomUUID();
+        const reviewed = { ...review, parent, workflow: 'build', admitted: true, executionSettled: true, acceptance: false,
+          state: 'completed', session: reviewOwner, reportObservation: { path: reviewPath, candidate: a, ownerSession: reviewOwner,
+            changed: true, digest: createHash('sha256').update(readFileSync(reviewPath)).digest('hex') } };
+        owner.sessionManager.appendCustomEntry('fight-build-sdk-attempt-v1', reviewed);
+        writeFileSync(join(review.attempt, 'sdk-outcome.json'), JSON.stringify(reviewed));
+        const remoteRef = `refs/heads/${branch}`;
+        git('-C', checkout, 'push', remote, `HEAD:${remoteRef}`);
+        execFileSync(join(bin, 'gh'), ['pr', 'create', '--draft', '--base', baseBranch, '--head', branch]);
+        const offline = `${draft}-offline`;
+        const loseForge = leaveOffline => (_child, start) => {
+          writeFileSync(offline, 'Scripted forge lookup failure');
+          try { return start(); } finally { if (!leaveOffline) unlinkSync(offline); }
+        };
+        const pin = await interruptStartup(prepare('land', 'pin-draft', 'Observe this exact draft; do not mark ready.'), loseForge(false));
+        assert.equal(pin.landAdmission.pr, pr);
+        if (firstLand === 'preflight-first') {
+          const reportsBefore = [readFileSync(reviewPath), readFileSync(qaPath)];
+          writeFileSync(offline, 'Scripted forge unavailable before Work preflight');
+          const work = prepare('engineer', 'work-preflight-held', 'Verify the exact existing draft without changes.');
+          const before = starts;
+          await refused(owner, work, /could not be read/, 'Work needs a live forge');
+          assert.equal(starts, before);
+          assert.equal(existsSync(join(work.attempt, 'dispatch.lock')), false);
+          assert.equal(owner.sessionManager.getEntries().some(entry => entry.data?.attempt === work.attempt), false);
+          const local = label => execute(prepare('qa', label, 'No push. Collect local evidence and leave hosted proof pending.'), model => {
+            assert.match(JSON.stringify(model.messages.findLast(message => message.role === 'user')), /Local evidence only.*hosted evidence as pending/);
+            return shell(`test "$(git rev-parse HEAD)" = ${a} && test -z "$(git status --porcelain)"`);
+          });
+          await local('qa-preflight-outage');
+          await owner.reload();
+          const recovered = await recover();
+          assert.match(recovered.publicationIssue, /could not be read/);
+          assert.deepEqual([recovered.deliveryHead, recovered.repairsUsed], [a, 0]);
+          await local('qa-preflight-outage-after-reload');
+          unlinkSync(offline);
+          await execute(prepare('engineer', 'work-preflight-retry', 'Verify the exact draft; do not push, edit or mark ready.'), model => {
+            assert.match(JSON.stringify(model.messages.findLast(message => message.role === 'user')), /Same-head prerequisite only/);
+            return shell(list);
+          });
+          assert.deepEqual([readFileSync(reviewPath), readFileSync(qaPath)], reportsBefore);
+          assert.equal(git('--git-dir', remote, 'rev-parse', remoteRef), a);
+          assert.equal(readFileSync(draft, 'utf8'), a);
+          assert.equal(existsSync(`${draft}-ready`), false);
+          assert.throws(() => execFileSync(join(bin, 'gh'), ['run', 'watch', a], { stdio: 'pipe' }));
+          console.log('PASS: Work preflight refusal without a receipt; local QA before and after reload; unchanged reports, draft and zero repairs');
+          return;
+        }
+        const qa = prepare('qa', 'qa-held', 'No push. Local evidence only while hosted checks are pending.');
+        const backup = join(qa.attempt, 'prior-report.md');
+        const holdQA = async () => {
+          writeFileSync(backup, 'Preserve existing backup destination');
+          const outcome = JSON.parse(text(await call(owner, 'fight_build_stage', qa)));
+          assert.equal(outcome.reason, 'stage-report-retention-unverified');
+        };
+        if (firstLand !== 'work-first') await holdQA();
+        const work = prepare('engineer', 'work-held', 'Verify the hosted subject without edits, push or readiness.');
+        const blocked = await interruptStartup(work, loseForge(true));
+        assert.equal(blocked.reason, 'stage-publication-changed');
+        if (firstLand === 'work-first') await holdQA();
+        const expected = firstLand === 'work-first' ? [work.attempt, qa.attempt] : [qa.attempt, work.attempt];
+        const verifyHeld = async attempts => {
+          const recovered = await recover();
+          assert.deepEqual([recovered.deliveryHead, recovered.repairsUsed, recovered.refusals.map(row => row.attempt)], [a, 0, attempts]);
+          return recovered;
+        };
+        assert.match((await verifyHeld(expected)).publicationIssue, /could not be read/);
+        if (firstLand === 'work-first') {
+          const receipt = join(work.attempt, 'sdk-outcome.json'), bytes = readFileSync(receipt);
+          writeFileSync(receipt, JSON.stringify({ ...blocked, publicationAdmissionError: 'Conflicting receipt' }));
+          try {
+            await assert.rejects(() => recover(), /outcomes disagree with Pi history/);
+            await refused(owner, prepare('qa', 'conflicting-receipt', 'Do not bind against a conflicting receipt.'), /outcome disagrees/, 'conflicting receipt');
+          } finally { writeFileSync(receipt, bytes); }
+          const moved = git('--git-dir', remote, 'rev-parse', `refs/heads/${baseBranch}`);
+          git('--git-dir', remote, 'update-ref', remoteRef, moved, a);
+          try {
+            await assert.rejects(() => recover(), /PR head disagrees with the exact origin branch/);
+            await refused(owner, prepare('qa', 'conflicting-remote', 'Do not bind against a moved remote.'), /PR head disagrees/, 'moved remote');
+          } finally { git('--git-dir', remote, 'update-ref', remoteRef, a, moved); }
+        }
+        await owner.reload();
+        assert.match((await verifyHeld(expected)).publicationIssue, /could not be read/);
+        let continuation;
+        faux.setResponses([model => {
+          continuation = JSON.stringify(model.messages.findLast(message => message.role === 'user'));
+          return response();
+        }]);
+        await owner.prompt(`/skill:build ${task}`, { source: 'interactive' });
+        assert.ok(continuation?.includes('Hosted evidence is pending') && continuation.includes('independent evidence work'), notices.at(-1));
+        await refused(owner, prepare('engineer', 'forge-still-held', 'Do not retry while the forge is unavailable.'), /could not be read/, 'Work needs a live forge');
+        const reportsBefore = [readFileSync(reviewPath), readFileSync(qaPath)];
+        const local = async () => {
+          renameSync(backup, `${backup}.preserved`);
+          await execute(prepare('qa', 'local-qa', 'No push. Preserve the report and collect local evidence only.'), model => {
+            if (existsSync(offline)) assert.match(JSON.stringify(model.messages.findLast(message => message.role === 'user')), /Local evidence only.*hosted evidence as pending/);
+            return shell(`test "$(git rev-parse HEAD)" = ${a} && test -z "$(git status --porcelain)"`);
+          });
+        };
+        if (firstLand === 'work-first') {
+          await local();
+          await verifyHeld([work.attempt]);
+        }
+        unlinkSync(offline);
+        const retry = await execute(prepare('engineer', 'work-retry', 'Verify the exact existing draft. Do not push, edit or mark ready.'), model => {
+          assert.match(JSON.stringify(model.messages.findLast(message => message.role === 'user')), /Same-head prerequisite only/);
+          return shell(list);
+        });
+        assert.deepEqual(retry.settledCandidate, { head: a, branch });
+        if (firstLand !== 'work-first') {
+          await verifyHeld([qa.attempt]);
+          await local();
+        }
+        await owner.reload();
+        assert.equal((await recover()).refusals, undefined);
+        assert.deepEqual([readFileSync(reviewPath), readFileSync(qaPath)], reportsBefore);
+        assert.equal(git('--git-dir', remote, 'rev-parse', remoteRef), a);
+        assert.equal(readFileSync(draft, 'utf8'), a);
+        assert.equal(existsSync(`${draft}-ready`), false);
+        assert.throws(() => execFileSync(join(bin, 'gh'), ['run', 'watch', a], { stdio: 'pipe' }));
+        console.log(`PASS: ${firstLand} refusal order; restarted local QA, exact draft Work retry, unchanged reports and allowance; hosted proof still pending`);
+        return;
+      }
       const narrow = prepare('reviewer', 'review-only', 'Review only; no push or repair in this request.');
       const beforeNarrow = starts;
       const remoteRefs = () => execFileSync('git', ['--git-dir', remote, 'for-each-ref'], { encoding: 'utf8' });
@@ -1714,22 +1885,6 @@ console.log(JSON.stringify(view ? row : mode === 'all' || row.state === 'OPEN' ?
         assert.deepEqual(readFileSync(join(qaHeld.attempt, 'sdk-outcome.json')), qaReceipt);
         assert.deepEqual(readFileSync(qaPath), qaPrior);
         renameSync(qaBackup, `${qaBackup}.preserved`);
-        const interruptStartup = async (request, interrupt) => {
-          const manager = globalThis[Symbol.for('pi-subagents:manager')], { spawn } = manager;
-          manager.spawn = function (pi, ctx, agent, prompt, options) {
-            return Reflect.apply(spawn, this, [pi, ctx, agent, prompt, { ...options, beforeSessionStart(child, signal) {
-              return interrupt(child, () => options.beforeSessionStart(child, signal));
-            } }]);
-          };
-          try {
-            faux.setResponses([() => assert.fail('A refused worker must not bind')]);
-            const outcome = await call(owner, 'fight_build_stage', request);
-            assert.equal(outcome.isError, true, text(outcome));
-            const row = JSON.parse(text(outcome));
-            assert.deepEqual([row.admitted, row.executionSettled, row.session, row.repairsUsed], [false, true, null, request.repairsUsed]);
-            return row;
-          } finally { manager.spawn = spawn; }
-        };
         if (heldDraft) {
           const retry = prepare('qa', 'qa-backup-then-extensions', 'Retry hosted QA after restoring its report storage.');
           const blocked = await interruptStartup(retry, (child, start) => {
@@ -3280,7 +3435,7 @@ console.log(JSON.stringify(view ? row : mode === 'all' || row.state === 'OPEN' ?
     if (mergedJourney) git('branch', '-D', baseBranch);
   }
 };
-if (!candidateScope) {
+if (!workRefusal && !candidateScope) {
   await verifyPublishedLand(false, undefined, true, 'unchanged-lost');
   await verifyPublishedLand(false, undefined, true, 'unchanged-captured');
 }
@@ -3559,6 +3714,12 @@ async function qualifyScopeBuild(task, increase, remainingEngineering = false) {
   } finally { await owner.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); owner.dispose(); }
 }
 
+if (workRefusal) {
+  await verifyPublishedLand(false, undefined, false, 'preflight-first');
+  await verifyPublishedLand(false, undefined, false, 'work-first');
+  await verifyPublishedLand(false, undefined, false, 'qa-first');
+  process.exit(0);
+}
 if (!candidateScope) {
   await recoverInterruptedBuild(owner => verifyPublishedLand(false, owner));
   await qualifyScopeBuild('TASK-00318', false);

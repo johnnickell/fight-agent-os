@@ -110,11 +110,10 @@ proof or granting a waiver.
 The default starting total stays five. [Choosing a total at startup](tasks/00758-TASK.md) is separate from raising it mid-run.
 Use the [Board](tasks/BOARD.md) to select the remaining work.
 
-**High-priority follow-ups.** Give the coordinator
-[one consistent set of facts for choosing work](tasks/00776-TASK.md), then
-[resume only unfinished publication and cleanup](tasks/00777-TASK.md). A temporary failure should
-delay only the actions that depend on it. Preserve independent verification, protection of unique work
-and automatic retirement of eligible resources. The [Board](tasks/BOARD.md) tracks these dependencies.
+**High-priority follow-up.** [Resume only unfinished publication and cleanup](tasks/00777-TASK.md).
+A temporary failure should delay only the actions that depend on it. Preserve independent verification,
+protection of unique work and automatic retirement of eligible resources. The [Board](tasks/BOARD.md) tracks
+these dependencies.
 
 ### Parallel foundation work
 
