@@ -17,6 +17,8 @@ export type StageOptions = {
 export type StageOutcome = {
   route: string; id: string | null; parent: string; task: string; attempt: string;
   state: string; reason: string | null; acceptance: false; admitted?: boolean; executionSettled?: boolean;
+  repairsUsed: number; repairLimit: number;
 };
 export declare function prepareStage(ctx: ExtensionContext, request: StageRequest, options: StageOptions): unknown;
 export declare function runStage(pi: ExtensionAPI, ctx: ExtensionContext, request: StageRequest, options: StageOptions): Promise<StageOutcome>;
+export declare function continueStage(pi: ExtensionAPI, ctx: ExtensionContext, refused: { task: string; attempt: string }, options: StageOptions): Promise<StageOutcome>;
