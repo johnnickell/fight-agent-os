@@ -14,7 +14,8 @@ their local `docs/engineering/LOCAL_TOOLING.md`; their actual service sets and g
 Agent OS ships the provider under [`scripts/Tooling`](../../scripts/Tooling). The provider runs in CLI PHP
 8.4 or 8.5 with JSON, hash and `proc_open`; native runtime commands additionally need POSIX and ctype.
 Agent OS's stock wrappers keep their [checkout-local bootstrap](RESOURCE_LIFECYCLE.md#host-php-bootstrap).
-The Symfony and Laravel pilots use the managed installation below. Use the native host entry for checkout
+The managed installation below is the pilot procedure for Symfony and Laravel, not proof of completed
+adoption. Use the native host entry for checkout
 selection, ownership, reader and mount checks, and retirement. Do not run that entry in an application container.
 Keep container-safe application work on the project's approved PHP paths. Git, Docker, Worktrunk and `lsof`
 are required only where the operation uses them. Planning uses Git and works offline after setup without
@@ -174,12 +175,25 @@ contains API 1 `verification-selection`. The qualified action pin is
 `1ac1171a617b5685f516752f91184d9f4c890813`. The kit source is
 `0a78c365db470680716159f25593467c8f371110` and its manifest SHA-256 is
 `6ae95a47eca8b21f71d01bc9884d261e887672124f7e98df7c5c5b0f8a25e74e`.
-The [GitHub-hosted qualification](https://github.com/johnnickell/fight-agent-os/actions/runs/50539394777)
-installed the exact Linux x86-64 pair, ran the installed selector and refused an unavailable capability.
-A later [retry](https://github.com/johnnickell/fight-agent-os/actions/runs/50541554987/attempts/2) found the
-original artifact without resolving again, but the old download layout blocked loading. The corrected
-workflow still needs a hosted retry. This kit is an explicit pilot override; it was not promoted to either channel.
-The [Linux ingress supplier](tooling-kit/pilot-ingress.md) is separate from both the action and the kit.
+[Draft #586's hosted qualification](https://github.com/johnnickell/fight-agent-os/actions/runs/50546237475)
+installed and ran PHP 8.5.13 with the exact Linux x86-64 pair on both attempts:
+
+| Identity | SHA-256 |
+|---|---|
+| API 1 pair | `372fa65551101730e98f1c11ec1f09d3b1d80a628029cffe8363cb62e3df3169` |
+| Provider archive | `2fc1af216a2a715b5c6152ff02faf74a0835630d456fdd970194269ad124b65a` |
+| PHP CLI archive | `4ca44366c128abdde7a1ce8f26dfcde0f6d26e7c1a6f224f02c01dbdc0eeb35f` |
+| PHP CLI executable | `068e7e9ff91bc26ae1d9f1c37f751e5b27a510e5008f51d9896fa3f52521c03b` |
+
+Both attempts ran the installed selector fixture and refused an unavailable capability without publishing
+installation outputs or environment changes. The retry restored the original artifact without resolving
+again. This supersedes the earlier retry that downloaded the artifact but could not load it. Separate
+hosted fixtures showed that a [recorded failure before selection](https://github.com/johnnickell/fight-agent-os/actions/runs/50547307170)
+can retry, while a [completed selection without an available checkpoint](https://github.com/johnnickell/fight-agent-os/actions/runs/50547307296)
+holds. The second fixture skipped upload on purpose; no existing artifact was removed. This kit remains an
+explicit pilot override; neither channel was promoted. The [Linux ingress supplier](tooling-kit/pilot-ingress.md)
+at `10ede6027cb8bc6f8816d93cf6d2260b0e846b46` is separate from the action and kit. See
+[TASK-00772](../../planning/tasks/00772-TASK.md#completion-notes) for the planning publication and starter results.
 
 #### Manual exact restore
 
