@@ -136,7 +136,7 @@ function launcherLinks() {
     const link = join(launchers, bin);
     const info = stat(link);
     if (!info) return { link, bin };
-    if (!info.isSymbolicLink() || info.uid !== process.getuid()) fail('An existing launcher is not owned by the installer.');
+    if (!info.isSymbolicLink() || info.uid !== process.getuid()) fail(`Launcher ${bin} is not owned by the installer; preserve it and inspect.`);
     const previous = fs.readlinkSync(link);
     const target = resolve(launchers, previous);
     const root = dirname(dirname(target));
@@ -404,16 +404,30 @@ function main() {
     return { ...select(dir, checkout.identity, retainedSnapshot, { checkout }), checkout: checkout.identity };
   }
   if (action === 'select-snapshot' && args.length === 2 && idPattern.test(first)) {
-    return select(join(releases, first), undefined, retainedSnapshot);
+    const dir = join(releases, first);
+    if (stat(dir) && !hasExactEvidence(dir) && !stat(join(dir, snapshotReceipt)) && stat(`${dir}.json`)) {
+      inspectSelected(dir); // Distinguish an intact legacy copy from damaged evidence before refusing it.
+      fail('Legacy checkout snapshot is retained, but select-snapshot only supports current checkout snapshots. No selection changed.');
+    }
+    return select(dir, undefined, retainedSnapshot);
   }
   if (action === 'inspect' && args.length === 1) {
     const { selected } = registration();
     if (!selected) fail('No personal Harness is selected. Inspect pi list --no-approve or run ./bin/install-harness from a reviewed checkout.');
-    const proof = inspectSelected(selected.dir);
-    const launchersMatch = !launcherMismatch(selected.dir);
-    if (proof.mode.startsWith('legacy-')) return { ...proof, selected: true, launchersMatch };
-    if (!launchersMatch) fail(`Selected ${proof.mode} and launchers differ. Inspect before launching.`);
-    return { ...proof, selected: true, launchersMatch, compatibility: qualify(selected.dir) };
+    const proof = { ...inspectSelected(selected.dir), selected: true };
+    const legacySelection = proof.mode.startsWith('legacy-');
+    let mismatch;
+    try {
+      mismatch = launcherMismatch(selected.dir);
+      if (mismatch && !legacySelection) {
+        fail(`Launcher ${mismatch.bin} is missing or does not match the selected Harness. Inspect before launching.`);
+      }
+    } catch (error) {
+      console.log(JSON.stringify({ ...proof, launchersMatch: false }));
+      throw error;
+    }
+    if (legacySelection) return { ...proof, launchersMatch: !mismatch };
+    return { ...proof, launchersMatch: true, compatibility: qualify(selected.dir) };
   }
   if (['inspect-release', 'select'].includes(action) && args.length === 3 || action === 'install' && args.length === 4) {
     const expected = source(first, second);

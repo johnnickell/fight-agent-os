@@ -233,13 +233,16 @@ Pi still manages unrelated personal packages normally. With trust-gated project 
 [Pi's package precedence rules](https://pi.dev/docs/latest/packages#understand-scope-and-identity) apply;
 do not treat that as a verified exact launch. The installer does not edit project settings or override Pi trust.
 
-For a retained checkout snapshot, record its `id` from `inspect` before updating. To return to that copy,
-run `agent-os-harness select-snapshot "$id"`. For an exact release, use
+Before updating, use `inspect` to check the selected mode. If it reports `checkout-snapshot`, save its `id`
+and use `agent-os-harness select-snapshot "$id"` to return to that retained copy. Migration leaves a
+`legacy-checkout-snapshot` in place, but this rollback command cannot select it. For an exact release, use
 `agent-os-harness inspect-release "$version" "$integrity"` to inspect it, then
 `agent-os-harness select "$version" "$integrity"` to select it. Neither rollback fetches a substitute.
 Use the reviewed checkout wrapper if the launcher is missing or predates `select-snapshot`. A missing,
-modified or unsupported copy stops the operation. On failure or interruption, compare the selection and launchers with `inspect`,
-`inspect-release` and private `pi list --no-approve`; do not relaunch or retry until the exact state is known.
+modified or unsupported copy stops the operation. If a launcher is missing or wrong, `inspect` still reports
+verified current selection details, but exits nonzero and names the launcher. On failure or interruption, compare
+the selection and launchers with `inspect`, `inspect-release` and private `pi list --no-approve`; do not relaunch
+or retry until the exact state is known.
 On an existing lock, check for a live installer/settings writer before clearing an abandoned lock.
 
 Updates select a new physical path for future loads only. Prior bytes, sessions and history are not removed.
