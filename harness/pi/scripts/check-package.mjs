@@ -34,8 +34,15 @@ try {
     assert.ok(files.some((path) => path.startsWith(`${directory.replace(/^\.\//, '')}/`)),
       `Missing packaged directory: ${directory}`);
   }
-  assert.ok(!files.some((path) => /(^|\/)(node_modules|tests?|scripts)\//.test(path)),
+  const bundled = files.filter(path => path.startsWith('node_modules/'));
+  assert.deepEqual([...new Set(bundled.map(path => path.split('/')[1]))].sort(), ['croner', 'nanoid']);
+  for (const dep of ['croner', 'nanoid']) {
+    assert.equal(JSON.parse(extract(`node_modules/${dep}/package.json`)).version, manifest.dependencies[dep]);
+  }
+  assert.ok(!files.some(path => !bundled.includes(path) && /(^|\/)(node_modules|tests?|scripts)\//.test(path)),
     'Packaged development files');
+  assert.ok(!files.some(path => /(^|\/)(\.npmrc|\.env[^/]*|auth\.json|settings\.json|\.git)(\/|$)/.test(path)),
+    'Packaged local configuration');
   assert.ok(!files.some((path) => path.endsWith('.py')), 'Packaged Python source');
   for (const path of ['LICENSE', `${engine}/LICENSE`]) {
     assert.deepEqual(extract(path), readFileSync(join(root, path)), `Changed packaged license: ${path}`);

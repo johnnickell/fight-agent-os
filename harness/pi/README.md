@@ -59,19 +59,10 @@ semantic maintenance stays an explicit scoped Graphify skill operation. No graph
 
 ## Install
 
-From the reviewed repository root, run `./bin/install-harness` and then
-`./bin/install-harness --check`. This [personal installation](#managed-personal-installation)
-lets other Pi sessions finish on their original Harness while new processes load the selected copy.
-Follow the [bundled-agent profile and standalone-companion migration](SUBAGENTS.md#select-the-supported-profile)
+Use [an exact npm release](#managed-personal-installation) for normal use or opt into
+[mutable checkout development](#mutable-checkout-development). Neither path grants trust, permissions,
+credentials or managed Agent access. Follow the [bundled-agent profile and standalone-companion migration](SUBAGENTS.md#select-the-supported-profile)
 before launching. Never load two engines.
-
-For development from a mutable checkout, use a separate Pi profile with no installed Fight package.
-Run `npm --prefix harness/pi ci --ignore-scripts --legacy-peer-deps --no-audit --no-fund`, then
-`pi install ./harness/pi`. For repository-only use, choose `pi install --local ./harness/pi` instead.
-A local install loads this directory without copying it; removing/moving the checkout requires explicit removal
-of the stale declaration and selection of the new reviewed path. Running sessions remain unchanged. Installation
-does not select a model/workflow, alter credentials/trust, install skills or authorize publication. Normal Pi
-package/project trust still applies. The package is private; no npm publication is needed.
 
 The Harness routes loaded audit and retrospective skills to inspection. Use `/skill:audit-code` for source
 conformance and `/skill:audit-runs` to explain execution from [authorized run evidence](RUN_INVENTORY.md).
@@ -81,10 +72,6 @@ These skills do not change records or start a writer. An old `simplify` inspecti
 A new [`/skill:simplify`](https://github.com/johnnickell/fight-agent-os/blob/develop/.pi/skills/simplify/SKILL.md) request cleans up a completed change through
 Build, either updating the same open PR or delivering a linked follow-up after a merge. The old `audit`
 route has no alias.
-
-Remove only the intended declaration with `pi remove /absolute/path/to/harness/pi`. Preserve sessions, transcripts,
-account settings, shared OpenRouter configuration and all historical evaluator receipts/accounting liabilities.
-No evaluator-state migration or deletion runs on startup, reload, installation or removal.
 
 ## Follow a subagent in Pi
 
@@ -159,64 +146,92 @@ The Fight palettes are adapted from [Herdr’s named palettes][herdr-palette-inv
 
 ### Managed personal installation
 
-Run these commands as your normal user with Node 22+, npm, Git and Pi. Use the same
-`PI_CODING_AGENT_DIR` as your terminal if you have a custom profile. The default is `~/.pi/agent`.
-The commands on your PATH belong to one profile. The installer refuses other package sources,
-duplicate registrations and unrelated launchers. Inspect `pi list` before reconciling a conflict.
+The release identity is `@fight/agent-os-pi` on `https://registry.npmjs.org/`, built from `harness/pi` in
+[`johnnickell/fight-agent-os`](https://github.com/johnnickell/fight-agent-os). The npm version is independent of
+Pi and Agent OS. This source does not publish the package or claim that it is available on the registry yet.
+
+Run as your normal user on macOS or Linux with npm, Node 22+ and a Pi that supports that Node runtime and
+can load this package. Use the same `PI_CODING_AGENT_DIR` as your intended Pi profile (default `~/.pi/agent`).
+The launchers in `~/.local/bin` point to one selected profile. Do not run installation commands as part of a
+repository setup script. Installation and selection are explicit personal operations.
+
+#### Install or update one exact release
+
+Obtain the exact stable `version` and `integrity` (`sha512-…`) from the reviewed release information. Compare
+them with the package's registry metadata. Work in an empty private directory with no alternate registry
+configuration for `@fight`. Do not use a moving tag, range, or an unreviewed digest supplied by a checkout.
+The first two commands use [npm view](https://docs.npmjs.com/cli/v11/commands/npm-view) and
+[npm pack](https://docs.npmjs.com/cli/v11/commands/npm-pack); the digest check uses
+[Node's hash API](https://nodejs.org/api/crypto.html#cryptocreatehashalgorithm-options).
 
 ```sh
-./bin/install-harness
-./bin/install-harness --check
-export PATH="$HOME/.local/bin:$PATH" # current shell if needed
-pi list
+npm view "@fight/agent-os-pi@$version" version dist.integrity --json --registry=https://registry.npmjs.org/
+npm pack "@fight/agent-os-pi@$version" --ignore-scripts --registry=https://registry.npmjs.org/
+archive="fight-agent-os-pi-$version.tgz"
+actual=$(node -e 'const {createHash}=require("node:crypto"); const fs=require("node:fs"); console.log("sha512-"+createHash("sha512").update(fs.readFileSync(process.argv[1])).digest("base64"))' "$archive")
+test "$actual" = "$integrity" &&
+  tar -xOf "$archive" package/bin/agent-os-harness > ./agent-os-harness.mjs &&
+  node ./agent-os-harness.mjs install "$version" "$integrity" "$archive"
 ```
 
-Each release lives under the selected agent directory in `fight-harness/releases/<sha256>/`.
-The digest covers the npm package files, executable bits and dependency lock. The installer stages
-a copy with locked dependencies, checks it and selects the exact directory in personal Pi settings.
-It preserves package filters and unrelated settings, and points `fight-local` and
-[`fight-run-cleanup`](RUN_CLEANUP.md) in `~/.local/bin` to the same copy. The previous npm installation stays in place for existing users.
-Avoid running the old global npm installation command over these links.
+Stop if retrieval fails, the metadata differs, or the final command fails. The verified archive script (or
+`./bin/install-harness` from a separately reviewed checkout) invokes npm **offline** with lifecycle scripts
+and automatic peer installation disabled. The archive bundles just its two locked runtime dependencies;
+Pi supplies its own SDK peers. The installer checks the manifest and probes the exact package with the
+installed Pi in a temporary profile before changing selection. The probe checks loading and required flags,
+not all SDK behaviors, provider access or native terminal visuals. It does not pin a Pi version.
 
-`--check` compares the checkout, installed bytes, launchers and registration without changing them.
-Exit 0 means they match. Exit 1 means the selected installation differs. Exit 2 means inspection
-or installation failed. On a reported lock, check for a concurrent installer or Pi settings writer
-before retrying. If interrupted, inspect the exact reported path before clearing an abandoned lock.
+The physical release directory is keyed by the archive digest. The retained archive and file tree are
+checked against the receipt; `inspect` reports package, registry, version, archive integrity, installed tree
+seal, selection and the actual Pi/Node/platform/architecture load result as JSON. It does not disclose
+personal paths or settings. A local receipt is not a registry signature or a guarantee against someone
+rewriting their own store. Unrelated settings and launcher names are preserved. Never overwrite an existing
+release in place.
 
-On upgrade, the installer removes the old `fight-workspace` symlink only if it uses the exact absolute
-path the installer wrote and resolves directly to the executable in an intact, installer-sealed release.
-It leaves relative links, redirects, other files with that name, earlier release contents and running
-sessions alone. Use `pi` directly after upgrading.
+#### Start Pi, roll back or recover
 
-### Update, remove and recover the installation
+```sh
+export PATH="$HOME/.local/bin:$PATH" # current shell, if needed
+agent-os-harness inspect && pi --no-approve
+```
 
-Run the same installer from a reviewed checkout to switch versions. Running Pi processes retain
-their loaded code and physical resource paths. Workers started from a versioned Harness keep
-the parent process's release even if you install an update before launching the worker.
-For the first migration, finish any legacy workflows that might still launch workers. The old
-engine can read the updated settings when it starts a worker.
+Do not install this package through `pi install npm:…`, `npm install -g`, or project settings. The selected local
+package path keeps Pi from reconciling it against npm. `--no-approve` tells Pi to ignore project-local
+configuration for that launch; this is the supported no-substitution path. It also omits trust-gated project
+resources. Ordinary Pi with project resources enabled follows [Pi's own precedence rules](https://pi.dev/docs/latest/packages#understand-scope-and-identity)
+and can load another package beside the selected one. Do not treat that as a verified exact launch.
+The installer does not edit project settings or override Pi trust.
 
-Start a new Pi process for the new release.
-An explicit resource reload or reopening a saved conversation can select the new version.
-Let active work finish before either action. Follow [workflow adoption](WORKFLOW.md#safe-boundary-adoption)
-for separately managed skills and in-flight work. The installer does not change the Pi CLI or project skills.
+Use `agent-os-harness inspect-release "$version" "$integrity"` to inspect a retained target, then
+`agent-os-harness select "$version" "$integrity"` to roll back or select it again. Neither command fetches
+a substitute. Use the reviewed bootstrap if the launcher is missing. A missing, modified or unsupported
+copy stops the operation. On failure or interruption, compare the selection and launchers with `inspect`,
+`inspect-release` and private `pi list --no-approve`; do not relaunch or retry until the exact state is known.
+On an existing lock, check for a live installer/settings writer before clearing an abandoned lock.
 
-To roll back, run the installer from the earlier reviewed checkout. Matching retained copies are
-reused. A failed dependency install leaves the old selection intact. If verification reports a modified
-copy, preserve it for inspection. The installer never repairs an installed release in place.
+Updates select a new physical path for future loads only. Prior bytes, sessions and history are not removed.
+Already running processes keep their code and resource paths; workers from a physical release use their
+parent's copy. Let older standalone/npm workflows finish before migration, since their workers may reread
+settings. Do not `/reload` or reopen historical work to apply an update to a running session. This is not
+session snapshot switching. Historical checkout copies and old launchers with other names are left alone.
+For removal, use `pi remove` with the exact personal path reported by `pi list --no-approve`. Remove only
+confirmed owned launchers when no longer needed; keep retained releases needed for rollback or active sessions.
+No command deletes sessions, transcripts, account preferences or evaluator records.
 
-Run `./bin/install-harness --prune` separately when Pi clients and other consumers of old copies
-have exited. Only this optional cleanup checks for running Pi clients. It retains the selected release,
-changed or unrecognized copies and the legacy npm package. Keep copies needed for offline rollback.
-For removal, inspect `pi list` and use `pi remove` with the exact personal source. Remove only the
-confirmed owned links and unused copies. Preserve sessions and personal settings.
+### Mutable checkout development
 
-| Failure | Recovery |
-|---|---|
-| Missing/filtered/duplicate Harness | Inspect `pi list`, exact resource paths and filters; select one reviewed complete package, then fully restart |
-| Unexpected prefix ownership or npm collision | Stop for the owner; never force-overwrite |
-| Unknown actual session file | Inspect its prior selected store privately; do not guess newest/continue/fork |
-| `fight-terminal` still resolves | It is an older/separate installation; inspect exact prefix and ownership |
+Use a separate Pi profile without an installed Harness. From the canonical checkout, prepare only its
+locked runtime dependencies, then explicitly load it for one invocation:
+
+```sh
+npm --prefix harness/pi ci --ignore-scripts --legacy-peer-deps --no-audit --no-fund
+./bin/install-harness development "$PWD" && pi --no-approve -e "$PWD/harness/pi"
+```
+
+The preflight prints `development-mutable`, the checkout commit and whether Harness source has local edits.
+It has no release digest; edits can affect later loads. The command does not register the checkout or switch a
+personal release. If development loading fails, diagnose it; do not treat an installed release as a substitute.
+See [Pi's CLI package and resource options](https://pi.dev/docs/latest/cli) and [package commands](https://pi.dev/docs/latest/packages).
 
 ## Module path migration
 
@@ -283,8 +298,10 @@ CI=1 sh harness/pi/scripts/check.sh
 The pass checks dependency readiness, runs `npm --prefix harness/pi test` and
 `npm --prefix harness/pi/vendor/pi-subagents run check` (lint, types and tests), then verifies a real local
 `npm pack --ignore-scripts` archive. The archive check covers runtime entry points, agents, profiles,
-runbooks, both licenses and the bundled engine's tintinweb attribution. It rejects tests, check scripts and
-`node_modules` in the archive. There is no package installation or publication. The normal `./bin/build`
+runbooks, both licenses, pinned runtime dependencies and the bundled engine's tintinweb attribution. It
+rejects development dependencies, tests, check scripts and local configuration. There is no package
+installation or publication in that check. Use the checked archive and its own SHA-512 integrity for
+separate release qualification; npm pack from an unprepared tree is not a release. The normal `./bin/build`
 application gate remains separate and unchanged.
 
 Use the separate [installed Pi and SDK probes](WORKFLOW.md#direct-qualification) for extension loading,
