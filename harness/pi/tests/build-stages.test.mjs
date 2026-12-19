@@ -11,7 +11,7 @@ import { prepareStage, runStage } from '../src/build/stages.mjs';
 import { bindStageSession, closeWorkflow, stageDefinitions, stageIdentity, isSdkSession,
   publishWorkflow, sessionWorkflow, stageBinding, rememberSdkSession } from '../src/build/authority.mjs';
 import { repairAllowance, stageHistory } from '../src/build/history.mjs';
-import { releaseBuilds } from '../src/build/repair-owner.mjs';
+import { releaseBuilds, resolveBuild } from '../src/build/repair-owner.mjs';
 import { taskEvidenceDir } from '../src/build/target.mjs';
 import { WorkflowAccess } from '../src/workflow/access.mjs';
 
@@ -498,7 +498,7 @@ function engine(f, behavior = 'completed', deferPromise = false) {
       .map(path => ({ path: fileURLToPath(new URL('../src/' + path, import.meta.url)) })) });
     let settle, reject;
     const promise = new Promise((resolve, fail) => { settle = resolve; reject = fail; });
-    const record = { id: `record-${calls}`, rootSessionId: 'actual-parent', startedAt: 1, status: 'running',
+    const record = { id: `record-${calls}`, rootSessionId: f.ctx.sessionManager.getSessionId(), startedAt: 1, status: 'running',
       abortController: new AbortController(), promise: deferPromise ? undefined : promise };
     records.set(record.id, record);
     if (deferPromise) record.status = 'queued';
@@ -669,7 +669,9 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
   const retiredReady = scenario === 'ready after retirement';
   const unexplainedReady = scenario === 'unexplained first readiness';
   const conflictingPR = scenario === 'conflicting committed PR';
-  const f = fixture(t, 'land', true), { root, request, entries, ctx } = f;
+  const f = fixture(t, 'land', true, firstDraft), { root, request, entries, ctx } = f;
+  if (firstDraft) entries.push({ type: 'custom', customType: 'fight-build-intake-v1', id: randomUUID(),
+    data: { task: request.task, run: dirname(request.context), publicationRepo: 'fixture/target' } });
   const execute = execFileSync;
   const git = (cwd, ...args) => execute('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   const commit = (message) => git(request.checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
@@ -1125,10 +1127,12 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
   if (firstDraft) {
     prs[0].isDraft = true;
     freshLand('redraft-with-unread-action', finalHead);
-    const restoredLine = readinessLine();
+    let restoredLine;
     const previousHandoff = readFileSync(handoff);
     const unexplained = await run(({ record, settle }) => {
-      prs[0].isDraft = false;
+      markReady();
+      restoredLine = readFileSync(handoff);
+      writeFileSync(handoff, previousHandoff); // The action happened, but its handoff was lost.
       record.status = 'completed'; settle();
     });
     const hold = /reconcile the original readiness action/;
@@ -1144,7 +1148,58 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     // The exact attempt's evidence becomes readable; there is no new PR write or Land attempt.
     writeFileSync(handoff, restoredLine);
     assert.throws(() => prepareStage(ctx, request, f.options), /already verified.*only eligible cleanup/);
-    assert.deepEqual([pushes, creates, readinessWrites, unexplained.repairsUsed, unexplained.repairLimit], [2, 1, 2, 0, 5]);
+    const file = join(root, '.runs/build-session.jsonl');
+    const header = { type: 'session', id: ctx.sessionManager.getSessionId(), cwd: root };
+    writeFileSync(file, [header, ...entries].map(row => JSON.stringify(row)).join('\n') + '\n');
+    const resume = () => resolveBuild({ cwd: root, task: request.task, find: () => file });
+    const before = await resume();
+    assert.deepEqual(before.closeout.publication, delivered.publication);
+    assert.ok(!before.closeout.removed);
+
+    // Reproduce the Git postconditions of guarded finish without touching Docker or a live forge.
+    const ref = `refs/heads/${request.branch}`;
+    git(root, 'worktree', 'remove', request.checkout);
+    git(root, 'update-ref', '-d', ref, finalHead);
+    const after = await resume();
+    assert.deepEqual(after.closeout?.publication, before.closeout.publication, after.closeout?.issue);
+    assert.equal(after.closeout.removed, true);
+    assert.equal(after.checkout, request.checkout);
+    assert.equal(existsSync(request.checkout), false);
+    assert.ok(!git(root, 'worktree', 'list', '--porcelain').includes(request.checkout));
+    assert.equal(git(root, 'ls-remote', remote, ref).split('\t')[0], finalHead);
+
+    const held = async issue => {
+      const { closeout } = await resume();
+      assert.match(closeout.issue, issue);
+      assert.equal(closeout.publication, undefined);
+    };
+    writeFileSync(handoff, previousHandoff);
+    await held(hold);
+    writeFileSync(handoff, restoredLine);
+    remoteUnavailable = true;
+    await held(/could not verify origin/i);
+    remoteUnavailable = false;
+    prs[0].headRefOid = delivered.head;
+    await held(/publication head is not on the verified Land history/i);
+    prs[0].headRefOid = finalHead;
+    prs[0].isDraft = true;
+    await held(/retired.*draft/i);
+    prs[0].isDraft = false;
+
+    git(root, 'worktree', 'add', '--detach', request.checkout, finalHead);
+    await held(/checkout does not own the original branch/i);
+    assert.equal(git(request.checkout, 'rev-parse', 'HEAD'), finalHead);
+    git(root, 'worktree', 'remove', request.checkout);
+    const unique = git(root, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+      'commit-tree', `${finalHead}^{tree}`, '-p', finalHead, '-m', 'Keep local-only work');
+    git(root, 'update-ref', ref, unique);
+    await held(/retained local branch differs/i);
+    assert.equal(git(root, 'rev-parse', ref), unique);
+    git(root, 'update-ref', '-d', ref, unique);
+    assert.deepEqual((await resume()).closeout.publication, before.closeout.publication);
+    assert.equal(existsSync(request.checkout), false);
+    assert.deepEqual([pushes, creates, readinessWrites, after.repairsUsed, after.limit], [2, 1, 3, 0, 5]);
+    return;
   }
   assert.equal(git(request.checkout, 'rev-parse', 'HEAD'), finalHead);
 });

@@ -160,7 +160,9 @@ export default function installWorkflow(pi: ExtensionAPI) {
         const remaining = issue || localIssue ? `Hold Land: ${issue ?? localIssue}.` :
           isDraft ? `Use Land to make the same PR ${pr} ready at ${remoteHead}, if authorized, then finish only eligible unfinished cleanup.` :
             `Hold Land and cleanup until Build verifies the current readiness action for ${pr}.`;
-        return `${start} The saved Land result is historical. Original attempt: ${attempt}. Checkout: ${run.checkout}. Repair accounting: ${counts(run)}. ${remaining} Authorized local assessment can continue under its own checks. Preserve the existing commits, branch, PR and independent reports. Do not commit, push, create a PR or repeat verified cleanup.`;
+        const local = removed ? 'Source and registration are already absent. Do not recreate or reattach the checkout.' :
+          'Authorized local assessment can continue under its own checks.';
+        return `${start} The saved Land result is historical. Original attempt: ${attempt}. Checkout: ${run.checkout}. Repair accounting: ${counts(run)}. ${remaining} ${local} Preserve the existing commits, branch, PR and independent reports. Do not commit, push, create a PR or repeat verified cleanup.`;
       }
       const delivery = issue ? `Publication is unverified: ${issue}. Hold only delivery effects that need this fact.` :
         state === 'closed' || state === 'merged' ? `The exact PR ${pr} is ${state}. Do not push, reopen or replace it; use the applicable ended-delivery or cleanup guidance.` :

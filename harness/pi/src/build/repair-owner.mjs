@@ -825,20 +825,26 @@ function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, r
     }
     checkReceipt(land);
     if (previous !== land) checkReceipt(previous);
-    const removed = !readinessOnly && checkoutRemoved(land);
+    const removed = checkoutRemoved(land);
     const lastLand = boundLand(previous) ? previous : attempts.findLast(({ data }) =>
       boundLand(data) && data.closeoutFrom === land.attempt)?.data ?? land;
-    const head = removed ? lastLand.localLand?.head : landCheckout(land, cwd).head;
+    // A redraft can only resume readiness at the original published output, not a new local head.
+    const settledHead = readinessOnly ? land.publication?.head : lastLand.localLand?.head;
+    const head = removed ? settledHead : landCheckout(land, cwd).head;
     if (!head) throw Error('No verified Land output remains for the retired checkout');
     Object.assign(result, { head, branch: land.branch, baseBranch: land.publicationBase });
     let repo, publicationIssue;
     try { repo = originalBuildRepo(land, entries); }
     catch (error) { publicationIssue = error.message; }
     if (readinessOnly) {
-      observed ??= remote ? recoverPublication(land, { head }, false) : land.publication;
+      if (removed) {
+        result.removed = true;
+        if (!remote) throw Error('The original Land checkout is not available for local assessment');
+      }
+      observed ??= remote && !removed ? recoverPublication(land, { head }, false) : land.publication;
       if (publicationIssue) throw Error(publicationIssue);
-      const { pr, baseBranch } = observed ?? {};
-      if (!pr || !repo || githubOriginRepo(pr.split('/pull/')[0]) !== repo ||
+      const { pr, branch, baseBranch } = observed ?? {};
+      if (!pr || !repo || branch !== land.branch || githubOriginRepo(pr.split('/pull/')[0]) !== repo ||
           baseBranch !== (land.publicationBase ?? land.publication?.baseBranch)) {
         throw Error('Cannot continue PR readiness without the original repository, exact PR and recorded target base');
       }
@@ -848,20 +854,25 @@ function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, r
         throw Error('The readiness continuation no longer matches the verified PR and checkout head');
       }
       Object.assign(result, { localHead: head, repo, input: land.head, baseBranch, pr });
-      try { cleanLandCheckout(land.checkout); } catch (error) { result.localIssue = error.message; }
+      if (!removed) {
+        try { cleanLandCheckout(land.checkout); } catch (error) { result.localIssue = error.message; }
+      }
       if (!remote) return { ...result, state: 'local' };
       const { historicalPR } = retainedReopening(attempts, land, entries);
       const history = closeoutHistory(attempts, land, local, head, checkReceipt, historicalPR);
       const live = observeCloseout({ ...land, publicationBase: baseBranch, closeoutRemoteHead: history.remoteHead }, repo, head,
-        { continuedPR: history.pr ?? pr, historicalPR });
+        { continuedPR: history.pr ?? pr, historicalPR, settled: removed });
       if (live.state !== 'open' || live.pr !== pr || live.prHead !== head) {
         throw Error(`Cannot continue readiness: ${pr} is no longer the exact open PR at ${head}`);
       }
-      if (live.isDraft) return { ...result, ...live };
+      if (live.isDraft) {
+        if (removed) throw Error('The checkout was retired while delivery was still a draft');
+        return { ...result, ...live };
+      }
       // The old ready outcome predates the redraft. Only the continued Land attempt can explain the new flag.
       const current = lastLand.closeoutFrom === land.attempt ? lastLand : undefined;
       const evidenceDir = taskEvidenceDir(land.base, land.task, dirname(land.context));
-      return { ...result, ...live, ...verifyRetainedCloseoutReady(current, live, false, evidenceDir) };
+      return { ...result, ...live, ...verifyRetainedCloseoutReady(current, live, removed, evidenceDir) };
     }
     const local = land.localLand ?? previous.closeoutLocal ?? { head: legacyLocalHead(land), repo: repo ?? null };
     if (previous.closeoutFrom && !isDeepStrictEqual(previous.closeoutLocal, local) ||
