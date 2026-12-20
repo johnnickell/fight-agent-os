@@ -546,7 +546,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 3 | [TASK-00766](00766-TASK.md) | Let the Build coordinator choose the next skill and continue authorized work | — (standalone bug) | done | — | [PR #565](https://github.com/johnnickell/fight-agent-os/pull/565) |
 | 3 | [TASK-00767](00767-TASK.md) | Resume the existing Build after an authorized task scope commit | — (standalone bug) | done | — | [PR #533](https://github.com/johnnickell/fight-agent-os/pull/533) |
 | 3 | [TASK-00789](00789-TASK.md) | Verify an isolated TASK without the shared ingress registry | — (standalone chore) | done | — | [PR #582](https://github.com/johnnickell/fight-agent-os/pull/582) |
-| 3 | [TASK-00800](00800-TASK.md) | Allow hard links confined to one disposable dependency directory | — (standalone bug) | done | — | — |
+| 3 | [TASK-00800](00800-TASK.md) | Allow hard links confined to one disposable dependency directory | — (standalone bug) | done | — | [PR #608](https://github.com/johnnickell/fight-agent-os/pull/608) |
 | 4 | [TASK-00004](00004-TASK.md) | Establish and prove controlled landing | [TICKET-00004 — Establish controlled landing and human handoff](../tickets/00004-TICKET.md) | done | — | [PR #4](https://github.com/johnnickell/fight-agent-os/pull/4) |
 | 4 | [TASK-00069](00069-TASK.md) | Persist and discover every implementation review handoff | — (standalone bug) | done | — | [PR #8](https://github.com/johnnickell/fight-agent-os/pull/8) |
 | 4 | [TASK-00132](00132-TASK.md) | Design the diagnosis-to-bug-TASK fix skill | — (standalone chore) | done | — | — |
