@@ -882,7 +882,7 @@ function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, r
       }
       const baseBranch = saved?.baseBranch ?? land.publicationBase, branch = land.branch;
       const pr = saved?.pr ?? originalPR(land, publishedHead, { input: land.head });
-      if (!pr || !repo || branch !== land.branch || githubOriginRepo(pr.split('/pull/')[0]) !== repo ||
+      if (!pr || !repo || !baseBranch || branch !== land.branch || githubOriginRepo(pr.split('/pull/')[0]) !== repo ||
           baseBranch !== (land.publicationBase ?? land.publication?.baseBranch)) {
         throw Error('Cannot continue PR readiness without the original repository, exact PR and recorded target base');
       }
@@ -895,7 +895,7 @@ function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, r
       if (!remote && !historical) return { ...result, state: 'local' };
       const { reopening, old, historicalPR } = retainedReopening(attempts, land, entries);
       const history = closeoutHistory(attempts, land, local, publishedHead, checkReceipt, historicalPR);
-      observingHistorical = historical && !!saved;
+      observingHistorical = historical;
       const live = observeCloseout({ ...land, publicationBase: baseBranch, closeoutRemoteHead: history.remoteHead }, repo, publishedHead,
         { continuedPR: history.pr ?? pr, historicalPR, settled: removed, ...(observingHistorical && { exactHead: publishedHead }), readRefs: origin?.read });
       if (observingHistorical && ['closed', 'merged'].includes(live.state)) {
@@ -914,7 +914,7 @@ function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, r
         return { ...result, ...live };
       }
       if (historical) {
-        onHistorical(land.publication);
+        onHistorical(saved ?? { pr, baseBranch, branch, head: live.prHead });
         return;
       }
       // The old ready outcome predates the redraft. Only the continued Land attempt can explain the new flag.

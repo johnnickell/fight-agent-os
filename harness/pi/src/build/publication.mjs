@@ -474,9 +474,7 @@ export function readOriginRefs(cwd, wanted) {
 function originHeads(cwd, branch, baseBranch, readRefs) {
   const ref = `refs/heads/${branch}`, baseRef = baseBranch && `refs/heads/${baseBranch}`;
   const refs = readRefs(cwd, baseRef ? [ref, baseRef] : [ref]);
-  const baseHead = refs.get(baseRef);
-  if (baseRef && !baseHead) throw Error(`The intended base origin/${baseBranch} is missing`);
-  return { remoteHead: refs.get(ref) ?? null, baseHead };
+  return { remoteHead: refs.get(ref) ?? null, baseHead: refs.get(baseRef) };
 }
 
 function requireOpenHead(remoteHead, prHead) {
@@ -506,8 +504,10 @@ export function observeCloseout(row, repo, head, { settled = false, continuedPR,
     throw new ForgeUnavailable();
   }
   const { remoteHead, baseHead } = originHeads(cwd, branch, baseBranch, readRefs);
+  // An already-ready PR needs the exact branch; a closeout that can still write also needs the live base.
+  if (!baseHead && (!exactHead || rows?.[0]?.isDraft === true)) throw Error(`The intended base origin/${baseBranch} is missing`);
   if (exactHead && Array.isArray(rows) && rows.length === 1 && rows[0]?.url === recorded &&
-      rows[0].state === 'OPEN' && rows[0].headRefOid !== exactHead) {
+      rows[0]?.state === 'OPEN' && rows[0].headRefOid !== exactHead) {
     fail('The exact open PR head changed');
   }
   const related = commit => {
@@ -763,14 +763,16 @@ export function recoverPublication(row, candidate, removed, allowMissing = false
   if (head && head !== row.head) verifyPublishedCommit(row, { head });
   const pr = originalPR(row, head, { input: row.head });
   const expected = row.publicationBase !== undefined ? checkedBase(row, { baseBranch: row.publicationBase, pr }) : pr ? { pr } : undefined;
-  const publication = observeOpen(row, expected, false, true);
+  const publication = observed === undefined ? observeOpen(row, expected, false, true) : observed;
   if (!publication) {
     if (candidate?.head !== row.head) fail('No open PR proves the changed checkout head');
     return null;
   }
+  if (observed && (!pr || observed.pr !== pr || observed.branch !== row.branch ||
+      expected?.baseBranch && observed.baseBranch !== expected.baseBranch)) fail('The observed publication does not match the legacy Land output');
   if (publication.head !== candidate?.head) fail('Original checkout and published PR head disagree');
   checkedBase(row, publication);
   if (!oid.test(row.head)) fail('The legacy Land input is not an exact commit ID');
-  verifyOriginHead(row, publication, readRefs);
+  if (!observed) verifyOriginHead(row, publication, readRefs);
   return publication;
 }

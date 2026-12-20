@@ -796,14 +796,16 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   git('init', '--bare', 'remote.git');
   const remote = join(row.base, 'remote.git'), ref = `refs/heads/${row.branch}`;
   const setRemoteHead = head => git(`--git-dir=${remote}`, 'update-ref', ...(head ? [ref, head] : ['-d', ref]));
-  let rows, remoteUnavailable = false, draftRemote;
+  let rows, remoteUnavailable = false, draftRemote, publicationReads;
   const execute = execFileSync;
   const mock = t.mock.method(childProcess, 'execFileSync', (command, args, ...options) => {
     if (command === 'git' && args[2] === 'ls-remote') {
+      publicationReads?.push('ref');
       return execute(command, args.map(arg => arg === 'origin' ? draftRemote ?? (remoteUnavailable ? `${remote}.unavailable` : remote) : arg), ...options);
     }
     if (command !== 'gh') return execute(command, args, ...options);
     assert.ok(['open', 'all'].includes(args[3]));
+    publicationReads?.push(args[3]);
     assert.deepEqual(args.slice(0, 10), ['pr', 'list', '--state', args[3], '--head', row.branch,
       '--limit', '2', '--repo', 'github.com/fixture/target']);
     return JSON.stringify(rows);
@@ -816,6 +818,20 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
     headRefName: row.branch, headRefOid: b, baseRefName: 'develop', isDraft: false };
   const setPR = changes => { rows = [{ ...live, ...changes }]; };
   setPR();
+  const context = readFileSync(row.context);
+  try {
+    appendFileSync(row.context, '\norigin: git@github.com:fixture/target.git\n');
+    writeHistory({ ...row, publicationBase: 'develop' });
+    publicationReads = [];
+    const legacy = await resolve();
+    assert.equal(legacy.publication.head, b);
+    assert.equal(legacy.legacyInput, a);
+    assert.deepEqual(publicationReads, ['all', 'ref']);
+  } finally {
+    publicationReads = undefined;
+    writeFileSync(row.context, context);
+    writeHistory();
+  }
   for (const path of paths) appendFileSync(join(checkout, path), 'Pending edit\n');
   const edits = () => paths.map(path => readFileSync(join(checkout, path), 'utf8'));
   const original = [readFileSync(file, 'utf8'), readFileSync(receipt, 'utf8'), edits()];
