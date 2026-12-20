@@ -27,8 +27,10 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
+| 1 | [TASK-00803](00803-TASK.md) | Shorten the ordinary Build Work Land and Sync paths | — (standalone chore) | ready-for-agent | — | — |
 | 2 | [TASK-00777](00777-TASK.md) | Resume only unfinished publication and cleanup work | — (standalone chore) | ready-for-agent | — | — |
 | 3 | [TASK-00772](00772-TASK.md) | Pilot the shared PHP toolchain with Symfony and Laravel | — (standalone chore) | ready-for-agent | — | — |
+| 4 | [TASK-00820](00820-TASK.md) | Share host reader checks at the point of removal | — (standalone chore) | ready-for-agent | — | — |
 | 5 | [TASK-00818](00818-TASK.md) | Make adversarial testing opt-in for routine delivery | — (standalone chore) | ready-for-agent | — | — |
 | 8 | [TASK-00086](00086-TASK.md) | Complete Wayfinder decisions and handoff readiness | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
 | 9 | [TASK-00088](00088-TASK.md) | Create and revise EPIC and TICKET artifacts | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
@@ -48,19 +50,15 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00401](00401-TASK.md) | Administer the scoped starter catalog | [TICKET-00099 — Manage trusted immutable starter releases](../tickets/00099-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00673](00673-TASK.md) | Improve Roles and establish the pilot guide | [TICKET-00159 — Ship the Fight design system pilot on Roles, Users, and Permissions](../tickets/00159-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00715](00715-TASK.md) | Persist the web theme choice per signed-in user | [TICKET-00166 — Save web appearance as a user preference](../tickets/00166-TICKET.md) | ready-for-agent | — | — |
-| — | [TASK-00803](00803-TASK.md) | Shorten the ordinary Build Work Land and Sync paths | — (standalone chore) | ready-for-agent | — | — |
-| — | [TASK-00804](00804-TASK.md) | Shorten read-only routing comparison and writing skills | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00805](00805-TASK.md) | Derive repair accounting inside Pi stage admission | — (standalone chore) | ready-for-agent | — | — |
-| — | [TASK-00808](00808-TASK.md) | Bind Simplify limits without interpreting exact English phrases | — (standalone chore) | ready-for-agent | — | — |
-| — | [TASK-00809](00809-TASK.md) | Stop repeating verified project context in worker prompts | — (standalone chore) | ready-for-agent | — | — |
-| — | [TASK-00811](00811-TASK.md) | Retire historical skill comparison and qualification from active guidance | — (standalone chore) | ready-for-agent | — | — |
-| — | [TASK-00815](00815-TASK.md) | Clarify shared workflow and released contract references for starter projects | — (standalone chore) | ready-for-agent | — | — |
 
 ## Waiting
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 3 | [TASK-00773](00773-TASK.md) | Roll out shared cleanup and align the remaining starters on PHP | — (standalone chore) | ready-for-agent | [TASK-00772](00772-TASK.md) | — |
+| 5 | [TASK-00821](00821-TASK.md) | Provide one checkout-aware project command for local environments | — (standalone chore) | ready-for-agent | [TASK-00820](00820-TASK.md), [TASK-00772](00772-TASK.md) | — |
+| 6 | [TASK-00822](00822-TASK.md) | Use one project selection through Build and cleanup | — (standalone chore) | ready-for-agent | [TASK-00803](00803-TASK.md), [TASK-00777](00777-TASK.md), [TASK-00821](00821-TASK.md) | — |
+| 7 | [TASK-00773](00773-TASK.md) | Roll out shared cleanup and align the remaining starters on PHP | — (standalone chore) | ready-for-agent | [TASK-00772](00772-TASK.md), [TASK-00822](00822-TASK.md) | — |
 | 15 | [TASK-00089](00089-TASK.md) | Create and revise implementation TASK artifacts | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | [TASK-00088](00088-TASK.md) | — |
 | 21 | [TASK-00523](00523-TASK.md) | Build and deliver the exact production candidate through GitHub CI | [TICKET-00121 — Build an immutable production application artifact](../tickets/00121-TICKET.md) | ready-for-agent | [TASK-00522](00522-TASK.md) | — |
 | 22 | [TASK-00524](00524-TASK.md) | Run the staging application behind real HTTPS | [TICKET-00122 — Operate isolated staging and production environments](../tickets/00122-TICKET.md) | ready-for-agent | [TASK-00523](00523-TASK.md), [TASK-00284](00284-TASK.md) | — |
@@ -440,6 +438,11 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00485](00485-TASK.md) | Support bounded authenticated log streaming and extraction | [TICKET-00117 — Operate and recover the observability installation](../tickets/00117-TICKET.md) | needs-info | [TASK-00483](00483-TASK.md) | Qualify real HTTPS-ingress-PHP streaming and extraction budgets with backpressure cancellation and current-authority byte release | — |
 | — | [TASK-00493](00493-TASK.md) | Visually configure Workflow stages, Agent assignments and tool policies | [TICKET-00097 — Inspect and control execution through the sessions Dashboard](../tickets/00097-TICKET.md) | needs-info | [TASK-00139](00139-TASK.md), [TASK-00203](00203-TASK.md), [TASK-00390](00390-TASK.md), [TASK-00496](00496-TASK.md) | Qualify actual protected host-MCP-Team and contribution-independence suppliers before exposing truthful enforced policy editing | — |
 | — | [TASK-00496](00496-TASK.md) | Manage versioned standing execution policy | [TICKET-00032 — Start and recover TASK execution in an isolated local workspace](../tickets/00032-TICKET.md) | needs-info | — | Qualify enabled protected host-MCP-Team and fresh-review runtime suppliers without reopening settled policy decisions or adding approval phases | — |
+| — | [TASK-00804](00804-TASK.md) | Shorten read-only routing comparison and writing skills | — (standalone chore) | needs-info | — | Reassess remaining mandatory reads after the shorter delivery instructions. | — |
+| — | [TASK-00808](00808-TASK.md) | Bind Simplify limits without interpreting exact English phrases | — (standalone chore) | needs-info | — | Recheck which Simplify limits still depend on prose after workflow consolidation. | — |
+| — | [TASK-00809](00809-TASK.md) | Stop repeating verified project context in worker prompts | — (standalone chore) | needs-info | — | Measure repeated worker context after one checkout selection reaches every role. | — |
+| — | [TASK-00811](00811-TASK.md) | Retire historical skill comparison and qualification from active guidance | — (standalone chore) | needs-info | — | Check which historical instructions remain active after the skill changes. | — |
+| — | [TASK-00815](00815-TASK.md) | Clarify shared workflow and released contract references for starter projects | — (standalone chore) | needs-info | — | Identify remaining starter guidance gaps after the shared command and installed workflow qualify. | — |
 
 ## Human Action
 
@@ -881,4 +884,5 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00780](00780-TASK.md) | Rename the assessment to audit-simplify and let simplify deliver cleanup after Build or Land | — (standalone chore) | done | — | [PR #577](https://github.com/johnnickell/fight-agent-os/pull/577) |
 | — | [TASK-00801](00801-TASK.md) | Retire the PHP stage renderer and obsolete Sync guidance | — (standalone chore) | done | — | [PR #609](https://github.com/johnnickell/fight-agent-os/pull/609) |
 | — | [TASK-00802](00802-TASK.md) | Reuse one verification handoff across independent delivery roles | — (standalone chore) | done | — | [PR #610](https://github.com/johnnickell/fight-agent-os/pull/610) |
+| — | [TASK-00819](00819-TASK.md) | Simplify Build recovery and eliminate duplicated coordinator decisions | — (standalone chore) | wontfix | [TASK-00777](00777-TASK.md) | — |
 <!-- /planning:board -->
