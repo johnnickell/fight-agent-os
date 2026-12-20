@@ -47,30 +47,29 @@ final class MountGuard
     public static function check(string $root, array $directories, ?callable $checkHost = null): void
     {
         $protected = self::protected($directories);
-        $before = self::inventory($root);
-        $paths = self::qualify($before, $protected);
+        $before = self::qualify(self::inventory($root), $protected);
         if ($checkHost !== null) {
             $checkHost();
         }
         $after = self::inventory($root);
         $current = self::protected($directories);
         Native::require(
-            $after === $before && $current === $protected && self::qualify($after, $current) === $paths,
+            self::qualify($after, $current) === $before && $current === $protected,
             'Docker mount inventory or protected paths changed during qualification'
         );
     }
 
     /**
-     * Checks the configured host paths and returns their observed physical identities
+     * Checks configured host paths and returns the qualified inventory and physical identities
      *
      * @phpstan-param Inventory $inventory
      * @phpstan-param list<Ancestors> $protected
-     * @phpstan-return list<PathProof>
+     * @phpstan-return array{Inventory,list<PathProof>}
      */
     private static function qualify(array $inventory, array $protected): array
     {
         $paths = [];
-        foreach ($inventory['containers'] as $container) {
+        foreach ($inventory['containers'] as $index => $container) {
             $id = substr($container['Id'], 0, 12);
             foreach ($container['Mounts'] as $mount) {
                 $type = $mount['Type'] ?? null;
@@ -95,9 +94,11 @@ final class MountGuard
                 }
                 $paths[] = $path;
             }
+            // Lifecycle state qualifies missing paths; it is not a mount identity.
+            unset($inventory['containers'][$index]['State']);
         }
 
-        return $paths;
+        return [$inventory, $paths];
     }
 
     /**
