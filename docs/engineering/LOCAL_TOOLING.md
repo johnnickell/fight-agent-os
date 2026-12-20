@@ -72,16 +72,20 @@ Discover `host-readers` with `./bin/planning-check --setup` in Agent OS (bundled
 or read `Provider::CAPABILITIES` through the consumer's qualified native tooling launch. Consumers must
 call `Provider::require(1, ['host-readers'])` before using
 `MountGuard::requireIdleHost($root, $path, $operation, $targetClass)`. It accepts one canonical file or
-one directory tree. It stops that deletion on an open reader, writer or working directory, or when visibility
-is unknown. `MountGuard::hostReaders($root, $path)` returns the observation (`open`, `idle` or `unknown`)
-and its reason for read-only diagnosis. Do not treat a missing target as `idle`: the caller must separately
+one directory tree. It holds deletion for an open reader, writer or working directory, or when visibility
+is unknown. On macOS it ignores same-account, read-only file or directory handles only when the sharing
+process is verified as Apple's Virtualization executable and has Docker Desktop's `Docker.raw` disk open.
+`MountGuard::hostReaders($root, $path)` returns the observation (`open`, `idle` or `unknown`) and its
+reason for read-only diagnosis. Do not treat a missing target as `idle`: the caller must separately
 prove absence on a retry. Qualify mounts and aliases separately: a directory scan does not follow symlinks
 or cross mount points. Use the same native account and host as the cleanup; a container cannot certify
 macOS host readers.
 
-The scan must see a temporary read on the exact target. Exit 0 or 1 alone is not evidence. On Linux, a
-filesystem-stat warning is separate only if an unchanged kernel mount table identifies the warned mount
-unambiguously on a different device, outside the target and its ancestors, with no mount nested in the target.
+The scan must see a temporary read on the exact target. It uses the C locale for native `lsof` output,
+regardless of the caller's locale. A pathname that `lsof` reports ambiguously holds as `unknown` when
+no other reader is confirmed; closing readers alone does not resolve that hold. Exit 0 or 1 alone is not
+evidence. On Linux, a filesystem-stat warning is separate only if an unchanged kernel mount table identifies
+one warned mount on a different device, outside the target and its ancestors, with no mount nested in the target.
 Unknown diagnostics, missing target visibility and unproved scope (including macOS filesystem warnings)
 hold the target. The check is a snapshot of native visibility, not a lock or proof about hidden processes on
 an untrusted host. Agent OS keeps its configured mount and alias checks, ownership, hard links, and storage

@@ -90,7 +90,7 @@ final class MountGuard
             ]));
             $mounts = PHP_OS_FAMILY === 'Linux' ? @file_get_contents('/proc/self/mountinfo') : false;
             [$exit, $output, $error] = Native::process([
-                'lsof', '-nP', '-F0puaftni', ...($directory ? ['+D'] : ['--']), $target
+                'env', 'LC_ALL=C', 'lsof', '-nP', '-F0puaftni', ...($directory ? ['+D'] : ['--']), $target
             ], $root, capture: true, timeout: 60);
             clearstatcache(true);
             if (
@@ -100,20 +100,19 @@ final class MountGuard
                 return ['state' => 'unknown', 'reason' => 'target identity changed during the scan'];
             }
             $readers = self::readerFields($output);
-            // lsof doubles literal backslashes in its name field, even with NUL framing.
-            $probeName = str_replace('\\', '\\\\', $target);
-            $seen = false;
+            $probeName = self::readerName($target);
+            $seen = null;
             $sharing = [];
             foreach ($readers as [$pid, $uid, $file]) {
                 $descriptor = preg_match('/^\*?[0-9]+$/D', $file['f']) === 1;
                 if (
-                    !$seen && $pid === (string) getmypid() && $uid === (string) posix_getuid()
+                    $seen === null && $pid === (string) getmypid() && $uid === (string) posix_getuid()
                     && $descriptor && ($file['a'] ?? null) === 'r'
                     && ($file['t'] ?? null) === ($directory ? 'DIR' : 'REG')
-                    && ($file['i'] ?? null) === (string) $entry['ino'] && ($file['n'] ?? null) === $probeName
+                    && ($file['i'] ?? null) === (string) $entry['ino']
                 ) {
-                    // The same scan must see our temporary read; an empty scan does not establish idleness.
-                    $seen = true;
+                    // Defer at most one possible self read. Any additional handle still blocks.
+                    $seen = $probeName !== null && ($file['n'] ?? null) === $probeName;
                     continue;
                 }
                 if (
@@ -129,7 +128,10 @@ final class MountGuard
                     'reason' => 'native scan found an active reader, writer or working directory'
                 ];
             }
-            if (!$seen || !in_array($exit, [0, 1], true)) {
+            if ($seen === false) {
+                return ['state' => 'unknown', 'reason' => 'native scan could not confirm the exact target name'];
+            }
+            if ($seen === null || !in_array($exit, [0, 1], true)) {
                 return ['state' => 'unknown', 'reason' => 'scan did not establish target visibility (exit '.$exit.')'];
             }
             if ($error === '') {
@@ -157,7 +159,8 @@ final class MountGuard
     {
         $observation = self::hostReaders($root, $target);
         $message = '%s retained %s %s (host readers: %s; %s). ';
-        $message .= 'Clear the reader or restore visibility and retry the same operation.';
+        $message .= $observation['state'] === 'open' ? 'Clear the reader' : 'Restore target visibility';
+        $message .= ' and retry the same operation.';
         Native::require($observation['state'] === 'idle', sprintf(
             $message,
             $operation,
@@ -166,6 +169,34 @@ final class MountGuard
             $observation['state'],
             $observation['reason']
         ));
+    }
+
+    /**
+     * Formats an exact pathname as lsof does in the C locale, unless the result is ambiguous
+     */
+    private static function readerName(string $path): ?string
+    {
+        // NUL framing does not disable lsof's C, caret or hexadecimal escapes.
+        $name = preg_replace_callback('/[^\x20-\x7e]|\x5c/', static function (array $byte): string {
+            $code = ord($byte[0]);
+
+            return match ($code) {
+                8       => '\b',
+                9       => '\t',
+                10      => '\n',
+                12      => '\f',
+                13      => '\r',
+                92      => '\\\\',
+                255     => '^?',
+                default => $code < 32 ? '^'.chr($code + 64) : sprintf('\x%02x', $code)
+            };
+        }, $path);
+        // Caret escapes are not quoted. Reject a caret spelling if it can consume a control byte.
+        $caret = '/\^(?:[A-GKN-Z?\x5b\x5d-\x5f]';
+        // For ^\ the remaining backslashes must still form pairs or an escape.
+        $caret .= '|\x5c(?:\x5c\x5c)*(?:[^\x5c]|$|\x5c[bfrnt]|\x5cx[0-9a-f]{2}))/';
+
+        return $name !== null && preg_match($caret, $name) === 0 ? $name : null;
     }
 
     /**
