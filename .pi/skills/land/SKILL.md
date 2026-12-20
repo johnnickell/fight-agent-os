@@ -101,8 +101,9 @@ subjects may continue.
    refuse source removal without blocking Docker teardown. Never persist approvals, bypass hooks, force, prune,
    strip protections or stop a shared VM. An exact structured `retained_unmerged` outcome with absent source/
    registration/runtime, unchanged ref and no registered owner permits generated config retirement. Report
-   the local ref intentionally retained pending integration separately; do not call eligible closeout failed,
-   claim all refs deleted, retain secrets until merge or retry unchanged cleanup. Unknown/raced/checked-out/
+   the local ref intentionally retained pending integration separately. Keep the tool's single-line JSON result
+   in the existing `land.md` so Build can recheck the exact project, ref and OID. Do not call eligible closeout
+   failed, claim all refs deleted, retain secrets until merge or retry unchanged cleanup. Unknown/raced/checked-out/
    failed outcomes remain holds. After config retirement, repeats use only the original absolute path, never
    branch-based redirection or fabricated publication.
    No mandatory source copies or permanent local archive. Keep active-role evidence until outcomes reach TASK/PR.

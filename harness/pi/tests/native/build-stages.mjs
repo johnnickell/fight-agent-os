@@ -1392,6 +1392,23 @@ const recoverInterruptedBuild = async (between) => {
   } finally { await stop(); }
   console.log('PASS: model-visible Work and Build intake, B delivery, model-visible A resume, original checkout and 11/15 repairs; later stages reachable only');
 };
+// The SDK journey models an empty runtime after its disposable Git retirement; it does not run Docker.
+function fixtureRuntime() {
+  const manifest = join(root, 'harness/pi/package.json');
+  if (existsSync(manifest)) return;
+  mkdirSync(dirname(manifest), { recursive: true });
+  writeFileSync(manifest, '{"name":"@fight/agent-os-pi"}\n');
+  mkdirSync(join(root, 'bin'), { recursive: true });
+  writeFileSync(join(root, 'bin/runtime'), `#!${process.execPath}
+const [command, flag, checkout] = process.argv.slice(2);
+if (command !== 'inspect' || flag !== '--worktree' || require('node:fs').existsSync(checkout)) process.exit(1);
+console.log(JSON.stringify({ checkout, project: 'fight-wt-123456789abc', runtime: ${JSON.stringify(join(root, '.runs/runtime-absent'))},
+  recovery: null, resources: { containers: [], networks: [], volumes: [] } }));
+`, { mode: 0o700 });
+  git('add', 'harness/pi/package.json', 'bin/runtime');
+  git('-c', 'user.name=Harness fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'Model runtime inspection for retired Git fixtures');
+}
+
 // Land records the PR while settling the actual SDK worker, even if its checkout is gone.
 const verifyPublishedLand = async (retained = false, coordinator, loseRetiredCapture = false, firstLand = false, simplifyJourney) => {
   const retainNoOp = simplifyJourney === 'retained';
@@ -1412,6 +1429,7 @@ const verifyPublishedLand = async (retained = false, coordinator, loseRetiredCap
   const pr = 'https://github.com/fight-fixtures/publication/pull/48';
   const linked = 'TASK-00717', linkedBranch = 'feature/task-00717-cleanup', linkedPR = 'https://github.com/fight-fixtures/publication/pull/49';
   const mergeFile = join(bin, 'merged'), createdPR = join(bin, 'follow-up-pr');
+  fixtureRuntime();
   let a = git('rev-parse', 'HEAD');
   if (mergedJourney) git('branch', baseBranch, a);
   git('worktree', 'add', '-b', branch, checkout);

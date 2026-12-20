@@ -477,6 +477,11 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
   let advertised = head, prState = 'OPEN';
   const exec = execFileSync;
   const mock = t.mock.method(childProcess, 'execFileSync', (name, args, ...rest) => {
+    if (name === join(cwd, 'bin/runtime')) {
+      assert.deepEqual(args, ['inspect', '--worktree', checkout]);
+      return JSON.stringify({ checkout, project: 'fight-wt-123456789abc', runtime: join(cwd, '.runs/runtime-absent'),
+        recovery: null, resources: { containers: [], networks: [], volumes: [] } });
+    }
     if (name === 'gh') {
       if (advertised === undefined) throw Error('Controlled forge outage');
       const row = { url: pr, title: task, state: prState, isCrossRepository: false,
@@ -495,6 +500,10 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
   const { run } = pi.entries.at(-1).data;
   const attempt = join(run, 'land'), context = join(run, 'context.md');
   mkdirSync(attempt);
+  mkdirSync(join(cwd, 'harness/pi'), { recursive: true });
+  writeFileSync(join(cwd, 'harness/pi/package.json'), '{"name":"@fight/agent-os-pi"}\n');
+  git(cwd, 'add', 'harness/pi/package.json');
+  git(cwd, 'commit', '-m', 'Identify fixture runtime owner');
   const facts = { checkout, branch, head, repairsUsed: 0, repairLimit: 5 };
   writeFileSync(context, 'Original context');
   writeFileSync(join(run, 'ledger.md'), ordinaryBuildLedger(facts) + '- Land handoff: land.md\n');
@@ -524,7 +533,7 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
     return;
   }
   assert.deepEqual(await pi.input(command), { action: 'handled' });
-  assert.match(pi.notices.at(-1), /Land removed/);
+  assert.match(pi.notices.at(-1), /Retirement verified/);
   assert.equal((await pi.status()).workflow.taskId, 'TASK-79112');
   assert.deepEqual(pi.entries, before);
   assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), registrations);

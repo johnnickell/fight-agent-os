@@ -713,7 +713,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
   commit('Accepted input');
   request.head = git(request.checkout, 'rev-parse', 'HEAD');
   preparedLedger(request);
-  if (settledDraftReady && scenario.includes('with cleanup')) {
+  if (retiredReady || retiredContinuation || settledDraftReady && scenario.includes('with cleanup')) {
     mkdirSync(join(root, 'harness/pi'), { recursive: true });
     writeFileSync(join(root, 'harness/pi/package.json'), '{"name":"@fight/agent-os-pi"}');
     git(root, 'add', 'harness/pi/package.json');
@@ -1017,6 +1017,54 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     }
     git(request.checkout, 'reset', '--hard', head); // Restore the disposable fixture, never the Build checkout.
   };
+  const expectRetirement = async (head, { savedState = [], retained = false } = {}) => {
+    const owner = await adapter(root, entries, ctx.sessionManager.getSessionId());
+    try {
+      owner.save();
+      owner.ui.confirm = () => assert.fail('Unexpected authorization prompt');
+      const input = `/skill:build ${request.task}`, ref = `refs/heads/${request.branch}`;
+      const attempts = () => entries.filter(entry => entry.customType === 'fight-build-sdk-attempt-v1');
+      const before = [...attempts()];
+      const expectContinuation = async () => {
+        const next = await owner.input(input);
+        assert.equal(next.action, 'transform', owner.notices.at(-1));
+        assert.match(next.text, /Do not dispatch Land or repeat publication/);
+        assert.ok(next.text.includes(`follow automatic cleanup continuation for the exact original path ${request.checkout}`));
+      };
+      const expectComplete = async (kept = false) => {
+        const completed = [...entries];
+        for (let i = 0; i < 2; i++) {
+          assert.deepEqual(await owner.input(input), { action: 'handled' });
+          assert.match(owner.notices.at(-1), /Retirement verified.*No checkout was selected/);
+          assert.equal(owner.notices.at(-1).includes('intentionally retained'), kept);
+        }
+        assert.deepEqual(entries, completed);
+      };
+      assert.equal(git(root, 'rev-parse', ref), head);
+      await expectContinuation(); // A surviving ref alone is neither a completed removal nor authority to remove it.
+      if (retained) {
+        const saved = readFileSync(handoff);
+        const result = { project, eligible_closeout: true, branch_outcome: 'retained_unmerged',
+          source_absent: true, registration_absent: true, runtime_absent: true, config_absent: true, ref, retained_oid: head };
+        writeFileSync(handoff, `${saved}\n${JSON.stringify({ ...result, retained_oid: request.head })}\n`);
+        await expectContinuation();
+        writeFileSync(handoff, `${saved}\n${JSON.stringify(result)}\n`);
+        await expectComplete(true);
+        assert.equal(git(root, 'rev-parse', ref), head);
+        writeFileSync(handoff, saved);
+      }
+      // Model the guarded owner's Git effect without claiming runtime or source-removal qualification.
+      git(root, 'update-ref', '-d', ref, head);
+      for (const path of savedState) {
+        mkdirSync(path, { recursive: true });
+        await expectContinuation();
+        rmSync(path, { recursive: true });
+      }
+      await expectComplete();
+      assert.deepEqual(attempts(), before);
+      assert.equal(existsSync(request.checkout), false);
+    } finally { await owner.close(); }
+  };
   if (settledDraftReady) {
     const head = prs[0].headRefOid, ref = `refs/heads/${request.branch}`;
     const expected = { pr, head, branch: request.branch, baseBranch: 'develop' };
@@ -1134,36 +1182,8 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
         prs[0].isDraft = true;
         await assert.rejects(resume(), /draft/i);
         prs[0].isDraft = false;
-        const owner = await adapter(root, entries, ctx.sessionManager.getSessionId());
-        try {
-          owner.save();
-          owner.ui.confirm = () => assert.fail('Unexpected authorization prompt');
-          const input = `/skill:build ${request.task}`;
-          const attempts = () => entries.filter(entry => entry.customType === 'fight-build-sdk-attempt-v1');
-          const before = [...attempts()];
-          const expectContinuation = async () => {
-            const next = await owner.input(input);
-            assert.equal(next.action, 'transform');
-            assert.ok(next.text.includes(`follow automatic cleanup continuation for the exact original path ${request.checkout}`));
-            assert.match(next.text, /Do not dispatch Land or repeat publication/);
-          };
-          await expectContinuation();
-          assert.equal(git(root, 'rev-parse', ref), head);
-          // Model the guarded owner's Git effect, then leave only saved runtime state.
-          git(root, 'update-ref', '-d', ref, head);
-          for (const savedState of [runtime, cache]) {
-            mkdirSync(savedState, { recursive: true });
-            await expectContinuation();
-            rmSync(savedState, { recursive: true });
-          }
-          const completed = [...entries];
-          assert.deepEqual(await owner.input(input), { action: 'handled' });
-          assert.match(owner.notices.at(-1), /No checkout was selected/);
-          assert.deepEqual(entries, completed);
-          assert.deepEqual(attempts(), before);
-          assert.deepEqual([pushes, creates, readinessWrites, finished.repairsUsed], [2, 1, 1, 0]);
-          assert.equal(existsSync(request.checkout), false);
-        } finally { await owner.close(); }
+        await expectRetirement(head, { savedState: [cache] });
+        assert.deepEqual([pushes, creates, readinessWrites, finished.repairsUsed], [2, 1, 1, 0]);
         await expectReady(true);
       }
     }
@@ -1199,22 +1219,14 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
         git(root, 'worktree', 'remove', request.checkout);
       }
       assert.equal(git(root, 'rev-parse', ref), head); // An exact, unregistered fixture ref remains to retire.
-      let retirements = 0;
-      for (let i = 0; i < 2; i++) {
-        const resumed = await resume();
-        assert.deepEqual([resumed.file, resumed.parent, resumed.originalCwd], [path, header.id, header.cwd]);
-        assert.deepEqual(resumed.closeout?.publication, expected, resumed.closeout?.issue);
-        assert.equal(resumed.closeout.removed, true);
-        assert.equal(resumed.checkout, request.checkout);
-        assert.equal(resumed.repairsUsed, first.repairsUsed);
-        assert.equal(existsSync(request.checkout), false);
-        // Model only the final Git effect from the safe checkout, not the resource tool's ownership checks.
-        if (git(root, 'for-each-ref', '--format=%(objectname)', ref)) {
-          git(root, 'update-ref', '-d', ref, head);
-          retirements++;
-        }
-      }
-      assert.equal(retirements, 1);
+      const resumed = await resume();
+      assert.deepEqual([resumed.file, resumed.parent, resumed.originalCwd], [path, header.id, header.cwd]);
+      assert.deepEqual(resumed.closeout?.publication, expected, resumed.closeout?.issue);
+      assert.equal(resumed.closeout.removed, true);
+      assert.equal(resumed.checkout, request.checkout);
+      assert.equal(resumed.repairsUsed, first.repairsUsed);
+      if (takesOverDraft) await expectRetirement(head);
+      else git(root, 'update-ref', '-d', ref, head);
       assert.equal(git(root, 'for-each-ref', '--format=%(objectname)', ref), '');
       assert.equal(git(root, 'ls-remote', remote, ref).split('\t')[0], head);
     } else if (lostRead || lostHandoff) {
@@ -1270,10 +1282,11 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     } else {
       assert.deepEqual(first.publication, expected);
       assert.deepEqual((await resume()).publication, { ...expected, removed: true });
+      await expectRetirement(head, { savedState: [runtime], retained: true });
     }
     assert.equal(existsSync(request.checkout), false);
     assert.equal(git(root, 'worktree', 'list', '--porcelain').includes(`worktree ${request.checkout}`), false);
-    if (!stoppedFirst) assert.equal(git(root, 'rev-parse', ref), head);
+    if (lostRead || lostHandoff) assert.equal(git(root, 'rev-parse', ref), head);
     assert.deepEqual([readFileSync(receipt), readFileSync(handoff)], evidence);
     assert.deepEqual([pushes, creates, readinessWrites, first.repairsUsed], [2, 1, 1, 0]);
     return;
@@ -1512,6 +1525,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
       }
     }
     assert.equal(retirements, stoppedContinuation ? 1 : 0);
+    if (scenario === 'continued draft retired') await expectRetirement(final);
     if (dropRead) {
       git(remote, 'update-ref', ref, first.localLand.head, final);
       prs[0].headRefOid = first.localLand.head;
@@ -1523,7 +1537,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     assert.deepEqual(receipts.map(path => readFileSync(path)), retained);
     assert.equal(existsSync(request.checkout), false);
     assert.ok(!git(root, 'worktree', 'list', '--porcelain').includes(request.checkout));
-    assert.equal(git(root, 'for-each-ref', '--format=%(objectname)', ref), stoppedContinuation ? '' : final);
+    assert.equal(git(root, 'for-each-ref', '--format=%(objectname)', ref), stoppedContinuation || scenario === 'continued draft retired' ? '' : final);
     assert.equal(git(root, 'ls-remote', remote, ref).split('\t')[0], final);
     assert.deepEqual([pushes, creates, readinessWrites, delivered.repairsUsed], [2, 1, 1, 0]);
     return;

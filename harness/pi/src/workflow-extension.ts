@@ -150,16 +150,11 @@ export default function installWorkflow(pi: ExtensionAPI) {
     const start = `Continue the original ${run.task} Build in ${run.run}, without expanding the original operator scope. Read the current Build skill, ${run.ledger}, ${run.context}, and the current canonical reports. Reconcile any Local verification decision with the current TASK, branch, candidate and actual diff. If a decision changed only the scope of an evidence-only Review hold, retain the prior attempt and send fresh independent Review with unchanged repair accounting. ${taskEvidenceDetails(run)}${landHold}${holds}${holds ? ' Continue separately authorized work on the same head under its own admission rules; keep prior reports and acceptance unchanged by the refusal.' : ''}`;
     if (run.publicationIssue) return `${start} Hosted evidence is pending: ${run.publicationIssue}. Do not infer current PR state from an unavailable lookup. Choose authorized independent evidence work on ${run.deliveryHead ?? historyCandidate(run.previous).head} in ${run.previous.checkout}. Hosted action waits for verification of the exact subject. Keep ${counts(run)} unchanged.`;
     if (run.readinessHold) return `${start} ${run.readinessHold} The exact retained candidate is ${run.deliveryHead} in ${run.previous.checkout}. Continue authorized independent evidence work on it under the normal report rules. No source changes, PR writes, closeout or cleanup; do not infer delivery. Keep ${counts(run)} unchanged.`;
-    const cleanupPublication = run.closeout?.publication ?? (run.cleanupPending ? run.publication : undefined);
-    if (cleanupPublication) {
-      const removed = run.closeout?.removed ?? run.publication?.removed;
+    if (!revision && run.retirement?.state === 'pending') {
+      const { publication, removed, localIssue } = run.retirement;
       const cleanup = removed ? 'Source and registration are already absent; inspect only remaining saved runtime and ref effects.' :
         'Verify task Docker state first; a source hold does not block eligible teardown.';
-      const localIssue = run.closeout?.localIssue;
-      return `${start} Pi verified Land readiness at ${cleanupPublication.head} on ${cleanupPublication.pr} into ${cleanupPublication.baseBranch}. Do not dispatch Land or repeat publication. From the safe checkout, follow automatic cleanup continuation for the exact original path ${run.previous.checkout}. ${cleanup}${localIssue ? ` Source hold: ${localIssue}.` : ''} Keep ${counts(run)} unchanged.`;
-    }
-    if (!revision && !run.restoration && run.publication && !run.publication.draft && (run.revisionReady || run.delivery)) {
-      return `${start} Pi verified that ${run.publication.pr} into ${run.publication.baseBranch} is ready at ${run.publication.head}. Check the remaining cleanup. If needed, finish it directly or assign cleanup-only Land within the original authority. Do not repeat closeout, push, readiness or independent assessment for cleanup. Keep ${counts(run)} unchanged.`;
+      return `${start} Pi verified Land readiness at ${publication.head} on ${publication.pr} into ${publication.baseBranch}. Do not dispatch Land or repeat publication. From the safe checkout, follow automatic cleanup continuation for the exact original path ${run.previous.checkout}. ${cleanup}${localIssue ? ` Source hold: ${localIssue}.` : ''} Keep ${counts(run)} unchanged.`;
     }
     if (run.closeout) {
       const { localHead, head, attempt, issue, localIssue, state, remoteHead, pr, isDraft, readinessOnly, removed } = run.closeout;
@@ -676,13 +671,14 @@ export default function installWorkflow(pi: ExtensionAPI) {
               }
               const requestedCheckout = run.merged || run.initialCheckout ? explicit : undefined;
               if (scope !== null && !requestedCheckout) throw new Error(`Use ${command} without scope or checkout options to recover the original Build.`);
-              if (run.publication?.removed && !run.cleanupPending && !revision && !cleanup) {
-                if (run.readinessHold) {
-                  ctx.ui.notify(`${task}: ${run.readinessHold}. The original checkout was retired; no checkout was selected.\nLedger: ${run.ledger}\n${taskEvidenceDetails(run)}`, 'warning');
-                  return { action: 'handled' as const };
-                }
-                inspectedPublication = { task, pr: run.publication.pr };
-                ctx.ui.notify(`${task}: verified ${run.publication.pr} at ${run.publication.head}; ${counts(run)}. Land removed ${run.previous.checkout}. No checkout was selected.\nLedger: ${run.ledger}\n${taskEvidenceDetails(run)}\nTell Pi what to revise on this PR if you want to start work.`, 'info');
+              if (!revision && !cleanup && run.retirement?.state === 'held') {
+                ctx.ui.notify(`${task}: ${run.retirement.issue}. The original checkout is absent; no checkout was selected.\nLedger: ${run.ledger}\n${taskEvidenceDetails(run)}`, 'warning');
+                return { action: 'handled' as const };
+              }
+              if (!revision && !cleanup && run.retirement?.state === 'complete') {
+                const { publication, retained } = run.retirement;
+                inspectedPublication = { task, pr: publication.pr };
+                ctx.ui.notify(`${task}: verified ${publication.pr} at ${publication.head}; ${counts(run)}. Retirement verified for ${run.previous.checkout}.${retained ? ` Local branch ${publication.branch} intentionally retained.` : ''} No checkout was selected.\nLedger: ${run.ledger}\n${taskEvidenceDetails(run)}`, 'info');
                 return { action: 'handled' as const };
               }
               const restoring = restorationPath(run);
