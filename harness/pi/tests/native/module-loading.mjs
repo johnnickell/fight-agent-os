@@ -30,7 +30,7 @@ const model = runtime.getModel('openai-codex', 'gpt-6.1-sol'); assert.ok(model);
 const expectedCommands = ['fight-audit-runs', 'fight-build-resume-session', 'fight-compact-at-idle', 'fight-header',
   'fight-policy', 'fight-repair-correct', 'fight-repair-limit', 'fight-retry-repair', 'fight-workflow'];
 const expectedFlags = ['fight-header', 'fight-tool-policy'];
-const expectedTools = ['fight_build_continue_stage', 'fight_build_revise', 'fight_build_stage', 'fight_compaction_question',
+const expectedTools = ['fight_build_adopt_candidate', 'fight_build_continue_stage', 'fight_build_revise', 'fight_build_stage', 'fight_compaction_question',
   'fight_compaction_timing', 'fight_continue_simplify', 'fight_resume_repair', 'fight_workflow_status'];
 const scenarios = [], headers = {};
 let outcomes = 0;

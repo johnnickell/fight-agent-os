@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { bindStageSession, checkStageExtensions, isSdkSession, stageDefinition, stageIdentity } from './authority.mjs';
-import { activeScope, admissionPrerequisite, admissionRefusal, attemptEntry, buildAdmissions, dirtyPrerequisiteCheckout, engineerRepairEvidence, outstandingAttempt, priorReportChangedError, priorReportReadError, reconcileStage, sdkTerminalStatus, stageHistory } from './history.mjs';
+import { activeScope, admissionPrerequisite, admissionRefusal, attemptEntry, buildAdmissions, candidateAdoption, dirtyPrerequisiteCheckout, engineerRepairEvidence, outstandingAttempt, priorReportChangedError, priorReportReadError, reconcileStage, sdkTerminalStatus, stageHistory } from './history.mjs';
 import { checkBuildOwner, checkPreparedStage, checkPublicationStage, checkScopeStage, checkSyncRepairAccounting, claimBuild, initialLandPublication, ownsBuild, recordedSimplifyLimits, reopeningEntry, releaseBuilds, revisionEdits } from './repair-owner.mjs';
 import { checkSimplifyStage } from './simplify.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
@@ -109,6 +109,7 @@ export function prepareStage(ctx, request, { registry }, recovery) {
   requireCanonicalDirectories(evidenceDir, 'Task evidence directory');
   const sync = workflow === 'sync' ? syncScope(request, evidenceDir) : undefined;
   const scope = workflow === 'build' && activeScope(entries, request.task);
+  const adoption = workflow === 'build' && candidateAdoption(entries, request.task);
   const publicationStage = checkPublication();
   const checkSimplify = () => {
     const current = ctx.sessionManager.getEntries();
@@ -160,7 +161,8 @@ export function prepareStage(ctx, request, { registry }, recovery) {
   const pair = role === 'reviewer' ? prepareReviewPair(entries, request, ctx.sessionManager.getSessionId(), instructions, verification) : undefined;
   if (pair && Object.keys(pair.retained).length === 0 && !(registry.backgroundCapacity?.() >= 2)) fail('stage-review-concurrency-unavailable');
   const checkReview = workflow === 'build' && ['qa', 'land'].includes(role) ?
-    (current, facts) => checkCurrentReview(current, request, verification, !!publication?.closeout, simplification, facts.noStarts) : undefined;
+    (current, facts) => checkCurrentReview(current, request, verification, !!publication?.closeout, simplification, facts.noStarts,
+      !!adoption && !separatePublication) : undefined;
   checkReview?.(entries, admissions);
   if (reopening && role === 'land' && !original && request.publicationBase !== reopening.merged.baseBranch) fail('stage-reopened-publication-base-changed');
   const closeout = publication?.closeout;
@@ -168,7 +170,7 @@ export function prepareStage(ctx, request, { registry }, recovery) {
     () => initialLandPublication(request, ctx.sessionManager.getEntries(), relative(request.checkout, request.record),
       reopening?.merged.pr, replacementPublication?.pr) : null;
   const expectedPublication = original ?? (role === 'land' && closeout ? closeout : undefined) ?? initial?.();
-  const retainReport = !!(original || reopening || scope || closeout || refusal || pair || simplification || verification ||
+  const retainReport = !!(original || reopening || scope || adoption || closeout || refusal || pair || simplification || verification ||
     entries.some(entry => attemptEntry(entry) && entry.data.context === request.context && entry.data.verification));
   const reportEvidence = retainReport && report ? priorReportEvidence(entries, request, ctx.sessionManager.getSessionId(), report)?.reportObservation : undefined;
   const publicationScope = publicationIssue ?
@@ -257,7 +259,7 @@ function preserveReport(prepared, attempt, bytes) {
 function refusalHold(row, prerequisite) {
   const subject = `Hold ${row.role} on ${row.head} (${row.attempt})`;
   if (prerequisite === 'scope') {
-    return `${subject}: ${row.scopeAdmissionError}. Preserve pending work. Retry only after Pi verifies the adopted scope on the original clean checkout.`;
+    return `${subject}: ${row.scopeAdmissionError}. Preserve pending work. Retry only after Pi verifies the adopted revision on the original clean checkout.`;
   }
   if (prerequisite === 'extensions') {
     return `${subject}: the current Pi process has not verified the Fight workflow and Build stage extensions for this role. The Pi operator must check extension loading and use safe-boundary adoption if the required extensions are missing.`;
@@ -384,16 +386,18 @@ function prepareReviewPair(entries, request, parent, instructions, verification)
   return { subject, retained, retry };
 }
 
-function checkCurrentReview(entries, request, verification, closeout, simplification, noStarts) {
+function checkCurrentReview(entries, request, verification, closeout, simplification, noStarts, adopted) {
   const latestRole = role => entries.findLast(entry => attemptEntry(entry) && entry.data.workflow === 'build' &&
     entry.data.task === request.task && entry.data.context === request.context && entry.data.role === role &&
-    entry.data.head === request.head && entry.data.executionSettled === true && !noStarts.has(entry.data))?.data;
+    entry.data.head === request.head && entry.data.executionSettled === true && !noStarts.has(entry.data) &&
+    (!adopted || ['branch', 'base', 'checkout'].every(key => entry.data[key] === request[key])))?.data;
   const latest = latestRole('reviewer');
   const qa = request.role === 'land' && latestRole('qa');
   if (qa && !isDeepStrictEqual(qa.verification, verification)) fail('stage-current-qa-verification-scope-required');
   if (!closeout && !isDeepStrictEqual(latest?.verification, verification)) fail('stage-current-review-verification-scope-required');
   // Historical single-owner reports retain their existing readers and rules.
-  if ((request.role === 'land' || simplification || verification || latest?.verification) && latest?.reviewSubject &&
+  if (adopted && !latest?.reviewSubject) fail('The adopted Build needs fresh independent Review of the current candidate');
+  if ((adopted || request.role === 'land' || simplification || verification || latest?.verification) && latest?.reviewSubject &&
       (latest.reviewPair?.verdict !== 'accept' || latest.state !== 'completed' ||
       latest.reviewSubject.snapshot !== revisionSnapshot(request.checkout).digest ||
       !latest.reportObservation?.digest || latest.reportObservation.digest !== reportSnapshot(reportPath({ ...request, role: 'reviewer' })).digest)) {

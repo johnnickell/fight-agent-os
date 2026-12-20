@@ -15,6 +15,11 @@ export const activeScope = (entries, task) => entries.findLast(entry => scopeEnt
 export const scopeAnchor = (row, scope) => !!row && row.executionSettled === true && row.task === scope.task &&
   ['parent', 'context', 'checkout', 'branch', 'base'].every(key => row[key] === scope[key]) &&
   ['from', 'head'].every(key => /^[a-f0-9]{40}$/.test(scope[key])) && scope.from !== scope.head;
+export const candidateAdoptionType = 'fight-build-candidate-adoption-v1';
+export const candidateAdoptionEntry = entry => entry.type === 'custom' && entry.customType === candidateAdoptionType;
+export const candidateAdoption = (entries, task) => entries.findLast(entry => candidateAdoptionEntry(entry) && entry.data.task === task)?.data;
+export const adoptionAnchor = (entry, adoption) => entry?.id === adoption.afterEntry && scopeAnchor(entry.data, adoption) &&
+  historyCandidate(entry.data).head === adoption.from;
 export const restorationType = 'fight-build-open-pr-restoration-v1';
 export const restorationEntry = entry => entry.type === 'custom' && entry.customType === restorationType;
 export const restorationSlug = land => `${land.task.toLowerCase()}-pr-${land.publication.head.slice(0, 12)}`;
@@ -446,7 +451,9 @@ export function repairAllowance(ctx, task, limit) {
   const reopening = entries.findLast(entry => entry.type === 'custom' && entry.customType === 'fight-build-reopening-v1' && entry.data.task === task)?.data;
   if (buildAdmissions(entries, task, reopening).holds.size) throw new Error('build-repair-admission-held');
   if (previous.admitted === false) throw new Error('build-repair-review-retry');
-  const candidate = settledLand(previous) && recoverPublication(previous, current) || historyCandidate(previous);
+  const adoption = candidateAdoption(entries, task);
+  const candidate = settledLand(previous) && recoverPublication(previous, current) ||
+    (adoption && adoptionAnchor(entry, adoption) ? adoption : historyCandidate(previous));
   const approval = approvalAfter(entries, task, entry);
   const branch = candidate.branch ?? approval?.branch;
   if (!current.branch || (branch !== undefined && branch !== current.branch)) throw new Error('build-repair-candidate-changed');
@@ -492,8 +499,15 @@ export function stageHistory(entries, request, parentSession, publication = () =
     throw new Error('stage-repair-accounting-invalid: no prior repair record');
   }
   const scope = request.workflow === 'build' && !reopening && !restoration && activeScope(entries, request.task);
-  const adopting = scope && latest?.id === scope.afterEntry;
-  if (adopting && (!scopeAnchor(previous, scope) || request.head !== scope.head || request.branch !== scope.branch ||
+  const adoption = request.workflow === 'build' && !replacement && candidateAdoption(entries, request.task);
+  const adoptingCommit = adoption && latest?.id === adoption.afterEntry;
+  const adoptingScope = scope && latest?.id === scope.afterEntry;
+  const adopting = adoptingCommit ? adoption : adoptingScope ? scope : undefined;
+  if (adoptingCommit && (!adoptionAnchor(latest, adoption) || request.head !== adoption.head ||
+      request.branch !== adoption.branch || parentSession !== adoption.parent || request.role !== 'reviewer')) {
+    throw new Error(`Use fresh independent Review of the adopted candidate ${adoption.head} before other stages.`);
+  }
+  if (adoptingScope && (!scopeAnchor(previous, scope) || request.head !== scope.head || request.branch !== scope.branch ||
       parentSession !== scope.parent || !['engineer', 'reviewer'].includes(request.role))) {
     throw new Error('Use fresh independent Review of the adopted TASK revision, or Engineer for remaining implementation.');
   }
@@ -529,7 +543,7 @@ export function stageHistory(entries, request, parentSession, publication = () =
   if (!refusal && previous && (previous.repairLimit !== request.repairLimit || approval)) {
     if (!approval || previous.parent !== parentSession || request.workflow !== 'build' || previous.workflow !== 'build' ||
         previous.context !== request.context || !count) throw new Error('stage-repair-accounting-changed');
-    const { head, branch } = adopting ? scope : startingReopening ? { head: reopening.onto, branch: reopening.branch } :
+    const { head, branch } = adopting ? adopting : startingReopening ? { head: reopening.onto, branch: reopening.branch } :
       (completedLand(previous) || recoverableCloseout(previous) || previous.closeoutFrom) && publication() || historyCandidate(previous);
     const approvedBranch = branch ?? approval.branch;
     const sameBranch = approvedBranch === undefined || approvedBranch === request.branch;
