@@ -83,6 +83,7 @@ test('local verification decisions are bound to the exact run subject and both R
   const excluded = ready();
   assert.deepEqual(excluded.verification, decision);
   assert.deepEqual(excluded.prompt.match(/--exclude=\w+/g), decision.passes.map(pass => `--exclude=${pass}`));
+  assert.ok(excluded.prompt.includes(decision.untested), 'Review assignment must carry the operator-recorded untested behavior');
   assert.notDeepEqual(excluded.pair.subject, original);
   const restored = { ...decision, decision: 'Restore normal verification.', passes: [], untested: '' };
   writeFileSync(ledger, intake + row(decision) + row(restored));
