@@ -803,4 +803,18 @@
 | [TASK-00798](00798-TASK.md) | Restore bin/install-harness and --check for local checkout updates | done | — |
 | [TASK-00799](00799-TASK.md) | Prompt for the exact repair limit command when Build runs out | ready-for-agent | — |
 | [TASK-00800](00800-TASK.md) | Allow hard links confined to one disposable dependency directory | ready-for-agent | — |
+| [TASK-00801](00801-TASK.md) | Retire the PHP stage renderer and obsolete Sync guidance | ready-for-agent | — |
+| [TASK-00802](00802-TASK.md) | Reuse one verification handoff across independent delivery roles | ready-for-agent | — |
+| [TASK-00803](00803-TASK.md) | Shorten the ordinary Build Work Land and Sync paths | ready-for-agent | — |
+| [TASK-00804](00804-TASK.md) | Shorten read-only routing comparison and writing skills | ready-for-agent | — |
+| [TASK-00805](00805-TASK.md) | Derive repair accounting inside Pi stage admission | ready-for-agent | — |
+| [TASK-00806](00806-TASK.md) | Use only the explicit command for Build repair increases | needs-info | — |
+| [TASK-00807](00807-TASK.md) | Bind Build repair intent without parsing new assignment prose | ready-for-agent | — |
+| [TASK-00808](00808-TASK.md) | Bind Simplify limits without interpreting exact English phrases | ready-for-agent | — |
+| [TASK-00809](00809-TASK.md) | Stop repeating verified project context in worker prompts | ready-for-agent | — |
+| [TASK-00810](00810-TASK.md) | Replace blanket project orientation with applicable guidance | needs-info | — |
+| [TASK-00811](00811-TASK.md) | Retire historical skill comparison and qualification from active guidance | ready-for-agent | — |
+| [TASK-00812](00812-TASK.md) | Retire the historical foundation inventory from live navigation | needs-info | — |
+| [TASK-00813](00813-TASK.md) | Keep future TASK completion notes concise and durable | needs-info | — |
+| [TASK-00814](00814-TASK.md) | Require maintained diagrams only for lasting architecture evidence | needs-info | — |
 <!-- /planning:records -->
