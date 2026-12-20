@@ -21,7 +21,7 @@ Lead with the decision and highest-impact actions, not a score. Include:
    Keep execution evidence by project and exact revision; include reasons for excluding cases from comparisons.
 5. Justified differences and unresolved questions: include owners and the precise missing decision/evidence.
 6. Proposals grouped by responsible repository: separate provider correction from local adoption or override.
-   Use the [shared selectable findings format](../../audit-code/references/selectable-findings.md); show the
+   Use the [shared selectable findings format](../../../../harness/pi/src/selectable-findings.md); show the
    same report name, version, stable IDs, dependencies and unapproved/unselected status in HTML and PDF.
    Include concrete checks and existing work links. Do not allocate planning IDs or duplicate work in another owner.
 7. Evidence index and limits: exact project/path/line or symbol plus revision, bounded excerpts where useful,

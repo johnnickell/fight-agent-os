@@ -204,6 +204,12 @@ bag is not simpler. Do not preserve an unwieldy interface merely because it alre
 contract with affected consumers and a deliberate cutover/data-migration decision under
 [application compatibility](#application-compatibility-and-data).
 
+Remove unnecessary steps first, then reuse an existing command that already owns the operation. When
+inputs, authority and expected effects are stable, put repeatable work in the owning software and remove
+the caller instructions and coordinator decisions it replaces. Keep the target, allowed effects and
+response to unknown state explicit. Leave ambiguous intent and real tradeoffs to people and models;
+repetition alone is not a reason to automate.
+
 Deepening must preserve DDD ownership, domain language, aggregate invariants and bounded-context/package
 boundaries, alongside inward dependencies and CQRS command/query/event semantics. Consolidate only cohesive
 responsibilities with the same owner and reason to change. Do not merge unrelated use cases into a broad service,
