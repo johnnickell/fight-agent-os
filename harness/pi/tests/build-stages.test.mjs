@@ -661,16 +661,19 @@ test('Land settles after retiring its own linked checkout', async t => {
 });
 
 for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'changed worktree push URL',
-  'missing ready ref', 'mismatched ready ref', 'unavailable ready refs', 'ready after retirement', 'unexplained first readiness',
+  'missing ready ref', 'mismatched ready ref', 'unavailable ready refs', 'ready after retirement',
+  'ready after retirement with lost read', 'ready after retirement with mismatched action', 'unexplained first readiness',
   'conflicting committed PR', 'interrupted PR checkpoint', 'first draft refusal', 'reserved repair refusal']) test(`Land settlement and admission: ${scenario}`, async t => {
   const firstDraft = scenario === 'draft', sharedDrift = scenario === 'changed shared origin';
   const pushDrift = scenario === 'changed worktree push URL';
   const uncertainReady = scenario.endsWith('ready ref') || scenario === 'unavailable ready refs';
-  const retiredReady = scenario === 'ready after retirement';
+  const retiredReady = scenario.startsWith('ready after retirement');
+  const lostRead = retiredReady && scenario !== 'ready after retirement';
+  const mismatchedAction = scenario === 'ready after retirement with mismatched action';
   const unexplainedReady = scenario === 'unexplained first readiness';
   const conflictingPR = scenario === 'conflicting committed PR';
-  const f = fixture(t, 'land', true, firstDraft), { root, request, entries, ctx } = f;
-  if (firstDraft) entries.push({ type: 'custom', customType: 'fight-build-intake-v1', id: randomUUID(),
+  const f = fixture(t, 'land', true, firstDraft || retiredReady), { root, request, entries, ctx } = f;
+  if (firstDraft || retiredReady) entries.push({ type: 'custom', customType: 'fight-build-intake-v1', id: randomUUID(),
     data: { task: request.task, run: dirname(request.context), publicationRepo: 'fixture/target' } });
   const execute = execFileSync;
   const git = (cwd, ...args) => execute('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -697,6 +700,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
   let prs = [], remoteUnavailable = false;
   const mock = t.mock.method(childProcess, 'execFileSync', (command, args, ...options) => {
     if (command === 'gh') {
+      if (retiredReady) assert.deepEqual(args.slice(0, 2), ['pr', 'list']);
       assert.equal(args[args.indexOf('--repo') + 1], 'github.com/fixture/target');
       return JSON.stringify(prs);
     }
@@ -914,8 +918,12 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     if (firstDraft || pushDrift || retiredReady || unexplainedReady || uncertainReady || conflictingPR) create(firstDraft || retiredReady || unexplainedReady);
     if (retiredReady || unexplainedReady) readyPR(!unexplainedReady);
     if (scenario === 'mismatched ready ref') git(request.checkout, 'push', remote, `${request.head}:refs/heads/${request.branch}`);
-    remoteUnavailable = scenario === 'unavailable ready refs';
-    if (retiredReady) git(root, 'worktree', 'remove', request.checkout);
+    remoteUnavailable = lostRead || scenario === 'unavailable ready refs';
+    if (retiredReady) {
+      const action = mismatchedAction ? readinessLine().replace(pr, pr.replace('/71', '/72')) : readinessLine();
+      writeFileSync(handoff, `${action}- Accepted input: ${request.head}\n- Final local head: ${prs[0].headRefOid}\n- Exact ready PR: ${pr}\n`);
+      git(root, 'worktree', 'remove', request.checkout);
+    }
     if (sharedDrift) git(root, 'remote', 'set-url', 'origin', 'git@github.com:fixture/other.git');
     if (pushDrift) {
       git(root, 'config', 'extensions.worktreeConfig', 'true');
@@ -924,10 +932,58 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     record.status = 'completed'; settle();
   });
   if (retiredReady) {
+    const head = prs[0].headRefOid, ref = `refs/heads/${request.branch}`;
+    const expected = { pr, head, branch: request.branch, baseBranch: 'develop' };
+    const path = join(root, '.runs/retired-build.jsonl');
+    const header = { type: 'session', id: ctx.sessionManager.getSessionId(), cwd: request.checkout };
+    writeFileSync(path, [header, ...entries].map(row => JSON.stringify(row)).join('\n') + '\n');
+    const resume = () => resolveBuild({ cwd: root, task: request.task, find: cwd => cwd === request.checkout ? path : undefined });
+    const receipt = join(first.attempt, 'sdk-outcome.json');
+    const evidence = [readFileSync(receipt), readFileSync(handoff)];
+    if (lostRead) {
+      assert.equal(first.reason, 'stage-publication-unverified');
+      assert.match(first.publicationError, /could not verify origin/i);
+      assert.equal(first.localLand, undefined);
+      assert.equal(first.landReadiness?.head, head);
+      assert.equal(first.publication, undefined);
+      const held = await resume();
+      assert.equal(held.closeout.publication, undefined);
+      remoteUnavailable = false;
+      if (mismatchedAction) {
+        const invalid = await resume();
+        assert.equal(invalid.closeout.publication, undefined);
+        assert.match(invalid.closeout.issue, /reconcile the original readiness action/);
+      } else {
+        for (let i = 0; i < 2; i++) {
+          const resumed = await resume();
+          assert.deepEqual(resumed.closeout.publication, expected, resumed.closeout.issue);
+          assert.equal(resumed.closeout.removed, true);
+          assert.equal(resumed.repairsUsed, first.repairsUsed);
+        }
+        assert.match(held.closeout.issue, /could not verify origin/i);
+        assert.equal(held.closeout.localHead, undefined);
+        git(remote, 'update-ref', ref, request.head, head);
+        prs[0].headRefOid = request.head;
+        const changedHead = await resume();
+        assert.equal(changedHead.closeout.publication, undefined);
+        assert.match(changedHead.closeout.issue, /without a matching Land outcome/);
+        git(remote, 'update-ref', ref, head, request.head);
+        prs[0].headRefOid = head;
+        mkdirSync(request.checkout);
+        const replacedPath = await resume();
+        assert.equal(replacedPath.closeout.publication, undefined);
+        assert.ok(replacedPath.closeout.issue);
+        rmSync(request.checkout, { recursive: true });
+      }
+    } else {
+      assert.deepEqual(first.publication, expected);
+      assert.deepEqual((await resume()).publication, { ...expected, removed: true });
+    }
     assert.equal(existsSync(request.checkout), false);
-    assert.equal(first.state, 'completed');
-    assert.equal(first.publication?.pr, pr);
-    assert.equal(first.publication?.head, prs[0].headRefOid);
+    assert.equal(git(root, 'worktree', 'list', '--porcelain').includes(`worktree ${request.checkout}`), false);
+    assert.equal(git(root, 'rev-parse', ref), head);
+    assert.deepEqual([readFileSync(receipt), readFileSync(handoff)], evidence);
+    assert.deepEqual([pushes, creates, readinessWrites, first.repairsUsed], [2, 1, 1, 0]);
     return;
   }
   const head = git(request.checkout, 'rev-parse', 'HEAD');
