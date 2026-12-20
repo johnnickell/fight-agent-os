@@ -17,26 +17,32 @@ subject=${FIGHT_SETUP_SUBJECT:?Expected checkout commit missing}
 [[ $subject =~ ^[0-9a-f]{40}$ && $(git rev-parse --verify HEAD) == "$subject" ]] ||
     fail 'the checked-out commit does not match the expected subject'
 : "${GITHUB_OUTPUT:?}" "${GITHUB_RUN_ATTEMPT:?}"
-mode=${FIGHT_SETUP_MODE:-install}
-channel=${FIGHT_SETUP_CHANNEL:-stable}
-saved=${FIGHT_SETUP_SAVED:-}
+save=${FIGHT_SETUP_SAVE:-}
+load=${FIGHT_SETUP_LOAD:-}
 override=${FIGHT_SETUP_OVERRIDE:-}
-case "$mode" in install|resolve|restore) ;; *) fail 'mode must be install, resolve or restore';; esac
-case "$channel" in stable|preview) ;; *) fail 'channel must be stable or preview';; esac
 
-if [[ -n $saved ]]; then
-    [[ -z $override && $mode == restore ]] || fail 'use restore mode with the saved selection and no kit override'
-    jq --stream -es '[.[] | select(length == 2) | .[0]] | sort ==
-        [["kit","commit"],["kit","manifest_sha256"],["kit","tag"],["source"],["supplier_revision"]]' \
-        <<< "$saved" >/dev/null || fail 'invalid saved selection; restore the original selection record'
+if [[ -n $load ]]; then
+    # Validate the original JSON before it is compacted; duplicate keys are not a valid checkpoint.
+    jq --stream -es '[.[] | select(length == 2) | .[0]] | sort == [
+        ["job"],["repository"],["run_id"],["selection","kit","commit"],
+        ["selection","kit","manifest_sha256"],["selection","kit","tag"],
+        ["selection","source"],["selection","supplier_revision"],["subject"]]' \
+        "$load" >/dev/null || fail 'invalid linked checkpoint; recover the original selection from trusted run evidence, do not select another kit'
+    saved=$(jq -ces --arg repo "${GITHUB_REPOSITORY:?}" --arg run "${GITHUB_RUN_ID:?}" \
+        --arg job "${GITHUB_JOB:?}" --arg subject "$subject" '
+        select(length == 1) | .[0]
+        | select(keys == ["job", "repository", "run_id", "selection", "subject"]
+          and .repository == $repo and .run_id == $run and .job == $job and .subject == $subject)
+        | .selection | select(type == "object")
+    ' "$load") || fail 'invalid linked checkpoint; recover the original selection from trusted run evidence, do not select another kit'
     selection=$(jq -ces "$kit_schema"'
         select(length == 1) | .[0] | select(type == "object" and (keys == ["kit", "source", "supplier_revision"]))
         | select((.kit | kit) and (if .source == "override" then .supplier_revision == null
           else (.source == "stable" or .source == "preview") and (.supplier_revision | test("\\A[0-9a-f]{40}\\z")) end))
     ' <<< "$saved") || fail 'invalid saved selection; restore the original selection record'
 else
-    [[ $mode != restore && ( $GITHUB_RUN_ATTEMPT == 1 || ${FIGHT_SETUP_CHECKPOINT_NEW:-} == yes ) ]] ||
-        fail 'original selection missing; restore it from the original run (do not resolve again on retry)'
+    channel=${FIGHT_SETUP_CHANNEL:-stable}
+    case "$channel" in stable|preview) ;; *) fail 'channel must be stable or preview';; esac
     revision=null
     if [[ -n $override ]]; then
         source=override
@@ -83,13 +89,15 @@ asset_digest() {
     ' <<< "$release"
 }
 [[ $(asset_digest VERIFY-SHA256SUMS) == "$manifest_sha" ]] || fail 'the immutable release manifest digest does not match the selection'
-printf 'Subject: %s@%s\nAction: %s\n' "${GITHUB_REPOSITORY:?}" "$subject" \
-    "${FIGHT_SETUP_ACTION_REPO:+$FIGHT_SETUP_ACTION_REPO@}${FIGHT_SETUP_ACTION_REF:-local checkout $subject}"
-if [[ $mode == resolve ]]; then
-    printf 'Selection (not an installation): %s\n' "$selection"
-    printf 'selection=%s\n' "$selection" >> "$GITHUB_OUTPUT"
+if [[ -n $save ]]; then
+    jq -cn --arg repo "${GITHUB_REPOSITORY:?}" --arg run "${GITHUB_RUN_ID:?}" \
+        --arg job "${GITHUB_JOB:?}" --arg subject "$subject" --argjson selection "$selection" \
+        '{repository: $repo, run_id: $run, job: $job, subject: $subject, selection: $selection}' > "$save"
+    printf 'New checkpoint selection (not an installation): %s\n' "$selection"
     exit 0
 fi
+printf 'Subject: %s@%s\nAction: %s\n' "${GITHUB_REPOSITORY:?}" "$subject" \
+    "${FIGHT_SETUP_ACTION_REPO:+$FIGHT_SETUP_ACTION_REPO@}${FIGHT_SETUP_ACTION_REF:-local checkout $subject}"
 
 [[ $(uname -s):$(uname -m) == Linux:x86_64 && ${RUNNER_ARCH:-} == X64 ]] ||
     fail 'this action is qualified only for Linux x86-64 runners'
