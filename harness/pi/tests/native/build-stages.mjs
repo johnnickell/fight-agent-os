@@ -562,6 +562,7 @@ if (accountingOnly) {
           assert.deepEqual(approvals().map(({ data }) => [data.repairsUsed, data.limit]), [[4, 7], [4, 8]]);
         }
         assert.equal(starts, started);
+        assert.deepEqual(readFileSync(canonical), findings);
       } else {
         const text = 'Give it three more repairs and continue';
         const inspect = ({ messages }) => {
@@ -584,6 +585,7 @@ if (accountingOnly) {
         host = await sdk.createAgentSessionRuntime(loadSession, { cwd: root, agentDir, sessionManager: incoming });
         let switching;
         const bind = session => session.bindExtensions({ mode: 'tui', onError: error => errors.push(error.message),
+          uiContext: { ...session.extensionRunner.getUIContext(), notify: message => notices.push(message) },
           commandContextActions: { switchSession: (path, options) => {
             assert.equal(path, file);
             return switching = host.switchSession(path, options);
@@ -613,12 +615,61 @@ if (accountingOnly) {
         await input(text);
         assert.deepEqual(rows(), after);
         assert.equal(starts, started + 1);
-        await input('Set the total to nine');
-        assert.deepEqual(approvals().map(({ data }) => [data.repairsUsed, data.limit]), [[5, 8], [6, 9]]);
-        await status(6, 9);
-        assert.equal(starts, started + 1);
+        assert.doesNotMatch(notices.at(-1), /\/fight-repair-limit/);
+        assert.deepEqual(readFileSync(canonical), findings);
+        for (const used of [6, 7, 8]) {
+          await assess(`exhaustion-review-${used}`, used, { finding: true,
+            request: { ...fresh(`exhaustion-review-${used}`, 'reviewer', used), reviewBase, repairLimit: 8 } });
+          if (used < 8) await dispatch(assignment({ ...fresh(`exhaustion-repair-${used + 1}`, 'engineer', used + 1, true), repairLimit: 8 }, named));
+        }
+        await status(8, 8);
+        const exhausted = rows(), beforeReplay = starts;
+        const limitCommand = `/fight-repair-limit ${task} 9`, resumeCommand = `/skill:build ${task}`;
+        await input(text);
+        const replayNotice = notices.at(-1);
+        assert.deepEqual(rows(), exhausted);
+        assert.equal(starts, beforeReplay);
+        console.log(`Exhausted replay (no new approval or stage): ${replayNotice}`);
+        assert.match(replayNotice, /nothing changed.*8 used, 8 approved, 0 available/i);
+        assert.ok(replayNotice.includes(limitCommand) && replayNotice.indexOf(resumeCommand) > replayNotice.indexOf(limitCommand));
+
+        faux.setResponses([({ messages }) => {
+          const prompt = JSON.stringify(messages.findLast(message => message.role === 'user'));
+          assert.ok(prompt.includes(limitCommand) && prompt.includes(resumeCommand));
+          return ai.fauxAssistantMessage('Controlled exhausted Build, waiting for the operator.');
+        }]);
+        await input(resumeCommand);
+        assert.equal(owner.messages.at(-1).stopReason, 'stop');
+        assert.deepEqual(rows(), exhausted);
+        assert.equal(starts, beforeReplay);
+
+        faux.setResponses([unexpectedTurn]);
+        await input(limitCommand);
+        const approvalNotice = notices.at(-1);
+        assert.match(approvalNotice, /8 repairs used.*Approved total 9; 1 available.*No repair started/);
+        await status(8, 9);
+        assert.deepEqual(rows().slice(0, -1), exhausted);
+        assert.equal(starts, beforeReplay);
+        await input(limitCommand); // Repeating the same total cannot add a second credit.
+        assert.deepEqual(approvals().map(({ data }) => [data.repairsUsed, data.limit]), [[5, 8], [8, 9]]);
+
+        const next = assignment({ ...fresh('resume-after-exhaustion', 'engineer', 9, true), repairLimit: 9 }, named);
+        faux.setResponses([({ messages }) => {
+          assert.match(JSON.stringify(messages.findLast(message => message.role === 'user')), /8 used, 9 approved, 1 available/);
+          return ai.fauxAssistantMessage([ai.fauxToolCall('fight_build_stage', next)], { stopReason: 'toolUse' });
+        }, ai.fauxAssistantMessage('Controlled Engineer repair.'), ai.fauxAssistantMessage('Await independent assessment.')]);
+        await input(resumeCommand);
+        await status(9, 9);
+        const resumed = JSON.parse(readFileSync(join(next.attempt, 'sdk-outcome.json'), 'utf8'));
+        assert.deepEqual([resumed.parent, resumed.admitted, resumed.executionSettled, resumed.repairsUsed, resumed.repairLimit], [parent, true, true, 9, 9]);
+        assert.equal(starts, beforeReplay + 1);
+        console.log(`Approval: ${approvalNotice} Resume admitted one repair in the original Build (9 used, 9 approved, 0 available).`);
+        faux.setResponses([unexpectedTurn]);
+        await input('Set the total to eleven');
+        await status(9, 11);
+        assert.deepEqual(approvals().map(({ data }) => [data.repairsUsed, data.limit]), [[5, 8], [8, 9], [9, 11]]);
+        assert.equal(starts, beforeReplay + 1);
       }
-      assert.deepEqual(readFileSync(canonical), findings);
       assert.equal(unexpectedTurns, 0);
       assert.deepEqual(errors, []);
       writeFileSync(join(evidence, `direct-repair-${direct}.json`), JSON.stringify({ sdk: sdk.VERSION, fixtureOnly: true,
