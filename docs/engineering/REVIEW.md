@@ -75,9 +75,10 @@ briefly rather than treating omission as a failure. If inline display fails, ins
 if the view remains inaccessible, record what is unverified and the needed evidence action rather than guessing.
 
 Assess [QA applicability](QA.md#applicability) in the handoff after technical acceptance. Identify changed
-observable contracts and useful adversarial scenarios for independent QA, or give criterion-specific reasons
-that no behavioral exercise applies. No UI is not a reason to skip QA. Technical review and behavioral QA retain
-separate verdicts; QA need not repeat the structural quality assessment.
+observable contracts and any approved adversarial scope under the [QA scope rule](QA.md#scenario-scope), or
+give criterion-specific reasons that no behavioral exercise applies. Label suggested checks as advisory.
+No UI is not a reason to skip QA. Review and QA retain separate verdicts; QA need not repeat the structural
+quality assessment.
 
 For **each** ID record `Pass`, `Fail`, `Unverified`, or `N/A`, with an exact location, command/result or traceable evidence and any limitation. `N/A` needs a reason grounded in scope; silence or missing proof is not N/A. `Unverified` means necessary evidence is missing, not that a defect has been demonstrated. `Fail` needs a demonstrated violation. Account for all TASK criteria even when a checklist category contains several. A documentation-only change need not invent runtime paths or product tests; direct inspection, links, planning validation and an applicable gate receipt can establish its claims.
 

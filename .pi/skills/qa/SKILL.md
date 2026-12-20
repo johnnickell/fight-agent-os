@@ -1,6 +1,6 @@
 ---
 name: qa
-description: Challenge a reviewed TASK, PR or release candidate with adversarial behavioral probes and applicable visual evidence; report defects without repairing source.
+description: Independently verify changed behavior in a reviewed TASK, PR or release candidate, collect applicable visual evidence and report defects without repairing source.
 ---
 
 # QA
@@ -29,9 +29,9 @@ Include required release scenarios and return to that coordinator; TASK routing 
    exclusion and unchanged subject against the prior report. Preserve that report before replacing it, qualify
    applicable prior results, and assess the remaining scope without running the excluded scenario.
 2. **Select proportionate scenarios.** [Match verification to the current deliverable](../../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable).
-   Separate procedure walkthroughs from any required live observation. Apply standards' applicability/adversarial guidance: intended use plus
-   likely/high-impact failures and forbidden effects, with independently derived expectations. No UI does not mean
-   no QA. Use the [visual-evidence rules](../../../docs/engineering/QA.md#visual-evidence) to identify which
+   Apply the [QA scenario scope](../../../docs/engineering/QA.md#scenario-scope) and verify any approved opt-in
+   against the TASK or operator amendment. Separate procedure walkthroughs from required live observations.
+   No UI does not mean no QA. Use the [visual-evidence rules](../../../docs/engineering/QA.md#visual-evidence) to identify which
    acceptance criteria need screenshots before preparing capture. Reuse Work's one Compose project/native state
    (no Docker worker-registration/receipt gate) under the shared [resource procedure](../../../docs/engineering/RESOURCE_LIFECYCLE.md).
    Use [private verification](../../../docs/engineering/RESOURCE_LIFECYCLE.md#prepare-an-isolated-task-for-private-verification)

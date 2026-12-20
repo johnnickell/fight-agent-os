@@ -39,7 +39,8 @@ an explicit mapping, not replacement by these newly authored IDs.
 
 Frontmatter records `template_id`, `managed_key`, `specification_revision`, `name`, `alias_mapping_revision`
 and `historical_aliases`. Specification/catalog revision 2 applies the maintainer-authored concise prompts;
-revision 1 remains in Git history. These are authoring revisions, not invented historical database revisions.
+the QA Engineer specification advances to revision 3 to align with shared QA scope. Prior revisions remain in
+Git history. These are authoring revisions, not invented historical database revisions.
 The exact Git commit and blobs of this README plus all eight files identify the complete review subject;
 any content change needs a new review subject. Alias mapping revision 1 records the historical label provenance
 from TEAM/WF-015; it does not claim an old runtime revision number or rewrite stored labels/events. Resolve aliases

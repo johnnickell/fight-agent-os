@@ -369,9 +369,10 @@ is not a QA worker. AGENTS displays verified canonical stage identity, not a pro
 
 Create a fresh private attempt with `request.md`. Include role, TASK, verified checkout/base/head, absolute owning
 skill/context/instruction paths, target-owned record/status/branch/gate/runtime rules, permitted effects,
-relevant evidence, pinned model/thinking, remaining repair
-allowance and expected canonical report/handoff. Carry the exact Compose project/checkout and native state;
-no Docker worker registration. Preserve native session/custody admission separately. Do not copy Engineer dialogue into independent requests or
+relevant evidence, pinned model/thinking, remaining repair allowance and expected canonical report/handoff.
+Apply the [QA scenario scope](../../../docs/engineering/QA.md#scenario-scope). Preserve any approved adversarial
+objective and bounds, with the source decision, in assignments, repairs and resumed attempts. Carry the exact
+Compose project/checkout and native state; no Docker worker registration. Preserve native session/custody admission separately. Do not copy Engineer dialogue into independent requests or
 suggest verdicts. Tell each child to verify target identity, read instructions, perform only its role and stop.
 No `--continue`, `--resume`, `--session`, `--fork`, parent transcript or reused session directory.
 

@@ -31,7 +31,8 @@ A handoff records what was done, what remains and where to check it. It does not
 Carry forward explicit limits and unresolved effects; name the exact operation each gap affects. Use a fresh
 independent assessor for acceptance, not a new session to clear an old role or selection. Agents run the checks
 and capture evidence, including interactive probes. Name the current deliverable and checks, future observations,
-any uncovered requirement and the agent who owns the next action. Keep suggestions advisory. Do not assign the
+any uncovered requirement and the agent who owns the next action. Carry any approved scope under the
+[QA scenario rule](QA.md#scenario-scope). Keep suggestions advisory. Do not assign the
 operator a test, request for evidence or waiver.
 
 Apply current [review](REVIEW.md), [QA](QA.md) and [landing](LANDING.md) standards; this table summarizes routing,
