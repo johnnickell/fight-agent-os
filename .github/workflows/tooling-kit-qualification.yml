@@ -17,7 +17,7 @@ env:
   PILOT_KIT: >-
     {"tag":"tooling-pilot-a62291d","commit":"a62291dbb24c05e3872fabe30a2364dfaa091096","manifest_sha256":"08619fd8e25147dbfa8a1dd6ed2c940096e350bacf1073b9b35f3675b808fcf6"}
   SELECTOR_KIT: >-
-    {"tag":"tooling-pilot-0a78c36","commit":"0a78c365db470680716159f25593467c8f371110","manifest_sha256":"6ae95a47eca8b21f71d01bc9884d261e887672124f7e98df7c5b0f8a25e74e"}
+    {"tag":"tooling-pilot-0a78c36","commit":"0a78c365db470680716159f25593467c8f371110","manifest_sha256":"6ae95a47eca8b21f71d01bc9884d261e887672124f7e98df7c5c5b0f8a25e74e"}
   SUBJECT: ${{ github.event.pull_request.head.sha }}
 
 jobs:
