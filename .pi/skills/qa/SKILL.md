@@ -41,10 +41,10 @@ Include required release scenarios and return to that coordinator; TASK routing 
    disposable settings/credentials/terminals need no repeated permission. No global installation or shared stop.
 3. **Exercise the scoped change.** For changed behavior use the real browser/API/CLI/PTY/library/worker interface
    or exercise executable guidance through its entrypoints. Do not use source-only claims or replayed logs as live proof.
-   For stale or missing evidence, run fresh focused checks yourself or use an Engineering fixture you can verify. [Qualify gate reuse](../../../docs/engineering/EXECUTION.md#gate-evidence-reuse) while still
-   running independent focused probes. Use the target's
-   [verification command](../../../docs/engineering/EXECUTION.md#verification-and-evidence) and distinguish
-   fresh, reused, unaffected, failed and excluded checks. For an [operator-directed local pass exclusion](../../../docs/engineering/EXECUTION.md#operator-directed-local-verification-exclusions),
+   Own the applicable independent probes. For stale or missing scenario evidence, run a fresh focused probe or
+   use an Engineering fixture you can verify. Apply [Execution's verification decision](../../../docs/engineering/EXECUTION.md#gate-evidence-reuse)
+   to the Work handoff separately; a gate result does not establish a QA scenario. For an
+   [operator-directed local pass exclusion](../../../docs/engineering/EXECUTION.md#operator-directed-local-verification-exclusions),
    do not prepare or rerun that pass; report what it left untested. This does not exclude a QA scenario. Exercise
    the remaining independently required behavior, and name any conflict rather than claiming a pass. Disposable probes, aliases,
    endpoints and sessions have finite `finally`

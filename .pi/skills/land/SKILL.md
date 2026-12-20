@@ -43,11 +43,10 @@ subjects may continue.
    [authored routing boundary](../../../planning/CONVENTIONS.md#authored-routing-boundary): update/remove existing
    relevant actions, never append per-TASK assessment/acceptance/delivery checkpoints or move them to Roadmap/README.
    Preserve proof in the owning TASK/reports and delivery receipt/PR. No authored Board entry is required for acceptance
-   or publication. Refresh/check planning,
-   inspect exact administrative diff and whitespace. [Reuse qualified gate evidence](../../../docs/engineering/EXECUTION.md#gate-evidence-reuse)
-   rather than repeating it for metadata. Use the target's
-   [verification command](../../../docs/engineering/EXECUTION.md#verification-and-evidence) and distinguish
-   fresh, reused, unaffected, failed and excluded checks. Carry any [operator-directed local verification exclusion](../../../docs/engineering/EXECUTION.md#operator-directed-local-verification-exclusions)
+   or publication. Refresh planning, inspect the exact administrative diff and check whitespace. Apply
+   [Execution's verification decision](../../../docs/engineering/EXECUTION.md#gate-evidence-reuse) to qualify
+   implementation evidence and verify the closeout without duplicate Planning validation. Carry any
+   [operator-directed local verification exclusion](../../../docs/engineering/EXECUTION.md#operator-directed-local-verification-exclusions)
    over an applicable integration only after checking its diff. Do not rerun excluded passes. In the PR
    verification section name each pass “excluded by operator” and state what remained untested. Keep QA
    scenario exclusions and hosted checks separate. Genuinely new implementation

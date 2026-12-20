@@ -25,9 +25,8 @@ The image/render is context, not acceptance proof or authority to publish. -->
 | Check | Result, counts, warnings or limits |
 |---|---|
 | Focused checks | Not yet recorded |
-| `./bin/planning-check` (when applicable) | Not yet recorded |
 | `git diff --check` | Not yet recorded |
-| `./bin/build` | Not yet recorded |
+| Selected local gate (list passes and original evidence, including Planning when selected) | Not yet recorded |
 
 <!-- List each local pass excluded by operator and the behavior left untested. An exclusion is not a pass.
 Record independent post-review behavioral QA separately from technical review/build results. Include

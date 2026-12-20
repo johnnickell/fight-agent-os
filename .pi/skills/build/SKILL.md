@@ -483,12 +483,9 @@ reconciliation. Build does not edit the QA report or advance to Land on INCOMPLE
 independent disposition. Carry the excluded scenario, untested behavior and separate limits into authorized Land.
 
 Match TASK/branch/base/head/status, independence, findings and limitations before advancement. Never select an
-older PASS over newer failure. [Qualify gate reuse](../../../docs/engineering/EXECUTION.md#gate-evidence-reuse):
-one final target gate for changed implementation, independent focused probes, no repeat for role/commit/metadata.
-For Agent OS, use `./bin/verify --base refs/heads/develop` (or the approved comparison ref), with only
-applicable `--exclude=PASS` flags. Use `--full` when the work requires all passes, and a compatible `--force`
-option only for deliberate fresh execution. For other targets, use their resolved gate. Report the original
-receipt separately from fresh evidence.
+older PASS over newer failure. Apply [Execution's verification decision](../../../docs/engineering/EXECUTION.md#gate-evidence-reuse)
+to carry Work's original gate evidence, applicable exclusions and missing checks through the independent stages.
+Keep fresh probes separate from reused gate evidence.
 
 Start with **five shared repair cycles** across Review and QA unless the operator sets a different total at
 startup, for example, “Allow 15 repairs.” Use a positive safe integer (1 through 9,007,199,254,740,991).
