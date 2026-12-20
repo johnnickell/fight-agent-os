@@ -33,6 +33,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 7 | [TASK-00823](00823-TASK.md) | Find repeatable work in successful runs and measure what software takes over | — (standalone chore) | ready-for-agent | — | — |
 | 8 | [TASK-00086](00086-TASK.md) | Complete Wayfinder decisions and handoff readiness | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
 | 9 | [TASK-00088](00088-TASK.md) | Create and revise EPIC and TICKET artifacts | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
+| 9 | [TASK-00824](00824-TASK.md) | Qualify Common 2 and AccessControl together in Fight Agent OS | — (standalone chore) | ready-for-agent | — | — |
 | 11 | [TASK-00327](00327-TASK.md) | Reconcile and inspect managed static Skills | [TICKET-00086 — Manage versioned Harness resources](../tickets/00086-TICKET.md) | ready-for-agent | — | — |
 | 12 | [TASK-00498](00498-TASK.md) | Grant and revoke Project access for Users | [TICKET-00024 — Register Projects and designated checkouts](../tickets/00024-TICKET.md) | ready-for-agent | — | — |
 | 16 | [TASK-00600](00600-TASK.md) | Adopt the shared React frontend in the Slim skeleton | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | ready-for-agent | — | — |
@@ -354,7 +355,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | Needed input or evidence | PR |
 |---|---|---|---|---|---|---|---|
-| 10 | [TASK-00794](00794-TASK.md) | Adopt atomic Super Admin bootstrap in Fight Agent OS | — (standalone chore) | needs-info | — | Symfony TASK-00043 must record the independently qualified package revision and host evidence. | — |
+| 10 | [TASK-00794](00794-TASK.md) | Adopt atomic Super Admin bootstrap in Fight Agent OS | — (standalone chore) | needs-info | [TASK-00824](00824-TASK.md) | Symfony TASK-00043 must record the independently qualified package revision and host evidence. | — |
 | 20 | [TASK-00522](00522-TASK.md) | Package a runnable immutable production application | [TICKET-00121 — Build an immutable production application artifact](../tickets/00121-TICKET.md) | needs-info | — | Qualify the existing real mail provider and production-safe startup composition before proving the checkout-free production artifact | — |
 | — | [TASK-00206](00206-TASK.md) | Confirm and repair a direct hotfix | [TICKET-00053 — Execute a confirmed direct hotfix](../tickets/00053-TICKET.md) | needs-info | [TASK-00204](00204-TASK.md), [TASK-00142](00142-TASK.md), [TASK-00250](00250-TASK.md), [TASK-00258](00258-TASK.md) | Qualify actual protected hotfix host and named-Agent session composition with supported provisioning and current-use admission | — |
 | — | [TASK-00207](00207-TASK.md) | Independently verify and hand off a hotfix PR | [TICKET-00053 — Execute a confirmed direct hotfix](../tickets/00053-TICKET.md) | needs-info | [TASK-00206](00206-TASK.md), [TASK-00264](00264-TASK.md), [TASK-00316](00316-TASK.md) | Qualify complete contribution evidence and fresh independent hotfix review through the real protected publication path | — |
