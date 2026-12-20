@@ -571,11 +571,11 @@ const admittedDraft = (row, publication) => publication?.draft === true && publi
 // Caller cancellation and the worker deadline can both stop Land after it records an action.
 const stoppedLand = row => row?.workflow === 'build' && row.role === 'land' && !row.repair && boundSettlement(row) &&
   row.state === 'stopped' && row.upstreamStatus === 'stopped' && ['abort', 'timeout'].includes(row.reason) && row.publication === undefined;
+const interruptedLand = row => stoppedLand(row) || unverifiedLand(row);
 const stoppedCloseoutLand = row => stoppedLand(row) && !row.cleanupOnly && !row.revisionPublication &&
   (row.closeoutFrom || !row.deliveryPublication && !row.localLand && row.landAdmission?.repo &&
     !row.landAdmission.head && !row.landAdmission.draft);
-const unreadDraftLand = row => !row.cleanupOnly && admittedDraft(row, row.deliveryPublication) &&
-  (unverifiedLand(row) || stoppedLand(row));
+const unreadDraftLand = row => !row.cleanupOnly && admittedDraft(row, row.deliveryPublication) && interruptedLand(row);
 
 function replacementCandidate(stages, request, reopening, engineer = replacementEngineer(stages, reopening)) {
   if (!engineer ||
@@ -1060,9 +1060,9 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
     }
     checkCleanupAdmission(attempts.at(-2)?.data, previous);
     checkReceipt(previous);
-    if (unverifiedLand(previous)) {
+    if (interruptedLand(previous)) {
       const removed = checkoutRemoved(previous);
-        const publication = verifyReadyCleanup(previous, expected, removed);
+      const publication = verifyReadyCleanup(previous, expected, removed);
       return { publication: { ...publication, removed }, revisionReady: false, cleanupPending: true };
     }
     if (!settledLand(previous)) throw unsettledAttempt(previous);
@@ -1196,8 +1196,13 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
     let actual, publicationIssue;
     // An outage holds hosted effects, not evidence on a verified local subject. Preflight may leave no refusal row.
     const offlineDraft = error => {
-      if (!(error instanceof ForgeUnavailable) || !published.draft || !candidate || unread) throw error;
-      verifyRetainedDraft(anchor, published, 'The retained Land checkout is not clean');
+      if (!(error instanceof ForgeUnavailable) || !published.draft || !candidate || candidate.head !== deliveryHead ||
+          unread && (recovered || !closeoutHead || candidate.head !== published.head)) throw error;
+      if (unread) {
+        if (landCheckout(anchor, cwd).head !== deliveryHead) throw error;
+        cleanLandCheckout(anchor.checkout);
+        verifyOriginHead(anchor, published);
+      } else verifyRetainedDraft(anchor, published, 'The retained Land checkout is not clean');
       publicationIssue = error.message;
       return published;
     };
@@ -1226,7 +1231,9 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
     if (removed && (actual.draft || !unread && actual.head !== anchor.publication.head)) {
       throw Error('The checkout disappeared before a verified delivery settlement');
     }
-    if (deliveryHead !== actual.head && !actual.draft || candidate && candidate.head !== deliveryHead) {
+    const sourceHold = cleanupRecovery && unread && closeoutHead && !actual.draft && candidate &&
+      retainedSourceHold(anchor, candidate.head, actual.head);
+    if (deliveryHead !== actual.head && !actual.draft || candidate && candidate.head !== deliveryHead && !sourceHold) {
       throw Error('The original PR must stay in draft and the checkout must match the settled repair');
     }
     const landRefusal = activeRefusals.get('land');
@@ -1236,7 +1243,7 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
           actual.head !== subject.head && actual.head !== head))) {
       throw Error('The exact draft subject of an admission refusal changed');
     }
-    if (candidate && (activeRefusals.size || !actual.draft || recovered || !closeoutHead || actual.head !== published.head) && revisionEdits(anchor.checkout)) {
+    if (candidate && !sourceHold && (activeRefusals.size || !actual.draft || recovered || !closeoutHead || actual.head !== published.head) && revisionEdits(anchor.checkout)) {
       throw Error('The retained Land checkout is not clean');
     }
     let readinessHold;
@@ -1248,6 +1255,11 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
         readinessHold = draftReadinessHold(undefined, actual);
         if (!closeoutHead) readinessHold += '. The PR appears ready without a verified TASK closeout';
       }
+    }
+    if (sourceHold) {
+      if (readinessHold) throw Error(readinessHold);
+      return { closeout: { attempt: unread.attempt, head: candidate.head, localHead: actual.head,
+        publication: actual, localIssue: sourceHold, removed } };
     }
     return { publication: { ...actual, removed }, revisionReady: false, delivery: anchor.publication,
       deliveryHead, deliveryReviewed, closeoutHead, readinessHold, landRefusal, publicationIssue };

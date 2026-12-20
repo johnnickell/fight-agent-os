@@ -55,11 +55,13 @@ subjects may continue.
    owned files, non-force push, create/update the exact PR using its template and `TASK-NNNNN — <title>`. Verify
    current base/head/remote OID and audience-accessible applicable captures. Once local verification, independent
    acceptance and applicable QA pass, mark the TASK `done`, refresh planning and publish a non-draft PR.
-   Reuse the exact subject draft if one exists. If target policy requires hosted proof before readiness, verify the
-   scoped run on Land's own final head, not just the implementation head; keep that PR in draft while required
-   proof is pending, failed or unverified. Verify live identity again before marking the same PR ready once.
-   When bound to Build, [record the actual readiness attempt](#record-the-build-readiness-attempt)
-   in the existing Land handoff before cleanup. For a resumed Build follow the [retained closeout route](#continue-a-retained-closeout).
+   Reuse the exact subject draft if one exists. For first Build Land, if the authoritative lookup confirms no PR
+   exists, create the exact PR as a draft. Verify the committed TASK closeout on that PR's final head. Even when
+   no hosted proof is required for readiness, mark the same draft ready once rather than creating it ready.
+   If target policy requires hosted proof, verify the scoped run on Land's own final head, not just the
+   implementation head; keep the PR in draft while required proof is pending, failed or unverified.
+   Verify live identity again before marking ready. When bound to Build, [record the actual readiness attempt](#record-the-build-readiness-attempt)
+   before cleanup. For a resumed Build follow the [retained closeout route](#continue-a-retained-closeout).
    If required
    checks reveal an in-scope defect, keep the same PR in draft while Work repairs it. If QA needs a hosted run
    on the repair, Build can assign [the draft update to Work](../work/SKILL.md#supply-a-publication-prerequisite)

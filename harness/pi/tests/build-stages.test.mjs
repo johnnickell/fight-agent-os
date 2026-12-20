@@ -669,6 +669,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
   'continued draft retired with lost read', 'continued draft retired with restored handoff',
   'settled draft ready after completion', 'settled draft ready after stop', 'settled draft ready after stop with missing action',
   'settled draft ready after stop with conflicting action',
+  'settled draft ready with cleanup stop', 'settled draft ready with cleanup timeout',
   'conflicting committed PR', 'interrupted PR checkpoint', 'first draft refusal', 'reserved repair refusal']) test(`Land settlement and admission: ${scenario}`, async t => {
   const retiredContinuation = scenario.startsWith('continued draft retired');
   const settledDraftReady = scenario.startsWith('settled draft ready');
@@ -709,9 +710,10 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
   commit('Accepted input');
   request.head = git(request.checkout, 'rev-parse', 'HEAD');
   preparedLedger(request);
-  let prs = [], remoteUnavailable = false;
+  let prs = [], remoteUnavailable = false, forgeUnavailable = false;
   const mock = t.mock.method(childProcess, 'execFileSync', (command, args, ...options) => {
     if (command === 'gh') {
+      if (forgeUnavailable) throw Error('Controlled forge lookup outage');
       if (retiredReady) assert.deepEqual(args.slice(0, 2), ['pr', 'list']);
       assert.equal(args[args.indexOf('--repo') + 1], 'github.com/fixture/target');
       return JSON.stringify(prs);
@@ -994,8 +996,9 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     assert.equal(ready.landReadiness?.attempt, missing ? undefined : ready.attempt);
     assert.equal(ready.landReadiness?.head, missing ? undefined : head);
     const path = join(root, '.runs/settled-draft-build.jsonl');
-    writeFileSync(path, [{ type: 'session', id: ctx.sessionManager.getSessionId(), cwd: request.checkout }, ...entries]
+    const saveHistory = () => writeFileSync(path, [{ type: 'session', id: ctx.sessionManager.getSessionId(), cwd: request.checkout }, ...entries]
       .map(row => JSON.stringify(row)).join('\n') + '\n');
+    saveHistory();
     const resume = () => resolveBuild({ cwd: root, task: request.task, find: cwd => cwd === request.checkout ? path : undefined });
     const receipt = join(ready.attempt, 'sdk-outcome.json'), saved = readFileSync(receipt);
     const expectReady = async (removed = false) => {
@@ -1024,8 +1027,67 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
         git(remote, 'update-ref', ref, first.head, head);
         await assert.rejects(resume(), /origin|exact draft/i);
         git(remote, 'update-ref', ref, head, first.head);
+        const review = { ...request, role: 'reviewer', reviewBase: head, attempt: join(dirname(request.context), 'local-review-offline') };
+        mkdirSync(review.attempt);
+        writeFileSync(join(review.attempt, 'request.md'), 'Review the exact clean local candidate only.');
+        forgeUnavailable = true;
+        assert.match((await resume()).publicationIssue, /could not be read from GitHub/i);
+        prepareStage(ctx, review, f.options).publication.check();
+        assert.throws(() => prepareStage(ctx, cleanup, f.options), /could not be read from GitHub/i);
+        git(remote, 'update-ref', ref, first.head, head);
+        assert.throws(() => prepareStage(ctx, review, f.options), /origin/i);
+        git(remote, 'update-ref', ref, head, first.head);
+        const untracked = join(request.checkout, 'local-only.txt');
+        writeFileSync(untracked, 'Preserve this local work');
+        assert.throws(() => prepareStage(ctx, review, f.options), /uncommitted changes|not clean/i);
+        rmSync(untracked);
+        forgeUnavailable = false;
+        await expectReady();
+
+        git(request.checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+          'commit', '--allow-empty', '-m', 'Retain unique local work');
+        const unique = git(request.checkout, 'rev-parse', 'HEAD');
+        const held = (await resume()).closeout;
+        assert.deepEqual(held?.publication, expected);
+        assert.match(held.localIssue, /preserve the checkout and branch/i);
+        assert.equal(git(request.checkout, 'rev-parse', 'HEAD'), unique);
+        // Reset only the fixture to exercise a separate interruption with no source hold.
+        git(request.checkout, 'reset', '--hard', head);
         git(root, 'worktree', 'remove', request.checkout);
         await expectReady(true);
+      } else if (scenario.includes('with cleanup')) {
+        const timed = scenario.endsWith('timeout');
+        const stopCleanup = new AbortController();
+        request.attempt = cleanup.attempt;
+        if (timed) {
+          request.timeout = 2347;
+          const nativeSetTimeout = globalThis.setTimeout;
+          t.mock.method(globalThis, 'setTimeout', (callback, delay, ...args) => {
+            if (delay === request.timeout * 1000) expire = callback;
+            return nativeSetTimeout(callback, delay, ...args);
+          });
+        }
+        const finished = await run(({ record, settle, signal }) => {
+          // Model completed source removal with the fixture's local ref still present and Docker absent.
+          git(root, 'worktree', 'remove', request.checkout);
+          signal.addEventListener('abort', () => { record.status = 'stopped'; settle(); }, { once: true });
+          if (timed) { assert.equal(typeof expire, 'function'); expire(); }
+          else stopCleanup.abort();
+        }, stopCleanup.signal);
+        assert.deepEqual([finished.state, finished.upstreamStatus, finished.reason, finished.admitted,
+          finished.executionSettled, finished.cleanupOnly], ['stopped', 'stopped', timed ? 'timeout' : 'abort', true, true, true]);
+        assert.equal(finished.landReadiness, undefined);
+        saveHistory();
+        rmSync(handoff); // Cleanup must not require a new readiness action or the old handoff.
+        assert.equal(existsSync(request.checkout), false);
+        assert.equal(git(root, 'rev-parse', ref), head);
+        await expectReady(true);
+        prs[0].isDraft = true;
+        await assert.rejects(resume(), /draft/i);
+        prs[0].isDraft = false;
+        git(root, 'update-ref', '-d', ref, head);
+        await expectReady(true);
+        assert.equal(git(root, 'for-each-ref', '--format=%(objectname)', ref), '');
       }
     }
     assert.equal(git(root, 'ls-remote', remote, ref).split('\t')[0], head);

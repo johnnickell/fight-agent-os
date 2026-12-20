@@ -217,8 +217,8 @@ export function landOutputHead(row, removed = checkoutRemoved(row)) {
   return head;
 }
 
-function verifyLandOutput(row, publication, removed) {
-  if (removed) verifyRetiredPublication(row, publication, false);
+function verifyLandOutput(row, publication, removed, recorded = false) {
+  if (removed) verifyRetiredPublication(row, publication, recorded);
   else {
     if (publishedCandidate(row) !== publication.head) fail('The retained checkout differs from the settled Land output');
     if (revisionSnapshot(row.checkout).digest) fail('The retained Land checkout is not clean');
@@ -229,7 +229,12 @@ function verifyLandOutput(row, publication, removed) {
 export function recoverDraftDelivery(row, expected, removed, historicalPR) {
   const publication = observeRecordedPublication(row, expected, false, historicalPR);
   if (removed && publication.draft) fail('The checkout was retired while delivery was still a draft');
-  verifyLandOutput(row, publication, removed);
+  if (removed || publication.draft) verifyLandOutput(row, publication, removed);
+  else {
+    // Ready delivery is verified at the bound head. Source eligibility is a separate decision.
+    landCheckout(row, row.base);
+    verifyPublishedCommit(row, publication);
+  }
   return publication;
 }
 
@@ -243,8 +248,9 @@ export function verifyRetainedCloseoutReady(row, live, removed, evidenceDir) {
 }
 
 export function verifyReadyCleanup(row, expected, removed = checkoutRemoved(row)) {
-  const publication = recoverDraftDelivery(row, expected, removed);
-  if (publication.draft) fail('The ready PR reverted to a draft');
+  const publication = verifyPublication(row, expected);
+  // Cleanup admission already binds a verified output; a removed checkout may have no ref left.
+  verifyLandOutput(row, publication, removed, true);
   return publication;
 }
 
