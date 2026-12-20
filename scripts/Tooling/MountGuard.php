@@ -100,6 +100,8 @@ final class MountGuard
                 return ['state' => 'unknown', 'reason' => 'target identity changed during the scan'];
             }
             $readers = self::readerFields($output);
+            // lsof doubles literal backslashes in its name field, even with NUL framing.
+            $probeName = str_replace('\\', '\\\\', $target);
             $seen = false;
             $sharing = [];
             foreach ($readers as [$pid, $uid, $file]) {
@@ -108,7 +110,7 @@ final class MountGuard
                     !$seen && $pid === (string) getmypid() && $uid === (string) posix_getuid()
                     && $descriptor && ($file['a'] ?? null) === 'r'
                     && ($file['t'] ?? null) === ($directory ? 'DIR' : 'REG')
-                    && ($file['i'] ?? null) === (string) $entry['ino'] && ($file['n'] ?? null) === $target
+                    && ($file['i'] ?? null) === (string) $entry['ino'] && ($file['n'] ?? null) === $probeName
                 ) {
                     // The same scan must see our temporary read; an empty scan does not establish idleness.
                     $seen = true;
