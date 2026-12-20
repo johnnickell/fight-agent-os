@@ -101,8 +101,9 @@ checking the original ownership evidence and use that store's launcher to select
 #### Shared CI action
 
 On GitHub-hosted Linux x86-64, check out the project at the intended commit and call the shared installer.
-Use a full **action commit** from Agent OS's qualification handoff. That pin controls the installer code,
-not the kit installed by the action. Updating a compatible kit does not require a consumer workflow edit.
+For independent verification, grant the job `contents: read` and use a full **action commit** from the
+Agent OS qualification handoff. That pin controls the installer code, not the kit. Updating a compatible
+kit does not require a consumer workflow edit.
 
 ```yaml
 - id: tooling
@@ -129,49 +130,35 @@ kit by changing the chosen entry to its exact tag, commit and manifest digest in
 `develop`. Roll back by restoring that channel's previous exact entry, leaving the other channel alone.
 Publishing a kit does not promote it. Both channels are unpromoted for this pilot.
 
-Pass `github-token: ${{ github.token }}` for supported official API reads with `contents: read`.
-Public consumers can omit it if their repository token cannot read the supplier. It is never sent to
-release asset URLs or redirects. A rejected API call reports the operation, HTTP status and available
-request ID and rate-limit fields, not the response body or credential.
+The action uses the built-in workflow token for official GitHub API reads and never sends it to public release
+asset URLs or their redirects. A rejected read reports the operation, HTTP status and available request ID and
+rate-limit fields, not the response body or credential.
 
-**Checkpoint the selection before linked or retryable work starts.** Use the pinned supplier's
-[`checkpoint.sh`](../../.github/actions/setup-fight-tooling/checkpoint.sh) with the [job steps in the
-qualification workflow](../../.github/workflows/tooling-kit-qualification.yml). Keep one selection job and
-one `fight-tooling-selection` artifact per run, with no overwrite. For `select`, provide the exact job name as
-`FIGHT_CHECKPOINT_JOB`, the checkout commit as `FIGHT_SETUP_SUBJECT` and the workflow token as
-`FIGHT_CHECKPOINT_TOKEN` (`actions: read` in the calling repository); `FIGHT_SETUP_TOKEN` is optional for
-supplier lookups. Keep the two named select and upload steps so the original run's job history identifies
-those effects. On a new selection, `save` binds the selection to the repository, run ID and subject before
-upload. A linked or retried job downloads the original run's one verified artifact ID and uses `load` to
-validate the binding. With `actions/download-artifact` v4 and `artifact-ids`, set `merge-multiple: true` so
-that single artifact's JSON lands directly in the load directory, not under an artifact-name subdirectory.
-Only the selection job may select anew, and only when every prior attempt is observable and shows
-failure before successful selection with upload explicitly skipped. Unknown history, missing or duplicate
-jobs, cancellation, uncertain upload and an expired or lost completed checkpoint all hold the operation.
-Pass the verified JSON to the same pinned action with `mode: restore` and `saved-selection`, **without** `kit`:
+**Independent verification** (the default) selects for the current attempt, even on a GitHub rerun. Use it for
+checks whose rerun starts from scratch and does not continue any earlier external or durable effects.
 
-```yaml
-- id: tooling
-  uses: johnnickell/fight-agent-os/.github/actions/setup-fight-tooling@ACTION_COMMIT
-  with:
-    mode: restore
-    saved-selection: ${{ steps.saved.outputs.selection }}
-    api: '1'
-    capabilities: planning
-```
+**Linked work** must keep its original kit. Set `linked: 'true'` on the same action call and add `actions: read`
+to the job's `contents: read` permission. Use one linked invocation per non-matrix job. On attempt 1 the action
+uploads the exact selection before installing or letting later steps run. On a retry it requires that job's
+original artifact in the same GitHub run. It ignores a newly offered override or channel, rechecks the saved
+kit and installs it on the new runner. It never overwrites a checkpoint. A lost, expired, ambiguous or invalid
+checkpoint stops linked work, even if earlier effects cannot be determined. A whole-workflow rerun is not a
+recovery guarantee. Do not switch to independent verification or start a new run to get past a recovery hold.
 
-The action re-verifies the saved kit against its immutable release and installs afresh in each job. The
-launcher and `FIGHT_TOOLING_LAUNCHER` are job-local, not artifacts. Use `FIGHT_TOOLING_PAIR` and the emitted
-`identity` in the existing evidence; keep the exact `selection` (including channel provenance) for at least
-as long as the work may resume. If an artifact expires or is deleted, recover the exact JSON with its run
-and subject from trusted run or operation evidence. Supply that saved selection to the existing `restore`
-input of an authorized recovery run; do not edit consumer repositories, synthesize an artifact for the old
-run, or resolve a channel. If that evidence or an exact kit is unavailable, hold the affected work. The [supplier workflow](../../.github/workflows/tooling-kit-qualification.yml)
-shows the pilot override, save and restore steps and the independent expected identities. The [flow diagram](tooling-kit/README.md)
-shows what the action and caller each own. Neither qualifies a starter's stock commands or authorizes rollout.
+The launcher is job-local. Keep the emitted `selection` and `identity` in existing operation evidence when
+work must survive beyond the GitHub run or artifact retention. If a linked checkpoint becomes unavailable,
+recover the exact JSON and its run and subject from trusted evidence; hold the operation if that evidence or the
+exact kit is missing. Do not synthesize an artifact or choose a replacement kit. For an authorized separate
+recovery run with that trusted JSON, the [legacy exact restore action](https://github.com/johnnickell/fight-agent-os/blob/1ac1171a617b5685f516752f91184d9f4c890813/.github/actions/setup-fight-tooling/action.yml)
+accepts `mode: restore` and `saved-selection` without a `kit` override. Keep any old in-flight workflow on its original
+pin and recovery procedure; its artifact format and actions are unchanged. New consumers do not copy that protocol.
+
+The [supplier workflow](../../.github/workflows/tooling-kit-qualification.yml) calls the shared action and checks
+its results without managing its checkpoint. The [flow diagram](tooling-kit/README.md) shows the action boundary.
+Neither a supplier qualification nor this guide authorizes consumer rollout.
 
 The [immutable selector pilot kit](https://github.com/johnnickell/fight-agent-os/releases/tag/tooling-pilot-0a78c36)
-contains API 1 `verification-selection`. The qualified action pin is
+contains API 1 `verification-selection`. The action pin for the original, caller-managed qualification below is
 `1ac1171a617b5685f516752f91184d9f4c890813`. The kit source is
 `0a78c365db470680716159f25593467c8f371110` and its manifest SHA-256 is
 `6ae95a47eca8b21f71d01bc9884d261e887672124f7e98df7c5c5b0f8a25e74e`.
