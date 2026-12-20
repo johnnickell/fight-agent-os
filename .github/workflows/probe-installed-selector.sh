@@ -51,7 +51,8 @@ only_planning() {
         ([.passes.php, .passes.frontend, .passes.frontend.browser_smoke, .passes.pi_harness] | all(.selected == false))' >/dev/null
 }
 record=planning/tasks/00773-TASK.md
-perl -0pi -e 's/^order: 3$/order: 4/m or die "fixture priority not found"' "$record"
+perl -0pi -e 's{^order:[ \t]*(0*[1-9][0-9]*)?[ \t]*$}{"order: " . (($1 // "") =~ /\A0*1\z/ ? 2 : 1)}me
+    or die "fixture priority not found"' "$record"
 planning --write
 select_scope | only_planning
 planning
@@ -64,7 +65,7 @@ only_planning < "$scratch/commit.json"
 jq -es '.[0].passes == .[1].passes and (.[0].candidate == .[1].candidate)' "$scratch/local.json" "$scratch/commit.json" >/dev/null
 printf 'Planning-only: local and exact commit select only Planning; validation and whitespace passed.\n'
 
-perl -0pi -e 's/^order: 4$/order: invalid/m or die "fixture priority not found"' "$record"
+perl -0pi -e 's/^order: [0-9]+$/order: invalid/m or die "fixture priority not found"' "$record"
 select_scope | only_planning
 if planning > "$scratch/invalid.log" 2>&1; then
     printf 'Invalid priority passed validation.\n' >&2
