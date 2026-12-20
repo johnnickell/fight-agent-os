@@ -34,10 +34,9 @@ The diagram below and the [Build recovery trace](build-recovery.md) are historic
 not relabels, the historical Engineer-only image at `e4959587b6721c174ca78b11a72e58492b8243c2`; retrieve that older
 Python/PNG/caption through Git when inspecting its original evidence.
 
-This bounded runtime/data-flow view answers: who initializes and executes all four Build roles, who judges their
-evidence, and why Sync's process launcher survives? Build is the sole stage/evidence coordinator; one bundled
-upstream engine executes SDK workers. Explicit Sync is a distinct accepted-work caller of the retained process
-launcher, not a permanent Build fallback. Neither profile names, tool visibility nor pane state grant authority.
+At that revision, one bundled SDK engine executed the four Build roles, while Sync still used a separate process
+launcher for accepted work. Sync now uses the shared SDK tool as well. Neither profile names, tool visibility nor
+pane state grant authority.
 
 **Legend:** dotted directed arrows are the labeled runtime/data interactions traced below, including compressed
 indirect observation hops; they are not static dependencies or proof that a runtime path succeeded. Build steps
@@ -48,7 +47,7 @@ worker's authority to launch its successor. Only the actual coordinator chooses 
 
 All rows name source at the full implementation revision above. Retrieve with `git show REVISION:PATH`; current
 relative links provide navigation, not immutable source identity. For the later retired PHP path, use the
-[historical Sync process trace](../sync/README.md#current-php-process-flow).
+[historical Sync PHP process trace](https://github.com/johnnickell/fight-agent-os/blob/061c355e8e28d8b8d01c88fba3e3a3e095d29459/docs/engineering/sync/README.md#current-php-process-flow).
 
 | Arrow / boundary | Source at that revision | Meaning and evidence limit |
 |---|---|---|
@@ -60,7 +59,7 @@ relative links provide navigation, not immutable source identity. For the later 
 | 6. Reports → SAME Build coordinator | [Build advancement](../../../.pi/skills/build/SKILL.md#advance-by-evidence), [execution/handoff standards](../EXECUTION.md) | Instruction-owned inspection checks actual subject, independence, Spec/Standards/scenarios, verdict, newer findings and limits. Negative/missing/wrong-candidate evidence cannot advance. SDK completed/steered/exit zero and `reportObservation` cannot substitute for ACCEPT/PASS. This arrow is a coordinator obligation, not a new report parser or scheduler. |
 | Outcome → SAME Build | [`runStage`](../../../harness/pi/src/build/stages.mjs), [attempt checkpoints](../../../harness/pi/src/build-stages-extension.ts) | Identity/lifecycle/outcome only; acceptance always false. Finite timeout/cancel/reload grace requires original run promise/controller/start identity plus non-streaming session settlement. Unknown/replaced execution holds replacement and requires external-effect reconciliation; no old assessor reuse or blind publication replay. |
 | S2 / S3. Sync → process owner | [Sync owning process protocol](../../../.pi/skills/sync/SKILL.md#sdk-request-and-recovery), provider launcher `.pi/skills/build/scripts/run-stage.py`, package monitor `harness/pi/src/observation/run-stage.py`, [workflow extension](../../../harness/pi/src/workflow-extension.ts) | Same demonstrated process path for fresh accepted-work Engineer then fresh Land. Native inventory/trust/package injection and launcher role/TASK/checkout remain. No evaluator preflight. Exact live PR, original acceptance and intent-preserving integration are owning Sync obligations; it cannot use the Build-only SDK tool. |
-| Process handoff → SAME Sync | [Sync progression/reconciliation](../../../.pi/skills/sync/SKILL.md), [Work integration assignment](../../../.pi/skills/sync/references/integration.md) | Observe actual exit, committed handoff and required checks before next owner. Engineer never dispatches Land. Unknown liveness/effects holds retry. Existing [Sync diagram](../sync/README.md) remains explicitly revision-pinned historical source evidence; this update does not relabel it. |
+| Process handoff → SAME Sync | [Historical Sync instruction and admission trace](https://github.com/johnnickell/fight-agent-os/blob/bc42fd1b2e11532bd582204b9be6f6c35528739a/docs/engineering/sync/README.md) | The coordinator checked exit, the committed handoff and required checks before dispatching Land. Engineer did not dispatch Land. Uncertain liveness or effects held retries. |
 | SDK/process → shared observation | [`SubagentObserver`](https://github.com/johnnickell/fight-agent-os/blob/00c89f6339920da15505ed4d7a604faf91dc5125/harness/pi/src/observation/subagents.mjs), [native bridge](https://github.com/johnnickell/fight-agent-os/blob/00c89f6339920da15505ed4d7a604faf91dc5125/harness/pi/src/native-observation-extension.ts), process observation `harness/pi/src/observation/automatic_observation.py`, [custodian](https://github.com/johnnickell/fight-agent-os/blob/00c89f6339920da15505ed4d7a604faf91dc5125/harness/pi/src/observation/custodian.mjs) | Compressed indirect hops emit bounded activity to existing passive custody. Stable native root/record/session and ancestry are required. No transcript-file ingestion, reasoning, tool arguments/results or execution substitution. Shared `harness/pi/src/observation/session-file-birth.py` also serves native parent custody, not only the process path. |
 | Observation → companions/viewer | [`RegisteredChildren`](https://github.com/johnnickell/fight-agent-os/blob/00c89f6339920da15505ed4d7a604faf91dc5125/harness/pi/src/workspace/registered-children.mjs), [Herdr activity](https://github.com/johnnickell/fight-agent-os/blob/00c89f6339920da15505ed4d7a604faf91dc5125/harness/pi/src/herdr/activity.mjs), [workspace contract](https://github.com/johnnickell/fight-agent-os/blob/00c89f6339920da15505ed4d7a604faf91dc5125/harness/pi/WORKSPACE.md) | Existing parent/panes follow verified siblings and exact registered worktree/log context. Explicit history/pins remain passive; close or lost custody withdraws source authority. Logs use separately verified existing stack identities. No body/log output enters model context and display failure cannot replay a worker. |
 
