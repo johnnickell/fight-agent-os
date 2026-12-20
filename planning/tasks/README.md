@@ -825,5 +825,5 @@
 | [TASK-00820](00820-TASK.md) | Share host reader checks at the point of removal | ready-for-agent | — |
 | [TASK-00821](00821-TASK.md) | Provide one checkout-aware project command for local environments | ready-for-agent | — |
 | [TASK-00822](00822-TASK.md) | Use one project selection through Build and cleanup | ready-for-agent | — |
-| [TASK-00823](00823-TASK.md) | Find repeatable work in successful runs and measure what software takes over | ready-for-agent | — |
+| [TASK-00823](00823-TASK.md) | Find repeatable work in successful runs and measure what software takes over | done | — |
 <!-- /planning:records -->
