@@ -1336,7 +1336,8 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
             push(repaired);
             const receiptPath = join(lost.attempt, 'sdk-outcome.json');
             writeFileSync(receiptPath, JSON.stringify({ ...lost, executionSettled: false }));
-            await assert.rejects(() => fromRoot(checkout), /cannot locate Pi session/);
+            // The earlier settled Land locates the linked session but cannot verify the latest attempt.
+            await assert.rejects(() => fromRoot(checkout), /cannot verify.*land.*settled/i);
             writeFileSync(file, canonicalHistory);
             await assert.rejects(() => fromRoot(row.base), /cannot verify.*land.*settled/i);
             writeFileSync(receiptPath, JSON.stringify(lost));

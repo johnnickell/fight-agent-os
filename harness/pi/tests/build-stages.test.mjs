@@ -1126,10 +1126,10 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     const head = prs[0].headRefOid, ref = `refs/heads/${request.branch}`;
     const expected = { pr, head, branch: request.branch, baseBranch: 'develop' };
     const path = join(root, '.runs/retired-build.jsonl');
-    const originalCwd = stoppedFirst && interruption === 'abort' ? root : request.checkout;
-    const header = { type: 'session', id: ctx.sessionManager.getSessionId(), cwd: originalCwd };
+    const header = { type: 'session', id: ctx.sessionManager.getSessionId(), cwd: request.checkout };
     writeFileSync(path, [header, ...entries].map(row => JSON.stringify(row)).join('\n') + '\n');
-    const resume = () => resolveBuild({ cwd: root, task: request.task, find: cwd => cwd === originalCwd ? path : undefined });
+    const resume = () => resolveBuild({ cwd: root, task: request.task,
+      find: (cwd, id) => cwd === header.cwd && id === header.id ? path : undefined });
     const receipt = join(first.attempt, 'sdk-outcome.json');
     const evidence = [readFileSync(receipt), originalHandoff];
     if (stoppedFirst) {
@@ -1138,6 +1138,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
       assert.equal(first.publication, undefined);
       assert.equal(first.landReadiness?.attempt, first.attempt);
       if (interruption === 'abort') {
+        assert.deepEqual(first.localLand, { repo: 'fixture/target', head });
         await expectSourceHolds(resume, expected);
         git(root, 'worktree', 'remove', request.checkout);
       }
@@ -1145,6 +1146,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
       let retirements = 0;
       for (let i = 0; i < 2; i++) {
         const resumed = await resume();
+        assert.deepEqual([resumed.file, resumed.parent, resumed.originalCwd], [path, header.id, header.cwd]);
         assert.deepEqual(resumed.closeout?.publication, expected, resumed.closeout?.issue);
         assert.equal(resumed.closeout.removed, true);
         assert.equal(resumed.checkout, request.checkout);

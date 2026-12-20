@@ -211,10 +211,10 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
   const hold = reason => { throw new Error(`${task}: ${reason} in ${run}. Reconcile the original Build evidence before retrying.`); };
   if (uncertain) hold('a dispatch has no saved outcome');
   if (!parent || receipts.some(row => row.parent !== parent || row.workflow !== 'build')) hold('no single owning Pi session is recorded');
-  // A settled Land may have removed the session's original cwd. Use it only to locate history, never source.
-  const lastCheckouts = receipts.filter(row => (completedLand(row) || unreadDraftLand(row) || stoppedCloseoutLand(row) ||
-    unverifiedLand(row) && row.landAdmission) && printable(row.checkout) && isAbsolute(row.checkout));
-  const sessionRoots = [...new Set([...roots, ...lastCheckouts.map(row => row.checkout)])];
+  // A bound, settled Land receipt can locate the original session after source removal, regardless of outcome.
+  const historicalCheckouts = receipts.filter(row => boundLand(row) && row.context === join(run, 'context.md') &&
+    printable(row.checkout) && isAbsolute(row.checkout));
+  const sessionRoots = [...new Set([...roots, ...historicalCheckouts.map(row => row.checkout)])];
   const files = new Set(sessionRoots.map(root => find(root, parent)).filter(Boolean));
   if (files.size !== 1) hold(files.size ? `multiple files claim Pi session ${parent}` : `cannot locate Pi session ${parent}`);
   const saved = await savedHistory([...files][0], parent, sessionRoots);
