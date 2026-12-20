@@ -841,17 +841,19 @@ function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, r
     const lastLand = boundLand(previous) ? previous : attempts.findLast(({ data }) =>
       boundLand(data) && data.closeoutFrom === land.attempt)?.data ?? land;
     const evidenceDir = taskEvidenceDir(lastLand.base, lastLand.task, dirname(lastLand.context));
-    let retiredEvidence, retiredAction;
-    if (removed && remote && previous === land && !land.closeoutFrom && !land.localLand && unverifiedLand(land)) {
-      if (!matchesDispatch(attempts.at(-2)?.data, land)) {
+    let retiredEvidence, retiredHead;
+    if (removed && remote && !lastLand.localLand && !lastLand.cleanupOnly && unverifiedLand(lastLand)) {
+      const index = attempts.findLastIndex(({ data }) => data === lastLand);
+      if (!matchesDispatch(attempts[index - 1]?.data, lastLand)) {
         throw Error('The retired Land outcome does not match its original dispatch');
       }
-      // With no checkout left to read, the original action supplies only a candidate head.
-      retiredEvidence = retainedReadinessEvidence(land, evidenceDir);
+      if (lastLand !== land && lastLand !== previous) checkReceipt(lastLand);
+      // With no checkout left to read, the latest Land action supplies only a candidate head.
+      retiredEvidence = retainedReadinessEvidence(lastLand, evidenceDir);
       const proof = retiredEvidence.landReadiness;
-      if (proof?.attempt === land.attempt && /^[a-f0-9]{40}$/.test(proof.head)) retiredAction = proof;
+      if (proof?.attempt === lastLand.attempt && /^[a-f0-9]{40}$/.test(proof.head)) retiredHead = proof.head;
     }
-    const settledHead = readinessOnly ? land.publication?.head : lastLand.localLand?.head ?? retiredAction?.head;
+    const settledHead = readinessOnly ? land.publication?.head : lastLand.localLand?.head ?? retiredHead;
     const head = removed ? settledHead : landCheckout(land, cwd).head;
     if (!head) throw Error('No verified Land output remains for the retired checkout');
     Object.assign(result, { head, branch: land.branch, baseBranch: land.publicationBase });
@@ -896,11 +898,10 @@ function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, r
         return { ...result, ...live };
       }
       // The old ready outcome predates the redraft. Only the continued Land attempt can explain the new flag.
-      const current = lastLand.closeoutFrom === land.attempt ? lastLand : undefined;
-      const evidenceDir = taskEvidenceDir(land.base, land.task, dirname(land.context));
+      const current = lastLand.closeoutFrom === land.attempt ? retiredEvidence ?? lastLand : undefined;
       return { ...result, ...live, ...verifyRetainedCloseoutReady(current, live, removed, evidenceDir) };
     }
-    const local = land.localLand ?? previous.closeoutLocal ?? { head: retiredAction?.head ?? legacyLocalHead(land), repo: repo ?? null };
+    const local = land.localLand ?? previous.closeoutLocal ?? { head: retiredHead ?? legacyLocalHead(land), repo: repo ?? null };
     if (previous.closeoutFrom && !isDeepStrictEqual(previous.closeoutLocal, local) ||
         ![local.head, land.head].every(sha => /^[a-f0-9]{40}$/.test(sha)) || !land.localLand && local.head === land.head) {
       throw Error('The Land receipt or handoff has no exact local closeout identity');
@@ -909,7 +910,7 @@ function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, r
       git(land.base, '--no-replace-objects', 'merge-base', '--is-ancestor', land.head, local.head);
       git(land.base, '--no-replace-objects', 'merge-base', '--is-ancestor', local.head, head);
     } catch { throw Error('Current HEAD does not retain the verified Land input and local closeout commits'); }
-    Object.assign(result, { ...(!retiredAction && { localHead: local.head }), repo: local.repo, input: land.head });
+    Object.assign(result, { ...(!retiredHead && { localHead: local.head }), repo: local.repo, input: land.head });
     // A local checkout issue need not conceal facts already verified on the remote, or vice versa.
     if (!removed) {
       try { cleanLandCheckout(land.checkout); } catch (error) { result.localIssue = error.message; }
@@ -932,7 +933,7 @@ function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, r
       if ((remoteHead ?? null) !== live.remoteHead) throw Error('The replacement branch changed during observation');
     }
     if (live.state === 'open' && !live.isDraft) {
-      const recordedHead = lastLand.localLand?.head ?? retiredAction?.head ?? lastLand.head;
+      const recordedHead = lastLand.localLand?.head ?? retiredHead ?? lastLand.head;
       const ready = verifyRetainedCloseoutReady(live.prHead === recordedHead ? retiredEvidence ?? lastLand : undefined,
         live, removed, evidenceDir);
       if (ready.publication) {

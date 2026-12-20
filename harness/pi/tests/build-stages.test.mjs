@@ -664,8 +664,10 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
   'missing ready ref', 'mismatched ready ref', 'unavailable ready refs', 'ready after retirement',
   'ready after retirement with lost read', 'ready after retirement with mismatched action',
   'ready after retirement with restored handoff', 'unexplained first readiness',
+  'continued draft retired', 'continued draft retired with lost read', 'continued draft retired with restored handoff',
   'conflicting committed PR', 'interrupted PR checkpoint', 'first draft refusal', 'reserved repair refusal']) test(`Land settlement and admission: ${scenario}`, async t => {
-  const firstDraft = scenario === 'draft', sharedDrift = scenario === 'changed shared origin';
+  const retiredContinuation = scenario.startsWith('continued draft retired');
+  const firstDraft = scenario === 'draft' || retiredContinuation, sharedDrift = scenario === 'changed shared origin';
   const pushDrift = scenario === 'changed worktree push URL';
   const uncertainReady = scenario.endsWith('ready ref') || scenario === 'unavailable ready refs';
   const retiredReady = scenario.startsWith('ready after retirement');
@@ -934,7 +936,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
       git(root, 'config', 'extensions.worktreeConfig', 'true');
       git(request.checkout, 'config', '--worktree', 'remote.origin.pushurl', 'git@github.com:fixture/other.git');
     }
-    record.status = 'completed'; settle();
+    record.status = retiredContinuation ? 'aborted' : 'completed'; settle();
   });
   if (retiredReady) {
     const head = prs[0].headRefOid, ref = `refs/heads/${request.branch}`;
@@ -1008,7 +1010,8 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
   }
   const head = git(request.checkout, 'rev-parse', 'HEAD');
   assert.deepEqual(first.localLand, { repo: 'fixture/target', head });
-  assert.equal(first.reason, 'stage-publication-unverified');
+  if (retiredContinuation) assert.equal(first.state, 'aborted');
+  else assert.equal(first.reason, 'stage-publication-unverified');
   assert.equal(first.publication, undefined);
   const freshLand = (name, input = head) => {
     request.attempt = join(dirname(request.context), name);
@@ -1166,11 +1169,80 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
   const closeout = prepareStage(ctx, request, f.options).publication.closeout;
   assert.equal(closeout.state, firstDraft ? 'open' : 'branch-only');
   assert.equal(closeout.pr, firstDraft ? pr : undefined);
+  const dropRead = retiredContinuation && scenario.endsWith('lost read');
+  const dropHandoff = retiredContinuation && scenario.endsWith('restored handoff');
+  let continuationHandoff;
   const delivered = await run(({ record, settle }) => {
     if (!firstDraft) create(true);
     readyPR();
+    if (retiredContinuation) {
+      continuationHandoff = readFileSync(handoff);
+      // Model Git retirement postconditions without touching Docker or a live forge.
+      git(root, 'worktree', 'remove', request.checkout);
+      remoteUnavailable = dropRead;
+      if (dropHandoff) rmSync(handoff);
+    }
     record.status = 'completed'; settle();
   });
+  if (retiredContinuation) {
+    const final = prs[0].headRefOid, ref = `refs/heads/${request.branch}`;
+    const expected = { pr, head: final, branch: request.branch, baseBranch: 'develop' };
+    assert.equal(delivered.closeoutFrom, first.attempt);
+    assert.equal(delivered.landReadiness?.head, dropHandoff ? undefined : final);
+    if (dropRead || dropHandoff) {
+      assert.equal(delivered.reason, 'stage-publication-unverified');
+      assert.match(delivered.publicationError, dropRead ? /could not verify origin/i : /reconcile the original readiness action/);
+      assert.equal(delivered.localLand, undefined);
+    } else assert.deepEqual(delivered.publication, expected);
+
+    const file = join(root, '.runs/retired-continuation.jsonl');
+    const header = { type: 'session', id: ctx.sessionManager.getSessionId(), cwd: root };
+    writeFileSync(file, [header, ...entries].map(row => JSON.stringify(row)).join('\n') + '\n');
+    const resume = () => resolveBuild({ cwd: root, task: request.task, find: () => file });
+    const receipts = [first, delivered].map(row => join(row.attempt, 'sdk-outcome.json'));
+    const retained = receipts.map(path => readFileSync(path));
+    const held = async issue => {
+      const { closeout } = await resume();
+      assert.equal(closeout.publication, undefined);
+      assert.match(closeout.issue, issue);
+    };
+    if (dropRead) {
+      await held(/could not verify origin/i);
+      remoteUnavailable = false;
+      rmSync(handoff); // The saved action does not depend on the handoff remaining readable.
+    }
+    if (dropHandoff) {
+      await held(/no verified Land output/i);
+      writeFileSync(handoff, continuationHandoff.toString().replace(delivered.attempt, first.attempt));
+      await held(/no verified Land output/i);
+      writeFileSync(handoff, continuationHandoff.toString().replace(pr, pr.replace('/71', '/72')));
+      await held(/reconcile the original readiness action/i);
+      writeFileSync(handoff, continuationHandoff);
+    }
+    for (let i = 0; i < 2; i++) {
+      const resumed = await resume();
+      if (dropRead || dropHandoff) {
+        assert.deepEqual(resumed.closeout.publication, expected, resumed.closeout.issue);
+        assert.equal(resumed.closeout.removed, true);
+      } else assert.deepEqual(resumed.publication, { ...expected, removed: true });
+      assert.equal(resumed.repairsUsed, 0);
+    }
+    if (dropRead) {
+      git(remote, 'update-ref', ref, first.localLand.head, final);
+      prs[0].headRefOid = first.localLand.head;
+      await held(/recorded PR|without a matching Land outcome/i);
+      git(remote, 'update-ref', ref, final, first.localLand.head);
+      prs[0].headRefOid = final;
+      assert.equal(existsSync(handoff), false);
+    } else assert.deepEqual(readFileSync(handoff), continuationHandoff);
+    assert.deepEqual(receipts.map(path => readFileSync(path)), retained);
+    assert.equal(existsSync(request.checkout), false);
+    assert.ok(!git(root, 'worktree', 'list', '--porcelain').includes(request.checkout));
+    assert.equal(git(root, 'rev-parse', ref), final);
+    assert.equal(git(root, 'ls-remote', remote, ref).split('\t')[0], final);
+    assert.deepEqual([pushes, creates, readinessWrites, delivered.repairsUsed], [2, 1, 1, 0]);
+    return;
+  }
   assert.deepEqual([pushes, creates], [2, 1]);
   assert.equal(delivered.publication?.pr, pr, delivered.publicationError ?? delivered.reason);
   assert.equal(delivered.publication?.head, prs[0].headRefOid);
