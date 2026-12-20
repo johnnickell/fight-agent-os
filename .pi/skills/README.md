@@ -23,12 +23,12 @@ configuration or global skill installation is changed by this scaffold.
 
 [Build](build/SKILL.md) is the local Team Lead coordinator: invoke `/skill:build TASK-NNNNN` for the exact TASK.
 If you start from a TICKET, follow the [Build entry instructions](build/SKILL.md#bound-one-delivery) to identify
-a recommended TASK. A TICKET reference alone cannot start stage setup or dispatch. Build dispatches fresh Pi
-role sessions for Engineer → independent Review → QA → Release Manager, including authorized non-force push, an open PR and
-applicable screenshot uploads without another approval prompt. Five shared repair cycles cover review and QA;
-QA failures do not reset the allowance. The successful handoff is human review/merge on GitHub. Run `/reload`
-in an existing Pi session to discover the new skill. No subagent extension is required with the qualified Pi
-1.2.0 CLI. Local context separation is not managed identity, sandboxing or Pi Durable execution.
+a recommended TASK. A TICKET reference alone cannot start stage setup or dispatch. Build uses the [bundled SDK engine](../../harness/pi/SUBAGENTS.md#all-role-build-default)
+to start fresh Engineer, independent Review, applicable QA and authorized Land sessions. Land handles the
+non-force push, ready PR and applicable screenshot uploads. Review and QA share the repair allowance; switching
+stages does not reset it. The handoff is human review and merge on GitHub. If the installed Harness lacks the SDK
+stage tool, dispatch waits for a deliberate update at a [safe boundary](../../harness/pi/WORKFLOW.md#safe-boundary-adoption).
+Local context separation does not provide managed identity, sandboxing or Pi Durable execution.
 Build is the single owner of [per-role model selection and local defaults](build/SKILL.md#pin-models-then-launch-fresh-roles),
 independent of its coordinator's model. Explicit invocation and target-bound role choices take precedence; exact
 selections are verified and pinned per delivery. Existing active children keep their selection. These are local
@@ -49,8 +49,8 @@ existing open PR, merges `origin/develop` through fresh Engineer, then automatic
 to fresh Land through the same SDK tool used by Build, with an explicit `sync` PR subject.
 Intent-preserving code conflicts alone do not require Review/QA again; defects, new behavior and failed checks
 stop the fast path. Original reports remain unchanged. Skill discovery does not update an installed Harness.
-The [source-traced role flow](../../docs/engineering/sync/README.md) separates current ownership from prior
-native-journey evidence; independent Review/QA of Sync itself remains required.
+The [SDK role flow](../../docs/engineering/sync/README.md#shared-sdk-stages) shows current ownership.
+Independent Review and applicable QA are still required for changes to Sync itself.
 
 [Writing for Agents](writing-for-agents/SKILL.md) supports skill/instruction authoring now.
 [Graphify](graphify/SKILL.md) queries derived source relationships and scopes explicit maintenance; installing this
@@ -104,8 +104,9 @@ executable-instruction scenarios and writes canonical
 PASS/FAIL/INCOMPLETE/N/A evidence. Use `/skill:qa TASK-NNNNN` or `/skill:qa <PR URL>` in an independent session.
 Default flow is `work → review → qa → land → human merge`; `work` consumes QA failures and `land` publishes
 suitable evidence. Changed behavior requires applicable QA regardless of UI; pure non-behavioral edits can have
-reasoned N/A. Visual changes use inspected, comparable before/after captures; non-visual changes use appropriate
-request/output/state evidence. This local skill does not provision managed QA Agents or enforce a hosted merge gate.
+reasoned N/A. Follow the [QA guide's visual-evidence rules](../../docs/engineering/QA.md#visual-evidence) to decide
+whether to capture screenshots or compare them. Use relevant requests, outputs and observed state to verify
+behavior. This local skill does not provision managed QA Agents or enforce a hosted merge gate.
 
 [Release](release/SKILL.md) coordinates versioned package releases from their observed stage, using each target's
 own policy and certifier. It covers docs, release-scoped independent review and applicable QA, branches, human

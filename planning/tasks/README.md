@@ -803,7 +803,7 @@
 | [TASK-00798](00798-TASK.md) | Restore bin/install-harness and --check for local checkout updates | done | — |
 | [TASK-00799](00799-TASK.md) | Prompt for the exact repair limit command when Build runs out | done | — |
 | [TASK-00800](00800-TASK.md) | Allow hard links confined to one disposable dependency directory | done | — |
-| [TASK-00801](00801-TASK.md) | Retire the PHP stage renderer and obsolete Sync guidance | ready-for-agent | — |
+| [TASK-00801](00801-TASK.md) | Retire the PHP stage renderer and obsolete Sync guidance | done | — |
 | [TASK-00802](00802-TASK.md) | Reuse one verification handoff across independent delivery roles | done | — |
 | [TASK-00803](00803-TASK.md) | Shorten the ordinary Build Work Land and Sync paths | ready-for-agent | — |
 | [TASK-00804](00804-TASK.md) | Shorten read-only routing comparison and writing skills | ready-for-agent | — |
@@ -818,6 +818,6 @@
 | [TASK-00813](00813-TASK.md) | Keep future TASK completion notes concise and durable | needs-info | — |
 | [TASK-00814](00814-TASK.md) | Require maintained diagrams only for lasting architecture evidence | needs-info | — |
 | [TASK-00815](00815-TASK.md) | Clarify shared workflow and released contract references for starter projects | ready-for-agent | — |
-| [TASK-00816](00816-TASK.md) | Require QA screenshots only for visual acceptance criteria | ready-for-agent | — |
+| [TASK-00816](00816-TASK.md) | Require QA screenshots only for visual acceptance criteria | done | — |
 | [TASK-00817](00817-TASK.md) | Allow cleanup when an unrelated Docker container restarts | ready-for-agent | — |
 <!-- /planning:records -->
