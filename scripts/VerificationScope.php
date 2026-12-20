@@ -115,25 +115,41 @@ function scopeIgnoredClientAndHarnessPaths(): ?array
 function scopeReport(string $baseRef, ?string $headRef): array
 {
     $head = $headRef === null ? null : (VerificationSelection::commit($headRef) ?? '');
-    $result = VerificationSelection::report(
+    $archiveSources = $archiveMaps = [];
+    $owners = static function (
+        string $path,
+        bool $mayDisappear,
+        bool $allowArchive
+    ) use (
+        $head,
+        &$archiveSources,
+        &$archiveMaps
+    ): array {
+        $owners = scopeOwners($path);
+        if ($owners === [] && !$mayDisappear && scopeWayfinderMap($path, $head)) {
+            $archiveMaps[$path] = true;
+
+            return ['planning'];
+        }
+        if (
+            $owners === [] && $allowArchive && $mayDisappear && PlanningPortfolio::isWayfinderMapPath($path)
+            && dirname($path) === 'planning/wayfinder' && ($head !== null || !file_exists($path))
+        ) {
+            $archiveSources[] = $path;
+
+            return ['planning'];
+        }
+        if ($owners !== [] && $mayDisappear && str_ends_with($path, '.md') && !in_array('planning', $owners, true)) {
+            $owners[] = 'planning';
+        }
+
+        return $owners;
+    };
+    $select = static fn (bool $allowArchive): array => VerificationSelection::report(
         $baseRef,
         $head ?? $headRef,
         ['php', 'frontend', 'pi_harness', 'planning', 'browser_smoke'],
-        static function (string $path, bool $mayDisappear) use ($head): array {
-            $owners = scopeOwners($path);
-            // A deleted map has no view left to validate; keep the unknown-path fallback.
-            if ($owners === [] && !$mayDisappear && scopeWayfinderMap($path, $head)) {
-                return ['planning'];
-            }
-            if (
-                $owners !== [] && $mayDisappear && str_ends_with($path, '.md') && !in_array('planning', $owners, true)
-            ) {
-                $owners[] = 'planning';
-            }
-
-            return $owners;
-        },
-        // The owner callback has already verified the content of any map it admitted.
+        static fn (string $path, bool $mayDisappear): array => $owners($path, $mayDisappear, $allowArchive),
         static fn (string $path): bool => scopePlanningPath($path) || PlanningPortfolio::isWayfinderMapPath($path),
         static function (array $visible): array {
             $root = getcwd();
@@ -146,6 +162,18 @@ function scopeReport(string $baseRef, ?string $headRef): array
             return [...$ignored, ...array_diff($owned, $visible)];
         }
     );
+    $result = $select(true);
+    // Accept stock archive paths only after proving both sides of the selected comparison.
+    foreach ($archiveSources as $path) {
+        $comparison = $result['comparison_base'];
+        if (
+            !isset($archiveMaps['planning/wayfinder/archive/maps/'.basename($path)])
+            || !is_string($comparison) || !scopeWayfinderMap($path, $comparison)
+        ) {
+            $result = $select(false);
+            break;
+        }
+    }
     $passes = $result['passes'];
     if ($headRef === null && !$passes['planning']['selected']) {
         $root = getcwd();
@@ -184,6 +212,10 @@ function scopeWayfinderMap(string $path, ?string $head): bool
         $absolute = getcwd().'/'.$path;
         $text = realpath($path) === $absolute && is_file($path) ? @file_get_contents($path) : false;
     } else {
+        $mode = VerificationSelection::git(['ls-tree', '--format=%(objectmode)', $head, '--', ':(literal)'.$path]);
+        if (!in_array($mode, ["100644\n", "100755\n"], true)) {
+            return false;
+        }
         $text = VerificationSelection::git(['show', $head.':'.$path, '--']);
     }
 
