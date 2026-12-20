@@ -820,7 +820,7 @@
 | [TASK-00815](00815-TASK.md) | Clarify shared workflow and released contract references for starter projects | needs-info | — |
 | [TASK-00816](00816-TASK.md) | Require QA screenshots only for visual acceptance criteria | done | — |
 | [TASK-00817](00817-TASK.md) | Allow cleanup when an unrelated Docker container restarts | done | — |
-| [TASK-00818](00818-TASK.md) | Make adversarial testing opt-in for routine delivery | ready-for-agent | — |
+| [TASK-00818](00818-TASK.md) | Make adversarial testing opt-in for routine delivery | done | — |
 | [TASK-00819](00819-TASK.md) | Simplify Build recovery and eliminate duplicated coordinator decisions | wontfix | — |
 | [TASK-00820](00820-TASK.md) | Share host reader checks at the point of removal | ready-for-agent | — |
 | [TASK-00821](00821-TASK.md) | Provide one checkout-aware project command for local environments | ready-for-agent | — |

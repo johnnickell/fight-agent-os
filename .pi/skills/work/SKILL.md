@@ -23,7 +23,8 @@ in the same conversation; a bound Engineer returns to the coordinator, never tak
    report a contradiction between the repair/free assignment and its requested changes before starting.
    Missing evidence goes to its owner. Do not change the shared repair count or write independent verdicts.
 3. **Implement and verify.** Use [checks for the deliverable](../../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable)
-   and the target's engineering rules. Reproduce confirmed bugs with a failing owning regression before repair.
+   and apply the [QA scenario scope](../../../docs/engineering/QA.md#scenario-scope). Follow the target's engineering rules.
+   Reproduce confirmed bugs with a failing owning regression before repair.
    Load [PHP](../php-backend-engineering/SKILL.md), [React](../react-ui-engineering/SKILL.md) or
    [writing](../writing-for-agents/SKILL.md) guidance only when relevant. For material architecture changes,
    prepare and inspect [the applicable PR diagram](../../../docs/engineering/LANDING.md#architecture-diagrams-in-pr-descriptions).
@@ -37,8 +38,8 @@ in the same conversation; a bound Engineer returns to the coordinator, never tak
    Use [readable handoffs](../../../docs/engineering/HANDOFFS.md#readable-handoff-text) and retain the
    [request and limits](../../../docs/engineering/HANDOFFS.md#carry-the-delivery-request). Record exact branch,
    tested tree, changed paths, original receipts, warnings/untested behavior, native resource and teardown facts,
-   and the next owner in the canonical TASK run. Stage only owned paths, inspect the staged diff, commit and
-   record its full OID. Do not push or open a PR from an implementation assignment.
+   approved adversarial scope and next owner in the canonical TASK run. Stage only owned paths, inspect the
+   staged diff, commit and record its full OID. Do not push or open a PR from an implementation assignment.
 
 Verified work ends with `Next: /skill:review TASK-NNNNN — independent session required`, using the actual ID.
 Incomplete work names its real prerequisite instead. A trusted worker returns the handoff to its coordinator.

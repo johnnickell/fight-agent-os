@@ -43,8 +43,9 @@ the shared security process.
 
 ## Verification and evidence
 
-[Match checks to the deliverable](../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable).
-Name who on the agent team runs each check, what they observe and record, and the applicable gate. A use case
+[Match checks to the deliverable](../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable)
+and apply the [QA scenario scope](../../docs/engineering/QA.md#scenario-scope). Name who on the agent team
+runs each check, what they observe and record, and the applicable gate. A use case
 about a person using the product never assigns that person a test. Separate this TASK's checks from future
 live checks owned by other TASKs. Preserve any live evidence expressly required here. For a bug, reproduce it
 and add one failing regression test before fixing it. Verify documentation and tooling directly without adding

@@ -59,7 +59,8 @@ assignment](../../../harness/pi/WORKFLOW_RULE.md#interactive-writing-assignment)
 
 For selected assessment findings, use [the intake below](#batch-selected-assessment-findings) before writing.
 For one record or a batch, use the target’s templates and conventions. When writing TASKs, apply the
-[TASK scope guidance](../../../planning/tasks/_TASK_TEMPLATE.md#scope) to delivery exclusions. When asked to turn an audit into
+[TASK scope guidance](../../../planning/tasks/_TASK_TEMPLATE.md#scope) to delivery exclusions and the
+[QA scenario scope](../../../docs/engineering/QA.md#scenario-scope) when setting verification. When asked to turn an audit into
 ten TASKs, use the findings as a single assignment. Check existing work for duplicates, check live and
 archived IDs before allocating, and preserve the findings, parentage and dependencies across the set.
 Write all requested records first. Run the target’s refresh once for the batch (in Fight projects,

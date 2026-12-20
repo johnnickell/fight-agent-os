@@ -41,17 +41,15 @@ for consistency and usable handoffs, and walk through any changed procedures; do
 runs for the rewrite. For executable instructions, exercise concrete workflow decisions and observe relevant
 results. Retain any explicit live criterion that applies to the current TASK.
 
-Choose the smallest useful set of scenarios for the changed contract and likely regressions. Review identifies
-affected behavior and may suggest probes. QA independently selects and runs checks; a suggested method alone
-cannot require another check or hold delivery. Pure spelling, formatting or
-historical-record changes with no behavioral consequence can have criterion-specific N/A reasons recorded in the
+Select scenarios under the [scope rule below](#scenario-scope). Pure spelling, formatting or historical-record
+changes with no behavioral consequence can have criterion-specific N/A reasons recorded in the
 technical handoff or canonical QA report. Consider runnable commands and workflow/skill decisions before calling
 documentation N/A. Missing applicability assessment routes to `qa` to assess it; absence of UI, small diff size,
 passing unit tests or missing tools are not N/A reasons. Landing verifies the stated reasons against the scope.
 
-Once a required or requested scenario is selected, do not silently drop it to obtain PASS. A narrowed diagnostic
-run cannot establish complete TASK QA unless remaining scenarios have applicable prior evidence or authorized
-exclusions. Distinguish visual-evidence N/A from overall behavioral-QA N/A: an API can pass QA without screenshots.
+Do not silently drop a required scenario to obtain PASS. A narrowed diagnostic run cannot establish complete TASK
+QA unless remaining required scenarios have applicable prior evidence or authorized exclusions. Distinguish
+visual-evidence N/A from overall behavioral-QA N/A: an API can pass QA without screenshots.
 
 ## Recover missing evidence
 
@@ -114,28 +112,38 @@ trust/supplier/setup remains a named prerequisite; do not substitute restart or 
 Recheck the source/runtime and PR head at completion. If it moved, retain historical results but require new QA
 or a documented behavior-preserving bridge before describing the current target as passed.
 
-## Adversarial scenarios
+## Scenario scope
 
-Start from accepted requirements, public contracts and the reviewer’s risk notes. For each selected scenario,
-name the plausible failure, input/action, expected observable result and its independent source before execution.
-Do not derive expected values by copying the implementation's current output or repeating its algorithm.
-Exercise the intended path and the most consequential ways it might fail; prioritize changed behavior and nearby
-regression risks rather than running every category below for every TASK.
+Default to focused verification of the changed contract and nearby regression risks. Check intended use,
+ordinary invalid input, applicable permission denials and realistic failure or recovery paths tied to the
+change. Keep required project checks and existing regression coverage. Use the smallest set of scenarios
+that proves the outcomes; the examples below are not a checklist.
 
-Useful challenges include empty/malformed/oversized or boundary inputs; the wrong actor or resource owner;
-duplicate submission, retry or reordered operations; cancellation, dependency failure and partial writes;
-state transitions, persistence and restart; and relevant concurrency, accessibility or responsive behavior.
-Assert rejection and absence of forbidden effects as well as successful output. Test authorization with isolated
-test identities. Any fault simulation belongs at an existing, controlled test-environment boundary; record it
-and its limits. Do not edit the implementation or seed a defect merely to demonstrate QA FAIL.
+Adversarial testing beyond that scope, such as exploratory security exercises, hypothetical races or exhaustive
+input combinations, is opt-in. The approved TASK or an explicit operator amendment must request it and name
+its objective and bounds. Do not add it by default in planning. “Be thorough,” a risk note or a suggested
+scenario does not opt in. Carry the approved scope through assignment, handoff, repair and resume. Explicit
+scope does not expand authorization, provider safeguards or fixture limits, and does not replace the separate
+[security review process](../../.pi/skills/security-audit/SKILL.md).
+
+Review identifies changed behavior; QA independently chooses the checks. Suggestions are advisory. Omitting
+out-of-scope work or being unable to run an optional check does not require a waiver or extra prompt, hold
+delivery or trigger a repair. Report missing required evidence as INCOMPLETE and continue independent work.
+Report a demonstrated, reachable defect even if it was unexpected, under the normal
+[proof rule](REVIEW.md#findings-and-verdict).
+
+For each check, name the expected observable result and its basis in the requirements or public contract,
+not the implementation's current output. Assert rejection and absence of forbidden effects as well as success.
+Use isolated test identities for permission checks. Simulate failures only at an existing controlled test
+boundary and record its limits. Do not edit the implementation or seed a defect merely to show QA FAIL.
 
 | Surface | Useful exercise and evidence |
 |---|---|
 | Browser UI | Perform actual navigation, input and submission; inspect relevant loading, empty, success, error and permission states. Try keyboard/focus and narrow viewports where affected; inspect associated network/state effects. |
-| API | Send real requests to the identified isolated service with valid and adversarial inputs/identities. Check status, headers and response contract plus state, emitted effects and forbidden writes where relevant. Keep sanitized requests/responses and state evidence. |
+| API | Send real requests to the identified isolated service with relevant valid and invalid inputs and permitted or denied identities. Check status, headers and response contract plus state, emitted effects and forbidden writes where relevant. Keep sanitized requests/responses and state evidence. |
 | CLI / TUI | Invoke real commands; assert output, exit status and effects. Use an actual PTY for interactive input, resizing, cancellation and exit. A redirected transcript does not prove terminal layout. |
 | Library / Domain / worker | Use an existing entrypoint or a disposable driver through the real public contract and owned dependency setup. Check returned values, errors, state, retries and effects; no invented HTTP endpoint or production wrapper solely for QA. |
-| Tooling / executable documentation | Run the affected owning tool or documented command safely in isolation. For skill/workflow decisions, trace concrete normal and adversarial requests through actual entrypoints and references, recording route, stop boundary and evidence. Label instruction walkthroughs explicitly; they do not prove live agent/tool execution. |
+| Tooling / executable documentation | Run the affected owning tool or documented command safely in isolation. For skill/workflow decisions, trace concrete requests for the applicable scope through actual entrypoints and references, recording route, stop boundary and evidence. Label instruction walkthroughs explicitly; they do not prove live agent/tool execution. |
 
 Apply the shared [planning-reference checks for Review and QA](REVIEW.md#planning-reference-checks-for-review-and-qa)
 to the effective change. Independently exercise the checks that apply: verify changed citations and evidence
@@ -159,7 +167,7 @@ product suite during QA. A confirmed defect goes to `work` for its durable regre
 
 Bound time, request volume/concurrency and data effects before executing probes. Prefer a few well-chosen cases;
 no unbounded fuzzing, load or destructive testing is implied. Use owned disposable data/resources, record cleanup
-or retention, and stop on unexpected external effects. Missing authority or prerequisites leave the relevant
+or retention, and stop on unexpected external effects. Missing authority or prerequisites leave a required
 scenario INCOMPLETE with a specific recovery action; they do not authorize modifying shared or production systems.
 
 ## Visual evidence
@@ -257,7 +265,7 @@ the completed run report and atomically replace the canonical report with it. Re
 an incomplete handoff even if local scenarios passed. Never select an older history file as the latest verdict.
 
 Use the [QA report template](QA_REPORT_TEMPLATE.md). Include scenario totals and individual results, with explicit
-N/A and omissions; implementation and environment identity; independence; findings; captures/digests; prior-evidence
+N/A and omissions within scope; implementation and environment identity; independence; findings; captures/digests; prior-evidence
 reuse; publication readiness; and the next authorized action. Chat is a pointer to this durable report.
 
 ## Publication, freshness and cleanup
@@ -274,8 +282,8 @@ within the approved audience; an existing PR or QA invocation alone does not aut
 uploading private captures.
 
 Apply [gate evidence reuse](EXECUTION.md#gate-evidence-reuse) to the complete suite; QA adds independent
-adversarial probes, not an automatic full build. Record fresh scenario execution separately from reused gate
-results and preserve the actual tested subject. Mechanical documentation/Board reconciliation can reuse evidence
+checks within the [scenario scope](#scenario-scope), not an automatic full build. Record fresh scenario execution
+separately from reused gate results and preserve the actual tested subject. Mechanical documentation/Board reconciliation can reuse evidence
 when effective behavior/runtime and dependencies
 are unchanged and the provenance bridge proves this. Material changes rerun affected scenarios; explain why
 unaffected evidence remains applicable. Broad reruns need interaction risk or uncertainty, not just a changed OID.
