@@ -80,8 +80,8 @@ in the Work handoff without taking on later effects.
    documentation and prepared PR copies. This preparation grants no publication authority.
    Use [quality guidance](../../../docs/engineering/QUALITY.md) as needed and
    [Writing for Agents](../writing-for-agents/SKILL.md) for instruction changes. Keep affected current docs accurate.
-5. Run focused checks during iteration, planning refresh/check if changed, `git diff --check` and **one final
-   target verification** on frozen implementation. Follow the target's
+5. Run focused checks during iteration, refresh affected planning views, check `git diff --check` and run **one
+   final target gate** on frozen implementation. Follow the target's
    [verification command and evidence policy](../../../docs/engineering/EXECUTION.md#verification-and-evidence),
    including when to select all passes or force a fresh run. Record exact subjects, counts, warnings, failures
    and incomplete criteria. Later roles [report reuse](../../../docs/engineering/EXECUTION.md#gate-evidence-reuse) instead of

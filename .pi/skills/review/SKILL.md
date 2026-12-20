@@ -37,16 +37,12 @@ report and publication procedure.
    [challenges criteria that do not reasonably express the intended outcome](../../../docs/engineering/REVIEW.md#challenge-acceptance-criteria).
    Keep the exact clause, problem, outcome, actual risk, evidence and proposed wording in the assessment. Refer
    needed clarification to the coordinator or operator; do not waive requirements, route a repair or add a
-   speculative check. Continue work that does not depend on the decision. Standards applies the adopted rules. Use
-   [quality guidance](../../../docs/engineering/QUALITY.md) and relevant engineering standards for changed code,
-   tests, instructions and docs. Record Pass/Fail/Unverified/justified N/A per applicable ID, exact evidence and
-   limits. Challenge removed coverage and new tests' independently derived expectations; qualify infrastructure
-   with owning tools, not product tests of tooling. Independent review cannot be replaced by builder self-checks.
-4. **Verify and judge.** [Qualify existing gate evidence](../../../docs/engineering/EXECUTION.md#gate-evidence-reuse)
-   against actual source, inputs, runtime and warnings. Use the target's
-   [verification command](../../../docs/engineering/EXECUTION.md#verification-and-evidence) and distinguish
-   fresh, reused and unaffected checks. Run fresh focused checks for gaps, not a second full suite
-   for independence or changed OIDs alone. Own [interactive probes](../qa/SKILL.md#interactive-evidence)
+   speculative check. Continue work that does not depend on the decision. Apply your
+   [pass's responsibilities](../../../docs/engineering/REVIEW.md#two-named-passes) and record Pass/Fail/Unverified/justified
+   N/A per applicable ID, exact evidence and limits. Builder self-checks do not replace independent judgment.
+4. **Verify and judge.** Apply [Execution's verification decision](../../../docs/engineering/EXECUTION.md#gate-evidence-reuse)
+   to Work's handoff. Run only the missing focused checks your pass needs; coordinate any needed gate
+   invocation rather than having both passes run it. Own [interactive probes](../qa/SKILL.md#interactive-evidence)
    and report missing prerequisites without asking the operator to run checks. Missing optional CI is not a blocker.
    Required hosted-only gaps route to their authorized evidence owner, not manufactured code edits.
    Both assessors apply [operator-directed local exclusions](../../../docs/engineering/REVIEW.md#local-gate-and-optional-hosted-checks).

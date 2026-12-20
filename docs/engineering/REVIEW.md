@@ -53,17 +53,20 @@ evidence, not independent approval. See the [paired Review flow and source trace
 | ST-04 | Do tests prove meaningful owned behavior and important integration contracts at proportionate seams without testing tooling? |
 | ST-05 | Are planning, delivery, verification, warnings, resource hygiene and review/merge boundaries accurate? |
 
-Use the scoped [quality checks](QUALITY.md) to challenge tests under ST-04/SP-05, instruction and human-documentation
-accuracy under ST-03, and code quality under the applicable ownership/behavior IDs. Test smells require contract
-counterchecks, including legitimate interactions and replacement coverage. A stale descriptive claim and a code
-violation of an accepted instruction require different corrections. These checks refine the existing IDs; they
-do not add a score, independent verdict, edit authority or automatic cleanup pass.
+Standards owns conformance to adopted engineering rules and test design (ST-04): meaningful seams,
+independent expectations and coverage of owned behavior. Test smells need contract counterchecks, including
+legitimate interactions and replacement coverage. Spec owns acceptance criteria and evidence adequacy
+(SP-05): whether the observations establish the promised outcomes, not a second test-design audit. Use the
+[quality checks](QUALITY.md) under the applicable IDs. QA owns independent, applicable behavioral probes;
+Review may run a focused reproduction to support a finding but does not supply the QA verdict.
 
 For a material class-ownership, dependency-direction or runtime-flow change, apply the
-[PR diagram guidance](LANDING.md#architecture-diagrams-in-pr-descriptions). Compare the applicable view,
-canonical Python, PNG and feature traces with the **exact reviewed base/head diff and implementation**. Check
-that artifact links agree, their claimed source revision matches the represented code (or has an evidenced
-unchanged-source bridge to head), and important arrows, ownership, omissions and uncertainty are honest.
+[PR diagram guidance](LANDING.md#architecture-diagrams-in-pr-descriptions). Compare the view in the target's
+declared format, its editable source and feature traces with the **exact reviewed base/head diff and implementation**.
+For Agent OS, inspect the Python source and maintained PNG; for Mermaid, inspect the rendered block and its
+maintained source. Check that the artifact links agree and that the claimed source revision matches the
+represented code (or has an evidenced unchanged-source bridge to head). Check arrows, ownership, omissions
+and uncertainty.
 Record the view as `accurate`, `inaccurate`, `incomplete` or `unavailable`, with file/method/configuration or
 revision-linked evidence and limits. These describe the view, not new review verdicts: assess defects or missing
 required evidence under the existing Spec/Standards IDs and verdict rules. A valid render or included image is
@@ -109,18 +112,19 @@ the last commit. Apply each check whose trigger matches:
   all planning references, including archived records, Wayfinder notes, templates and generated views. Check
   the intended targets of Markdown links, anchors and artifact paths in prose or code spans, including absolute paths.
 
-Keep the repository-wide `./bin/planning-check`. A pass does not prove that a reference leads to its intended
-target or that cited evidence is available. In each independent report, state the scope, references checked
-and evidence limits. Report a broken current handoff or missing evidence needed for acceptance as a finding.
+Qualify repository-wide Planning evidence under [Execution](EXECUTION.md#gate-evidence-reuse); when the selected
+gate covered the same tree, do not run standalone Planning validation. A pass does not prove that a reference
+leads to its intended target or that cited evidence is available. In each independent report, state the scope,
+references checked and evidence limits. Report a broken current handoff or missing evidence needed for acceptance as a finding.
 Report unrelated pre-existing issues separately without blocking the candidate on them. Do not repair planning
 records or rewrite historical evidence or independent receipts as part of these checks.
 
 ## Local gate and optional hosted checks
 
-Use the target repository's [local verification command](EXECUTION.md#verification-and-evidence).
-Assess local verification and evidence for the TASK criteria. Hosted check status alone does not change the
-verdict. When the TASK concerns CI behavior itself, evaluate the relevant behavior and record any concrete
-evidence gap. Report observed failures accurately and route demonstrated defects to Work. Branch protection
+Apply [Execution's verification decision](EXECUTION.md#gate-evidence-reuse) to the Work handoff and the TASK
+criteria. Hosted check status alone does not change the verdict. When the TASK concerns CI behavior itself,
+evaluate that behavior and record any concrete evidence gap. Report observed failures accurately and route
+demonstrated defects to Work. Branch protection
 enforces required hosted checks at merge.
 
 Each assessor verifies any [operator-directed local exclusions](EXECUTION.md#operator-directed-local-verification-exclusions)

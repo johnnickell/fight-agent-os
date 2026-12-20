@@ -151,14 +151,15 @@ export function prepareStage(ctx, request, { registry }, recovery) {
   const definition = stageDefinition(workflow, role, cleanupOnly ? 'cleanup-only' : sync?.action);
   if (!definition) fail('stage-assignment-invalid');
   const verification = verificationDecision(request);
-  const checkRecoverySubject = () => {
+  const checkRecoverySubject = (initial = false) => {
     if (recovery && (recovery.resumeInputs.snapshot !== revisionSnapshot(request.checkout).digest ||
-        recovery.resumeInputs.contextDigest !== digest(document(request.context)) ||
-        !isDeepStrictEqual(recovery.verification, verificationDecision(request)) ||
-        digest(document(requestFile)) !== recovery.requestDigest)) throw reconcileStage(recovery);
+        recovery.resumeInputs.contextDigest !== (initial ? contextDigest : digest(document(request.context))) ||
+        !isDeepStrictEqual(recovery.verification, initial ? verification : verificationDecision(request)) ||
+        (initial ? requestDigest : digest(document(requestFile))) !== recovery.requestDigest)) throw reconcileStage(recovery);
   };
-  checkRecoverySubject();
-  const pair = role === 'reviewer' ? prepareReviewPair(entries, request, ctx.sessionManager.getSessionId(), instructions, verification) : undefined;
+  checkRecoverySubject(true);
+  const pair = role === 'reviewer' ? prepareReviewPair(entries, request, ctx.sessionManager.getSessionId(),
+    reviewInputs(context, task, instructions, verification)) : undefined;
   if (pair && Object.keys(pair.retained).length === 0 && !(registry.backgroundCapacity?.() >= 2)) fail('stage-review-concurrency-unavailable');
   const checkReview = workflow === 'build' && ['qa', 'land'].includes(role) ?
     (current, facts) => checkCurrentReview(current, request, verification, !!publication?.closeout, simplification, facts.noStarts,
@@ -351,13 +352,12 @@ const reviewIO = { documentBytes, digest, snapshot: reportSnapshot };
 const reviewScope = (row, request, parent) => row?.parent === parent &&
   ['workflow', 'task', 'context', 'checkout', 'base', 'branch', 'head'].every(key => row[key] === request[key]);
 
-function reviewInputs(request, instructions, verification) {
-  return digest(JSON.stringify([document(request.context), document(request.record), instructions,
-    ...(verification ? [verification] : [])]));
+function reviewInputs(context, task, instructions, verification) {
+  return digest(JSON.stringify([context, task, instructions, ...(verification ? [verification] : [])]));
 }
 
-function prepareReviewPair(entries, request, parent, instructions, verification) {
-  const subject = { ...reviewSubject(request), inputs: reviewInputs(request, instructions, verification) };
+function prepareReviewPair(entries, request, parent, inputs) {
+  const subject = { ...reviewSubject(request), inputs };
   const latest = entries.findLast(entry => attemptEntry(entry) && reviewScope(entry.data, request, parent) &&
     entry.data.executionSettled && entry.data.role === 'reviewer' && entry.data.reviewPair)?.data;
   const same = latest && isDeepStrictEqual(latest.reviewSubject, subject);
@@ -414,7 +414,7 @@ async function runReviewPair(pi, ctx, request, options, prepared, assignment, id
   const check = () => {
     candidate(request);
     if (!isDeepStrictEqual(reviewSubject(request), snapshot) ||
-        reviewInputs(request, prepared.instructions, verificationDecision(request)) !== inputs) {
+        reviewInputs(document(request.context), document(request.record), prepared.instructions, verificationDecision(request)) !== inputs) {
       fail('stage-review-subject-changed');
     }
     if (reportSnapshot(report).digest !== reportBefore.digest) fail('stage-review-canonical-changed');
