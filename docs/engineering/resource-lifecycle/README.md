@@ -71,7 +71,26 @@ preparation, and legacy and interrupted cleanup details.
 This source trace covers registered down, not legacy Compose cleanup, source/ref removal, or qualification of
 live backing mounts whose configured paths have changed.
 
-## Shared tooling at the removal boundary
+## Host readers at the removal boundary
+
+![Exact-directory and exact-file calls into the shared host reader check](host-reader-removal.png)
+
+**Existing implementation at `015e40baa89ca1df0cb088734b96d7e64eaa9f3f`.**
+[Editable Python](host-reader-removal.py) · [Discovery and rollback](../LOCAL_TOOLING.md#check-host-readers-immediately-before-removal).
+
+| Call | Source trace at that revision |
+|---|---|
+| D1 | [`SourceProtection::checkRoots`](../../../scripts/Runtime/SourceProtection.php) selects exact directories. It requires `host-readers` and passes those roots to [`MountGuard::check`](../../../scripts/Tooling/MountGuard.php). |
+| D2 | `MountGuard::check` checks configured Docker mounts, calls the supplied function, then checks the mounts again. The function applies Agent OS mount policy and calls `MountGuard::requireIdleHost` for each root. Agent OS checks selected Docker absence separately where required and rechecks removal proof. |
+| F1 | [`Recovery::cleanup` / `guardCleanupFile`](../../../scripts/Runtime/Recovery.php) require Docker absence and retired output, then check the exact pending Compose input if present and the recovery record separately through `requireIdleHost` before deletion. This is not another directory scan. |
+
+`MountGuard::hostReaders` interprets the native observation and returns idle, open or unknown. Only idle
+lets the caller continue. A filesystem warning needs both exact-target visibility and proof it concerns a
+separate mount. Agent OS owns deletion and recovery; completed effects remain complete when a later path
+is held. This source trace omits detailed alias, permission, Git and Worktrunk checks and platform-specific
+warning details. It is not proof of a live scan or of which filesystem warned in the Symfony runs.
+
+## Shared tooling at the removal boundary (historical image)
 
 ![Agent OS recovery and Git authority, shared Docker retirement and final consumer checks](shared-tooling-removal.png)
 
