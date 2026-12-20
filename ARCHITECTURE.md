@@ -108,7 +108,7 @@ independent acceptance.
 - `harness/pi/`: installable terminal identity, native session-local workflow binding, an opt-in
   [deterministic Pi tool policy](harness/pi/TOOL_POLICY.md), and a Fight-maintained MIT-licensed upstream SDK-agent
   engine under `vendor/pi-subagents/`. The bundled engine owns child sessions and their in-window list and
-  conversation viewer. The Harness adds Bash stage rendering, not a separate observer or scheduler.
+  conversation viewer. Pi renders Bash rows natively; there is no separate observer or scheduler.
   Native TASK intake records the checkout for that TASK and checks for a competing owner;
   it does not limit later requests for other work. See [current Build preparation and dispatch](harness/pi/SUBAGENTS.md#all-role-build-default).
   The sole fresh Build default uses `fight_build_stage` for all four roles, binding real session-local

@@ -168,7 +168,9 @@ operations or widen its delivery scope.
 Build prepares and reads back a fresh canonical `.runs/build/<TASK-ID>/<run>/<attempt>/request.md` under its
 [owning request rules](../../.pi/skills/build/SKILL.md). Every request names absolute target/skill/context/evidence
 paths, exact candidate, permitted effects, pinned model and existing runtime. Each call executes one logical
-stage. A fresh Review runs separate Standards and Spec workers concurrently; the other roles use one worker.
+stage. Use the canonical roles below and owning skills `work`, `review`, `qa` and `land`, respectively.
+A fresh Review runs separate Standards and Spec workers concurrently; the other roles use one worker.
+Keep earlier assessor reasoning out of the ordinary shared request; use the exact comparison subject and evidence.
 The coordinator chooses the next action from the settled result. A prerequisite assignment reuses its owning
 role without a repair debit or replacement acceptance. Review and QA never inherit Engineer conversation.
 Land receives current independent acceptance and the original invocation's exact publication or cleanup-only
@@ -191,11 +193,15 @@ Call `fight_build_stage` with:
   none was set. It must be a positive safe integer (1 through 9,007,199,254,740,991); do not round or
   substitute an invalid total. Only an Engineer repair sets `repair: true`. Its first dispatch reserves one
   repair; a verified no-start can retry the exact assignment on the same candidate without another debit.
-  Current bound reports must still confirm the named findings, but they need not be the original reports.
-  See the [Build rules](../../.pi/skills/build/SKILL.md#pin-models-then-launch-fresh-roles). Other stages carry unchanged
+  For a repair, include `- Repair findings: reviewer:SP-01, qa:QA-02` with the actual IDs from the current
+  bound reports' opening confirmed defects lists, not IDs inferred from report prose. An older report with
+  prose-only markers needs independent reconfirmation, not a rewrite or free fix. Other stages carry unchanged
   usage and `repair: false`. If a current report has confirmed defects, the entire free `request.md` must be
   one `- Independent work: …` line. Do not include instructions to fix those defects; keep shared context in
   the existing `context.md`.
+
+Copy the original `request.md` unchanged when retrying a proven Engineer repair no-start. The coordinator
+never enters an operator repair-limit command on their behalf.
 
 Once the worker has settled, the operator can type “Add three repairs,” “Set the total to seven,” or
 “Give it three more repairs and continue” in Pi. Additive requests raise the approved total, not the used count.
@@ -345,7 +351,7 @@ cannot be ruled out, reconcile publication and cleanup instead of using the scop
 
 Use this path for a clean direct child of a known, settled Engineer output before Land, when the current
 interactive operator request approves the entire change without amending TASK scope. Follow the
-[Build decision procedure](../../.pi/skills/build/SKILL.md#adopt-an-approved-commit-without-changing-task-scope)
+[Build decision procedure](../../.pi/skills/build/references/exceptions.md#adopt-an-approved-commit-without-changing-task-scope)
 and call `fight_build_adopt_candidate` in the original saved session. Pi records both commits, the operator’s
 words and the reason once in native session history. The tool does not write Git, change the ledger, open a
 worker, change repairs or grant delivery authority.
@@ -488,7 +494,7 @@ switching, `/skill:build TASK-NNNNN --revise <request>` claims the verified run 
 another session if needed and delivers the request there after rechecking the evidence. An actual competing
 writer holds the revision, not status or unrelated work.
 For an ordinary request, the coordinator interprets the intent and selects `fight_build_revise` only for a
-clear edit to the exact PR. See [open-PR revision](../../.pi/skills/build/SKILL.md#revise-an-open-pr)
+clear edit to the exact PR. See [open-PR revision](../../.pi/skills/build/references/exceptions.md#revise-an-open-pr)
 for read-only requests, existing limits and the local checkout decision. Pi does not infer authority from
 words in the edit. If the original checkout is retired,
 Build compares the live PR with the exact `origin` branch and restores that branch at the published head in

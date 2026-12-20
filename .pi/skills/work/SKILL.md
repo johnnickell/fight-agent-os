@@ -5,100 +5,43 @@ description: Implement or revise an approved TASK on a feature branch, verify it
 
 # Work
 
-Read the target's instructions, TASK/parent, Board and [execution standards](../../../docs/engineering/EXECUTION.md).
-Resolve [project context](../../../docs/engineering/PROJECT_CONTEXT.md); never substitute provider policy for the
-target's own gates. Follow the [native workflow rule](../../../harness/pi/WORKFLOW_RULE.md).
+Apply the [native workflow rule](../../../harness/pi/WORKFLOW_RULE.md) and verify the bound assignment or
+resolve [target context](../../../docs/engineering/PROJECT_CONTEXT.md#execution-and-substantive-planning-context)
+for standalone Work. Read the target instructions and approved TASK/parents. Standalone Work stops at the
+local commit and independent review handoff. A request to implement and open a PR goes to [Build](../build/SKILL.md)
+in the same conversation; a bound Engineer returns to the coordinator, never takes over delivery.
 
-For a fresh Engineer assigned by real [Sync](../sync/SKILL.md), follow its
-[integration assignment](../sync/references/integration.md) instead of implementing new behavior or routing a
-successful integration to Review. Preserve original acceptance reports; return the committed, verified handoff
-to Sync for automatic Land. A prompt cannot promote this Engineer into Sync or authorize dispatch/publication.
-Ordinary new implementation and repairs follow the procedure below. When an existing Build assigns only a
-[publication prerequisite](#supply-a-publication-prerequisite), use that section instead of implementing or closing work.
-Ordinary new implementation and repairs retain the complete sequence below. Standalone Work stops at the
-local commit and review handoff. When the operator asks to implement and open a PR, use [Build](../build/SKILL.md)
-in the same conversation so it can assign fresh Work and retain delivery. A bound Engineer does not take over
-coordination; follow the assignment and carry the [request and limits](../../../docs/engineering/HANDOFFS.md#carry-the-delivery-request)
-in the Work handoff without taking on later effects.
+- If assigned by Sync, follow the [integration assignment](../sync/references/integration.md) instead.
+- If assigned only a [publication prerequisite](#supply-a-publication-prerequisite), use that route instead.
 
-1. Verify origin, TASK approval and blockers, branch, base, status and active ownership. Apply the
-   [checkout rules](../../../docs/engineering/EXECUTION.md#branches-and-commits). Keep a trusted stage or
-   saved Work checkout for the requested TASK. For fresh Work, use an explicitly requested checkout when present;
-   otherwise reuse an eligible isolated TASK checkout or use the target's
-   [layout support](../../../docs/engineering/LOCAL_TOOLING.md#worktree-layout-support) for a fresh allocation. Use main only
-   with explicit `--checkout /absolute/registered/checkout`. Pi's starting directory need not be the selected
-   checkout: use absolute tool paths and run shell commands from the selected checkout. If it is unsafe or
-   allocation fails, stop without falling back to main. Preserve unrelated work. Keep scratch in
-   canonical `.runs/tasks/<TASK-ID>/runs/<run>/`, outside disposable checkouts. Use the assigned run for a
-   delegated stage; a standalone Work allocates a unique run and reuses it on continuation. A different TASK or
-   skill selected earlier does not require a new session or another approval for the requested work.
-2. On revision read canonical base `.runs/reviews/<TASK-ID>/review.md` and current QA report. Trace each current
-   finding against the exact subject. A Build repair assignment names the confirmed findings it owns in `request.md`.
-   Before acting, reconcile the declared scope with the instructions. If a free assignment also directs a
-   confirmed fix, or a repair combines conflicting scopes, report the contradiction to Build and do not start
-   that assignment. Build can send the independent work separately at unchanged usage. Missing evidence
-   routes to its owner, not a speculative repair. Do not change repair usage or repair an unchanged accepted
-   implementation just to supply missing evidence.
-3. Follow the target's resolved runtime/resource procedure; a library need not run Agent OS services.
-   Before setup, reconcile any [bound local exclusions](../../../docs/engineering/EXECUTION.md#operator-directed-local-verification-exclusions).
-   Prepare only the remaining checks' prerequisites. Recheck applicability against the actual implementation
-   diff and report what stayed untested.
-   For Agent OS, use the [selected gate runbook](../../../docs/engineering/BUILD.md#run-the-local-verification-passes)
-   to resolve the original selection for the approved comparison ref and find the owning prerequisites.
-   Recognized planning-only changes use offline planning and whitespace checks. If only Planning and Pi
-   Harness remain, use their standalone setup on a miss; no application or HTTPS setup is needed. When just a subset of app checks remains, use its owning setup, including any required
-   smoke prerequisites even if Frontend checks are excluded. Use the
-   [isolated verification procedure](../../../docs/engineering/RESOURCE_LIFECYCLE.md#prepare-an-isolated-task-for-private-verification)
-   for ordinary isolated PHP and HTTPS smoke. Reserve the [shared preview](../../../docs/engineering/RESOURCE_LIFECYCLE.md#build-and-browse-an-isolated-agent-os-checkout)
-   for obligations that need the real route; private smoke does not prove that route. `bin/up`/`bin/down` select main; `--worktree SELECTOR` selects a
-   registered disposable project. Reuse that project across roles/repairs when needed. No resource receipt, branch/PID or worker-registration gate. Keep active-role
-   evidence, not permanent source copies; source/Git holds cannot suppress explicit Docker teardown. Use the
-   shared guarded Worktrunk remover for owned fixtures too: the exact repository down hook runs unattended
-   after effective-hook inspection, without persistent approval. Unknown/user/changed hooks retain source only.
-   When a remaining check needs shared HTTPS, follow [scoped ingress preparation/retirement](../../../docs/engineering/LOCAL_INGRESS.md#scoped-task-preparation-and-retirement):
-   reuse the existing supplier, explicitly prepare exact leaves with its CA, render planned QA paths before
-   allocation, preserve peer blocks and use supported full-test/graceful-reload tools with existing privilege.
-   Routine authorized setup is not blanket human-only; no implicit trust/DNS/settings or shared-service restart.
-   On macOS, explicit authorization can use the runbook's native administrator dialog for an exact digest/master-
-   bound full-test/HUP command; credentials stay in the OS dialog, with no persistent permissions or restart.
-   A `sudo -n` denial alone does not block that path. Respect cancellation and reconcile partial effects.
-   Qualify genuinely missing capability/privilege and hold readiness honestly. On teardown remove the app route first;
-   retain referenced leaves until verified scoped unload/reload. Report exact created/removed/held names and
-   include digests independently of Docker/source cleanup.
-4. Implement only accepted behavior. At intake, [choose checks for the deliverable](../../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable).
-   Translate inherited manual steps into agent-run checks without changing the required outcome or dropping live evidence.
-   Use [PHP backend engineering](../php-backend-engineering/SKILL.md) for PHP use cases and entry adapters. Use [React UI engineering](../react-ui-engineering/SKILL.md) for production React work. Apply each within the target's conventions. For Agent OS PHP work, apply the shared
-   [architecture contract](../../../docs/engineering/STANDARDS.md#architecture) and explicit ADR amendments,
-   distinguishing approved target, current source and qualified supplier capabilities. Do not copy a conflicting
-   source pattern or silently weaken policy; name the scoped correction/supplier owner when blocked.
-   Reproduce confirmed bugs with a failing owning regression before repair.
-   Test owned product behavior; qualify infrastructure with its own tools, not application tests of tooling.
-   For material ownership, dependency-direction or runtime-flow changes, prepare the relevant maintained
-   diagram and revision-linked authoring material under [PR diagram guidance](../../../docs/engineering/LANDING.md#architecture-diagrams-in-pr-descriptions);
-   omit an unhelpful diagram for non-material changes. Render and inspect authored/changed diagrams using the
-   target's format; apply [Mermaid validation](../../../docs/engineering/DIAGRAMS.md#mermaid-validation) to Mermaid
-   documentation and prepared PR copies. This preparation grants no publication authority.
-   Use [quality guidance](../../../docs/engineering/QUALITY.md) as needed and
-   [Writing for Agents](../writing-for-agents/SKILL.md) for instruction changes. Keep affected current docs accurate.
-5. Run focused checks during iteration, planning refresh/check if changed, `git diff --check` and **one final
-   target verification** on frozen implementation. Follow the target's
-   [verification command and evidence policy](../../../docs/engineering/EXECUTION.md#verification-and-evidence),
-   including when to select all passes or force a fresh run. Record exact subjects, counts, warnings, failures
-   and incomplete criteria. Later roles [report reuse](../../../docs/engineering/EXECUTION.md#gate-evidence-reuse) instead of
-   repeating a passing suite for a role/commit/metadata change. Work cannot supply independent Review or QA.
-6. Record implementation/results in the TASK and a readable ignored handoff: branch/head, changed paths,
-   fresh/reused evidence, Compose project/config and minimal teardown locator, removed/remaining native
-   resources, deliverable type, current versus future checks, precise blockers and the next agent-owned verification action. These are TASK/handoff evidence, not an authored Board update;
-   follow the [routing boundary](../../../planning/CONVENTIONS.md#authored-routing-boundary). Do not add an assessment,
-   acceptance or delivery-pending checkpoint to Board/Roadmap/README merely to record progress.
-   Preserve evidence still needed by independent roles. Stage only owned paths, inspect the staged diff, commit
-   and return to the coordinator or operator. The implementation assignment grants no push, PR, approval, merge,
-   release or deployment.
+1. **Verify the checkout.** Use the target's [branch and checkout rules](../../../docs/engineering/EXECUTION.md#branches-and-commits).
+   Verify origin, approval and blockers, exact branch/base/head, status and ownership. Keep the bound or saved
+   checkout; never switch to main as a fallback. Preserve unrelated work and use the assigned canonical TASK run
+   for scratch. For standalone continuation, reuse the run that owns the work.
+2. **Check the scope.** For revision, apply [Review](../../../docs/engineering/EXECUTION.md#review-handoff-intake)
+   and [QA intake](../../../docs/engineering/EXECUTION.md#qa-handoff-intake). Fix only verified assigned defects;
+   report a contradiction between the repair/free assignment and its requested changes before starting.
+   Missing evidence goes to its owner. Do not change the shared repair count or write independent verdicts.
+3. **Implement and verify.** Use [checks for the deliverable](../../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable)
+   and the target's engineering rules. Reproduce confirmed bugs with a failing owning regression before repair.
+   Load [PHP](../php-backend-engineering/SKILL.md), [React](../react-ui-engineering/SKILL.md) or
+   [writing](../writing-for-agents/SKILL.md) guidance only when relevant. For material architecture changes,
+   prepare and inspect [the applicable PR diagram](../../../docs/engineering/LANDING.md#architecture-diagrams-in-pr-descriptions).
+   Apply bound [local exclusions](../../../docs/engineering/EXECUTION.md#operator-directed-local-verification-exclusions)
+   before setup and check applicability against the actual diff. Use the target's gate and only its needed
+   prerequisites; Agent OS uses [selected verification](../../../docs/engineering/BUILD.md#run-the-local-verification-passes).
+   For a real shared-route obligation only, use [scoped ingress preparation](../../../docs/engineering/LOCAL_INGRESS.md#scoped-task-preparation-and-retirement),
+   including its privilege and partial-effect rules. Follow [final verification](../../../docs/engineering/EXECUTION.md#run-and-report-the-checks)
+   on the finished tree; do not also run an owning pass for the same inputs.
+4. **Commit and hand off.** Record implementation and actual results in the TASK, not acceptance or closure.
+   Use [readable handoffs](../../../docs/engineering/HANDOFFS.md#readable-handoff-text) and retain the
+   [request and limits](../../../docs/engineering/HANDOFFS.md#carry-the-delivery-request). Record exact branch,
+   tested tree, changed paths, original receipts, warnings/untested behavior, native resource and teardown facts,
+   and the next owner in the canonical TASK run. Stage only owned paths, inspect the staged diff, commit and
+   record its full OID. Do not push or open a PR from an implementation assignment.
 
-Follow [handoff rules](../../../docs/engineering/HANDOFFS.md). Verified committed work ends with
-`Next: /skill:review TASK-NNNNN — independent session required` using the actual ID. Incomplete work names its
-real continuation/prerequisite, not a green handoff. Any later authorized closure includes eligible parent
-rollup and generated views; Work does not close its own unaccepted TASK.
+Verified work ends with `Next: /skill:review TASK-NNNNN — independent session required`, using the actual ID.
+Incomplete work names its real prerequisite instead. A trusted worker returns the handoff to its coordinator.
 
 ## Supply a publication prerequisite
 

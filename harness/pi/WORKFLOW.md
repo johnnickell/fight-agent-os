@@ -85,9 +85,9 @@ resource filters and copied executable prefix; follow [installation and recovery
 4. Verify normal authorized tools and the appropriate child path. Keep evaluator state/account settings intact.
    No enrollment conversion, evaluator setup, credential or paid readiness check is needed.
 
-The new trusted process variables are `FIGHT_WORKFLOW_PHASE`, `FIGHT_WORKFLOW_TASK` and
-`FIGHT_WORKFLOW_CHECKOUT`; retired screening launcher flags/variables grant nothing. These are trusted local
-launcher hints, not tool permissions. A fresh worker gets its assignment from the actual SDK binding.
+Startup still reads `FIGHT_WORKFLOW_PHASE`, `FIGHT_WORKFLOW_TASK` and `FIGHT_WORKFLOW_CHECKOUT` as local
+selection hints, not tool permissions or stage dispatch. Retired screening flags and variables grant nothing.
+A fresh Build or Sync worker gets its assignment from the actual SDK binding.
 The coordinator uses the request and verified run records, not a separate session selection.
 Follow the [fresh-host default runbook](SUBAGENTS.md#all-role-build-default). Active hosts retain their original
 loaded implementation until deliberate safe-boundary adoption; never update/reload a live journey implicitly.
@@ -118,7 +118,6 @@ node harness/pi/tests/native/module-loading.mjs "$PI_SDK_MODULES" "$task_evidenc
 node harness/pi/tests/native/retirement.mjs "$PI_SDK_MODULES" "$task_evidence/retirement" "$candidate_harness"
 node harness/pi/tests/native/read-policy.mjs "$PI_SDK_MODULES" "$task_evidence/policy"
 node harness/pi/tests/native/session-lifecycle.mjs "$PI_SDK_MODULES" "$task_evidence/session"
-node harness/pi/tests/native/native-executor.mjs "$PI_SDK_MODULES" "$task_evidence/executor"
 # Exercise historical single-reviewer production using a copied pre-pair package:
 node harness/pi/tests/native/build-stages.mjs "$PI_SDK_MODULES" "$task_evidence/older-stages" "$older_harness" "$candidate_harness"
 node harness/pi/tests/native/build-stages.mjs "$PI_SDK_MODULES" "$task_evidence/work-refusals" "$candidate_harness" --work-refusal

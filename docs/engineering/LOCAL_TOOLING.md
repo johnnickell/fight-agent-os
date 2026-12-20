@@ -266,10 +266,13 @@ Prove ownership of selected resources before mutation and inspect actual consume
 foreign containers. A known unselected image does not need an ownership proof just because it exists. Retain
 ambiguous selected resources and hold unresolved relevant mounts; names alone do not prove ownership. The
 common retirement code does not grant storage disposal, publication, Git hook or ingress permission.
-After publication and other preparation checks, the final consumer check reads two Docker mount inventories
-with host checks between them. Agent OS then checks selected Docker absence, including resources not attached
-to a container. A returned resource holds removal; it does not authorize another teardown. Agent OS still
-rechecks the source, ref, locator and finish proof before deleting a human QA cache or invoking Worktrunk. It
+After publication and other preparation checks, the final consumer check qualifies two Docker mount inventories
+with host checks between them. A peer can restart if both observations prove separation and agree on the Docker
+endpoint and daemon, container membership, mounts, storage metadata and physical path identities. A missing
+bind still holds removal if its container is running or restarting in either observation. Agent OS then
+checks selected Docker absence, including resources not attached to a container. A remaining resource holds
+removal; it does not authorize another teardown. Agent OS rechecks the source, ref, locator and finish proof
+before deleting a human QA cache or invoking Worktrunk. It
 rechecks the expected Git and filesystem outcomes and both proofs before deleting saved state. Before removing
 each dependency install, it also rechecks that tree's inventory and native protections. These are snapshots,
 not an atomic check and delete. Exact-file checks admit only canonical existing regular files. They hold on a
