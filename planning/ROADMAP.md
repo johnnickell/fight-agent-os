@@ -68,6 +68,32 @@ Wayfinder decisions merely because their downstream delivery remains unimplement
 
 ## Near-term delivery sequence
 
+### Simplify before expanding
+
+The operator approved this sequence. Continue the [first hosted delivery](#parallel-foundation-work)
+in parallel. It does not depend on migrating every workstation. Use the [Board](tasks/BOARD.md) for
+selection and the original Build for work already underway.
+
+1. Finish [the shorter ordinary skills](tasks/00803-TASK.md) independently. Leave final interrupted
+   delivery instructions to [the original recovery Build](tasks/00777-TASK.md). Before further repairs,
+   consolidate session lookup, publication proof and eligibility for each remaining effect there.
+   [TASK-00819](tasks/00819-TASK.md) records the scope transfer. Preserve the existing allowance.
+2. Complete only outstanding [pilot evidence](tasks/00772-TASK.md). Symfony can move CI to the shared
+   action separately from lifecycle work. Verify the actual workflow and immutable kit together.
+   Changing a kit cannot supply files absent from both releases. Keep stable promotion separate.
+3. Share [host reader detection](tasks/00820-TASK.md) at deletion time. Then deliver
+   [one project command](tasks/00821-TASK.md) and [one selection across Pi roles](tasks/00822-TASK.md).
+   The provider owns operations, each repository declares its application needs and Pi preserves
+   assignment and independent verdicts. Measure repeated actions, manual prompts and live peer continuity.
+4. Keep [the five adoptions](tasks/00773-TASK.md) on hold until the combined tooling and installed
+   workflow qualify. Reconcile current consumer plans first. Start with Slim and Fight Common before
+   expanding to CodeIgniter, Yii and Fight AccessControl. Reuse pilot evidence for unchanged behavior.
+
+Consider [repair counts](tasks/00805-TASK.md) and [chargeable intent](tasks/00807-TASK.md) together
+at stage admission. Preserve the [separate operator decision](tasks/00806-TASK.md) about limit changes.
+Defer TASK-00804 and TASK-00808 through TASK-00815. Reassess remaining gaps against the installed
+workflow before doing more instruction cleanup. Preserve open decisions and retire proven duplicates.
+
 ### Shared worktree cleanup
 
 Standardize the five starters on one versioned PHP toolchain. Keep the existing local commands for runtime
@@ -83,9 +109,9 @@ If the [configured mount checks](../docs/engineering/RESOURCE_LIFECYCLE.md#retir
 hold removal, keep the checkout, Git registration and recovery state while completing safe shutdown. On resume,
 recheck native ownership using the [interrupted cleanup procedure](../docs/engineering/LOCAL_TOOLING.md#resume-interrupted-agent-os-cleanup).
 
-[Pilot Symfony and Laravel](tasks/00772-TASK.md), then [adopt in the remaining five projects](tasks/00773-TASK.md).
-Each repository owns its wrappers, storage policy, review and rollout. Compare time, holds and interventions while
-protecting peer data. The [Board](tasks/BOARD.md) shows which parts can start.
+Follow the [simplification sequence](#simplify-before-expanding). Keep thin local commands and
+project-owned storage policy, review and rollout. Support several services in one repository, different
+repositories sharing a zone and libraries without ingress. No planning-only delivery needs an app stack.
 
 Keep host binds as the default. The [mount pilot](research/00774-mount-pilot.md) isolated one cleanup
 benefit for generated assets but left other binds in place, hid assets from ordinary host tools and did
@@ -110,8 +136,8 @@ proof or granting a waiver.
 The default starting total stays five. [Choosing a total at startup](tasks/00758-TASK.md) is separate from raising it mid-run.
 Use the [Board](tasks/BOARD.md) to select the remaining work.
 
-**High-priority follow-up.** [Resume only unfinished publication and cleanup](tasks/00777-TASK.md),
-then [remove duplicate Build recovery decisions](tasks/00819-TASK.md).
+[One recovery change](tasks/00777-TASK.md) owns ordinary and interrupted delivery, including
+takeover of an existing draft. Resolve the original session before deciding what remains.
 A temporary failure should delay only the actions that depend on it. Preserve independent verification,
 protection of unique work and automatic retirement of eligible resources. The [Board](tasks/BOARD.md) tracks
 these dependencies.
