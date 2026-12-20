@@ -7,6 +7,8 @@ status: ready-for-agent
 
 # Deliver the registered Planning Dashboard
 
+For the [first hosted delivery](00028-TICKET.md#first-hosted-delivery), support the enabled record types, permissions and evidence links. Managed uploads and prototype views follow TASK-00087. Keep the accessible activation and queue journeys.
+
 ## December 13 delivery decision
 
 Project registration, selection and prefix choice precede activation. Support an empty queue. Use [TICKET-00028](00028-TICKET.md) for activation and retire the import UI. Local skills and browser users share one authority.

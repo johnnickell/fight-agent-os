@@ -1,0 +1,459 @@
+#!/usr/bin/env node
+import { createHash, randomUUID } from 'node:crypto';
+import { execFileSync, spawnSync } from 'node:child_process';
+import * as fs from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
+
+const name = '@fight/agent-os-pi';
+const registry = 'https://registry.npmjs.org/';
+const repository = 'https://github.com/johnnickell/fight-agent-os';
+const versionPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+const integrityPattern = /^sha512-[A-Za-z0-9+/]{85}[AQgw]==$/;
+const commands = ['agent-os-harness', 'fight-local', 'fight-run-cleanup'];
+const home = homedir();
+const profile = (process.env.PI_CODING_AGENT_DIR || join(home, '.pi/agent')).replace(/^~(?=\/|$)/, () => home);
+const agent = resolve(profile);
+const settings = join(agent, 'settings.json');
+const store = join(agent, 'fight-harness');
+const releases = join(store, 'releases');
+const launchers = join(home, '.local/bin');
+const legacy = join(home, '.local/lib/node_modules', name);
+const stat = path => fs.lstatSync(path, { throwIfNoEntry: false });
+const json = path => JSON.parse(fs.readFileSync(path, 'utf8'));
+const sha512 = bytes => `sha512-${createHash('sha512').update(bytes).digest('base64')}`;
+const fail = message => { throw new Error(message); };
+const idPattern = /^[a-f0-9]{64}$/;
+const managed = path => dirname(path) === releases && idPattern.test(basename(path));
+const exactReceipt = 'release.json';
+const snapshotReceipt = 'snapshot.json';
+const archiveFile = 'archive.tgz';
+const hasExactEvidence = dir => stat(join(dir, exactReceipt)) || stat(join(dir, archiveFile));
+const source = (version, integrity) => {
+  if (!versionPattern.test(version ?? '') || !integrityPattern.test(integrity ?? '')) {
+    fail('Supply an exact stable npm version and its reviewed sha512 integrity.');
+  }
+  return { registry, package: name, version, integrity };
+};
+const releasePath = identity => join(releases, createHash('sha256').update(identity.integrity).digest('hex'));
+const run = (cmd, args, options = {}) => execFileSync(cmd, args, {
+  encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60000, ...options,
+}).trim();
+
+function directory(path, create = false) {
+  if (create && !stat(path)) {
+    let parent = dirname(path);
+    while (!stat(parent)) parent = dirname(parent);
+    if (fs.realpathSync(parent) !== parent) fail('Use canonical, personally owned Pi and launcher directories.');
+    fs.mkdirSync(path, { recursive: true, mode: 0o700 });
+  }
+  const info = stat(path);
+  if (info && (!info.isDirectory() || info.uid !== process.getuid() || fs.realpathSync(path) !== path)) {
+    fail('Use canonical, personally owned Pi and launcher directories.');
+  }
+}
+
+function installedManifest(path, identity) {
+  const manifest = json(join(path, 'package.json'));
+  if (manifest.name !== name || manifest.version !== identity.version || manifest.private ||
+      manifest.repository?.url !== `git+${repository}.git` || manifest.repository?.directory !== 'harness/pi' ||
+      commands.some(bin => manifest.bin?.[bin] !== `bin/${bin}`) || !manifest.pi?.extensions?.length) {
+    fail('The package manifest does not match the requested Harness.');
+  }
+  return manifest;
+}
+
+function digest(path, files) {
+  const hash = createHash('sha256');
+  for (const file of files) {
+    const full = join(path, file);
+    const info = stat(full);
+    if (!info?.isFile()) fail(`Harness contains a missing, indirect or unsupported file: ${file}.`);
+    hash.update(JSON.stringify([file, info.mode & 0o111, info.size])).update(fs.readFileSync(full));
+  }
+  return hash.digest('hex');
+}
+
+function seal(path, receipt) {
+  const files = fs.readdirSync(path, { recursive: true, withFileTypes: true })
+    .filter(entry => !entry.isDirectory())
+    .map(entry => join(entry.parentPath, entry.name).slice(path.length + 1))
+    .filter(file => file !== receipt).sort();
+  return digest(path, files);
+}
+
+function readReceipt(path, message) {
+  const proof = stat(path);
+  if (!proof?.isFile() || proof.uid !== process.getuid()) fail(message);
+  try { return json(path); } catch { fail(message); }
+}
+
+function retained(dir, expected) {
+  if (!stat(dir)) fail('Exact release is not retained. Obtain the reviewed archive; no other release was selected.');
+  directory(dir);
+  const receipt = readReceipt(join(dir, exactReceipt), 'No readable exact release receipt; preserve the existing copy.');
+  const identity = source(receipt?.version, receipt?.integrity);
+  if (releasePath(identity) !== dir || (expected && expected.version !== identity.version) ||
+      receipt.registry !== registry || receipt.package !== name || receipt.seal !== seal(dir, exactReceipt) ||
+      !stat(join(dir, archiveFile))?.isFile() || sha512(fs.readFileSync(join(dir, archiveFile))) !== identity.integrity) {
+    fail('Retained release differs from its receipt. Preserve it and inspect; do not replace it in place.');
+  }
+  installedManifest(dir, identity);
+  return { identity, path: dir, seal: receipt.seal };
+}
+
+function registration() {
+  const info = stat(settings);
+  if (info && (!info.isFile() || info.uid !== process.getuid())) fail('Pi settings are not an owned regular file.');
+  const config = info ? json(settings) : {};
+  const packages = config.packages ?? [];
+  if (!Array.isArray(packages)) fail('Inspect the Pi package declarations before selecting a release.');
+  let selected;
+  for (const [index, item] of packages.entries()) {
+    const ref = typeof item === 'string' ? item : item?.source;
+    if (typeof ref !== 'string') fail('Inspect the Pi package declarations before selecting a release.');
+    const lexical = resolve(agent, ref.replace(/^~\//, home + '/'));
+    const physical = stat(lexical) ? fs.realpathSync(lexical) : lexical;
+    let dir;
+    if (lexical === legacy && physical === lexical) dir = lexical;
+    else if (managed(lexical) && physical === lexical) dir = lexical; // Includes earlier checkout snapshots
+    else if (ref.includes(name) || physical.endsWith('/harness/pi') ||
+        stat(join(physical, 'package.json')) && json(join(physical, 'package.json')).name === name) {
+      fail('Another personal Harness is configured. Inspect pi list --no-approve before proceeding.');
+    }
+    if (!dir) continue;
+    if (selected) fail('More than one personal Harness is configured. Inspect pi list --no-approve.');
+    if (typeof item !== 'string' && ['extensions', 'autoload'].some(key => key in item)) {
+      fail('Harness resource overrides may prevent a full load; inspect the existing personal declaration.');
+    }
+    selected = { index, path: lexical, dir };
+  }
+  return { config, packages, selected };
+}
+
+function launcherLinks() {
+  return commands.map(bin => {
+    const link = join(launchers, bin);
+    const info = stat(link);
+    if (!info) return { link, bin };
+    if (!info.isSymbolicLink() || info.uid !== process.getuid()) fail(`Launcher ${bin} is not owned by the installer; preserve it and inspect.`);
+    const previous = fs.readlinkSync(link);
+    const target = resolve(launchers, previous);
+    const root = dirname(dirname(target));
+    if ((root !== legacy && !managed(root)) ||
+        target !== join(root, 'bin', bin) || !stat(target)?.isFile() || fs.realpathSync(link) !== target ||
+        json(join(root, 'package.json')).name !== name) fail(`Launcher ${bin} has an unexpected target; preserve it and inspect.`);
+    return { link, bin, previous, target };
+  });
+}
+
+// Explicit package path + --no-approve tests the Pi loader without reconciling personal or project packages.
+function qualify(path) {
+  if (!['darwin', 'linux'].includes(process.platform) || Number(process.versions.node.split('.')[0]) < 22) {
+    fail('Use Node 22+ on macOS or Linux and a Pi installation supporting that Node runtime.');
+  }
+  const scratch = fs.mkdtempSync(join(tmpdir(), 'agent-os-pi-check-'));
+  try {
+    const env = { PATH: process.env.PATH, HOME: scratch, PI_CODING_AGENT_DIR: join(scratch, 'agent'),
+      XDG_CONFIG_HOME: scratch, XDG_CACHE_HOME: scratch, XDG_DATA_HOME: scratch, PI_OFFLINE: '1', NO_COLOR: '1' };
+    const opts = { env, cwd: scratch, stdio: ['ignore', 'pipe', 'pipe'] };
+    const version = run('pi', ['--version'], opts);
+    if (!/^\d+\.\d+\.\d+(?:[-+][\w.+-]+)?$/.test(version)) fail('Pi did not report its runtime version.');
+    const result = spawnSync('pi', ['--no-approve', '--no-extensions', '--no-skills', '--no-prompt-templates',
+      '--no-themes', '--no-mcp', '-e', path, '--help'], { ...opts, encoding: 'utf8', timeout: 60000 });
+    const help = result.stdout ?? '';
+    // A deliberately credential-free profile may report that it has no models.
+    const diagnostics = (result.stderr ?? '').replace(
+      /^Warning: No models available\. Use \/login to log into a provider via OAuth or API key\. See:\r?\n(?:  [^\r\n]+\/docs\/(?:providers|models)\.md\r?\n){2}/m, '').trim();
+    if (result.status !== 0 || diagnostics || !help.includes('--no-approve') ||
+        !help.includes('--fight-header') || !help.includes('--fight-tool-policy')) {
+      fail('Pi did not expose the required package and project-scope capabilities.');
+    }
+    return { pi: version, node: process.versions.node, platform: process.platform, arch: process.arch,
+      status: 'load-probe-passed' };
+  } catch {
+    fail('Pi could not qualify this exact Harness. Check the installed Pi/Node and the package in a disposable profile.');
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+function npmAt(args, cwd, scratch) {
+  return run('npm', [...args, '--ignore-scripts', '--no-update-notifier', '--cache', join(scratch, 'cache'),
+    '--userconfig', join(scratch, 'user.npmrc'), '--globalconfig', join(scratch, 'global.npmrc')],
+  { cwd, env: { PATH: process.env.PATH, HOME: scratch } });
+}
+
+function checkoutInput(checkout) {
+  const git = (...args) => run('git', ['--no-optional-locks', ...args], { cwd: checkout });
+  if (!isAbsolute(checkout) || git('rev-parse', '--show-toplevel') !== checkout) {
+    fail('Run ./bin/install-harness from a canonical Agent OS checkout.');
+  }
+  const path = join(checkout, 'harness/pi');
+  const scratch = fs.mkdtempSync(join(tmpdir(), 'agent-os-pi-inventory-'));
+  let files;
+  try {
+    // Use npm's pack list, not Git's list or whatever dependencies happen to be installed in the checkout.
+    const result = JSON.parse(npmAt(['pack', '--dry-run', '--json', '--offline'], path, scratch));
+    const pack = Array.isArray(result) ? result[0] : result?.[name];
+    if (pack?.name !== name || !pack.files?.length || pack.files.some(({ path: file }) =>
+      typeof file !== 'string' || !file || resolve(path, file) !== `${path}/${file}`)) {
+      fail('npm did not report a valid Harness package inventory.');
+    }
+    files = [...new Set([...pack.files.map(file => file.path).filter(file => !file.startsWith('node_modules/')),
+      'package-lock.json'])].sort();
+  } catch { fail('Could not list shipped Harness files offline. Check npm and harness/pi/package.json.'); }
+  finally { fs.rmSync(scratch, { recursive: true, force: true }); }
+  const version = json(join(path, 'package.json')).version;
+  // An ignored file can still ship when the npm allowlist includes it.
+  const dirty = Boolean(git('status', '--porcelain', '--', 'harness/pi') ||
+    git('--literal-pathspecs', 'ls-files', '--others', '--', ...files.map(file => `harness/pi/${file}`)));
+  return { path, files, identity: { package: name, version, id: digest(path, files),
+    commit: git('rev-parse', 'HEAD'), dirty } };
+}
+
+function retainedSnapshot(dir) {
+  if (!stat(dir)) fail('Checkout snapshot is not retained. Install it from its reviewed checkout.');
+  directory(dir);
+  const damaged = 'Checkout snapshot is incomplete or changed; preserve it and inspect the retained copy.';
+  if (hasExactEvidence(dir)) fail(damaged);
+  const receipt = readReceipt(join(dir, snapshotReceipt), damaged);
+  if (receipt?.package !== name || receipt.id !== basename(dir) ||
+      !/^[a-f0-9]{40,64}$/.test(receipt.commit) || typeof receipt.dirty !== 'boolean' ||
+      receipt.seal !== seal(dir, snapshotReceipt)) fail(damaged);
+  installedManifest(dir, receipt);
+  const { version, id, commit, dirty, seal: treeSeal } = receipt;
+  return { mode: 'checkout-snapshot', package: name, version, id, commit, dirty, seal: treeSeal };
+}
+
+function inspectSelected(dir) {
+  if (managed(dir)) {
+    if (hasExactEvidence(dir)) {
+      const proof = retained(dir);
+      return { mode: 'exact-release', ...proof.identity, seal: proof.seal };
+    }
+    if (stat(join(dir, snapshotReceipt))) return retainedSnapshot(dir);
+    if (!stat(`${dir}.json`)) fail('No readable exact release or checkout snapshot receipt; preserve the existing copy.');
+    directory(dir);
+    const damaged = 'Legacy checkout snapshot receipt or installed files differ; preserve the existing copy.';
+    const receipt = readReceipt(`${dir}.json`, damaged);
+    if (receipt?.name !== name || receipt.id !== basename(dir) || receipt.seal !== seal(dir)) fail(damaged);
+    return { mode: 'legacy-checkout-snapshot', package: name, version: json(join(dir, 'package.json')).version,
+      id: receipt.id, commit: receipt.head, seal: receipt.seal };
+  }
+  directory(dir);
+  const manifest = json(join(dir, 'package.json'));
+  if (manifest.name !== name) fail('The selected legacy package is not the Harness.');
+  return { mode: 'legacy-local-package', package: name, version: manifest.version };
+}
+
+function prepare(dir, identity, { checkout, bytes }) {
+  const stage = fs.mkdtempSync(join(store, 'staging-'));
+  try {
+    const archive = join(stage, archiveFile);
+    const unpack = join(stage, 'npm');
+    fs.mkdirSync(unpack);
+    const path = checkout ? unpack : join(unpack, 'node_modules', name);
+    const dependencyFlags = ['--legacy-peer-deps', '--no-audit', '--no-fund', '--no-bin-links', '--engine-strict'];
+    if (checkout) {
+      for (const file of checkout.files) {
+        const dest = join(path, file);
+        fs.mkdirSync(dirname(dest), { recursive: true });
+        fs.copyFileSync(join(checkout.path, file), dest);
+      }
+      try { npmAt(['ci', '--omit=dev', ...dependencyFlags], path, stage); }
+      catch { fail('Could not install locked Harness dependencies. Check the lockfile and npm registry access; selection was not changed.'); }
+      if (digest(path, checkout.files) !== identity.id) fail('Harness files changed while copying; retry from a stable checkout.');
+    } else {
+      fs.writeFileSync(archive, bytes, { mode: 0o600, flag: 'wx' });
+      try { npmAt(['install', archive, '--prefix', unpack, '--offline', '--no-save', '--no-package-lock',
+        ...dependencyFlags], unpack, stage); }
+      catch { fail('Offline npm install failed. Verify the reviewed archive contains its runtime dependencies.'); }
+    }
+    const manifest = installedManifest(path, identity);
+    for (const [dep, version] of Object.entries(manifest.dependencies)) {
+      if (json(join(path, 'node_modules', dep, 'package.json')).version !== version) {
+        fail('An installed dependency does not match the Harness manifest.');
+      }
+    }
+    if ([archiveFile, exactReceipt, snapshotReceipt].some(file => stat(join(path, file)))) {
+      fail('The Harness package contains reserved installation files.');
+    }
+    for (const bin of commands) fs.accessSync(join(path, 'bin', bin), fs.constants.X_OK);
+    const compatibility = qualify(path);
+    if (!checkout) fs.renameSync(archive, join(path, archiveFile));
+    const receipt = checkout ? snapshotReceipt : exactReceipt;
+    fs.writeFileSync(join(path, receipt), JSON.stringify({ ...identity, seal: seal(path) }) + '\n',
+      { flag: 'wx', mode: 0o600 });
+    if (stat(dir)) fail('The retained Harness appeared concurrently; inspect before retrying.');
+    fs.renameSync(path, dir);
+    return compatibility;
+  } finally { fs.rmSync(stage, { recursive: true, force: true }); }
+}
+
+function point(link, target) {
+  const temp = `${link}.${randomUUID()}`;
+  fs.symlinkSync(target, temp);
+  try { fs.renameSync(temp, link); }
+  finally { if (stat(temp)) fs.unlinkSync(temp); }
+}
+
+function activate(path) {
+  const lock = settings + '.lock';
+  if (stat(lock)) fail('Pi settings are locked. Inspect the existing writer before retrying.');
+  fs.mkdirSync(lock);
+  const temp = settings + '.' + randomUUID();
+  const changed = [];
+  try {
+    const { config, packages, selected } = registration();
+    const links = launcherLinks();
+    if (selected?.path !== path) {
+      const item = packages[selected?.index];
+      if (!selected) packages.push(path);
+      else packages[selected.index] = typeof item === 'string' ? path : { ...item, source: path };
+      fs.writeFileSync(temp, JSON.stringify({ ...config, packages }, null, 2) + '\n', { mode: 0o600, flag: 'wx' });
+    }
+    for (const entry of links) {
+      const target = join(path, 'bin', entry.bin);
+      if (entry.target === target) continue;
+      point(entry.link, target);
+      changed.push(entry);
+    }
+    if (stat(temp)) fs.renameSync(temp, settings);
+  } catch (error) {
+    for (const { link, previous } of changed.reverse()) {
+      if (previous) point(link, previous);
+      else fs.unlinkSync(link);
+    }
+    throw error;
+  } finally {
+    if (stat(temp)) fs.unlinkSync(temp);
+    fs.rmdirSync(lock);
+  }
+}
+
+function development(checkout) {
+  if (!isAbsolute(checkout ?? '') || fs.realpathSync(checkout) !== checkout ||
+      run('git', ['rev-parse', '--show-toplevel'], { cwd: checkout }) !== checkout ||
+      ![repository, `${repository}.git`, 'git@github.com:johnnickell/fight-agent-os.git',
+        'ssh://git@github.com/johnnickell/fight-agent-os.git']
+        .includes(run('git', ['remote', 'get-url', 'origin'], { cwd: checkout }))) {
+    fail('Select a canonical Agent OS checkout with the first-party origin.');
+  }
+  const path = join(checkout, 'harness/pi');
+  const manifest = json(join(path, 'package.json'));
+  if (manifest.name !== name) fail('The checkout does not contain the Harness package.');
+  return { mode: 'development-mutable', repository, package: name, version: manifest.version,
+    commit: run('git', ['rev-parse', 'HEAD'], { cwd: checkout }),
+    dirty: Boolean(run('git', ['--no-optional-locks', 'status', '--short', '--', 'harness/pi'], { cwd: checkout })),
+    integrity: null, compatibility: qualify(path) };
+}
+
+function launcherMismatch(dir) {
+  return launcherLinks().find(({ bin, target }) => target !== join(dir, 'bin', bin) ||
+    !(stat(target)?.mode & 0o111));
+}
+
+function checkCheckout(checkout) {
+  const { selected } = registration();
+  const install = 'Run ./bin/install-harness to select this checkout.';
+  if (!selected) fail(`No personal Harness is selected. ${install}`);
+  const dir = selected.dir;
+  if (managed(dir) && !stat(dir)) {
+    fail('The selected Harness directory is missing. Restore it from backup, or inspect stale launcher links before running ./bin/install-harness.');
+  }
+  if (!managed(dir) || hasExactEvidence(dir) || !stat(join(dir, snapshotReceipt))) {
+    const current = inspectSelected(dir);
+    fail(`The selected Harness is ${current.mode}, not a current checkout snapshot. ${install}`);
+  }
+  const current = retainedSnapshot(dir);
+  const { identity } = checkoutInput(checkout);
+  if (current.id !== identity.id) {
+    fail(`Checkout snapshot differs (selected ${current.id}; checkout ${identity.id}). ${install}`);
+  }
+  const link = launcherMismatch(dir);
+  if (link) fail(`Launcher ${link.bin} is missing or does not match the selected snapshot. ${install}`);
+  return { ...current, selected: true, launchersMatch: true, checkout: identity };
+}
+
+function select(dir, identity, verify, payload) {
+  registration();
+  launcherLinks();
+  if (!payload && !stat(dir)) verify(dir); // Report the missing copy without writing state.
+  for (const path of [agent, store, releases, launchers]) directory(path, true);
+  const lock = join(store, 'selection.lock');
+  if (stat(lock)) fail('Harness selection is locked. Inspect the existing writer before retrying.');
+  fs.mkdirSync(lock);
+  try {
+    const prepared = !stat(dir) && payload ? prepare(dir, identity, payload) : undefined;
+    const proof = verify(dir);
+    const compatibility = prepared ?? qualify(dir);
+    activate(dir);
+    return { ...proof, selected: true, launchersMatch: true, compatibility };
+  } finally { fs.rmdirSync(lock); }
+}
+
+function main() {
+  const args = process.argv.slice(2);
+  const [action, first, second, archive] = args;
+  if (process.getuid() === 0) fail('Run as the normal user, not root.');
+  if (action === 'development' && args.length === 2) return development(first);
+  if (!isAbsolute(profile)) fail('Use an absolute path, ~, or a ~/ path for PI_CODING_AGENT_DIR, or leave it unset.');
+  for (const path of [agent, store, releases, launchers]) directory(path);
+  if (action === 'checkout' && (args.length === 2 || args.length === 3 && second === '--check')) {
+    if (second === '--check') return checkCheckout(first);
+    const checkout = checkoutInput(first);
+    const dir = join(releases, checkout.identity.id);
+    return { ...select(dir, checkout.identity, retainedSnapshot, { checkout }), checkout: checkout.identity };
+  }
+  if (action === 'select-snapshot' && args.length === 2 && idPattern.test(first)) {
+    const dir = join(releases, first);
+    if (stat(dir) && !hasExactEvidence(dir) && !stat(join(dir, snapshotReceipt)) && stat(`${dir}.json`)) {
+      inspectSelected(dir); // Distinguish an intact legacy copy from damaged evidence before refusing it.
+      fail('Legacy checkout snapshot is retained, but select-snapshot only supports current checkout snapshots. No selection changed.');
+    }
+    return select(dir, undefined, retainedSnapshot);
+  }
+  if (action === 'inspect' && args.length === 1) {
+    const { selected } = registration();
+    if (!selected) fail('No personal Harness is selected. Inspect pi list --no-approve or run ./bin/install-harness from a reviewed checkout.');
+    const proof = { ...inspectSelected(selected.dir), selected: true };
+    const legacySelection = proof.mode.startsWith('legacy-');
+    let mismatch;
+    try {
+      mismatch = launcherMismatch(selected.dir);
+      if (mismatch && !legacySelection) {
+        fail(`Launcher ${mismatch.bin} is missing or does not match the selected Harness. Inspect before launching.`);
+      }
+    } catch (error) {
+      console.log(JSON.stringify({ ...proof, launchersMatch: false }));
+      throw error;
+    }
+    if (legacySelection) return { ...proof, launchersMatch: !mismatch };
+    return { ...proof, launchersMatch: true, compatibility: qualify(selected.dir) };
+  }
+  if (['inspect-release', 'select'].includes(action) && args.length === 3 || action === 'install' && args.length === 4) {
+    const expected = source(first, second);
+    const dir = releasePath(expected);
+    const verify = path => {
+      const { identity, seal: treeSeal } = retained(path, expected);
+      return { mode: 'exact-release', ...identity, seal: treeSeal };
+    };
+    if (action === 'inspect-release') {
+      const { selected } = registration();
+      return { ...verify(dir), selected: selected?.path === dir, launchersMatch: !launcherMismatch(dir),
+        compatibility: qualify(dir) };
+    }
+    const bytes = action === 'install' ? fs.readFileSync(resolve(archive)) : undefined;
+    if (bytes && sha512(bytes) !== expected.integrity) fail('Archive integrity mismatch; no release was selected.');
+    return select(dir, expected, verify, bytes && { bytes });
+  }
+  fail('Usage: agent-os-harness inspect | inspect-release VERSION SHA512 | install VERSION SHA512 ARCHIVE | select VERSION SHA512 | select-snapshot ID | development ABSOLUTE_CHECKOUT (from a checkout: ./bin/install-harness [--check])');
+}
+
+try { console.log(JSON.stringify(main())); }
+catch (error) {
+  console.error(`agent-os-harness: ${error.code || error.name !== 'Error' ?
+    'Operation stopped or its state is uncertain. Inspect the exact selection and launchers before retrying.' : error.message}`);
+  process.exitCode = 2;
+}

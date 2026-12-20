@@ -3,6 +3,10 @@
 // Usage: node build-stages.mjs PI_NODE_MODULES TASK_EVIDENCE INSTALLED_HARNESS [NEW_HARNESS_FOR_LEGACY_READ]
 // Sync only: use --sync-only [NEW_HARNESS_FOR_LEGACY_READ [--legacy-unpublished]] instead of the optional argument.
 // Current repair accounting: use --repair-accounting [PRE_CHANGE_HARNESS] instead.
+// Current one-shot admission recovery: use --admission-continuation with a copied candidate package.
+// Work and QA refusal orders using historical Review: use --work-refusal.
+// Direct repair input: use --repair-accounting --direct-add, --direct-total, or --direct-continue.
+// Approved candidate recovery: use --repair-accounting --adopt-candidate.
 import { exerciseSync } from './sync-stages.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -21,8 +25,11 @@ delete process.env.PI_CODING_AGENT_SESSION_DIR;
 process.env.FIGHT_WORKFLOW_PHASE = 'build'; process.env.FIGHT_WORKFLOW_TASK = 'TASK-00561'; process.env.FIGHT_WORKFLOW_CHECKOUT = root;
 const load = path => import(pathToFileURL(path));
 const accountingOnly = process.argv[5] === '--repair-accounting';
+const adoptCandidate = accountingOnly && process.argv[6] === '--adopt-candidate';
 const syncOnly = process.argv[5] === '--sync-only';
-const candidateHarness = accountingOnly ? undefined : syncOnly ? process.argv[6] : process.argv[5];
+const admissionContinuation = process.argv[5] === '--admission-continuation';
+const workRefusal = process.argv[5] === '--work-refusal';
+const candidateHarness = workRefusal || accountingOnly || admissionContinuation ? undefined : syncOnly ? process.argv[6] : process.argv[5];
 const candidateScope = candidateHarness && (await load(join(resolve(candidateHarness), 'src/build/sync.mjs'))).syncScope;
 const sdk = await load(join(modules, '@earendil-works/pi-coding-agent/dist/index.js'));
 const ai = await load(join(modules, '@earendil-works/pi-ai/dist/index.js'));
@@ -41,7 +48,7 @@ if (accountingOnly) {
 }
 git('add', '.'); git('-c', 'user.name=Harness fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'Controlled fixture');
 const settingsData = { packages: [harness], skills: [fileURLToPath(new URL('../../../../.pi/skills', import.meta.url))], sessionDir: join(agentDir, 'sessions'),
-  compaction: { enabled: false }, retry: { enabled: false } };
+  compaction: { enabled: false }, retry: { enabled: adoptCandidate, maxRetries: 1, baseDelayMs: 1 } };
 writeFileSync(join(agentDir, 'settings.json'), JSON.stringify(settingsData)); process.chdir(root);
 const roles = ['engineer', 'reviewer', 'qa', 'land'];
 const faux = ai.fauxProvider({ provider: 'faux', tokensPerSecond: 1000,
@@ -63,10 +70,10 @@ const fresh = (name, role = 'engineer', repairsUsed = 0, repair = false, timeout
     record: buildRecord, head: git('rev-parse', 'HEAD'), attempt,
     provider: 'faux', model: role, thinking: 'high', timeout, repair, repairsUsed, repairLimit: 5 };
 };
-async function loadSession({ sessionManager, sessionStartEvent }) {
+async function loadSession({ sessionManager, sessionStartEvent }, extensionFactories) {
   const settings = sdk.SettingsManager.create(root, agentDir, { projectTrusted: true }), events = sdk.createEventBus();
   const loader = new sdk.DefaultResourceLoader({ cwd: root, agentDir, settingsManager: settings, eventBus: events,
-    noThemes: true, noPromptTemplates: true });
+    noThemes: true, noPromptTemplates: true, extensionFactories });
   await loader.reload(); assert.deepEqual(loader.getExtensions().errors, []);
   const { session } = await sdk.createAgentSession({ cwd: root, agentDir, modelRuntime: runtime,
     model: faux.getModel('coordinator'), thinkingLevel: 'medium', settingsManager: settings, resourceLoader: loader,
@@ -76,8 +83,8 @@ async function loadSession({ sessionManager, sessionStartEvent }) {
   assert.equal(loader.getExtensions().extensions.filter(extension => extension.path.endsWith('/src/subagents-extension.ts')).length, 1);
   return { session, services: { cwd: root, agentDir, modelRuntime: runtime }, diagnostics: [] };
 }
-async function create(sessionManager = sdk.SessionManager.create(root, settingsData.sessionDir), { mode, notify } = {}) {
-  const loaded = await loadSession({ sessionManager }), { session } = loaded;
+async function create(sessionManager = sdk.SessionManager.create(root, settingsData.sessionDir), { mode, notify, extensionFactories } = {}) {
+  const loaded = await loadSession({ sessionManager }, extensionFactories), { session } = loaded;
   await session.bindExtensions({ onError: error => errors.push(error.message), mode,
     ...(notify && { uiContext: { ...session.extensionRunner.getUIContext(), notify } }) });
   return loaded;
@@ -95,11 +102,185 @@ async function refused(session, request, reason, label) {
   assert.equal(result.isError, true, label); assert.match(text(result), reason, label); assert.equal(starts, before, label);
   assert.equal(existsSync(join(request.attempt, 'dispatch.lock')), false, label); cases.push({ refused: label });
 }
+if (admissionContinuation) {
+  writeFileSync(join(root, '.git/info/exclude'), '/.runs/\n');
+  const notices = [], tui = { mode: 'tui', notify: text => notices.push(text) };
+  let { session: owner } = await create(undefined, tui);
+  faux.setResponses([ai.fauxAssistantMessage('Controlled coordinator starts.')]);
+  await owner.prompt('Controlled Build fixture. No publication authority.', { source: 'interactive' });
+  const sessionFile = owner.sessionManager.getSessionFile();
+  assert.ok(existsSync(sessionFile));
+  const report = join(root, '.runs/qa/TASK-00561/qa.md');
+  mkdirSync(dirname(report), { recursive: true });
+  const prior = 'Controlled original QA bytes; not an independent verdict.\n';
+  const success = ai.fauxAssistantMessage('Controlled worker completed.');
+  const evidenceRows = [];
+  const stage = async request => JSON.parse(text(await call(owner, 'fight_build_stage', request)));
+  const resume = request => call(owner, 'fight_build_continue_stage', { task: request.task, attempt: request.attempt });
+  const hold = async (request, reason) => {
+    const before = starts, attempts = readdirSync(dirname(request.attempt)), result = await resume(request);
+    assert.equal(result.isError, true, text(result));
+    assert.match(text(result), reason);
+    assert.equal(starts, before);
+    assert.deepEqual(readdirSync(dirname(request.attempt)), attempts);
+  };
+  const refuseLoading = () => {
+    const manager = globalThis[Symbol.for('pi-subagents:manager')], { spawn } = manager;
+    const omitWorkflow = loaded => ({ ...loaded, extensions: loaded.extensions.filter(row => !row.path.endsWith('/workflow-extension.ts')) });
+    manager.spawn = function (pi, ctx, agent, prompt, options) {
+      return spawn.call(this, pi, ctx, agent, prompt, { ...options, beforeSessionStart(child, signal) {
+        const loader = child.resourceLoader, { getExtensions } = loader;
+        loader.getExtensions = () => omitWorkflow(getExtensions.call(loader));
+        try { return options.beforeSessionStart(child, signal); }
+        finally { loader.getExtensions = getExtensions; }
+      } });
+    };
+    return () => { manager.spawn = spawn; };
+  };
+  const checkContinued = async (request, prerequisite, invoke = () => resume(request), reportPath = report) => {
+    const file = join(request.attempt, 'sdk-outcome.json'), original = readFileSync(file), priorBytes = readFileSync(reportPath);
+    const before = starts, result = await invoke();
+    assert.equal(result.isError, false, text(result));
+    const row = JSON.parse(text(result));
+    assert.deepEqual([row.role, row.head, row.repair, row.repairsUsed, row.repairLimit, row.admitted, row.acceptance],
+      [request.role, request.head, request.repair, request.repairsUsed, request.repairLimit, true, false]);
+    assert.equal(row.admissionRecovery.from, request.attempt);
+    assert.equal(row.admissionRecovery.prerequisite, prerequisite);
+    assert.notEqual(row.attempt, request.attempt);
+    assert.deepEqual(readFileSync(join(row.attempt, 'request.md')), readFileSync(join(request.attempt, 'request.md')));
+    assert.equal(starts - before, request.role === 'reviewer' ? 2 : 1);
+    await hold(request, /already continued/i);
+    assert.deepEqual(readFileSync(file), original);
+    if (request.role !== 'reviewer') assert.deepEqual(readFileSync(reportPath), priorBytes);
+    if (request.role !== 'engineer') assert.deepEqual(readFileSync(join(row.attempt, 'prior-report.md')), priorBytes);
+    evidenceRows.push({ prerequisite, role: row.role, logicalAttempts: 1, sdkStarts: starts - before, originalOutcomeUnchanged: true,
+      originalReportPreserved: true, repair: row.repair, repairsUsed: row.repairsUsed, repairLimit: row.repairLimit });
+  };
+  try {
+    faux.setResponses([() => { writeFileSync(report, prior); return success; }]);
+    assert.equal((await stage(fresh('qa-owner', 'qa'))).admitted, true);
+    const ext = fresh('qa-extension-refusal', 'qa'), restore = refuseLoading();
+    try {
+      faux.setResponses([() => assert.fail('Refused QA must not reach the model')]);
+      assert.equal((await stage(ext)).reason, 'stage-fight-extensions-unavailable');
+    } finally { restore(); }
+    const manager = globalThis[Symbol.for('pi-subagents:manager')], { checkExtensions, hasRunning } = manager;
+    manager.checkExtensions = async () => { throw Error('Controlled extension loading failure'); };
+    try { await hold(ext, /current Pi process has not verified.*extensions/i); }
+    finally { manager.checkExtensions = checkExtensions; }
+    manager.hasRunning = () => true;
+    try { await hold(ext, /work-already-running/); } finally { manager.hasRunning = hasRunning; }
+    git('switch', '--detach', ext.head);
+    try { await hold(ext, /candidate-changed/); } finally { git('switch', ext.branch); }
+    const receipt = join(ext.attempt, 'sdk-outcome.json'), withheld = `${receipt}.fixture-held`;
+    renameSync(receipt, withheld);
+    try { await hold(ext, /reconcile the qa SDK attempt/i); } finally { renameSync(withheld, receipt); }
+    const originalContext = readFileSync(ext.context);
+    writeFileSync(ext.context, 'Different assignment context.');
+    try { await hold(ext, /reconcile the qa SDK attempt/i); } finally { writeFileSync(ext.context, originalContext); }
+    faux.setResponses([success]);
+    await checkContinued(ext, 'extensions');
+
+    const backup = fresh('qa-occupied-backup', 'qa'), occupied = join(backup.attempt, 'prior-report.md');
+    writeFileSync(occupied, 'Keep these occupied bytes.');
+    assert.equal((await stage(backup)).reason, 'stage-report-retention-unverified');
+    await hold(backup, /backup.*occupied/i);
+    renameSync(occupied, `${occupied}.preserved`);
+    writeFileSync(report, 'Conflicting report; not the original QA evidence.');
+    await hold(backup, /original qa report owner/i);
+    writeFileSync(report, prior);
+    assert.equal(readFileSync(`${occupied}.preserved`, 'utf8'), 'Keep these occupied bytes.');
+    await owner.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); owner.dispose();
+    ({ session: owner } = await create(sdk.SessionManager.open(sessionFile, settingsData.sessionDir), tui));
+    await checkContinued(backup, 'retention', async () => {
+      owner.setActiveToolsByName([...owner.getActiveToolNames(), 'fight_build_continue_stage']);
+      faux.setResponses([({ messages }) => {
+        assert.match(JSON.stringify(messages.findLast(message => message.role === 'user')), /fight_build_continue_stage/);
+        return ai.fauxAssistantMessage([ai.fauxToolCall('fight_build_continue_stage', { task: backup.task, attempt: backup.attempt })], { stopReason: 'toolUse' });
+      }, success, success]);
+      await owner.prompt(`/skill:build ${backup.task}`, { source: 'interactive' });
+      const result = owner.messages.findLast(message => message.role === 'toolResult' && message.toolName === 'fight_build_continue_stage');
+      assert.ok(result, `Ordinary Build resume needs no second operator command: ${JSON.stringify(notices)}`);
+      return { result, isError: result.isError };
+    });
+
+    const review = label => ({ ...fresh(label, 'reviewer'), reviewBase: git('rev-parse', 'HEAD') });
+    const assess = ({ messages }) => {
+      const message = messages.findLast(message => message.role === 'user');
+      const prompt = typeof message.content === 'string' ? message.content : message.content.map(block => block.text).join('\n');
+      const [, pass] = /Bound (standards|spec) assessment/.exec(prompt);
+      const [, path] = /Write your complete independent assessment to (.+)\. Start/.exec(prompt);
+      writeFileSync(path, `pass: ${pass}\nhead_commit: ${git('rev-parse', 'HEAD')}\nverdict: accept\nconfirmed_defects: []\n\nControlled ${pass} assessment.\n`);
+      return success;
+    };
+    faux.setResponses([assess, assess]);
+    const ownerReview = await stage(review('report-owner'));
+    assert.equal(ownerReview.admitted, true);
+    const canonical = ownerReview.reportObservation.path, saved = readFileSync(canonical);
+    const changed = review('review-report-refusal');
+    writeFileSync(canonical, 'Different bytes; cannot replace the original independent report.');
+    assert.equal((await stage(changed)).reason, 'stage-prior-report-unverified');
+    await hold(changed, /original reviewer report owner/i);
+    writeFileSync(canonical, saved);
+    faux.setResponses([assess, assess]);
+    await checkContinued(changed, 'report', () => resume(changed), canonical);
+
+    const qaFinding = fresh('qa-confirmed-finding', 'qa');
+    faux.setResponses([() => {
+      writeFileSync(report, `# QA report: ${qaFinding.task}\n- QA disposition: FAIL\n- Candidate: ${qaFinding.head}\n- Confirmed defects: ["QA-01"]\n\nControlled repair evidence.\n`);
+      return success;
+    }]);
+    assert.equal((await stage(qaFinding)).admitted, true);
+    const repair = fresh('engineer-repair-refused', 'engineer', 1, true);
+    writeFileSync(join(repair.attempt, 'request.md'), 'Controlled repair.\n- Repair findings: qa:QA-01\n');
+    const restoreRepair = refuseLoading();
+    try {
+      faux.setResponses([() => assert.fail('Refused Engineer must not reach the model')]);
+      assert.equal((await stage(repair)).reason, 'stage-fight-extensions-unavailable');
+    } finally { restoreRepair(); }
+    faux.setResponses([success]);
+    await checkContinued(repair, 'extensions');
+
+    const again = fresh('qa-new-refusal', 'qa', 1), restoreAgain = refuseLoading();
+    try {
+      faux.setResponses([() => assert.fail('New refusal must not reach the model')]);
+      assert.equal((await stage(again)).reason, 'stage-fight-extensions-unavailable');
+      const before = starts, result = await resume(again);
+      assert.equal(result.isError, true, text(result));
+      const row = JSON.parse(text(result));
+      assert.equal(row.reason, 'stage-fight-extensions-unavailable');
+      assert.equal(starts - before, 1);
+      await hold(row, /already.*continuation/i);
+      await hold(again, /already continued/i);
+    } finally { restoreAgain(); }
+    const uncertain = fresh('qa-uncertain', 'qa', 1);
+    const broken = globalThis[Symbol.for('pi-subagents:manager')], originalSpawn = broken.spawn;
+    broken.spawn = () => { throw Error('Controlled lost startup result'); };
+    try { assert.equal((await stage(uncertain)).executionSettled, false); }
+    finally { broken.spawn = originalSpawn; }
+    await hold(uncertain, /reconcile the qa SDK attempt/i);
+    assert.deepEqual(errors, []);
+    writeFileSync(join(evidence, 'admission-continuation.json'), JSON.stringify({ cases: evidenceRows,
+      unchangedOrUncertainExtraDispatches: 0, repeatedContinuationExtraDispatches: 0, secondRefusalDispatches: 1,
+      boundary: 'Copied Pi SDK and Harness, scripted model, controlled extension availability and report state; no real verdict or publication.' }, null, 2) + '\n');
+    console.log('PASS: native active and resumed continuations preserve assignments, receipts, reports and repair totals; duplicates and uncertainty do not dispatch');
+  } finally { await owner.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); owner.dispose(); }
+  process.exit(0);
+}
 // The current pair/QA route uses a private candidate package. The historical suite
 // below still runs the single-reviewer producer when qualifying old receipts.
 if (accountingOnly) {
   writeFileSync(join(root, '.git/info/exclude'), '/.runs/\n');
-  let { session: owner } = await create();
+  const direct = /^--direct-(add|total|continue)$/.exec(process.argv[6] ?? '')?.[1];
+  let continueOnce = false;
+  const notices = [], tui = { mode: 'tui', notify: message => notices.push(message),
+    ...(adoptCandidate && { extensionFactories: [pi => pi.on('agent_before_settle', event => {
+      if (!continueOnce) return;
+      continueOnce = false;
+      return { continue: true, entries: [...event.entries, { type: 'custom_message', customType: 'fixture-follow-up',
+        content: 'Controlled extension continuation, not operator input.', display: false }] };
+    })] }) };
+  let { session: owner } = await create(undefined, direct || adoptCandidate ? tui : undefined);
   const file = owner.sessionManager.getSessionFile();
   const status = async (used, limit = 5) => assert.deepEqual(
     JSON.parse(text(await call(owner, 'fight_workflow_status', { task: 'TASK-00561' }))).recordedBuild.repairs, { used, limit });
@@ -155,6 +336,348 @@ if (accountingOnly) {
     git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--allow-empty', '-m', 'Controlled implementation');
     return ai.fauxAssistantMessage('Controlled commit settled.');
   };
+  if (adoptCandidate) {
+    const task = 'TASK-00561', named = '- Repair findings: reviewer:SP-01, reviewer:SP-02';
+    const paths = ['README.md', 'owner-walkthrough.md', 'planning/tasks/00561-TASK.md'];
+    const input = (text, source = 'interactive') => owner.prompt(text, { source });
+    const shutdown = async () => { await owner.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); owner.dispose(); };
+    const rows = () => owner.sessionManager.getEntries().filter(entry => entry.customType?.startsWith('fight-build-'));
+    const decisions = () => rows().filter(entry => entry.customType === 'fight-build-candidate-adoption-v1');
+    const success = ai.fauxAssistantMessage('Controlled response.');
+    const use = (args, name = 'fight_build_adopt_candidate') =>
+      () => ai.fauxAssistantMessage([ai.fauxToolCall(name, args)], { stopReason: 'toolUse' });
+    const result = name => owner.messages.findLast(message => message.role === 'toolResult' && message.toolName === name);
+    try {
+      faux.setResponses([success]);
+      await input('Controlled saved Build.');
+      await dispatch(fresh('initial'));
+      for (let i = 0; i < 4; i++) {
+        await assess(`review-${i}`, i, { finding: true });
+        await dispatch(assignment(fresh(`repair-${i + 1}`, 'engineer', i + 1, true), named));
+      }
+      const from = git('rev-parse', 'HEAD'), ledger = join(dirname(context), 'ledger.md');
+      const exclusion = { task, branch: git('branch', '--show-current'), head: from,
+        decision: 'Leave local PHP checks unrun.', passes: ['php'], untested: 'Local PHP behavior.' };
+      const ledgerBytes = readFileSync(ledger, 'utf8') + `- Local verification decision: ${JSON.stringify(exclusion)}\n`;
+      writeFileSync(ledger, ledgerBytes);
+      const priorReview = await assess('paused-review', 4, { finding: true });
+      const prior = readFileSync(priorReview.reportObservation.path);
+      for (const path of paths) {
+        const target = join(root, path);
+        writeFileSync(target, (existsSync(target) ? readFileSync(target, 'utf8') : '') + '\nOwner confirmed the existing behavior.\n');
+      }
+      git('add', ...paths);
+      commit();
+      const head = git('rev-parse', 'HEAD'), before = rows(), started = starts;
+      const request = { ...fresh('refused-before-approval', 'reviewer', 4), reviewBase };
+      await refused(owner, request, /The Build candidate changed/, 'external three-file commit before approval');
+      assert.deepEqual(rows(), before);
+      const approval = `I approve the owner confirmations at ${head}. Continue Review.`;
+      const args = { task, head, paths, reason: 'The three files record owner confirmations for the existing behavior.' };
+      const deny = async (candidate, expected, source) => {
+        faux.setResponses([use(candidate), success]);
+        await input(approval, source);
+        const refusal = result('fight_build_adopt_candidate');
+        assert.equal(refusal.isError, true);
+        assert.match(text({ result: refusal }), expected);
+        assert.deepEqual(rows(), before);
+        assert.equal(starts, started);
+      };
+      faux.setResponses([success]);
+      await input('What changed in this commit?');
+      assert.deepEqual(rows(), before);
+      const noApproval = (isError, refusal) => {
+        assert.equal(isError, true, 'a later turn cannot borrow unused approval');
+        assert.match(text({ result: refusal }), /No current interactive operator request/);
+      };
+      const noIdleApproval = async () => {
+        const refusal = await call(owner, 'fight_build_adopt_candidate', args);
+        noApproval(refusal.isError, refusal.result);
+      };
+      continueOnce = true;
+      faux.setResponses([success, use(args), success]);
+      await input(approval);
+      assert.equal(continueOnce, false);
+      const continuation = result('fight_build_adopt_candidate');
+      noApproval(continuation?.isError, continuation);
+      await noIdleApproval();
+      let abort, aborted;
+      const stop = owner.subscribe(event => {
+        if (event.type === 'agent_start') abort = owner.abort();
+        if (event.type === 'agent_settled') aborted = event.aborted;
+      });
+      try {
+        faux.setResponses([success]);
+        await input(approval);
+        await abort;
+      } finally { stop(); }
+      assert.equal(aborted, true, 'Pi must settle the aborted approval turn');
+      await noIdleApproval();
+      await deny(args, /No current interactive operator request/, 'extension');
+      await deny(args, /No current interactive operator request/, 'rpc');
+      await deny({ ...args, paths: paths.slice(1) }, /unapproved.*README\.md/);
+      git('switch', '-c', 'topic/wrong-adoption-branch');
+      await deny(args, /checkout branch.*differs/);
+      git('switch', exclusion.branch);
+      writeFileSync(join(root, 'pending.txt'), 'Preserve pending work.');
+      await deny(args, /pending edits/);
+      assert.equal(readFileSync(join(root, 'pending.txt'), 'utf8'), 'Preserve pending work.');
+      unlinkSync(join(root, 'pending.txt'));
+      git('switch', '-c', 'topic/unapproved-successor');
+      commit();
+      const drift = git('rev-parse', 'HEAD');
+      git('branch', '-f', exclusion.branch, drift);
+      git('switch', exclusion.branch);
+      await deny(args, /differs from current HEAD/);
+      await deny({ ...args, head: drift }, /not a direct child/);
+      git('switch', 'topic/unapproved-successor');
+      git('branch', '-f', exclusion.branch, head);
+      git('switch', exclusion.branch);
+      let retry;
+      const unsubscribe = owner.subscribe(event => { if (event.type === 'auto_retry_start') retry = event.attempt; });
+      try {
+        faux.setResponses([
+          ai.fauxAssistantMessage([], { stopReason: 'error', errorMessage: '503 Service Unavailable' }),
+          ({ messages }) => {
+            assert.equal(messages.at(-1).content[0].text, approval);
+            return use(args)();
+          },
+          success,
+        ]);
+        await input(approval);
+      } finally { unsubscribe(); }
+      assert.equal(retry, 1, 'Pi must retry the same operator prompt');
+      assert.equal(result('fight_build_adopt_candidate').isError, false, result('fight_build_adopt_candidate').content[0].text);
+      assert.equal(decisions().length, 1, 'the approved three-file direct child should become the Build candidate');
+      assert.equal(decisions()[0].data.decision, approval);
+      assert.equal(starts, started, 'approval is not a worker dispatch');
+      assert.deepEqual(rows().slice(0, -1), before);
+      await shutdown();
+      ({ session: owner } = await create(sdk.SessionManager.open(file, settingsData.sessionDir), tui));
+      await noIdleApproval();
+      faux.setResponses([use(args), success]);
+      await input(approval);
+      assert.equal(decisions().length, 1);
+      assert.equal(result('fight_build_adopt_candidate').isError, false);
+      faux.setResponses([({ messages }) => {
+        const continuation = JSON.stringify(messages.findLast(message => message.role === 'user'));
+        assert.match(continuation, new RegExp(`approved ${head} after ${from}`));
+        assert.match(continuation, /4 used, 5 approved/);
+        return success;
+      }]);
+      await input(`/skill:build ${task}`);
+      await refused(owner, fresh('qa-before-current-review', 'qa', 4), /fresh independent Review/, 'old Review does not cover the adopted candidate');
+      const review = await assess('adopted-review', 4);
+      assert.equal(review.reviewPair.verdict, 'accept');
+      assert.equal(review.head, head);
+      assert.equal(review.verification, undefined, 'an A-only exclusion must not bind to adopted B');
+      assert.equal(readFileSync(ledger, 'utf8'), ledgerBytes);
+      assert.deepEqual(review.priorReport.candidate, from);
+      assert.deepEqual(readFileSync(review.priorReport.path), prior);
+      assert.deepEqual(Object.values(review.reviewPair.workers).map(worker => [worker.head, worker.admitted]), [[head, true], [head, true]]);
+      assert.equal(starts, started + 2);
+      await status(4);
+
+      // The coordinator re-records applicability using the original approval, not a new operator request.
+      const applicable = { ...exclusion, head };
+      const applicableLedger = ledgerBytes + `- Local verification decision: ${JSON.stringify(applicable)}\n`;
+      writeFileSync(ledger, applicableLedger);
+      const scopedReview = await assess('adopted-review-with-applicability', 4);
+      assert.equal(scopedReview.reviewPair.verdict, 'accept');
+      assert.equal(scopedReview.head, head);
+      assert.deepEqual(scopedReview.verification, applicable);
+      assert.deepEqual(Object.values(scopedReview.reviewPair.workers).map(worker => [worker.head, worker.admitted]), [[head, true], [head, true]]);
+      assert.equal(readFileSync(ledger, 'utf8'), applicableLedger);
+      assert.equal(starts, started + 4);
+      assert.equal(decisions().length, 1);
+      await status(4);
+
+      git('switch', 'topic/unapproved-successor');
+      git('branch', '-f', exclusion.branch, drift);
+      git('switch', exclusion.branch);
+      const after = rows();
+      await refused(owner, { ...fresh('drifted-review', 'reviewer', 4), reviewBase }, /candidate changed/i, 'an unapproved successor must not dispatch');
+      assert.deepEqual(rows(), after);
+      assert.equal(starts, started + 4);
+      assert.deepEqual(errors, []);
+      writeFileSync(join(evidence, 'candidate-adoption.json'), JSON.stringify({ from, head, drift, repairCount: [4, 5],
+        nativeRetry: retry, reviewStarts: starts - started, decisions: decisions().length, verification: [
+          { attempt: 'adopted-review', head: review.head, passes: review.verification?.passes ?? [], reviewStarts: 2 },
+          { attempt: 'adopted-review-with-applicability', head: scopedReview.head, passes: scopedReview.verification.passes, reviewStarts: 2 },
+        ], boundary: 'Disposable saved Pi session; scripted model/operator and assessments; no hosted effects.' }, null, 2) + '\n');
+      console.log(`PASS: Pi ${sdk.VERSION} candidate adoption, restart, exact-head verification decisions and drift refusal`);
+    } finally { await shutdown(); }
+    process.exit(0);
+  }
+  if (direct) {
+    const ordinary = 'fight-build-sdk-attempt-v1', approval = 'fight-build-repair-allowance-v1', task = 'TASK-00561';
+    const used = direct === 'continue' ? 5 : 4;
+    const rows = () => owner.sessionManager.getEntries().filter(entry => [ordinary, approval].includes(entry.customType));
+    const approvals = () => rows().filter(entry => entry.customType === approval);
+    const shutdown = async () => { await owner.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); owner.dispose(); };
+    const input = (text, source = 'interactive') => owner.prompt(text, { source });
+    let unexpectedTurns = 0;
+    const unexpectedTurn = () => { unexpectedTurns++; return ai.fauxAssistantMessage('Unexpected model turn.'); };
+    let host;
+    try {
+      faux.setResponses([ai.fauxAssistantMessage('Save disposable coordinator history.')]);
+      await input('Controlled Build fixture.');
+      await dispatch(fresh('initial'));
+      const named = '- Repair findings: reviewer:SP-01, reviewer:SP-02\nControlled repair assignment.';
+      for (let i = 0; i < used; i++) {
+        await assess(`review-${i}`, i, { finding: true });
+        await dispatch(assignment(fresh(`repair-${i + 1}`, 'engineer', i + 1, true), named));
+      }
+      const lastReview = await assess('paused-review', used, { finding: true });
+      const before = rows(), started = starts, canonical = lastReview.reportObservation.path;
+      const findings = readFileSync(canonical);
+      const report = (limit, count = used) => assert.deepEqual(approvals().map(({ data }) => [data.repairsUsed, data.limit]), [[count, limit]]);
+      // Ordinary model turns and lookalike text can never write an approval.
+      for (const [text, source] of [['continue'], ['Could we give it more?'], ['> Add three repairs'],
+        ['Set the total to twenty one not really'], ['Add three repairs', 'extension'], ['Add three repairs', 'rpc']]) {
+        faux.setResponses([ai.fauxAssistantMessage('Controlled non-approval response.')]);
+        await input(text, source);
+        assert.deepEqual(rows(), before);
+      }
+      if (direct !== 'continue') {
+        const text = direct === 'add' ? 'Add three repairs.' : 'Set the total to seven';
+        faux.setResponses([unexpectedTurn]);
+        if (direct === 'add') {
+          git('switch', '-c', 'topic/wrong-candidate-branch');
+          try {
+            await input(text);
+            assert.deepEqual(rows(), before);
+            assert.match(notices.at(-1), /checkout branch or HEAD differs/);
+          } finally { git('switch', lastReview.branch); }
+        }
+        await input(text);
+        const total = direct === 'add' ? 8 : 7;
+        await status(4, total);
+        report(total);
+        assert.match(notices.at(-1), new RegExp(`4 repairs used.*Approved total ${total}; ${total - 4} available`));
+        assert.deepEqual(rows().slice(0, -1), before);
+        if (direct === 'total') {
+          await input(`/fight-repair-limit ${task} 8`);
+          await status(4, 8);
+          assert.deepEqual(approvals().map(({ data }) => [data.repairsUsed, data.limit]), [[4, 7], [4, 8]]);
+        }
+        assert.equal(starts, started);
+        assert.deepEqual(readFileSync(canonical), findings);
+      } else {
+        const text = 'Give it three more repairs and continue';
+        const inspect = ({ messages }) => {
+          const last = messages.findLast(message => message.role === 'user');
+          assert.match(last.content.map(block => block.text).join('\n'), /5 used, 8 approved, 3 available/);
+        };
+        faux.setResponses([context => {
+          inspect(context);
+          return ai.fauxAssistantMessage([], { stopReason: 'aborted', errorMessage: 'Controlled interruption before dispatch' });
+        }]);
+        await input(text);
+        assert.equal(owner.messages.at(-1).stopReason, 'aborted');
+        report(8);
+        assert.equal(starts, started);
+        const parent = owner.sessionId;
+        await shutdown();
+        owner = undefined;
+        for (const key of ['FIGHT_WORKFLOW_PHASE', 'FIGHT_WORKFLOW_TASK', 'FIGHT_WORKFLOW_CHECKOUT']) delete process.env[key];
+        const incoming = sdk.SessionManager.create(root, settingsData.sessionDir);
+        host = await sdk.createAgentSessionRuntime(loadSession, { cwd: root, agentDir, sessionManager: incoming });
+        let switching;
+        const bind = session => session.bindExtensions({ mode: 'tui', onError: error => errors.push(error.message),
+          uiContext: { ...session.extensionRunner.getUIContext(), notify: message => notices.push(message) },
+          commandContextActions: { switchSession: (path, options) => {
+            assert.equal(path, file);
+            return switching = host.switchSession(path, options);
+          } } });
+        host.setRebindSession(bind);
+        await bind(host.session);
+        const repair = assignment({ ...fresh('resume-repair', 'engineer', 6, true), repairLimit: 8 }, named);
+        faux.setResponses([context => {
+          inspect(context);
+          return ai.fauxAssistantMessage([ai.fauxToolCall('fight_build_stage', repair)], { stopReason: 'toolUse' });
+        }, ai.fauxAssistantMessage('Controlled Engineer repair.'), ai.fauxAssistantMessage('Await independent assessment.')]);
+        await host.session.prompt(`Give ${task} three more repairs and continue`, { source: 'interactive' });
+        await new Promise(resolve => setImmediate(resolve)); // The native handoff command is queued outside the input handler.
+        assert.ok(switching, 'Pi should switch to the original Build');
+        await switching;
+        owner = host.session;
+        assert.equal(owner.sessionId, parent);
+        await status(6, 8);
+        report(8);
+        assert.equal(starts, started + 1);
+        const outcome = JSON.parse(readFileSync(join(repair.attempt, 'sdk-outcome.json'), 'utf8'));
+        assert.deepEqual([outcome.parent, outcome.admitted, outcome.executionSettled, outcome.repairsUsed, outcome.repairLimit, outcome.acceptance],
+          [parent, true, true, 6, 8, false]);
+        assert.deepEqual(outcome.repairEvidence[0].findings, ['SP-01', 'SP-02']);
+        const after = rows();
+        faux.setResponses([unexpectedTurn]);
+        await input(text);
+        assert.deepEqual(rows(), after);
+        assert.equal(starts, started + 1);
+        assert.doesNotMatch(notices.at(-1), /\/fight-repair-limit/);
+        assert.deepEqual(readFileSync(canonical), findings);
+        for (const used of [6, 7, 8]) {
+          await assess(`exhaustion-review-${used}`, used, { finding: true,
+            request: { ...fresh(`exhaustion-review-${used}`, 'reviewer', used), reviewBase, repairLimit: 8 } });
+          if (used < 8) await dispatch(assignment({ ...fresh(`exhaustion-repair-${used + 1}`, 'engineer', used + 1, true), repairLimit: 8 }, named));
+        }
+        await status(8, 8);
+        const exhausted = rows(), beforeReplay = starts;
+        const limitCommand = `/fight-repair-limit ${task} 9`, resumeCommand = `/skill:build ${task}`;
+        await input(text);
+        const replayNotice = notices.at(-1);
+        assert.deepEqual(rows(), exhausted);
+        assert.equal(starts, beforeReplay);
+        console.log(`Exhausted replay (no new approval or stage): ${replayNotice}`);
+        assert.match(replayNotice, /nothing changed.*8 used, 8 approved, 0 available/i);
+        assert.ok(replayNotice.includes(limitCommand) && replayNotice.indexOf(resumeCommand) > replayNotice.indexOf(limitCommand));
+
+        faux.setResponses([({ messages }) => {
+          const prompt = JSON.stringify(messages.findLast(message => message.role === 'user'));
+          assert.ok(prompt.includes(limitCommand) && prompt.includes(resumeCommand));
+          return ai.fauxAssistantMessage('Controlled exhausted Build, waiting for the operator.');
+        }]);
+        await input(resumeCommand);
+        assert.equal(owner.messages.at(-1).stopReason, 'stop');
+        assert.deepEqual(rows(), exhausted);
+        assert.equal(starts, beforeReplay);
+
+        faux.setResponses([unexpectedTurn]);
+        await input(limitCommand);
+        const approvalNotice = notices.at(-1);
+        assert.match(approvalNotice, /8 repairs used.*Approved total 9; 1 available.*No repair started/);
+        await status(8, 9);
+        assert.deepEqual(rows().slice(0, -1), exhausted);
+        assert.equal(starts, beforeReplay);
+        await input(limitCommand); // Repeating the same total cannot add a second credit.
+        assert.deepEqual(approvals().map(({ data }) => [data.repairsUsed, data.limit]), [[5, 8], [8, 9]]);
+
+        const next = assignment({ ...fresh('resume-after-exhaustion', 'engineer', 9, true), repairLimit: 9 }, named);
+        faux.setResponses([({ messages }) => {
+          assert.match(JSON.stringify(messages.findLast(message => message.role === 'user')), /8 used, 9 approved, 1 available/);
+          return ai.fauxAssistantMessage([ai.fauxToolCall('fight_build_stage', next)], { stopReason: 'toolUse' });
+        }, ai.fauxAssistantMessage('Controlled Engineer repair.'), ai.fauxAssistantMessage('Await independent assessment.')]);
+        await input(resumeCommand);
+        await status(9, 9);
+        const resumed = JSON.parse(readFileSync(join(next.attempt, 'sdk-outcome.json'), 'utf8'));
+        assert.deepEqual([resumed.parent, resumed.admitted, resumed.executionSettled, resumed.repairsUsed, resumed.repairLimit], [parent, true, true, 9, 9]);
+        assert.equal(starts, beforeReplay + 1);
+        console.log(`Approval: ${approvalNotice} Resume admitted one repair in the original Build (9 used, 9 approved, 0 available).`);
+        faux.setResponses([unexpectedTurn]);
+        await input('Set the total to eleven');
+        await status(9, 11);
+        assert.deepEqual(approvals().map(({ data }) => [data.repairsUsed, data.limit]), [[5, 8], [8, 9], [9, 11]]);
+        assert.equal(starts, beforeReplay + 1);
+      }
+      assert.equal(unexpectedTurns, 0);
+      assert.deepEqual(errors, []);
+      writeFileSync(join(evidence, `direct-repair-${direct}.json`), JSON.stringify({ sdk: sdk.VERSION, fixtureOnly: true,
+        approvals: approvals().map(({ data }) => data), newStages: rows().slice(before.length).filter(row => row.customType === ordinary).map(({ data }) => data) }, null, 2) + '\n');
+      console.log(`PASS: Pi ${sdk.VERSION} direct ${direct} repair input, ${used} used at the original limit of 5`);
+    } finally { if (host) await host.dispose(); else if (owner) await shutdown(); }
+    process.exit(0);
+  }
   try {
     faux.setResponses([ai.fauxAssistantMessage('Controlled coordinator intake.')]);
     await owner.prompt('Retain this disposable native session.');
@@ -252,6 +775,20 @@ if (accountingOnly) {
     await refused(owner, qaFix('repair-qa-drift'), /verify the current independent qa report/,
       'QA drift between binding and settlement leaves no repair evidence');
     await status(1);
+    git('restore', '--', 'work-items/assigned.md');
+    await qa('qa-finding-before-no-start', 1, 'FAIL', 'QA-01: controlled defect.', ['QA-01']);
+    const beforeRefusal = readFileSync(qaReport, 'utf8');
+    const deniedQA = fresh('qa-no-start-after-finding', 'qa', 1);
+    await withoutWorkerExtensions(() => call(owner, 'fight_build_stage', deniedQA));
+    await restart();
+    await refused(owner, fresh('unnamed-work-after-qa-no-start', 'engineer', 1), /name the confirmed findings/,
+      'a verified QA no-start cannot hide the current finding after restart');
+    await dispatch(assignment(fresh('separate-work-after-qa-no-start', 'engineer', 1),
+      '- Independent work: Collect missing evidence.'), () => ai.fauxAssistantMessage('Controlled evidence collected.'));
+    assert.equal(readFileSync(qaReport, 'utf8'), beforeRefusal);
+    await status(1);
+    await qa('qa-successor-after-no-start', 1, 'FAIL', 'QA-01: reconfirmed in a bound successor.', ['QA-01']);
+    writeFileSync(input, dirty);
     const dirtyQA = await qa('negative-qa', 1, 'FAIL', [
       '```markdown', '<!--', '- Confirmed defect: QA-EXAMPLE', '```', '',
       'Withdrawn example: <!--', '- Confirmed defect: QA-WITHDRAWN', '-->', '',
@@ -480,8 +1017,8 @@ if (syncOnly) {
   await syncProbe();
   process.exit(0);
 }
-let { session } = await create();
-try {
+let { session } = workRefusal ? {} : await create();
+if (!workRefusal) try {
   const status = JSON.parse(text(await call(session, 'fight_workflow_status', {})));
   assert.equal(status.workflow.skill, 'build');
   const original = sessionWorkflow(session.sessionManager);
@@ -836,7 +1373,7 @@ const repairs = async () => {
   } finally { await other.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); other.dispose(); }
   console.log('PASS: controlled repair command, legacy history, exact resume, stage accounting and authority');
 };
-await repairs();
+if (!workRefusal) await repairs();
 for (const key of ['FIGHT_WORKFLOW_PHASE', 'FIGHT_WORKFLOW_TASK', 'FIGHT_WORKFLOW_CHECKOUT']) delete process.env[key];
 
 // Pi dispatches the registered command and then projects the next user turn to a local faux model.
@@ -933,9 +1470,9 @@ async function continuePausedBuild() {
   } finally { await stop(fork); }
   console.log('PASS: Pi command then plain continue launched one repair and settled at 6/6 without a turn-start repair hold');
 }
-await continuePausedBuild();
-({ session } = await create());
-try {
+if (!workRefusal) await continuePausedBuild();
+if (!workRefusal) ({ session } = await create());
+if (!workRefusal) try {
   assert.ok(session.getActiveToolNames().includes('fight_build_stage'));
   const task = 'TASK-00764', taskDir = join(root, '.runs/build', task), run = join(taskDir, 'unselected'),
     context = join(run, 'context.md'), record = join(run, 'record.md');
@@ -1098,7 +1635,8 @@ const verifyPublishedLand = async (retained = false, coordinator, loseRetiredCap
   const heldDraft = firstLand === 'retained-draft' || advancedDraft;
   const loseRead = firstLand && firstLand !== 'unchanged-captured' && !heldDraft && !capturedReady && !lateFirst;
   const keepCheckout = unchanged || capturedReady || heldDraft || lateFirst;
-  const task = simplifyJourney ? (retainNoOp ? 'TASK-00731' : 'TASK-00716') : advancedDraft ? 'TASK-00728' : capturedReady ? 'TASK-00727' : unchanged ? firstLand === 'unchanged-lost' ? 'TASK-00726' : 'TASK-00725' : heldDraft ? 'TASK-00723' : keepCheckout ? 'TASK-00724' : coordinator ? 'TASK-00720' : retained ? 'TASK-00718' : firstLand === 'no-pr' ? 'TASK-00722' :
+  const task = workRefusal ? { 'work-first': 'TASK-00776', 'qa-first': 'TASK-00779', 'preflight-first': 'TASK-00780' }[firstLand] :
+    simplifyJourney ? (retainNoOp ? 'TASK-00731' : 'TASK-00716') : advancedDraft ? 'TASK-00728' : capturedReady ? 'TASK-00727' : unchanged ? firstLand === 'unchanged-lost' ? 'TASK-00726' : 'TASK-00725' : heldDraft ? 'TASK-00723' : keepCheckout ? 'TASK-00724' : coordinator ? 'TASK-00720' : retained ? 'TASK-00718' : firstLand === 'no-pr' ? 'TASK-00722' :
     firstLand ? 'TASK-00721' : loseRetiredCapture ? 'TASK-00719' : 'TASK-00730';
   const branch = `feature/publication-${task.toLowerCase()}`;
   const checkout = join(fixture, `land-checkout-${task}`), bin = join(fixture, `land-bin-${task}`);
@@ -1178,7 +1716,9 @@ if (${mergedJourney} && fs.existsSync(mergeFile)) {
 }
 console.log(JSON.stringify(view ? row : mode === 'all' || row.state === 'OPEN' ? [row] : []));
 `, { mode: 0o700 });
-  const owner = coordinator ?? (await create(loseRetiredCapture ? sdk.SessionManager.create(checkout, settingsData.sessionDir) : undefined)).session;
+  const notices = [];
+  const owner = coordinator ?? (await create(loseRetiredCapture ? sdk.SessionManager.create(checkout, settingsData.sessionDir) : undefined,
+    workRefusal ? { mode: 'tui', notify: message => notices.push(message) } : undefined)).session;
   const parent = owner.sessionId, run = join(root, '.runs/build', task, `land-run-${retained}`), attempt = join(run, '01-land');
   let ownerStopped = false, revisionHost, statusHost, originalViewer, cleanupResume;
   const stop = async session => {
@@ -1272,6 +1812,158 @@ console.log(JSON.stringify(view ? row : mode === 'all' || row.state === 'OPEN' ?
         return bytes.toString();
       };
       owner.setActiveToolsByName([...owner.getActiveToolNames(), 'fight_build_stage']);
+      const interruptStartup = async (request, interrupt) => {
+        const manager = globalThis[Symbol.for('pi-subagents:manager')], { spawn } = manager;
+        manager.spawn = function (pi, ctx, agent, prompt, options) {
+          return Reflect.apply(spawn, this, [pi, ctx, agent, prompt, { ...options, beforeSessionStart(child, signal) {
+            return interrupt(child, () => options.beforeSessionStart(child, signal));
+          } }]);
+        };
+        try {
+          faux.setResponses([() => assert.fail('A refused worker must not bind')]);
+          const outcome = await call(owner, 'fight_build_stage', request);
+          assert.equal(outcome.isError, true, text(outcome));
+          const row = JSON.parse(text(outcome));
+          assert.deepEqual([row.admitted, row.executionSettled, row.session, row.repairsUsed], [false, true, null, request.repairsUsed]);
+          return row;
+        } finally { manager.spawn = spawn; }
+      };
+      if (workRefusal) {
+        const execute = async (request, ...steps) => {
+          faux.setResponses([readSkill(request.role === 'engineer' ? 'work' : 'qa', child), ...steps, response]);
+          const result = await call(owner, 'fight_build_stage', request);
+          assert.equal(result.isError, false, text(result));
+          const row = JSON.parse(text(result));
+          assert.deepEqual([row.admitted, row.executionSettled, row.acceptance, row.repairsUsed, row.head], [true, true, false, 0, a]);
+          return row;
+        };
+        await execute(prepare('engineer', 'candidate', 'Keep the controlled candidate at this exact HEAD.'), () => shell(`test "$(git rev-parse HEAD)" = ${a}`));
+        // Seed the supported historical single-owner report format; the probe does not test paired Review.
+        const review = prepare('reviewer', 'review-fixture', 'Controlled prior Review of this exact local candidate.');
+        writeFileSync(reviewPath, reviewReport(a, 'accept', 'No fixture findings.'));
+        const reviewOwner = randomUUID();
+        const reviewed = { ...review, parent, workflow: 'build', admitted: true, executionSettled: true, acceptance: false,
+          state: 'completed', session: reviewOwner, reportObservation: { path: reviewPath, candidate: a, ownerSession: reviewOwner,
+            changed: true, digest: createHash('sha256').update(readFileSync(reviewPath)).digest('hex') } };
+        owner.sessionManager.appendCustomEntry('fight-build-sdk-attempt-v1', reviewed);
+        writeFileSync(join(review.attempt, 'sdk-outcome.json'), JSON.stringify(reviewed));
+        const remoteRef = `refs/heads/${branch}`;
+        git('-C', checkout, 'push', remote, `HEAD:${remoteRef}`);
+        execFileSync(join(bin, 'gh'), ['pr', 'create', '--draft', '--base', baseBranch, '--head', branch]);
+        const offline = `${draft}-offline`;
+        const loseForge = leaveOffline => (_child, start) => {
+          writeFileSync(offline, 'Scripted forge lookup failure');
+          try { return start(); } finally { if (!leaveOffline) unlinkSync(offline); }
+        };
+        const pin = await interruptStartup(prepare('land', 'pin-draft', 'Observe this exact draft; do not mark ready.'), loseForge(false));
+        assert.equal(pin.landAdmission.pr, pr);
+        if (firstLand === 'preflight-first') {
+          const reportsBefore = [readFileSync(reviewPath), readFileSync(qaPath)];
+          writeFileSync(offline, 'Scripted forge unavailable before Work preflight');
+          const work = prepare('engineer', 'work-preflight-held', 'Verify the exact existing draft without changes.');
+          const before = starts;
+          await refused(owner, work, /could not be read/, 'Work needs a live forge');
+          assert.equal(starts, before);
+          assert.equal(existsSync(join(work.attempt, 'dispatch.lock')), false);
+          assert.equal(owner.sessionManager.getEntries().some(entry => entry.data?.attempt === work.attempt), false);
+          const local = label => execute(prepare('qa', label, 'No push. Collect local evidence and leave hosted proof pending.'), model => {
+            assert.match(JSON.stringify(model.messages.findLast(message => message.role === 'user')), /Local evidence only.*hosted evidence as pending/);
+            return shell(`test "$(git rev-parse HEAD)" = ${a} && test -z "$(git status --porcelain)"`);
+          });
+          await local('qa-preflight-outage');
+          await owner.reload();
+          const recovered = await recover();
+          assert.match(recovered.publicationIssue, /could not be read/);
+          assert.deepEqual([recovered.deliveryHead, recovered.repairsUsed], [a, 0]);
+          await local('qa-preflight-outage-after-reload');
+          unlinkSync(offline);
+          await execute(prepare('engineer', 'work-preflight-retry', 'Verify the exact draft; do not push, edit or mark ready.'), model => {
+            assert.match(JSON.stringify(model.messages.findLast(message => message.role === 'user')), /Same-head prerequisite only/);
+            return shell(list);
+          });
+          assert.deepEqual([readFileSync(reviewPath), readFileSync(qaPath)], reportsBefore);
+          assert.equal(git('--git-dir', remote, 'rev-parse', remoteRef), a);
+          assert.equal(readFileSync(draft, 'utf8'), a);
+          assert.equal(existsSync(`${draft}-ready`), false);
+          assert.throws(() => execFileSync(join(bin, 'gh'), ['run', 'watch', a], { stdio: 'pipe' }));
+          console.log('PASS: Work preflight refusal without a receipt; local QA before and after reload; unchanged reports, draft and zero repairs');
+          return;
+        }
+        const qa = prepare('qa', 'qa-held', 'No push. Local evidence only while hosted checks are pending.');
+        const backup = join(qa.attempt, 'prior-report.md');
+        const holdQA = async () => {
+          writeFileSync(backup, 'Preserve existing backup destination');
+          const outcome = JSON.parse(text(await call(owner, 'fight_build_stage', qa)));
+          assert.equal(outcome.reason, 'stage-report-retention-unverified');
+        };
+        if (firstLand !== 'work-first') await holdQA();
+        const work = prepare('engineer', 'work-held', 'Verify the hosted subject without edits, push or readiness.');
+        const blocked = await interruptStartup(work, loseForge(true));
+        assert.equal(blocked.reason, 'stage-publication-changed');
+        if (firstLand === 'work-first') await holdQA();
+        const expected = firstLand === 'work-first' ? [work.attempt, qa.attempt] : [qa.attempt, work.attempt];
+        const verifyHeld = async attempts => {
+          const recovered = await recover();
+          assert.deepEqual([recovered.deliveryHead, recovered.repairsUsed, recovered.refusals.map(row => row.attempt)], [a, 0, attempts]);
+          return recovered;
+        };
+        assert.match((await verifyHeld(expected)).publicationIssue, /could not be read/);
+        if (firstLand === 'work-first') {
+          const receipt = join(work.attempt, 'sdk-outcome.json'), bytes = readFileSync(receipt);
+          writeFileSync(receipt, JSON.stringify({ ...blocked, publicationAdmissionError: 'Conflicting receipt' }));
+          try {
+            await assert.rejects(() => recover(), /outcomes disagree with Pi history/);
+            await refused(owner, prepare('qa', 'conflicting-receipt', 'Do not bind against a conflicting receipt.'), /outcome disagrees/, 'conflicting receipt');
+          } finally { writeFileSync(receipt, bytes); }
+          const moved = git('--git-dir', remote, 'rev-parse', `refs/heads/${baseBranch}`);
+          git('--git-dir', remote, 'update-ref', remoteRef, moved, a);
+          try {
+            await assert.rejects(() => recover(), /PR head disagrees with the exact origin branch/);
+            await refused(owner, prepare('qa', 'conflicting-remote', 'Do not bind against a moved remote.'), /PR head disagrees/, 'moved remote');
+          } finally { git('--git-dir', remote, 'update-ref', remoteRef, a, moved); }
+        }
+        await owner.reload();
+        assert.match((await verifyHeld(expected)).publicationIssue, /could not be read/);
+        let continuation;
+        faux.setResponses([model => {
+          continuation = JSON.stringify(model.messages.findLast(message => message.role === 'user'));
+          return response();
+        }]);
+        await owner.prompt(`/skill:build ${task}`, { source: 'interactive' });
+        assert.ok(continuation?.includes('Hosted evidence is pending') && continuation.includes('independent evidence work'), notices.at(-1));
+        await refused(owner, prepare('engineer', 'forge-still-held', 'Do not retry while the forge is unavailable.'), /could not be read/, 'Work needs a live forge');
+        const reportsBefore = [readFileSync(reviewPath), readFileSync(qaPath)];
+        const local = async () => {
+          renameSync(backup, `${backup}.preserved`);
+          await execute(prepare('qa', 'local-qa', 'No push. Preserve the report and collect local evidence only.'), model => {
+            if (existsSync(offline)) assert.match(JSON.stringify(model.messages.findLast(message => message.role === 'user')), /Local evidence only.*hosted evidence as pending/);
+            return shell(`test "$(git rev-parse HEAD)" = ${a} && test -z "$(git status --porcelain)"`);
+          });
+        };
+        if (firstLand === 'work-first') {
+          await local();
+          await verifyHeld([work.attempt]);
+        }
+        unlinkSync(offline);
+        const retry = await execute(prepare('engineer', 'work-retry', 'Verify the exact existing draft. Do not push, edit or mark ready.'), model => {
+          assert.match(JSON.stringify(model.messages.findLast(message => message.role === 'user')), /Same-head prerequisite only/);
+          return shell(list);
+        });
+        assert.deepEqual(retry.settledCandidate, { head: a, branch });
+        if (firstLand !== 'work-first') {
+          await verifyHeld([qa.attempt]);
+          await local();
+        }
+        await owner.reload();
+        assert.equal((await recover()).refusals, undefined);
+        assert.deepEqual([readFileSync(reviewPath), readFileSync(qaPath)], reportsBefore);
+        assert.equal(git('--git-dir', remote, 'rev-parse', remoteRef), a);
+        assert.equal(readFileSync(draft, 'utf8'), a);
+        assert.equal(existsSync(`${draft}-ready`), false);
+        assert.throws(() => execFileSync(join(bin, 'gh'), ['run', 'watch', a], { stdio: 'pipe' }));
+        console.log(`PASS: ${firstLand} refusal order; restarted local QA, exact draft Work retry, unchanged reports and allowance; hosted proof still pending`);
+        return;
+      }
       const narrow = prepare('reviewer', 'review-only', 'Review only; no push or repair in this request.');
       const beforeNarrow = starts;
       const remoteRefs = () => execFileSync('git', ['--git-dir', remote, 'for-each-ref'], { encoding: 'utf8' });
@@ -1426,22 +2118,6 @@ console.log(JSON.stringify(view ? row : mode === 'all' || row.state === 'OPEN' ?
         assert.deepEqual(readFileSync(join(qaHeld.attempt, 'sdk-outcome.json')), qaReceipt);
         assert.deepEqual(readFileSync(qaPath), qaPrior);
         renameSync(qaBackup, `${qaBackup}.preserved`);
-        const interruptStartup = async (request, interrupt) => {
-          const manager = globalThis[Symbol.for('pi-subagents:manager')], { spawn } = manager;
-          manager.spawn = function (pi, ctx, agent, prompt, options) {
-            return Reflect.apply(spawn, this, [pi, ctx, agent, prompt, { ...options, beforeSessionStart(child, signal) {
-              return interrupt(child, () => options.beforeSessionStart(child, signal));
-            } }]);
-          };
-          try {
-            faux.setResponses([() => assert.fail('A refused worker must not bind')]);
-            const outcome = await call(owner, 'fight_build_stage', request);
-            assert.equal(outcome.isError, true, text(outcome));
-            const row = JSON.parse(text(outcome));
-            assert.deepEqual([row.admitted, row.executionSettled, row.session, row.repairsUsed], [false, true, null, request.repairsUsed]);
-            return row;
-          } finally { manager.spawn = spawn; }
-        };
         if (heldDraft) {
           const retry = prepare('qa', 'qa-backup-then-extensions', 'Retry hosted QA after restoring its report storage.');
           const blocked = await interruptStartup(retry, (child, start) => {
@@ -2992,7 +3668,7 @@ console.log(JSON.stringify(view ? row : mode === 'all' || row.state === 'OPEN' ?
     if (mergedJourney) git('branch', '-D', baseBranch);
   }
 };
-if (!candidateScope) {
+if (!workRefusal && !candidateScope) {
   await verifyPublishedLand(false, undefined, true, 'unchanged-lost');
   await verifyPublishedLand(false, undefined, true, 'unchanged-captured');
 }
@@ -3271,6 +3947,12 @@ async function qualifyScopeBuild(task, increase, remainingEngineering = false) {
   } finally { await owner.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); owner.dispose(); }
 }
 
+if (workRefusal) {
+  await verifyPublishedLand(false, undefined, false, 'preflight-first');
+  await verifyPublishedLand(false, undefined, false, 'work-first');
+  await verifyPublishedLand(false, undefined, false, 'qa-first');
+  process.exit(0);
+}
 if (!candidateScope) {
   await recoverInterruptedBuild(owner => verifyPublishedLand(false, owner));
   await qualifyScopeBuild('TASK-00318', false);

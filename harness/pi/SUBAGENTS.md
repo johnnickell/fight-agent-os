@@ -197,22 +197,37 @@ Call `fight_build_stage` with:
   one `- Independent work: …` line. Do not include instructions to fix those defects; keep shared context in
   the existing `context.md`.
 
-Once the worker has settled, the operator can enter `/fight-repair-limit TASK-NNNNN TOTAL` in the owning
-Pi Build session. If it is closed, open Pi in the same repository and enter `/skill:build TASK-NNNNN` first.
-Enter a whole number larger than the current approved total that Pi can store exactly. The command
-checks the registered checkout against the latest settled attempt before recording approval. The commit and any
-recorded branch must match. Older entries without a branch can still qualify on the recorded commit; the approval
-then pins the current branch. The command shows the used, approved and available counts and starts no worker.
-Use the recorded approval for the same candidate and context, not a guess from stale Markdown. If the
-count is unknown, do not charge a repair; continue independent actions that do not need that count. The approval belongs to the original saved Build session, not another run or a fork.
-A rejected preflight launches no worker.
+Once the worker has settled, the operator can type “Add three repairs,” “Set the total to seven,” or
+“Give it three more repairs and continue” in Pi. Additive requests raise the approved total, not the used count.
+If the current session does not identify one Build, include its TASK ID: “Add three repairs for TASK-12345.”
+Pi can reopen the owning session from the same repository without starting a new Build. Questions, quoted or
+model-generated suggestions, and “continue” alone do not authorize an increase.
+
+If a confirmed defect still needs a repair at exhaustion, use the exact commands Pi recommends. For example,
+if a Build for TASK-12345 has 8 used and 8 approved:
+
+1. In its owning Pi session, enter `/fight-repair-limit TASK-12345 9`. This sets the **total**, not the amount
+   to add, and starts no worker. Use a higher valid total instead if you want more than one repair.
+2. Confirm 8 used, 9 approved and 1 available. Then enter `/skill:build TASK-12345` to resume the original
+   Build. Only normal admission can spend a repair.
+
+Both input paths require a larger whole-number total that Pi can store exactly. They check the registered
+checkout and latest settled attempt before saving approval; the commit and any recorded branch must match.
+With older entries that record only the commit, the approval pins the current branch. Adding “and continue”
+to a direct request goes through normal Build admission using the saved counts.
+
+A replay does not add the same amount again or repeat a dispatch. If the replay leaves zero available, use the
+exact total command and separate resume step above instead of rewording the request. If capacity remains,
+resume without another approval. Approval stays in the original saved Build, not a replacement or a fork.
+Do not infer counts from stale Markdown. If the count is unknown, do not suggest a total or charge a repair.
+Evidence work, Review, QA and Land can still proceed when otherwise eligible. A rejected preflight starts no worker.
 
 If an older Engineer attempt did not record its output commit and the checkout no longer matches its input,
-the command defers approval. If the original terminal is closed, reopen the same Build by TASK ID; Pi admits
+Pi defers approval. If the original terminal is closed, reopen the same Build by TASK ID; Pi admits
 only the Review retry on the verified Build branch. Run ordinary independent Review of the current candidate with
 the last settled stage’s `repairLimit`, unchanged `repairsUsed`, and `repair: false`. If Review fails before
 binding to the candidate, no increase is recorded: retry Review on the Build branch at the same total and usage.
-Once Review binds and settles on the current candidate, enter `/fight-repair-limit` again. An earlier increase
+Once Review binds and settles on the current candidate, request the increase again. An earlier increase
 recorded against the unverified Engineer output or the unbound attempt stays in history but does not apply to
 the retry. Approval does not require a positive Review verdict and is not permission to skip independent acceptance.
 
@@ -290,17 +305,19 @@ A prepared run without SDK outcomes needs its saved intake, context and the orig
 in `ledger.md`. Pi checks those facts against Git on recovery and against the first stage request before
 launching a worker. For a run with outcomes, Pi checks that the receipts and session history agree and the
 recorded candidate matches the registered checkout, except for a verified retained Land closeout, an adopted TASK
-scope commit or the legacy Review-only path above. Pi shows used, approved and available repairs independently
+scope commit, an [approved in-scope commit](#adopt-a-commit-in-the-original-build), or the legacy Review-only path above. Pi shows used, approved and available repairs independently
 of whether publication can be verified. Recovery spends none and preserves the original history, findings,
 role pins and approvals. Read the original ledger and current reports before choosing the next step. A TASK
 without Build evidence starts normally; a known run missing preparation facts does not.
 
 For a committed TASK scope change before Land, record the operator’s actual decision in the **original**
 `ledger.md` after checking the full diff. Do not record a decision based only on the changed TASK, a commit
-message, or a quoted example. Use one line beginning `- Scope decision: ` followed by a JSON object with
-`from` (full prior candidate), `head` (full scope commit), `decision` (the operator’s words on one line), and
-`edits` (ordered `{ "before": "…", "after": "…" }` replacements). Use JSON-escaped newlines for multiple
-lines. Each `before` must be a non-empty, unique passage in the TASK body; `after` can be empty. Record only
+message, or a quoted example. Use one physical line beginning `- Scope decision: ` followed by a JSON object
+with `from` (full prior candidate), `head` (full scope commit), `decision` (the exact operator words), and
+`edits` (ordered `{ "before": "…", "after": "…" }` replacements). Preserve paragraphs, blank lines and
+bullets by encoding the original line breaks as `\n` (LF) or `\r\n` (CRLF) inside the JSON strings. Other
+control characters are not allowed in `decision`. Each `before` must be a non-empty, unique passage in the
+TASK body at that step; `after` can be empty. Record only
 passages explained by the decision, not a blanket replacement of the file. Keep the original preparation
 facts and all prior evidence unchanged.
 
@@ -310,8 +327,9 @@ appends the verified adoption once to the original Pi history without a new appr
 implementation remains, send the adopted commit straight to fresh independent Review. Otherwise send only
 remaining work to Engineer. Prior report bytes are retained before replacement; the coordinator must still
 read actual current verdicts before advancing. Source edits and publication or cleanup uncertainty do not go
-through this path. Resolve a missing or conflicting decision from original evidence, not by editing receipts
-or starting a new Build.
+through this path. For invalid JSON, check the flagged ledger line. For invalid fields or passages, compare
+what Pi names with the original approval and the exact TASK diff. Warnings do not quote approval text or
+TASK passages. Reconcile from original evidence; do not rewrite receipts or start a new Build.
 
 Pi checks adopted scope before dispatch and again before binding the SDK worker. A branch or HEAD mismatch
 at that binding check is a scope refusal, not a new candidate. When a settled refusal proves the worker never
@@ -322,6 +340,28 @@ For first Land, these checks stay in place across successive proven non-starts, 
 Pi checks the earlier Land history and outcome files as well as the latest prerequisite. A later Engineer candidate
 must still descend from the adopted scope commit and have fresh independent acceptance. If a prior Land start
 cannot be ruled out, reconcile publication and cleanup instead of using the scope retry.
+
+#### Adopt a commit in the original Build
+
+Use this path for a clean direct child of a known, settled Engineer output before Land, when the current
+interactive operator request approves the entire change without amending TASK scope. Follow the
+[Build decision procedure](../../.pi/skills/build/SKILL.md#adopt-an-approved-commit-without-changing-task-scope)
+and call `fight_build_adopt_candidate` in the original saved session. Pi records both commits, the operator’s
+words and the reason once in native session history. The tool does not write Git, change the ledger, open a
+worker, change repairs or grant delivery authority.
+
+If you restart before dispatch, use `/skill:build TASK-NNNNN` to recover the recorded commit. Repeating the
+request does not create another adoption or redo a settled stage. Fresh Review binds both workers to the
+adopted commit and retains the earlier report before replacing it. Keep the original Engineer output, role
+pins, findings, limits and accounting. Keep earlier [local verification decisions](#local-verification-decisions)
+as history. Before dispatch, check their applicability to the adopted commit. Use normal selection unless
+an applicable decision has been recorded for that exact HEAD. Read current verdicts and obtain applicable QA
+before Land.
+
+On a refusal, preserve the checkout and history. Compare the named paths with the complete approved diff;
+for a branch, ancestry or HEAD mismatch, inspect the actual revisions without resetting them. Preserve
+pending edits and let an unsettled worker or admission hold reach its own verified outcome. Do not use
+adoption to clear a hold, retry a different subject or finish a prior Land attempt.
 
 Native Build can reserve the shared task `active` directory at intake. Direct dispatch verifies the requested run
 before claiming it. Check for a conflicting writer to that TASK, not the conversation’s last selection. After a
@@ -336,6 +376,23 @@ TASK/branch/base/head/status, independence, Spec/Standards, scenarios, findings 
 wrong-candidate, REVISE, FAIL or INCOMPLETE reports do not advance; no older PASS overrides newer failure. SDK
 completed/steered/error labels, process exits and pane state never supply acceptance. Native tools are trusted-local
 responsibilities, not filesystem/OS isolation.
+
+#### Continue a refused stage
+
+In an active Build, after the owner corrects an extension, report identity or backup hold, use
+`fight_build_continue_stage` with the TASK ID and the original refusal's absolute attempt path.
+Use the same tool on ordinary `/skill:build TASK-NNNNN` resume. Do not ask the operator to enter another
+command, select a mode or approve the assignment again. Check the current request and limits first;
+continuation does not authorize new work. Do not create a replacement request or edit the original one.
+
+Pi verifies the exact no-start, live candidate and failed prerequisite, then runs the original assignment once
+through normal SDK admission. The new receipt links the refusal and the proof checked before dispatch.
+An unchanged prerequisite or a restart claim on its own starts nothing. Relay only the specific hold and
+its owner: the Pi operator for extension loading, the original independent owner for report identity, or the
+Build coordinator for backup storage. Do not restore someone else's verdict. Keep separately authorized
+work moving under its own rules. If the continuation itself is refused, stop that retry and reconcile the new
+hold. An active worker, uncertain start, partial effects or changed candidate requires reconciliation, not replay.
+Older receipts without the original dispatch inputs still use the existing verified fresh-attempt procedure.
 
 ### Local verification decisions
 
@@ -383,8 +440,14 @@ before retrying. Once the retry settles, read its new result and continue the or
 For an exact verified draft with a clean retained candidate, a Land refusal before binding holds Land, not
 authorized independent Review or QA. Pi keeps the refused Land attempt in the same history while assessors
 run. A later Land retry still checks the original prerequisite and live PR custody. This does not change
-readiness, cleanup, replacement intake, or assessor report rules.
-See the [recovery flow and source trace](build-admission-recovery/README.md).
+readiness, cleanup, replacement intake, or assessor report rules. A failed Work lookup before dispatch need
+not leave an attempt. Independent local Review or QA can still use a verified retained draft when the checkout
+and live Git ref match. For a reopened TASK, Pi checks the recorded merged predecessor, upstream approval,
+settled history and live Git refs. Before the first draft, local evidence work can proceed on the clean settled
+candidate if there is no replacement ref and no Work attempt that could have supplied the publication. Hosted
+work still requires a live lookup. An unreadable forge result is not proof that a PR is absent, current or ready.
+Conflicting evidence, unresolved writes or an uncertain start still need reconciliation.
+See the [active retained-draft flow and source trace](build-admission-recovery/README.md).
 
 A completed Build Land records the same-repository open GitHub PR URL, base branch, branch and published
 head in the settled outcome. First Land checks the independently resolved base and any recorded or already
@@ -436,10 +499,14 @@ inspect the staged, unstaged, deleted and untracked files. Continue from them on
 that they belong to the revision. Older outcomes lack file fingerprints; do not guess ownership. Pi checks the
 confirmed content again before dispatch and admission and never moves or discards files.
 
-Pi rechecks the matching run evidence and exact PR before dispatch and before binding the worker. If the PR
-changed, reconcile its current state before retrying an attempt that never bound. Do not replay Land or start a
-replacement Build. Review and applicable QA assess the revised commit independently; verify hosted checks against
-the exact revised head of that PR.
+Pi rechecks the matching run evidence before dispatch and before binding the worker. Initial restoration and
+hosted work need a live read of the exact ready PR. After revised Work has settled, Build may resume and admit
+independent local assessment during a PR lookup outage if the original publication, clean revised candidate
+and live Git destination and ref still match. This applies to retained and restored checkouts. Work does not
+need to leave a refusal receipt. Hosted evidence remains pending. Reconcile changed or uncertain effects rather than treating them
+as an outage.
+Do not replay Land or start a replacement Build. Review and applicable QA assess the revised commit independently;
+verify hosted checks against the exact revised head of that PR.
 All **open-PR** revision stages stay on the original branch. Before admitting a revised Review or QA owner, Build retains
 any existing canonical report bytes as `prior-report.md` in the new attempt and records their digest and source
 in `priorReport`. Where the old run observed a report digest, the bytes must match it. If the bytes are missing
@@ -481,12 +548,15 @@ If a later bound, non-repair Engineer errors during publication preparation, Pi 
 implementation when the local subject is unchanged and the live ref and draft reconcile. A failed lookup,
 conflicting effect or unsettled worker is not proof that an operation can be replayed.
 Preparation checks the original Land receipt and matches the prepared start to that exact Build run, not
-a settled Sync for the same TASK. Every replacement stage preflight and SDK admission rechecks that evidence,
-the lock, exact merged PR, absence of a competing open PR, upstream TASK revision and replacement target.
-It repeats the live original-branch check and compares local `origin/develop` to the live remote. A stale
-tracking ref holds until refreshed and reconciled. A verified base advance with the same TASK is not an upstream revision. Work's evidence and
-Land's authorized closeout on the replacement branch do not supersede upstream approval. A closed or changed upstream record holds the next dispatch without discarding
-saved work. A conflicting recorded open-PR subject also holds, even if the original checkout is gone.
+a settled Sync for the same TASK. Before dispatch and SDK admission, Pi rechecks that evidence, the lock,
+the upstream TASK revision and the replacement target. It checks the live original branch and compares local
+`origin/develop` to the live remote. Setup and hosted work also need live PR checks, including the absence of a
+competing open PR. Before replacement Land, independent local assessment can continue on a verified retained
+draft if either PR lookup is unavailable: the saved merge and draft binding, clean checkout and live Git refs
+must still match. A conflicting or invalid live result holds the action; an unavailable read is not hosted proof.
+A stale tracking ref holds until refreshed and reconciled. A verified base advance with the same TASK is not an
+upstream revision. Work's evidence and Land's closeout do not supersede upstream approval. A closed or changed
+upstream record holds dispatch without discarding saved work.
 Keep the merged PR and its acceptance as history. Use unchanged repair accounting and role pins, fresh
 Engineer and independent Review, applicable QA, and one new PR to `develop` through Land. Follow the
 [Build skill](../../.pi/skills/build/SKILL.md#bound-one-delivery) for operator restrictions and delivery scope.

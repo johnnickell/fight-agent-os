@@ -5,8 +5,8 @@ import { isDeepStrictEqual } from 'node:util';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { bindStageSession, checkStageExtensions, isSdkSession, stageDefinition, stageIdentity } from './authority.mjs';
-import { activeScope, admissionPrerequisite, admissionRefusals, attemptEntry, checkOutcomeReceipt, dirtyPrerequisiteCheckout, engineerRepairEvidence, priorReportChangedError, priorReportReadError, reconcileStage, restorationTransition, sdkTerminalStatus, stageHistory } from './history.mjs';
-import { checkPreparedStage, checkPublicationStage, checkScopeStage, checkSyncRepairAccounting, claimBuild, initialLandPublication, ownsBuild, recordedSimplifyLimits, reopeningEntry, releaseBuilds, revisionEdits } from './repair-owner.mjs';
+import { activeScope, admissionPrerequisite, admissionRefusal, attemptEntry, buildAdmissions, candidateAdoption, dirtyPrerequisiteCheckout, engineerRepairEvidence, outstandingAttempt, priorReportChangedError, priorReportReadError, reconcileStage, sdkTerminalStatus, stageHistory } from './history.mjs';
+import { checkBuildOwner, checkPreparedStage, checkPublicationStage, checkScopeStage, checkSyncRepairAccounting, claimBuild, initialLandPublication, ownsBuild, recordedSimplifyLimits, reopeningEntry, releaseBuilds, revisionEdits } from './repair-owner.mjs';
 import { checkSimplifyStage } from './simplify.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
 import { capturePublication, landOutputHead, observeCloseout, readinessObservation, recordLocalLand, verifyOriginHead, verifyReadyCleanup } from './publication.mjs';
@@ -72,7 +72,7 @@ const candidate = request => {
 };
 
 /** Preflight a fresh stage, never choose the next stage or accept its evidence */
-export function prepareStage(ctx, request, { registry }) {
+export function prepareStage(ctx, request, { registry }, recovery) {
   if (isSdkSession(ctx.sessionManager)) fail('stage-sdk-worker-cannot-dispatch');
   const workflow = requestedWorkflow(request), role = stageRole(request.role);
   if (!/^TASK-\d{5}$/.test(request.task) || !role) fail('stage-assignment-invalid');
@@ -82,24 +82,23 @@ export function prepareStage(ctx, request, { registry }) {
   request = { ...request, role, workflow };
   const entries = ctx.sessionManager.getEntries();
   const reopened = workflow === 'build' && entries.findLast(entry => reopeningEntry(entry) && entry.data.task === request.task)?.data;
-  let publication, refusals, checkoutRefusal;
-  const checkPublication = () => publication ??= checkPublicationStage(ctx, request, entries);
+  const admissions = workflow === 'build' ? buildAdmissions(entries, request.task, reopened || undefined) : undefined;
+  const refusals = [...(admissions?.holds.values() ?? [])];
+  let publication;
+  const checkPublication = () => publication ??= checkPublicationStage(ctx, request, entries, admissions);
   const refusal = stageHistory(entries, request, ctx.sessionManager.getSessionId(), () => {
     const binding = checkPublication();
     return binding?.publication ?? (binding?.closeout?.localHead ? binding.closeout : undefined);
-  },
-    reopened, (holds, stopped) => {
-      refusals = [...holds.values()];
-      checkoutRefusal = stopped;
-      refusals.forEach(checkAdmissionReceipt);
-      if (checkoutRefusal) checkAdmissionReceipt(checkoutRefusal);
-    }, checkAdmissionResolution);
+  }, reopened, admissions);
+  if (recovery && !isDeepStrictEqual(refusal, recovery)) throw reconcileStage(recovery);
   if (registry?.capabilities?.beforeSessionStart !== true || registry.capabilities.boundRootSession !== true ||
       typeof registry.spawn !== 'function' || typeof registry.getRecord !== 'function' || typeof registry.hasRunning !== 'function') fail('sdk-stage-capability-unavailable');
   if (registry.hasRunning()) fail('sdk-stage-work-already-running');
   requireRegisteredCheckout(ctx.cwd, request);
   const base = request.base;
-  if (!canonical(request.attempt) || !inside(request.attempt, join(base, '.runs/build', request.task))) fail('stage-attempt-outside-build');
+  if (!canonical(recovery ? dirname(request.attempt) : request.attempt) ||
+      !inside(request.attempt, join(base, '.runs/build', request.task))) fail('stage-attempt-outside-build');
+  if (recovery && lstatSync(request.attempt, { throwIfNoEntry: false })) throw reconcileStage({ ...recovery, attempt: request.attempt });
   if (typeof request.branch !== 'string' || !request.branch || !/^[a-f0-9]{40}$/.test(request.head)) fail('stage-candidate-changed');
   candidate(request);
   if (typeof request.context !== 'string' || !inside(request.context, join(base, '.runs/build', request.task)) ||
@@ -110,6 +109,7 @@ export function prepareStage(ctx, request, { registry }) {
   requireCanonicalDirectories(evidenceDir, 'Task evidence directory');
   const sync = workflow === 'sync' ? syncScope(request, evidenceDir) : undefined;
   const scope = workflow === 'build' && activeScope(entries, request.task);
+  const adoption = workflow === 'build' && candidateAdoption(entries, request.task);
   const publicationStage = checkPublication();
   const checkSimplify = () => {
     const current = ctx.sessionManager.getEntries();
@@ -125,7 +125,7 @@ export function prepareStage(ctx, request, { registry }) {
     if (scope && role === 'land' && !separatePublication) fail('stage-task-scope-unverified');
   }
   checkPreparedStage(entries, request, ctx.sessionManager.getSessionId());
-  const context = document(request.context), task = document(request.record);
+  const context = document(request.context), contextDigest = digest(context), task = document(request.record);
   if (git(dirname(request.context), 'rev-parse', '--show-toplevel') !== base ||
       git(dirname(request.record), 'rev-parse', '--show-toplevel') !== request.checkout) fail('stage-target-context-mismatch');
   if (!new RegExp(`\\b${request.task}\\b`).test(task)) fail('stage-task-identity-mismatch');
@@ -134,9 +134,11 @@ export function prepareStage(ctx, request, { registry }) {
       !['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'].includes(request.thinking) ||
       request.thinking !== 'off' && !model.reasoning) fail('stage-model-unavailable');
   if (!Number.isSafeInteger(request.timeout) || request.timeout < 1 || request.timeout > 21600) fail('stage-timeout-invalid');
-  const requestFile = join(request.attempt, 'request.md'), assignment = document(requestFile), requestDigest = digest(assignment);
+  const requestFile = join(recovery?.attempt ?? request.attempt, 'request.md'), assignmentBytes = documentBytes(requestFile);
+  const assignment = assignmentBytes.toString('utf8'), requestDigest = digest(assignment);
+  if (recovery && recovery.requestDigest !== requestDigest) throw reconcileStage(recovery);
   if (refusal?.repair && refusal.requestDigest !== requestDigest) fail('Use the original reserved repair assignment on the exact candidate');
-  const repairEvidence = engineerRepairEvidence(entries, request, ctx.sessionManager.getSessionId(), assignment, refusal);
+  const repairEvidence = engineerRepairEvidence(entries, request, ctx.sessionManager.getSessionId(), assignment, refusal, admissions);
   if (['sdk-outcome.json', 'events.jsonl', 'sessions', 'pi-exit-code', 'exit-code', 'process.json', 'progress.log']
     .some(path => existsSync(join(request.attempt, path)))) fail('stage-attempt-not-fresh');
   const governing = ctx.getSystemPrompt?.()?.trim();
@@ -145,33 +147,43 @@ export function prepareStage(ctx, request, { registry }) {
     .map(match => match[1].trim()).filter(Boolean);
   const report = reportPath(request);
   const reportBefore = reportSnapshot(report);
-  const { publication: original, reopening, delivery, closeoutHead, replacementPublication, cleanupOnly, readinessHold } = publication ?? {};
+  const { publication: original, reopening, delivery, closeoutHead, replacementPublication, cleanupOnly, readinessHold, publicationIssue } = publication ?? {};
   const definition = stageDefinition(workflow, role, cleanupOnly ? 'cleanup-only' : sync?.action);
   if (!definition) fail('stage-assignment-invalid');
   const verification = verificationDecision(request);
+  const checkRecoverySubject = () => {
+    if (recovery && (recovery.resumeInputs.snapshot !== revisionSnapshot(request.checkout).digest ||
+        recovery.resumeInputs.contextDigest !== digest(document(request.context)) ||
+        !isDeepStrictEqual(recovery.verification, verificationDecision(request)) ||
+        digest(document(requestFile)) !== recovery.requestDigest)) throw reconcileStage(recovery);
+  };
+  checkRecoverySubject();
   const pair = role === 'reviewer' ? prepareReviewPair(entries, request, ctx.sessionManager.getSessionId(), instructions, verification) : undefined;
   if (pair && Object.keys(pair.retained).length === 0 && !(registry.backgroundCapacity?.() >= 2)) fail('stage-review-concurrency-unavailable');
-  if (workflow === 'build' && ['qa', 'land'].includes(role)) {
-    checkCurrentReview(entries, request, verification, !!publication?.closeout, simplification);
-  }
+  const checkReview = workflow === 'build' && ['qa', 'land'].includes(role) ?
+    (current, facts) => checkCurrentReview(current, request, verification, !!publication?.closeout, simplification, facts.noStarts,
+      !!adoption && !separatePublication) : undefined;
+  checkReview?.(entries, admissions);
   if (reopening && role === 'land' && !original && request.publicationBase !== reopening.merged.baseBranch) fail('stage-reopened-publication-base-changed');
   const closeout = publication?.closeout;
   const initial = workflow === 'build' && role === 'land' && !original && !closeout ?
     () => initialLandPublication(request, ctx.sessionManager.getEntries(), relative(request.checkout, request.record),
       reopening?.merged.pr, replacementPublication?.pr) : null;
   const expectedPublication = original ?? (role === 'land' && closeout ? closeout : undefined) ?? initial?.();
-  const retainReport = !!(original || reopening || scope || closeout || refusal || pair || simplification || verification ||
+  const retainReport = !!(original || reopening || scope || adoption || closeout || refusal || pair || simplification || verification ||
     entries.some(entry => attemptEntry(entry) && entry.data.context === request.context && entry.data.verification));
   const reportEvidence = retainReport && report ? priorReportEvidence(entries, request, ctx.sessionManager.getSessionId(), report)?.reportObservation : undefined;
-  const publicationScope = readinessHold ?
+  const publicationScope = publicationIssue ?
+    `\nLocal evidence only at ${request.head}: ${publicationIssue}. Do not treat saved publication details as current. Report required hosted evidence as pending; do not change source or publication.` : readinessHold ?
     `\nEvidence only on the verified candidate at ${request.head}: ${readinessHold}. Follow the normal independent assessment and report rules. Do not infer or certify delivery, change source, push, change the PR, close out the TASK or perform delivery cleanup.` : cleanupOnly ?
     `\nCleanup only: ${original.pr} into ${original.baseBranch} is ready at ${original.head}. Recheck that exact publication. Finish only eligible cleanup already authorized by the operator. Do not edit or close out the TASK, commit, push, change the PR, mark it ready again, or change independent reports. If cleanup is held, report the exact obstacle and remaining effects.` : delivery ?
     `\nUnfinished delivery: ${delivery.pr} into ${delivery.baseBranch}; observed PR head ${original.head}. Keep the same PR. ${closeoutHead ? `Verified closeout ${closeoutHead}; do not repeat closeout. If already ready, do not mark it ready again.` : 'No verified closeout. Once acceptance and applicable prerequisites are verified, authorized Land may complete the missing closeout on this draft.'} ${request.head !== delivery.head ? 'The candidate differs from the original draft checkpoint. Do not carry over acceptance. If explicitly assigned and authorized, Work may supply the reviewed candidate on this same draft for hosted QA without changing source or marking ready.' : closeoutHead ? 'Verify the exact administrative delta before using the original implementation’s acceptance for delivery.' : 'Keep the independent reports for the unchanged implementation.'} A pending check or evidence gap does not authorize a repair. Land requires current independent acceptance, applicable QA and required hosted proof at the final head before readiness. Perform only the assigned, authorized effects.` : original ? `\nOriginal publication: ${original.pr} into ${original.baseBranch} at ${original.head}. Keep this PR, checkout, prior reports and uncommitted edits. ${publication.restoration ? 'Use the restored target above, not the retired path in the saved project context. ' : ''}${publication.continueEdits ? 'Continue from the pending changes confirmed by the operator. ' : ''}${role === 'land' ? 'Update only this PR after verifying new independent acceptance and the current PR head; never republish the original commit.' : 'The original acceptance does not cover a substantive revision.'}` : reopening ?
     `\nReopened Build: ${reopening.merged.pr} is merged and historical. Use this replacement target, not the old worktree or PR described in the original project context. The original acceptance does not apply. ${replacementPublication ? `Verified replacement ref: ${replacementPublication.head}${replacementPublication.pr ? `; draft: ${replacementPublication.pr}` : ''}. Recheck before any effect. ` : ''}${role === 'land' ? `Publish only the revised candidate on the replacement branch to ${reopening.merged.baseBranch} after verifying fresh independent acceptance.` : ''}` : '';
   const sameHeadPrerequisite = workflow === 'build' && role === 'engineer' && !request.repair &&
-    (refusals.some(row => row !== refusal) || delivery && request.head !== delivery.head);
+    (refusals.some(row => row !== refusal) || delivery && (original.draft || request.head !== delivery.head) ||
+      reopening && !publication.revisionReady && !publication.restoration && request.head !== reopening.onto);
   const checkPrerequisiteCheckout = () => {
-    if ((sameHeadPrerequisite || checkoutRefusal && !request.repair) && revisionSnapshot(request.checkout).digest) fail(dirtyPrerequisiteCheckout);
+    if ((sameHeadPrerequisite || admissions?.checkoutRefusal && !request.repair) && revisionSnapshot(request.checkout).digest) fail(dirtyPrerequisiteCheckout);
   };
   checkPrerequisiteCheckout();
   const prerequisiteScope = sameHeadPrerequisite ? '\nSame-head prerequisite only. Keep source, reports and repair usage unchanged. Only verify the hosted subject or supply the exact missing non-force push or matching draft already authorized in the original request. Honor Review-only and no-push limits. Do not close out, mark ready, or clean up.' : '';
@@ -184,17 +196,19 @@ export function prepareStage(ctx, request, { registry }) {
     if (workflow !== 'build') return;
     const current = ctx.sessionManager.getEntries();
     const next = current.findLast(entry => reopeningEntry(entry) && entry.data.task === request.task)?.data;
-    let stopped;
-    const holds = admissionRefusals(current, request.task, restorationTransition(current, request.task, next) ?? next,
-      row => { stopped = row; }, checkAdmissionResolution);
-    if (!isDeepStrictEqual(next, reopened || undefined) || !isDeepStrictEqual([...holds.values()], refusals) ||
-        !isDeepStrictEqual(stopped, checkoutRefusal)) fail('stage-admission-evidence-changed');
-    refusals.forEach(checkAdmissionReceipt);
-    if (checkoutRefusal) checkAdmissionReceipt(checkoutRefusal);
+    const pending = outstandingAttempt(current.filter(entry => attemptEntry(entry) && entry.data.attempt !== request.attempt &&
+      (entry.data.task === request.task || entry.data.checkout === request.checkout)));
+    if (pending) throw reconcileStage(pending);
+    const facts = buildAdmissions(current, request.task, next);
+    if (!isDeepStrictEqual(next, reopened || undefined) || !isDeepStrictEqual([...facts.holds.values()], refusals) ||
+        !isDeepStrictEqual(facts.checkoutRefusal, admissions.checkoutRefusal) ||
+        !isDeepStrictEqual(facts.publicationRefusal, admissions.publicationRefusal)) fail('stage-admission-evidence-changed');
     if (refusal) checkReportRecovery(current, refusal);
+    checkReview?.(current, facts);
   };
   const prepared = { workflow, sync, evidenceDir, publication, checkScope, checkSimplify, simplification, verification, retainReport, initial, expectedPublication, model, prompt, instructions, requiredExtensions, base, role,
-    definition, report, reportBefore, reportEvidence, pair, refusal, checkRefusals, checkPrerequisiteCheckout, sameHeadPrerequisite, requestDigest, repairEvidence };
+    definition, report, reportBefore, reportEvidence, pair, refusal, checkRefusals, checkPrerequisiteCheckout, sameHeadPrerequisite,
+    requestDigest, repairEvidence, checkRecoverySubject, assignmentBytes, contextDigest };
   if (lstatSync(join(request.attempt, 'dispatch.lock'), { throwIfNoEntry: false })) {
     throw reconcileStage({ ...request, parent: ctx.sessionManager.getSessionId() });
   }
@@ -245,10 +259,10 @@ function preserveReport(prepared, attempt, bytes) {
 function refusalHold(row, prerequisite) {
   const subject = `Hold ${row.role} on ${row.head} (${row.attempt})`;
   if (prerequisite === 'scope') {
-    return `${subject}: ${row.scopeAdmissionError}. Preserve pending work. Retry only after Pi verifies the adopted scope on the original clean checkout.`;
+    return `${subject}: ${row.scopeAdmissionError}. Preserve pending work. Retry only after Pi verifies the adopted revision on the original clean checkout.`;
   }
   if (prerequisite === 'extensions') {
-    return `${subject}: the current Pi process has not verified the Fight workflow and Build stage extensions for this role. Check the current host’s extension loading. Use safe-boundary adoption if the required extensions are missing; Pi verifies both load without errors. Do not dispatch again while this is unverified.`;
+    return `${subject}: the current Pi process has not verified the Fight workflow and Build stage extensions for this role. The Pi operator must check extension loading and use safe-boundary adoption if the required extensions are missing.`;
   }
   if (prerequisite === 'retention') {
     const path = retainedReportPath(row.attempt);
@@ -256,30 +270,25 @@ function refusalHold(row, prerequisite) {
     const failure = collision ? 'the prior report backup path is occupied' : 'could not save or verify the prior report backup';
     const proof = row.state === 'not-started' || collision ? 'verify that the recorded destination is unoccupied without discarding existing evidence' :
       'verify that the retained copy at the recorded destination matches the saved report digest';
-    return `${subject}: ${failure} at ${path}. Check the attempt storage and ${proof} before retrying.`;
+    return `${subject}: ${failure} at ${path}. The Build coordinator must check the attempt storage and ${proof} before retrying.`;
   }
   return `${subject}: cannot verify the prior canonical report at ${row.report ?? reportPath(row)}. Its original ${row.role} report owner must reconcile the original bytes and their candidate and session identity against the saved evidence. Do not dispatch again while this is unverified.`;
+}
+
+const continuable = prerequisite => ['extensions', 'report', 'retention'].includes(prerequisite);
+function admissionNext(row, prerequisite) {
+  const hold = refusalHold(row, prerequisite);
+  return row.admissionRecovery ? `${hold} The one continuation already ran.` :
+    row.resumeInputs && continuable(prerequisite) ?
+      `${hold} The coordinator can use fight_build_continue_stage on this refusal to check the correction and continue in the original Build.` : hold;
 }
 
 const retentionCollision = row => row.reportRetentionCode === 'EEXIST' ||
   !row.reportRetentionCode && /^EEXIST:/.test(row.reportRetentionError);
 
-function checkAdmissionReceipt(row) {
-  try {
-    const run = dirname(row.context);
-    if (dirname(row.attempt) !== run || dirname(run) !== join(row.base, '.runs/build', row.task)) fail('stage-outcome-unverified');
-    checkOutcomeReceipt(row);
-  } catch { throw reconcileStage(row); }
-}
-
-function checkAdmissionResolution(refusal, settlement) {
-  checkAdmissionReceipt(refusal);
-  checkAdmissionReceipt(settlement);
-}
-
 function checkReportRecovery(entries, row) {
   let prerequisite = admissionPrerequisite(row);
-  if (prerequisite === 'extensions' || prerequisite === 'scope') return;
+  if (!prerequisite || prerequisite === 'extensions' || prerequisite === 'scope') return;
   try {
     const report = reportPath(row);
     const owner = priorReportEvidence(entries, row, row.parent, report);
@@ -320,10 +329,10 @@ async function checkAdmissionRecovery(ctx, task, registry, row) {
     (entry.data.task === task || entry.data.checkout === row.checkout));
   const entries = history(), parent = ctx.sessionManager.getSessionId();
   if (row.parent !== parent) throw reconcileStage(row);
-  checkAdmissionReceipt(row);
   requireRegisteredCheckout(ctx.cwd, row);
   candidate(row);
-  if (admissionPrerequisite(row) === 'extensions') {
+  const prerequisite = admissionPrerequisite(row);
+  if (prerequisite === 'extensions') {
     try {
       await registry.checkExtensions(ctx, stageDefinition('build', row.role).agent, row.checkout,
         loaded => checkStageExtensions(loaded, requiredExtensions));
@@ -331,7 +340,11 @@ async function checkAdmissionRecovery(ctx, task, registry, row) {
   } else checkReportRecovery(entries, row);
   if (ctx.sessionManager.getSessionId() !== parent || !isDeepStrictEqual(entries, history())) throw reconcileStage(row);
   candidate(row);
-  return row;
+  return { from: row.attempt, prerequisite,
+    ...(prerequisite === 'extensions' ? { loaded: requiredExtensions } :
+      row.priorReportExpected ? { report: row.priorReportExpected } : {}),
+    ...(prerequisite === 'retention' && { backup: retainedReportPath(row.attempt),
+      state: row.state === 'not-started' || retentionCollision(row) ? 'vacant' : 'verified' }) };
 }
 
 const reviewIO = { documentBytes, digest, snapshot: reportSnapshot };
@@ -373,16 +386,18 @@ function prepareReviewPair(entries, request, parent, instructions, verification)
   return { subject, retained, retry };
 }
 
-function checkCurrentReview(entries, request, verification, closeout, simplification) {
+function checkCurrentReview(entries, request, verification, closeout, simplification, noStarts, adopted) {
   const latestRole = role => entries.findLast(entry => attemptEntry(entry) && entry.data.workflow === 'build' &&
     entry.data.task === request.task && entry.data.context === request.context && entry.data.role === role &&
-    entry.data.head === request.head)?.data;
+    entry.data.head === request.head && entry.data.executionSettled === true && !noStarts.has(entry.data) &&
+    (!adopted || ['branch', 'base', 'checkout'].every(key => entry.data[key] === request[key])))?.data;
   const latest = latestRole('reviewer');
   const qa = request.role === 'land' && latestRole('qa');
   if (qa && !isDeepStrictEqual(qa.verification, verification)) fail('stage-current-qa-verification-scope-required');
   if (!closeout && !isDeepStrictEqual(latest?.verification, verification)) fail('stage-current-review-verification-scope-required');
   // Historical single-owner reports retain their existing readers and rules.
-  if ((request.role === 'land' || simplification || verification || latest?.verification) && latest?.reviewSubject &&
+  if (adopted && !latest?.reviewSubject) fail('The adopted Build needs fresh independent Review of the current candidate');
+  if ((adopted || request.role === 'land' || simplification || verification || latest?.verification) && latest?.reviewSubject &&
       (latest.reviewPair?.verdict !== 'accept' || latest.state !== 'completed' ||
       latest.reviewSubject.snapshot !== revisionSnapshot(request.checkout).digest ||
       !latest.reportObservation?.digest || latest.reportObservation.digest !== reportSnapshot(reportPath({ ...request, role: 'reviewer' })).digest)) {
@@ -467,17 +482,48 @@ async function runReviewPair(pi, ctx, request, options, prepared, assignment, id
   }
 }
 
+/** Use the saved assignment; the coordinator may name a refusal, not a replacement subject */
+export function continueStage(pi, ctx, { task, attempt }, options) {
+  if (isSdkSession(ctx.sessionManager)) fail('stage-sdk-worker-cannot-dispatch');
+  const entries = ctx.sessionManager.getEntries();
+  const attempts = entries.filter(entry => attemptEntry(entry) && entry.data.task === task && entry.data.workflow === 'build');
+  const index = attempts.findLastIndex(entry => entry.data.attempt === attempt);
+  if (index < 0) fail('No matching refusal in this Build session. Open the original Build.');
+  const row = attempts[index].data;
+  if (row.parent !== ctx.sessionManager.getSessionId()) throw reconcileStage(row);
+  const pending = outstandingAttempt(entries.filter(entry => attemptEntry(entry) &&
+    (entry.data.task === task || entry.data.checkout === row.checkout)));
+  if (pending) throw reconcileStage(pending);
+  if (attempts.some(entry => entry.data.admissionRecovery?.from === attempt)) {
+    fail('This refusal was already continued. Read the linked attempt before taking another action.');
+  }
+  if (row.admissionRecovery) fail('This refusal is already from a continuation. Reconcile the new hold before any further dispatch.');
+  if (!admissionRefusal(attempts, index) || !continuable(admissionPrerequisite(row)) ||
+      !row.resumeInputs || !Object.hasOwn(row.resumeInputs, 'snapshot')) throw reconcileStage(row);
+  const { record, timeout, publicationBase, reviewBase, reviewRetry } = row.resumeInputs;
+  const { role, checkout, head, base, branch, context, provider, model, thinking, repair, repairsUsed, repairLimit } = row;
+  return runStage(pi, ctx, { record, timeout, publicationBase, reviewBase, reviewRetry, task, role, checkout, head, base, branch,
+    context, provider, model, thinking, repair, repairsUsed, repairLimit,
+    attempt: join(dirname(attempt), `continue-${digest(attempt).slice(0, 20)}`) }, options, row);
+}
+
 /** Execute one independently bound stage through the bundled upstream manager */
-export async function runStage(pi, ctx, request, options) {
+export async function runStage(pi, ctx, request, options, recovery) {
   const registry = options.registry;
   if (isSdkSession(ctx.sessionManager)) fail('stage-sdk-worker-cannot-dispatch');
-  const prepared = prepareStage(ctx, request, options);
+  const prepared = prepareStage(ctx, request, options, recovery);
   request = { ...request, role: prepared.role, workflow: prepared.workflow };
+  let admissionRecovery;
   if (prepared.refusal) {
-    await checkAdmissionRecovery(ctx, request.task, registry, prepared.refusal);
+    if (recovery) checkBuildOwner(dirname(dirname(request.context)), ctx.sessionManager.getSessionId());
+    const proof = await checkAdmissionRecovery(ctx, request.task, registry, prepared.refusal);
+    if (recovery) admissionRecovery = proof;
+    options.signal?.throwIfAborted();
+    if (registry.hasRunning()) fail('sdk-stage-work-already-running');
+    prepared.checkRecoverySubject();
     prepared.publication?.check();
     if (prepared.repairEvidence) {
-      const assignment = document(join(request.attempt, 'request.md'));
+      const assignment = document(join(recovery?.attempt ?? request.attempt, 'request.md'));
       const current = engineerRepairEvidence(ctx.sessionManager.getEntries(), request, ctx.sessionManager.getSessionId(), assignment, prepared.refusal);
       if (digest(assignment) !== prepared.requestDigest || !isDeepStrictEqual(current, prepared.repairEvidence)) {
         fail('stage-repair-evidence: the confirmed assignment changed during recovery; verify it before retrying');
@@ -491,6 +537,12 @@ export async function runStage(pi, ctx, request, options) {
   const owned = holdsTask && ownsBuild(taskDir, parent);
   if (prepared.workflow === 'review' && owned) fail('stage-review-task-already-owned');
   if (holdsTask) claimBuild(taskDir, parent, runDir);
+  if (recovery) {
+    try {
+      mkdirSync(request.attempt, { mode: 0o700 });
+      writeFileSync(join(request.attempt, 'request.md'), prepared.assignmentBytes, { flag: 'wx', mode: 0o600 });
+    } catch { throw reconcileStage({ ...recovery, attempt: request.attempt }); }
+  }
   if (!prepared.priorReportError && !prepared.retentionError) {
     // Reserve the validated run and attempt before calling the engine. An existing
     // dispatch lock can mean execution started; keep custody until reconciled.
@@ -501,13 +553,21 @@ export async function runStage(pi, ctx, request, options) {
       throw error;
     }
   }
-  const outcome = await runPreparedStage(pi, ctx, request, options, prepared, parent);
+  const outcome = await runPreparedStage(pi, ctx, request, options, prepared, parent, admissionRecovery);
   if (prepared.workflow === 'review' && outcome.executionSettled) releaseBuilds(parent, taskDir);
   return outcome;
 }
 
-async function runPreparedStage(pi, ctx, request, options, prepared, parent) {
+async function runPreparedStage(pi, ctx, request, options, prepared, parent, admissionRecovery) {
   const build = prepared.workflow === 'build';
+  const { record, timeout, publicationBase, reviewBase, reviewRetry } = request;
+  let resumeInputs;
+  if (build && !admissionRecovery) {
+    try {
+      resumeInputs = { record, timeout, contextDigest: prepared.contextDigest, snapshot: revisionSnapshot(request.checkout).digest,
+        ...(publicationBase && { publicationBase }), ...(reviewBase && { reviewBase }), ...(reviewRetry && { reviewRetry }) };
+    } catch { /* Pending edits that cannot be verified are not safe to replay. */ }
+  }
   const assignment = { parent, workflow: prepared.workflow, sync: prepared.sync, cleanupOnly: prepared.publication?.cleanupOnly,
     task: request.task, checkout: request.checkout, attempt: request.attempt,
     head: request.head, base: prepared.base, evidenceDir: prepared.evidenceDir, report: prepared.report, role: prepared.role,
@@ -519,6 +579,7 @@ async function runPreparedStage(pi, ctx, request, options, prepared, parent) {
     role: prepared.role, checkout: request.checkout, base: prepared.base, branch: request.branch, head: request.head,
     provider: request.provider, model: request.model, thinking: request.thinking,
     repair: request.repair, repairsUsed: request.repairsUsed, repairLimit: request.repairLimit, requestDigest: prepared.requestDigest,
+    ...(admissionRecovery && { admissionRecovery }),
     ...(prepared.repairEvidence && { repairEvidence: prepared.repairEvidence }),
     ...(prepared.publication?.delivery ? { deliveryPublication: { ...prepared.expectedPublication, draft: true } } :
       !prepared.publication?.cleanupOnly && prepared.publication?.publication && { revisionPublication: prepared.publication.publication }),
@@ -535,7 +596,14 @@ async function runPreparedStage(pi, ctx, request, options, prepared, parent) {
     ...(prepared.verification && { verification: prepared.verification }),
     ...(prepared.pair && { reviewSubject: prepared.pair.subject }) };
   const file = join(request.attempt, 'sdk-outcome.json');
-  const save = (value, flag = 'w') => writeFileSync(file, JSON.stringify(value, null, 2) + '\n', { mode: 0o600, flag });
+  const save = (value, flag = 'w') => {
+    const prerequisite = admissionPrerequisite(value);
+    if (value.executionSettled && !value.admitted && prerequisite) {
+      if (resumeInputs && continuable(prerequisite)) value.resumeInputs = resumeInputs;
+      value.next = admissionNext(value, prerequisite);
+    }
+    writeFileSync(file, JSON.stringify(value, null, 2) + '\n', { mode: 0o600, flag });
+  };
   const retentionEvidence = error => ({ reportRetentionError: error.message, ...(error.code && { reportRetentionCode: error.code }),
     priorReportExpected: prepared.reportEvidence ?? prepared.reportBefore });
   if (prepared.priorReportError || prepared.retentionError) {
@@ -544,7 +612,6 @@ async function runPreparedStage(pi, ctx, request, options, prepared, parent) {
       executionSettled: true, admitted: false, acceptance: false,
       ...(prepared.retentionError ? retentionEvidence(prepared.retentionError) :
         { priorReportError: prepared.priorReportError, priorReportExpected: prepared.reportEvidence ?? null }) };
-    outcome.next = refusalHold(outcome, prepared.retentionError ? 'retention' : 'report');
     save(outcome, 'wx');
     return outcome;
   }
@@ -610,13 +677,11 @@ async function runWorker(pi, ctx, request, options, prepared, assignment, identi
           catch (error) { scopeAdmissionError = error.message; fail('stage-task-scope-changed'); }
           if (prepared.checkSimplify() !== prepared.simplification) fail('stage-simplify-scope-changed');
           prepared.checkRefusals();
+          prepared.checkRecoverySubject();
           try { prepared.checkPrerequisiteCheckout(); }
           catch (error) { dirtyAtBinding = error.message === dirtyPrerequisiteCheckout; throw error; }
           if (!isDeepStrictEqual(verificationDecision(request), prepared.verification)) {
             fail('stage-local-verification-decision-changed');
-          }
-          if (prepared.simplification && ['qa', 'land'].includes(prepared.role)) {
-            checkCurrentReview(ctx.sessionManager.getEntries(), request, prepared.verification, !!prepared.publication?.closeout, true);
           }
           requireCanonicalDirectories(prepared.evidenceDir, 'Task evidence directory');
           if (review) review.check();
@@ -761,10 +826,7 @@ async function runWorker(pi, ctx, request, options, prepared, assignment, identi
         localLand ? 'Keep the local Land output. Verify the exact refs and PR history before continuing only missing effects, without a repair debit.' :
         publication?.draft ? `Delivery remains unfinished: ${publication.pr} at ${publication.head} is still a draft. Read the handoff and exact hosted result. Resolve evidence gaps with their owner and route any confirmed in-scope defect through repair and fresh acceptance. Keep the same PR and hold readiness until required proof passes.` :
         'Read the actual handoff and live evidence. Verify candidate, report owner, verdict and limits, then continue the remaining authorized work. SDK completion is never acceptance.' };
-    const prerequisite = admissionPrerequisite(outcome);
-    if (prerequisite && executionSettled && !binding && record?.status === 'error') {
-      outcome.next = `${refusalHold(outcome, prerequisite)} After correction, resume the original Build.`;
-    } else if (outcome.reason === dirtyPrerequisiteCheckout && executionSettled && !binding && record?.status === 'error') {
+    if (outcome.reason === dirtyPrerequisiteCheckout && executionSettled && !binding && record?.status === 'error') {
       outcome.next = 'The worker did not bind. Preserve the edits and restore the exact clean checkout before continuing. Existing role prerequisites still apply.';
     }
     save(outcome); return outcome;

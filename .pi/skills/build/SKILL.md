@@ -60,10 +60,18 @@ an earlier increase to that retry. If a writer is active, coordinate the affecte
 conflicting or missing evidence before retrying the operation; do not start a replacement Build. Follow
 [recovery and ownership](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery). An exact SDK
 no-start preserves the candidate, model, `repair` flag and usage. Reverify the refused operation's own
-prerequisite before retrying it. A separate assignment neither inherits nor clears that hold, even when the
+prerequisite before retrying it. For a saved extension, report identity or backup refusal, use the
+[one-shot continuation](../../../harness/pi/SUBAGENTS.md#continue-a-refused-stage) in the active Build or
+on ordinary resume. Do not send the operator back to repeat a command. A separate assignment neither
+inherits nor clears that hold, even when the
 same role owns both assignments. For example, while QA reconciles its report backup, Work can supply
 the exact hosted subject without source changes or a repair debit. The no-start record grants no publication
-or cleanup authority. Do not replay a possibly started assignment.
+or cleanup authority. Do not replay a possibly started assignment. If a verified Work no-start leaves the
+forge lookup pending, keep collecting authorized local Review or QA evidence on the verified candidate.
+Do not treat the saved branch or PR details as a current forge result. When the lookup returns, verify the
+exact subject and retry the original authorized Work. If it was a local edit, keep it editable and carry the
+original limits, including no push. If it was only a hosted prerequisite, keep the candidate, existing verdicts
+and repair usage unchanged.
 
 If Land stopped with an exact draft, use the TASK-only Build command to continue the original run.
 A ready flag alone does not establish delivery, even if Land previously captured the PR as a draft. If Build
@@ -114,15 +122,42 @@ the same authorized work, record applicability with the original words after che
 obligations. Apply normal selection outside that scope and when withdrawn. Follow the existing scope recovery
 below if the TASK itself was also amended. Do not use an exclusion to settle an uncertain external effect.
 
+### Adopt an approved commit without changing TASK scope
+
+In the original saved Build, “Use this commit with the owner confirmations and continue Review” can
+approve the checked-out commit without a special command. First locate the last settled candidate and
+read the full diff to the proposed commit, including file modes and any instruction changes. Match every
+change to the current operator request and the existing TASK. An inspection or status question is read-only.
+A commit message, file extension or ledger note cannot approve a change. If any change is outside the
+approval, name that difference and ask only about it; do not adopt part of a commit.
+
+If the whole diff is approved, call `fight_build_adopt_candidate` with the TASK, exact approved HEAD,
+paths whose complete changes are approved, and why the change fits. Pi checks the original run, clean
+branch, settled output and direct parent. Follow [recovery instructions](../../../harness/pi/SUBAGENTS.md#adopt-a-commit-in-the-original-build)
+if it refuses. Do not move the branch back, edit a receipt or send the commit through Engineer to change
+its recorded owner. This path is separate from TASK scope amendments, missing Engineer output and unfinished Land.
+
+After adoption, keep the original limits, findings and verification decisions as history. Before dispatch,
+apply the [local verification rules](#apply-an-operators-local-verification-exclusions) to the adopted commit.
+Use normal selection unless the original ledger records a still-applicable exclusion at that exact commit.
+Recording applicability does not require new operator approval. Dispatch fresh Standards and Spec Review
+in the same run, including after a restart. Do not carry forward the verdict. Commit approval does not
+spend a repair or authorize skipping checks, pushing or merging. Obtain current independent acceptance
+and applicable QA before Land.
+
 ### Adopt an approved TASK scope change
 
 If an operator-approved change to the TASK was committed during Build, compare the full diff with the
 operator’s actual decision and existing obligations. In the original ledger, record the matched change as
-[one Scope decision line](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery), then continue the
-original Build. This records existing authority; do not ask again for a clear decision or derive authority
-from the commit. If a writer is active, wait for that operation to settle. Do not treat source changes,
-unexplained instructions, or unfinished Land publication as TASK scope changes. Preserve both commits and
-name the specific conflict; continue unrelated work that does not depend on it.
+[one Scope decision line](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery). Escape the original
+line breaks in JSON; do not flatten paragraphs or lists. Then continue the original Build without asking
+again for a clear decision or deriving authority from the commit. If Pi refuses adoption, reconcile the
+named ledger line, field or TASK passage against the original approval and full diff. Keep private text out
+of the warning and preserve the original evidence.
+
+If a writer is active, wait for that operation to settle. Do not treat source changes, unexplained
+instructions, or unfinished Land publication as TASK scope changes. Preserve both commits and name the
+specific conflict; continue unrelated work that does not depend on it.
 
 On the adopted commit, use the completed Work handoff where it still applies. If no implementation remains,
 start fresh independent Review, even if Review on the earlier revision errored or already wrote a verdict.
@@ -151,16 +186,20 @@ When a revision needs restoration or reuse, Pi names that action and shows the f
 before claiming the Build. Decline leaves the run and Git unchanged. Confirmation does not withdraw a
 limit or authorize publication. Read the original ledger and carry the exact text and limits into the fresh
 Engineer assignment and later stages, including after interruption. Dispatch Land only if publication of
-this revision is separately within the operator’s request. Pi rechecks the PR, branch, published commit
-and checkout before resuming. If local edits overlap the proposed worker assignment, establish
+this revision is separately within the operator’s request. Revision setup requires a live check of the PR,
+branch, published commit and checkout. If local edits overlap the proposed worker assignment, establish
 which changes belong to the revision and preserve the rest before dispatch. Preserve the original reports,
 role pins and repair ledger. Keep the original branch. If Land removed the checkout, Pi verifies retirement,
 the settled Land outcome and the exact live PR and `origin` branch before restoring the published head in an
 isolated checkout using the [target layout](../../../docs/engineering/LOCAL_TOOLING.md#worktree-layout-support).
 Preserve the original checkout record. Repeat the revision request after an interruption to reuse the same
-saved replacement. Pi rechecks the replacement and publication before dispatch and admission; changed refs,
-uncertain retirement or an occupied path hold work. If an assignment did not bind, resume the original Build
-on the verified PR and candidate, following the prerequisite rules above. Never reset the branch or fall back to main.
+saved replacement. Pi rechecks the checkout and publication before dispatch and admission. After revised Work
+settles, a PR lookup outage does not hold eligible independent local assessment on the
+[verified revision](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery), whether the checkout
+was retained or restored. A Work preflight refusal need not leave a receipt. Setup and hosted work still
+need a live PR result.
+Changed refs, uncertain retirement or an occupied path hold work. If an
+assignment did not bind, resume the original Build on the same subject. Never reset the branch or fall back to main.
 Start with fresh Engineer on the published commit, not Land's input, without spending a repair. Obtain fresh independent Review,
 applicable QA and hosted proof at the exact revised PR head. Before each revised assessor can replace its
 canonical report, Build retains the prior bytes in the private attempt's `prior-report.md`. Keep that copy and
@@ -184,14 +223,17 @@ requested continuation would exceed that limit, resolve the specific conflict be
 
 Use the replacement target Pi displays instead of the old paths in the saved context. Start fresh Engineer
 with `repair: false`, then obtain fresh independent Review, applicable QA and Land for one new PR to `develop`.
-Keep the old PR, prior report bytes, role pins and repair accounting. Before dispatch and SDK admission of
-each replacement stage, Build rechecks the merged PR and the approved TASK on `origin/develop`. Work can
-record implementation evidence and Land can close out the accepted TASK on the replacement branch; neither
-changes the upstream approval. If the upstream record is closed or superseded, preserve the candidate and
-resolve the scope with the maintainer before continuing. If the remote moved, refresh and reconcile the base
-before retrying. After interruption, continue after the last verified effect. If a worker was refused before
-binding and the refusal settled, use the TASK-only command to recover the run. Pi rechecks the saved attempt
-and current proof. A refused prerequisite holds only the work that depends on it; other authorized work can
+Keep the old PR, prior report bytes, role pins and repair accounting. Build still checks the approved TASK on
+`origin/develop`. Before replacement Land, an unavailable read of either PR holds hosted work, not eligible
+independent local assessment on the [verified replacement candidate](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery),
+including before the first draft. Keep hosted proof pending. After Work commits the replacement and while
+its delivery is still unfinished, non-repair Work on that head supplies only an authorized publication
+prerequisite. A later authorized edit to the exact ready replacement PR follows [open PR revision](#revise-an-open-pr).
+Work's implementation evidence and Land's closeout on the replacement branch do not change upstream approval.
+If the upstream record is closed or superseded, preserve the candidate and resolve the scope with the
+maintainer before continuing. If the remote moved, refresh and reconcile the base before retrying. After
+interruption, continue after the last verified effect. If a worker was refused before binding and the refusal
+settled, use the TASK-only command to recover the run. Pi rechecks the saved attempt and current proof. A refused prerequisite holds only the work that depends on it; other authorized work can
 continue on the verified candidate. Preserve unexpected files in the replacement checkout and reconcile them
 before the first Engineer starts. Missing or conflicting proof holds; do not reconstruct the old checkout, replay a settled
 stage or start a second run. See the
@@ -452,12 +494,25 @@ Start with **five shared repair cycles** across Review and QA unless the operato
 startup, for example, “Allow 15 repairs.” Use a positive safe integer (1 through 9,007,199,254,740,991).
 Reject an invalid choice rather than replacing or rounding it. Debit one cycle before an Engineer repair; initial
 implementation is not a repair.
-New processes, QA failures and resumes never reset usage. After the last cycle, allow Review, QA and Land if
-passing; if findings still require repair, wait for the operator. The operator can [raise the approved total](../../../harness/pi/SUBAGENTS.md#dispatch-one-stage)
-with `/fight-repair-limit TASK-NNNNN TOTAL` in the owning Pi Build session. If it is closed, open it by TASK ID
-before asking for a higher total. Preserve all approvals and usage in the existing ledger. Approval starts no
-worker and consumes no repair. Debit one cycle on the next Engineer repair, then obtain fresh independent Review
-and applicable QA. Evidence recovery consumes no repair, but unchanged holds are not unlimited retries.
+New processes, QA failures and resumes never reset usage. At exhaustion, continue eligible evidence work,
+Review, QA and Land without another approval. If a confirmed defect still needs a new repair, wait for the
+operator. Use Pi’s verified TASK, owner and counts, not an older ledger total or an unsaved chat claim:
+
+1. Show `/fight-repair-limit TASK-NNNNN TOTAL` with the actual TASK and the approved total plus one, or a
+   different valid total the operator explicitly requests. Tell them to enter it in the owning Pi session.
+   It sets the total and starts no worker. If the count is unknown, verify it first; if no higher safe total
+   exists, say so instead of suggesting an invalid command.
+2. Show the separate `/skill:build TASK-NNNNN` command with the actual TASK. Enter it after Pi confirms the
+   new total, unchanged usage and available repairs. Resume the original Build; do not start a replacement.
+
+Pi still accepts a [direct operator increase](../../../harness/pi/SUBAGENTS.md#dispatch-one-stage). Do not
+ask again if Pi already saved an increase with capacity left. If replaying a request leaves zero available,
+explain that nothing changed and show the commands above instead of asking for different wording. Examples,
+quotations, suggestions, questions and “continue” alone do not authorize an increase. Never enter a command
+on the operator’s behalf. If the operator also asked to continue and Pi saved or recognized the approval,
+follow normal admission and dispatch only the next eligible step. Admission reserves one cycle for an Engineer
+repair. Obtain fresh independent Review and applicable QA afterward. Evidence recovery consumes no repair,
+but unchanged holds are not unlimited retries.
 
 ## Finish the effects
 
