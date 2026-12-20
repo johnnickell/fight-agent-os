@@ -14,6 +14,7 @@ import { repairAllowance, stageHistory } from '../src/build/history.mjs';
 import { releaseBuilds, resolveBuild } from '../src/build/repair-owner.mjs';
 import { taskEvidenceDir } from '../src/build/target.mjs';
 import { WorkflowAccess } from '../src/workflow/access.mjs';
+import { adapter } from './helpers/workflow-adapter.mjs';
 
 // Controlled owning Harness contracts, not real independent stage acceptance.
 function fixture(t, role = 'engineer', linked = false, nativeStart = false) {
@@ -714,7 +715,13 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
   preparedLedger(request);
   let prs = [], remoteUnavailable = false, forgeUnavailable = false;
   let forgeReads = 0, refReads = 0;
+  const runtime = join(root, '.runs/fixture-runtime');
   const mock = t.mock.method(childProcess, 'execFileSync', (command, args, ...options) => {
+    if (command === join(root, 'bin/runtime')) {
+      assert.deepEqual(args, ['inspect', '--worktree', request.checkout]);
+      return JSON.stringify({ checkout: request.checkout, runtime, recovery: null,
+        resources: { containers: [], volumes: [], networks: [] } });
+    }
     if (command === 'gh') {
       forgeReads++;
       if (forgeUnavailable) throw Error('Controlled forge lookup outage');
@@ -1120,9 +1127,35 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
         prs[0].isDraft = true;
         await assert.rejects(resume(), /draft/i);
         prs[0].isDraft = false;
-        git(root, 'update-ref', '-d', ref, head);
+        const owner = await adapter(root, entries, ctx.sessionManager.getSessionId());
+        try {
+          owner.save();
+          owner.ui.confirm = () => assert.fail('Unexpected authorization prompt');
+          const input = `/skill:build ${request.task}`;
+          const attempts = () => entries.filter(entry => entry.customType === 'fight-build-sdk-attempt-v1');
+          const before = [...attempts()];
+          const expectContinuation = async () => {
+            const next = await owner.input(input);
+            assert.equal(next.action, 'transform');
+            assert.ok(next.text.includes(`follow automatic cleanup continuation for the exact original path ${request.checkout}`));
+            assert.match(next.text, /Do not dispatch Land or repeat publication/);
+          };
+          await expectContinuation();
+          assert.equal(git(root, 'rev-parse', ref), head);
+          // Model the guarded owner's Git effect, then leave only saved runtime state.
+          git(root, 'update-ref', '-d', ref, head);
+          mkdirSync(runtime);
+          await expectContinuation();
+          rmSync(runtime, { recursive: true });
+          const completed = [...entries];
+          assert.deepEqual(await owner.input(input), { action: 'handled' });
+          assert.match(owner.notices.at(-1), /No checkout was selected/);
+          assert.deepEqual(entries, completed);
+          assert.deepEqual(attempts(), before);
+          assert.deepEqual([pushes, creates, readinessWrites, finished.repairsUsed], [2, 1, 1, 0]);
+          assert.equal(existsSync(request.checkout), false);
+        } finally { await owner.close(); }
         await expectReady(true);
-        assert.equal(git(root, 'for-each-ref', '--format=%(objectname)', ref), '');
       }
     }
     assert.equal(git(root, 'ls-remote', remote, ref).split('\t')[0], head);

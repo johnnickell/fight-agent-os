@@ -335,7 +335,7 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
   const restoration = activeRestoration(checkpoints, task);
   const retiredLand = restoration && related.find(entry => entry.id === restoration.afterEntry)?.data;
   const settledNoOp = simplification?.noOp && simplification.engineer === previous;
-  let publication, revisionReady, legacyInput, delivery, deliveryHead, closeoutHead, retryWarning, readinessHold, landRefusal,
+  let publication, revisionReady, legacyInput, delivery, deliveryHead, closeoutHead, retryWarning, readinessHold, landRefusal, cleanupPending,
     publicationIssue, admissions, retiredNoOp, retirementPending, retirementHold;
   try {
     admissions = buildAdmissions(saved.evidence, task, active?.data);
@@ -356,7 +356,7 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
       if (checkpoint.merged) {
         return { ...withStart, merged: checkpoint.merged, latest: latest.id, cleanNoOp: true, retirementPending, retirementHold };
       }
-      ({ publication, revisionReady, legacyInput, delivery, deliveryHead, closeoutHead, readinessHold, landRefusal, retryWarning, publicationIssue } = checkpoint);
+      ({ publication, revisionReady, legacyInput, delivery, deliveryHead, closeoutHead, readinessHold, landRefusal, retryWarning, publicationIssue, cleanupPending } = checkpoint);
       publicationIssue ??= restored?.issue;
       const observed = checkpoint.closeout?.publication ?? publication;
       if (active && observed) {
@@ -373,7 +373,7 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
   } catch (error) { hold(error.message); }
   if (publication?.removed || restoration?.afterEntry === latest.id) {
     return { ...withStart, publication, revisionReady, latest: latest.id, restoration,
-      ...(restoration && { checkout: restoration.checkout }), ...(readinessHold && { readinessHold }),
+      ...(cleanupPending && { cleanupPending }), ...(restoration && { checkout: restoration.checkout }), ...(readinessHold && { readinessHold }),
       ...(retiredNoOp && { restorationLand: retiredLand, cleanNoOp: true }) };
   }
   if (completedLand(previous) && (checkoutRemoved(previous) || simplify && previous.publication && !publication)) {
@@ -419,6 +419,7 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
     limit: refusals.length || reviewHead ? repairLimit : approvedLimit, ...(reviewHead && { reviewHead }),
     ...((prepared || publication) && { prepared }),
     ...(publication && { publication, revisionReady: revisionReady && (!restoration || cleanNoOp), legacyInput,
+      ...(cleanupPending && { cleanupPending }),
       ...(delivery && { delivery, deliveryHead, closeoutHead }), latest: latest.id }),
     ...(active && { reopening: active.data, originalCwd: saved.cwd }), ...(restoration && { restoration }),
     ...(refusals.length && { refusals }), ...(readinessHold && { readinessHold }), ...(landRefusal && { landRefusal }),
@@ -1012,6 +1013,17 @@ function verifyRetainedDraft(row, draft, dirtyMessage) {
 const settledRevisionAssessor = row => ['reviewer', 'qa'].includes(row.role) && boundSettlement(row) &&
   sdkTerminalStatus(row.state) && sdkTerminalStatus(row.upstreamStatus) && !row.settledCandidate && !row.publication && !row.publicationError;
 
+// Ask the runtime owner about absence; a failed or unsupported query cannot establish completion.
+function retiredRuntimeAbsent({ base, checkout }) {
+  try {
+    const report = JSON.parse(execFileSync(join(base, 'bin/runtime'), ['inspect', '--worktree', checkout],
+      { cwd: base, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 30000 }));
+    if (report.checkout !== checkout || report.recovery !== null || report.recovery_hold || !isAbsolute(report.runtime) ||
+        !['containers', 'volumes', 'networks'].every(kind => Array.isArray(report.resources?.[kind]) && !report.resources[kind].length)) return false;
+    return !lstatSync(report.runtime, { throwIfNoEntry: false });
+  } catch { return false; }
+}
+
 function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}, allowMissing = false, simplify = false,
   restoration, verifyRestoration = () => {}, retiredNoOp = false, retirementPending = false, settledNoOp = false,
   admissions, allowLocalRevision = false, cleanupRecovery = false, observedReady } = {}) {
@@ -1055,13 +1067,14 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
       if (!settledInterruption(previous) && !settledLand(previous)) throw unsettledAttempt(previous);
     }
     if (previous.admitted === false || settledInterruption(previous)) {
-      const { publication, removed, head, localIssue } = previous.admitted === false ?
+      const { publication, removed, head, localIssue, localRef } = previous.admitted === false ?
         readyCleanupCheckout(previous, expected, false) : verifyReadyCleanup(previous, expected);
       if (localIssue) {
         if (!cleanupRecovery || previous.admitted === false) throw Error(`The retained Land checkout is not clean: ${localIssue}`);
         return { closeout: { attempt: previous.attempt, head, localHead: publication.head, publication, localIssue, removed } };
       }
-      return { publication: { ...publication, removed }, revisionReady: false, cleanupPending: true };
+      const cleanupPending = !removed || !!localRef || !retiredRuntimeAbsent(previous);
+      return { publication: { ...publication, removed }, revisionReady: false, cleanupPending };
     }
   }
   const firstDraft = firstLandAdmission(attempts, previous);

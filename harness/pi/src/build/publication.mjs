@@ -259,8 +259,8 @@ export function readyCleanupCheckout(row, publication, removed = checkoutRemoved
   verifyPublishedCommit(row, publication);
   // Cleanup admission already binds a verified output; a removed checkout may have no ref left.
   if (removed) {
-    verifyRetiredPublication(row, publication, true);
-    return { publication, removed };
+    const localRef = verifyRetiredPublication(row, publication, true);
+    return { publication, removed, localRef };
   }
   const { head } = landCheckout(row, row.base);
   return { publication, removed, head, localIssue: retainedSourceHold(row, head, publication.head) };
@@ -580,6 +580,7 @@ function verifyRetiredPublication(row, publication, recorded) {
   if (!local && !recorded && exactRef(base, `refs/remotes/origin/${branch}`) !== publication.head) {
     fail('No matching local origin-tracking ref proves the retired Land output');
   }
+  return local;
 }
 
 function publishedCandidate(row) {
