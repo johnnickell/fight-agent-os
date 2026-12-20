@@ -958,7 +958,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     if (retiredReady) {
       const action = mismatchedAction ? readinessLine().replace(pr, pr.replace('/71', '/72')) : readinessLine();
       writeFileSync(handoff, `${action}- Accepted input: ${request.head}\n- Final local head: ${prs[0].headRefOid}\n- Exact ready PR: ${pr}\n`);
-      git(root, 'worktree', 'remove', request.checkout);
+      if (!stoppedFirst || interruption !== 'abort') git(root, 'worktree', 'remove', request.checkout);
       originalHandoff = readFileSync(handoff);
       if (lostHandoff) rmSync(handoff);
     }
@@ -970,6 +970,31 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     if (stoppedFirst) interrupt({ record, settle, signal });
     else { record.status = retiredContinuation ? 'aborted' : 'completed'; settle(); }
   }, callerStop.signal);
+  const expectSourceHolds = async (resume, expected) => {
+    const { head, branch } = expected, ref = `refs/heads/${branch}`;
+    const before = [pushes, creates, readinessWrites, first.repairsUsed, first.repairLimit];
+    const file = join(request.checkout, 'private-work.txt');
+    writeFileSync(file, 'Preserve this local work');
+    for (const issue of [/uncommitted changes/i, /local HEAD differs from the published head/i]) {
+      const local = git(request.checkout, 'rev-parse', 'HEAD');
+      for (let repeat = 0; repeat < 2; repeat++) {
+        const result = await resume();
+        assert.deepEqual(result.closeout?.publication, expected, result.closeout?.issue);
+        assert.match(result.closeout.localIssue, issue);
+        assert.ok(!result.closeout.removed && !result.revisionReady);
+        assert.equal(result.checkout, request.checkout);
+        assert.equal(git(root, 'rev-parse', ref), local);
+        assert.equal(git(root, 'ls-remote', remote, ref).split('\t')[0], head);
+        assert.equal(readFileSync(file, 'utf8'), 'Preserve this local work');
+        assert.deepEqual([pushes, creates, readinessWrites, result.repairsUsed, result.limit], before);
+      }
+      if (local === head) {
+        git(request.checkout, 'add', file);
+        commit('Keep unique local work');
+      }
+    }
+    git(request.checkout, 'reset', '--hard', head); // Restore the disposable fixture, never the Build checkout.
+  };
   if (settledDraftReady) {
     const head = prs[0].headRefOid, ref = `refs/heads/${request.branch}`;
     const expected = { pr, head, branch: request.branch, baseBranch: 'develop' };
@@ -1043,16 +1068,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
         rmSync(untracked);
         forgeUnavailable = false;
         await expectReady();
-
-        git(request.checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
-          'commit', '--allow-empty', '-m', 'Retain unique local work');
-        const unique = git(request.checkout, 'rev-parse', 'HEAD');
-        const held = (await resume()).closeout;
-        assert.deepEqual(held?.publication, expected);
-        assert.match(held.localIssue, /preserve the checkout and branch/i);
-        assert.equal(git(request.checkout, 'rev-parse', 'HEAD'), unique);
-        // Reset only the fixture to exercise a separate interruption with no source hold.
-        git(request.checkout, 'reset', '--hard', head);
+        await expectSourceHolds(resume, expected);
         git(root, 'worktree', 'remove', request.checkout);
         await expectReady(true);
       } else if (scenario.includes('with cleanup')) {
@@ -1068,8 +1084,8 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
           });
         }
         const finished = await run(({ record, settle, signal }) => {
-          // Model completed source removal with the fixture's local ref still present and Docker absent.
-          git(root, 'worktree', 'remove', request.checkout);
+          // The timeout models completed source removal; the caller stop leaves source registered.
+          if (timed) git(root, 'worktree', 'remove', request.checkout);
           signal.addEventListener('abort', () => { record.status = 'stopped'; settle(); }, { once: true });
           if (timed) { assert.equal(typeof expire, 'function'); expire(); }
           else stopCleanup.abort();
@@ -1079,6 +1095,17 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
         assert.equal(finished.landReadiness, undefined);
         saveHistory();
         rmSync(handoff); // Cleanup must not require a new readiness action or the old handoff.
+        if (!timed) {
+          assert.deepEqual((await resume()).publication, { ...expected, removed: false });
+          await expectSourceHolds(resume, expected);
+          git(remote, 'update-ref', ref, first.head, head);
+          await assert.rejects(resume(), /origin/i);
+          git(remote, 'update-ref', ref, head, first.head);
+          git(request.checkout, 'switch', '--detach', head);
+          await assert.rejects(resume(), /original branch/i);
+          git(request.checkout, 'switch', request.branch);
+          git(root, 'worktree', 'remove', request.checkout);
+        }
         assert.equal(existsSync(request.checkout), false);
         assert.equal(git(root, 'rev-parse', ref), head);
         await expectReady(true);
@@ -1099,9 +1126,10 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     const head = prs[0].headRefOid, ref = `refs/heads/${request.branch}`;
     const expected = { pr, head, branch: request.branch, baseBranch: 'develop' };
     const path = join(root, '.runs/retired-build.jsonl');
-    const header = { type: 'session', id: ctx.sessionManager.getSessionId(), cwd: request.checkout };
+    const originalCwd = stoppedFirst && interruption === 'abort' ? root : request.checkout;
+    const header = { type: 'session', id: ctx.sessionManager.getSessionId(), cwd: originalCwd };
     writeFileSync(path, [header, ...entries].map(row => JSON.stringify(row)).join('\n') + '\n');
-    const resume = () => resolveBuild({ cwd: root, task: request.task, find: cwd => cwd === request.checkout ? path : undefined });
+    const resume = () => resolveBuild({ cwd: root, task: request.task, find: cwd => cwd === originalCwd ? path : undefined });
     const receipt = join(first.attempt, 'sdk-outcome.json');
     const evidence = [readFileSync(receipt), originalHandoff];
     if (stoppedFirst) {
@@ -1109,6 +1137,10 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
         ['stopped', 'stopped', interruption, true, true]);
       assert.equal(first.publication, undefined);
       assert.equal(first.landReadiness?.attempt, first.attempt);
+      if (interruption === 'abort') {
+        await expectSourceHolds(resume, expected);
+        git(root, 'worktree', 'remove', request.checkout);
+      }
       assert.equal(git(root, 'rev-parse', ref), head); // An exact, unregistered fixture ref remains to retire.
       let retirements = 0;
       for (let i = 0; i < 2; i++) {

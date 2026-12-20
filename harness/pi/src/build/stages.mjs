@@ -765,7 +765,7 @@ async function runWorker(pi, ctx, request, options, prepared, assignment, identi
       }
       if (!reason && record?.status === 'completed') {
         try {
-          const captured = identity.cleanupOnly ? verifyReadyCleanup(identity, prepared.expectedPublication) :
+          const captured = identity.cleanupOnly ? verifyReadyCleanup(identity, prepared.expectedPublication).publication :
             capturePublication({ ...identity, landReadiness }, prepared.expectedPublication, exactHead, closeout,
               closeout?.historicalPR ?? prepared.publication?.reopening?.merged.pr);
           observedPR = captured?.pr;

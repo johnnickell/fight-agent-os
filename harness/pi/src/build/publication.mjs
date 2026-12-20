@@ -217,8 +217,8 @@ export function landOutputHead(row, removed = checkoutRemoved(row)) {
   return head;
 }
 
-function verifyLandOutput(row, publication, removed, recorded = false) {
-  if (removed) verifyRetiredPublication(row, publication, recorded);
+function verifyLandOutput(row, publication, removed) {
+  if (removed) verifyRetiredPublication(row, publication, false);
   else {
     if (publishedCandidate(row) !== publication.head) fail('The retained checkout differs from the settled Land output');
     if (revisionSnapshot(row.checkout).digest) fail('The retained Land checkout is not clean');
@@ -249,9 +249,14 @@ export function verifyRetainedCloseoutReady(row, live, removed, evidenceDir) {
 
 export function verifyReadyCleanup(row, expected, removed = checkoutRemoved(row)) {
   const publication = verifyPublication(row, expected);
+  verifyPublishedCommit(row, publication);
   // Cleanup admission already binds a verified output; a removed checkout may have no ref left.
-  verifyLandOutput(row, publication, removed, true);
-  return publication;
+  if (removed) {
+    verifyRetiredPublication(row, publication, true);
+    return { publication, removed };
+  }
+  const { head } = landCheckout(row, row.base);
+  return { publication, removed, head, localIssue: retainedSourceHold(row, head, publication.head) };
 }
 
 export function checkoutRemoved({ base, checkout }) {
@@ -410,6 +415,15 @@ export function cleanLandCheckout(checkout) {
   if (git(checkout, '--no-optional-locks', 'status', '--porcelain=v1', '--untracked-files=all', '--ignore-submodules=none')) {
     throw Error('The Land checkout has uncommitted changes');
   }
+}
+
+export function retainedSourceHold(row, head, publishedHead) {
+  if (head !== publishedHead) {
+    try { ancestor(row.base, publishedHead, head); }
+    catch { throw Error('The retained Land checkout does not contain the published head'); }
+    return 'The local HEAD differs from the published head; preserve the checkout and branch';
+  }
+  try { cleanLandCheckout(row.checkout); } catch (error) { return error.message; }
 }
 
 export function recordLocalLand(row, repo) {
