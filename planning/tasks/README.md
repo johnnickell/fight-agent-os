@@ -805,7 +805,7 @@
 | [TASK-00800](00800-TASK.md) | Allow hard links confined to one disposable dependency directory | done | — |
 | [TASK-00801](00801-TASK.md) | Retire the PHP stage renderer and obsolete Sync guidance | done | — |
 | [TASK-00802](00802-TASK.md) | Reuse one verification handoff across independent delivery roles | done | — |
-| [TASK-00803](00803-TASK.md) | Shorten the ordinary Build Work Land and Sync paths | ready-for-agent | — |
+| [TASK-00803](00803-TASK.md) | Shorten the ordinary Build Work Land and Sync paths | done | — |
 | [TASK-00804](00804-TASK.md) | Shorten read-only routing comparison and writing skills | needs-info | — |
 | [TASK-00805](00805-TASK.md) | Derive repair accounting inside Pi stage admission | ready-for-agent | — |
 | [TASK-00806](00806-TASK.md) | Use only the explicit command for Build repair increases | needs-info | — |

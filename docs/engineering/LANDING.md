@@ -32,17 +32,16 @@ already given for the same work. A named branch or selected checkout can identif
 
 For implementation delivery, apply the following intake.
 
-Read the TASK, parent, decisions, Board, and canonical review report. Confirm independence, verdict, requirement coverage, findings and limitations, reviewed branch/base/head and status. Inspect local and remote branches, current base, PR, worktrees and unrelated changes. Choose the user's authorized checkout; preserve unrelated work. Confirm hosting credentials and push path before modifying the target. An explicit `land TASK-NNNNN` authorizes branch reconciliation, TASK/PR metadata, non-force push, PR publication and ownership-proven cleanup. It does not authorize implementation fixes, force push, approval, merge, remote-branch deletion, archive, release or deployment.
+Read the TASK/parents, applicable decisions, Board and canonical Review. Confirm independence, current verdict,
+requirement coverage, findings, limitations and reviewed branch/base/head. Qualify [applicable QA](#qa-report-intake-and-publication)
+separately. Verify current requirements, not a preferred method or voluntary preview. Route gaps to the evidence
+owner; keep the affected publication incomplete. Inspect local and remote branches, base, PR, worktrees and
+unrelated changes. Preserve unrelated work and verify hosting credentials and push path before changing the target.
 
-Apply [Execution's verification decision](EXECUTION.md#gate-evidence-reuse) to the Work handoff. Qualify
-independent Review and applicable QA separately. Verify current requirements, not a preferred test method or voluntary
-preview. Route a required evidence gap to its agent owner and keep the affected publication incomplete. Mark
-an accepted TASK `done`, refresh its planning views and publish its PR
-ready for human review. If the exact existing PR is a draft, mark it ready in the same session.
-Verify publication and retire eligible task resources and the worktree using the guarded procedure below.
-Report the observed hosted check state and run links when available. GitHub enforces required checks at merge.
-Pending merge-only CI requires no draft, wait, retry or second Land session. When the target requires hosted proof
-before readiness, preserve the draft until the required proof matches the final head and passes.
+An explicit `land TASK-NNNNN` authorizes branch reconciliation, TASK/PR metadata, non-force push, PR publication
+and ownership-proven cleanup, subject to narrower limits. It does not authorize implementation fixes, force push,
+approval, merge, remote-branch deletion, archive, release or deployment. Use [Verify and publish](#verify-and-publish)
+for the current candidate, including the distinction between readiness and merge requirements.
 
 ## Bind the publication target
 
@@ -382,12 +381,11 @@ under [automatic parent completion](../../planning/CONVENTIONS.md#automatic-pare
 parent review, approval or closeout handoff is required.
 
 Before publication, apply [Execution's verification decision](EXECUTION.md#gate-evidence-reuse) to the
-implementation and the exact administrative delta. Run only the checks still needed for that tree. Validate
-changed Planning and `git diff --check` for owned metadata. Use standalone `./bin/planning-check` when the gate
-has not covered the changed Planning inputs, not in addition to its Planning pass for the same inputs. Carry
+implementation and the exact administrative delta. Carry
 qualified implementation results at their original subject; do not call them final-head execution. Record any
 [operator-directed local exclusions](EXECUTION.md#operator-directed-local-verification-exclusions) and untested
-behavior separately from QA scenario exclusions and hosted results.
+behavior separately from [QA scenario exclusions](QA.md#operator-directed-scenario-exclusions) and hosted results.
+Disclose excluded scenarios and their untested behavior in the delivery handoff and PR verification summary.
 
 Stage only owned planning or reconciliation files; inspect the staged diff and commit them if needed. Push the
 feature branch without force; create or update its PR against `develop`. Set and verify the title
@@ -402,7 +400,10 @@ permitted administrative closeout and preserve any mechanical-reconciliation bri
 Never report a queued, unavailable or failed check as passed. A confirmed product defect routes to Work for
 repair and independent verification. A pending merge-only run leaves the TASK done and the PR ready.
 If the target explicitly requires hosted proof before readiness, keep the exact PR in draft until the required
-run passes on B. On resume, inspect the existing remote ref, PR, and run before repeating any effect.
+run passes on B. On resume, inspect the existing remote ref, PR, and run before repeating any effect. If the
+matching administrative closeout is already pushed, qualify its original acceptance bridge and finish the missing
+effect only. Do not recommit closeout, repeat Review solely for readiness or mark an already-ready PR ready again.
+If a reviewed repair needs a hosted QA prerequisite, Build can assign [the same-draft update to Work](../../.pi/skills/work/SKILL.md#supply-a-publication-prerequisite).
 
 After the final push, verify the open PR, intended base and head, matching remote OID, ready status and required
 published artifacts. If publication or identity cannot be verified, retain the affected source and report the
@@ -705,3 +706,27 @@ For applicable visual criteria, cite the criterion, scenario, commit and relevan
 accessible real captures. Use a **Before | After** table with baseline and result identities only when the
 criterion requires comparison. Do not add screenshot requirements. Disclose missing required proof and route
 it back to QA or its named prerequisite before accepted landing; behavioral results do not fill that gap.
+
+### GitHub-native artifact attachments
+
+Within authorized evidence publication, bind the exact repository/PR and verify sanitization, captions and
+provenance. Inspect installed `gh pr edit --help` and `gh pr comment --help` for `--attach`. Prefer the PR body;
+use a comment only when that is the authorized destination. Do not assume `gh upload`, broaden credentials,
+update the shared CLI, use a gist or commit captures to product source as a fallback.
+
+Preserve the current body and peer changes in a task-owned body file. In the body use local references such as
+`![Before: baseline terminal](./before.png)` with matching filenames and captions. Recheck the live body before
+editing. From the evidence directory, with `pr_url` and `repo` bound to the verified target:
+
+```sh
+gh pr edit "$pr_url" --repo "$repo" --body-file ./pr-body.md \
+  --attach './before.png#Before: baseline terminal' \
+  --attach './after.png#After: reviewed terminal'
+```
+
+Repeat `--attach` for additional files. Matching local references become hosted URLs; unmatched attachments
+are appended. An authorized comment uses the same body-file and attachment method with `gh pr comment`.
+A nonzero or lost response may leave a partial update. Inspect the actual PR or comment and accessible URLs
+before retrying only missing effects. Preserve successful URLs and other contributors' changes. Unverified state
+holds retries. Verify the rendered body and every required asset for the intended audience; an uploader-only view
+or local path does not suffice. Report the exact missing capability, authority or access if blocked.

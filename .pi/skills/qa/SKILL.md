@@ -67,7 +67,7 @@ Include required release scenarios and return to that coordinator; TASK routing 
 5. **Publish and stop.** Use the [report template](../../../docs/engineering/QA_REPORT_TEMPLATE.md), preserve needed
    run evidence and atomically replace/read back the canonical report. Default to local-only evidence: prepare
    applicable captures, inspected and sanitized, with scenario captions and exact paths/provenance. Authorized
-   Land uploads them using the shared [GitHub-native attachment method](../land/SKILL.md#github-native-artifact-attachments), preferably
+   Land uploads them using the shared [GitHub-native attachment method](../../../docs/engineering/LANDING.md#github-native-artifact-attachments), preferably
    `gh pr edit --attach` for PR-body evidence. A QA invocation or existing PR grants no publication authority.
    Only a separately explicit evidence-publication authorization permits QA to upload/update its authorized
    destination using that same method and its partial-upload/access checks; otherwise report publication pending.
