@@ -6,7 +6,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { allocationRoot, git, gitOutput, legacyWorktreeRoot, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, siblingWorktreeRoot, taskEvidenceDir, worktreeRoots } from './target.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
 import { activeSimplify, simplifyLimits, simplifyType } from './simplify.mjs';
-import { boundLand, checkoutRemoved, cleanLandCheckout, completedLand, draftCloseoutHead, draftReadinessHold, ForgeUnavailable, githubOriginRepo, initialPublication, landCheckout, observeCloseout, observeMerged, originalPR, readinessObservation, reconcileDraft, recoverDraftDelivery, recoverPublication, recoverRecordedPublication, recoverableCloseout, reopenedTask, requireReadyPublication, settledLand, verifyOriginHead, verifyPublication, verifyReadyCleanup, verifyRestoredPublication, verifyRetainedCloseoutReady } from './publication.mjs';
+import { boundLand, checkoutRemoved, cleanLandCheckout, completedLand, draftCloseoutHead, draftReadinessHold, ForgeUnavailable, githubOriginRepo, initialPublication, landCheckout, observeCloseout, observeMerged, originalPR, reconcileDraft, recoverDraftDelivery, recoverPublication, recoverRecordedPublication, recoverableCloseout, reopenedTask, requireReadyPublication, retainedReadinessEvidence, settledLand, verifyOriginHead, verifyPublication, verifyReadyCleanup, verifyRestoredPublication, verifyRetainedCloseoutReady } from './publication.mjs';
 import { activeRestoration, activeScope, admissionRefusal, approvalAfter, approvalRequiresReview, attemptEntry, boundSettlement, buildAdmissions, buildRepairCount, checkOutcomeReceipt, correctionType, dirtyPrerequisiteCheckout, dispatchIdentity, historyCandidate, legacyReviewRequired, matchesDispatch, outstandingAttempt, reconcileStage, refusedStage, restorationEntry, restorationSlug, restorationTransition, restorationType, scopeAnchor, scopeEntry, scopeType, sdkTerminalStatus, stageHistory, validRestoration } from './history.mjs';
 
 import { sameSyncSubject } from './sync.mjs';
@@ -840,11 +840,16 @@ function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, r
     const removed = checkoutRemoved(land);
     const lastLand = boundLand(previous) ? previous : attempts.findLast(({ data }) =>
       boundLand(data) && data.closeoutFrom === land.attempt)?.data ?? land;
-    // With no checkout left to read, the bound action supplies only the head to recheck.
-    const retiredAction = removed && remote && previous === land && !land.closeoutFrom && !land.localLand &&
-      unverifiedLand(land) ? land.landReadiness : undefined;
-    if (retiredAction && !matchesDispatch(attempts.at(-2)?.data, land)) {
-      throw Error('The retired Land outcome does not match its original dispatch');
+    const evidenceDir = taskEvidenceDir(lastLand.base, lastLand.task, dirname(lastLand.context));
+    let retiredEvidence, retiredAction;
+    if (removed && remote && previous === land && !land.closeoutFrom && !land.localLand && unverifiedLand(land)) {
+      if (!matchesDispatch(attempts.at(-2)?.data, land)) {
+        throw Error('The retired Land outcome does not match its original dispatch');
+      }
+      // With no checkout left to read, the original action supplies only a candidate head.
+      retiredEvidence = retainedReadinessEvidence(land, evidenceDir);
+      const proof = retiredEvidence.landReadiness;
+      if (proof?.attempt === land.attempt && /^[a-f0-9]{40}$/.test(proof.head)) retiredAction = proof;
     }
     const settledHead = readinessOnly ? land.publication?.head : lastLand.localLand?.head ?? retiredAction?.head;
     const head = removed ? settledHead : landCheckout(land, cwd).head;
@@ -927,9 +932,9 @@ function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, r
       if ((remoteHead ?? null) !== live.remoteHead) throw Error('The replacement branch changed during observation');
     }
     if (live.state === 'open' && !live.isDraft) {
-      const evidenceDir = taskEvidenceDir(lastLand.base, lastLand.task, dirname(lastLand.context));
       const recordedHead = lastLand.localLand?.head ?? retiredAction?.head ?? lastLand.head;
-      const ready = verifyRetainedCloseoutReady(live.prHead === recordedHead ? lastLand : undefined, live, removed, evidenceDir);
+      const ready = verifyRetainedCloseoutReady(live.prHead === recordedHead ? retiredEvidence ?? lastLand : undefined,
+        live, removed, evidenceDir);
       if (ready.publication) {
         result.localIssue ??= retainedSourceHold(land, head, ready.publication.head);
         return { ...result, ...live, ...ready, localHead: local.head, removed };
@@ -1227,9 +1232,7 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
     if (!actual.draft) {
       if (unread && closeoutHead) {
         const evidenceDir = taskEvidenceDir(unread.base, unread.task, dirname(unread.context));
-        // Fill a missing observation from the original handoff, never override conflicting saved proof.
-        const evidence = Object.hasOwn(unread, 'landReadiness') ? unread : { ...unread, landReadiness: readinessObservation(evidenceDir) };
-        readinessHold = draftReadinessHold(evidence, actual, evidenceDir);
+        readinessHold = draftReadinessHold(retainedReadinessEvidence(unread, evidenceDir), actual, evidenceDir);
       } else {
         readinessHold = draftReadinessHold(undefined, actual);
         if (!closeoutHead) readinessHold += '. The PR appears ready without a verified TASK closeout';

@@ -235,8 +235,7 @@ export function recoverDraftDelivery(row, expected, removed, historicalPR) {
 
 export function verifyRetainedCloseoutReady(row, live, removed, evidenceDir) {
   const publication = { pr: live.pr, baseBranch: live.baseBranch, branch: live.branch, head: live.prHead };
-  const evidence = row && (Object.hasOwn(row, 'landReadiness') ? row : { ...row, landReadiness: readinessObservation(evidenceDir) });
-  const issue = draftReadinessHold(evidence, publication, evidenceDir);
+  const issue = draftReadinessHold(retainedReadinessEvidence(row, evidenceDir), publication, evidenceDir);
   if (issue) return { issue };
   draftCloseoutHead(row, publication);
   if (removed) verifyRetiredPublication(row, publication, true);
@@ -307,6 +306,11 @@ export function readinessObservation(evidenceDir) {
     const rows = readFileSync(path, 'utf8').match(/^Readiness:[^\r\n]*$/gm);
     if (rows?.length === 1 && rows[0].startsWith('Readiness: ')) return JSON.parse(rows[0].slice('Readiness: '.length));
   } catch { /* Missing or unreadable evidence cannot establish readiness. */ }
+}
+
+// Fill a missing observation from the original handoff, never override conflicting saved proof.
+export function retainedReadinessEvidence(row, evidenceDir) {
+  return row && (Object.hasOwn(row, 'landReadiness') ? row : { ...row, landReadiness: readinessObservation(evidenceDir) });
 }
 
 // Land owns the policy and action evidence. A forge flag can confirm the result, not supply that evidence.

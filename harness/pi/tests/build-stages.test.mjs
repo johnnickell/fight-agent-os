@@ -662,14 +662,16 @@ test('Land settles after retiring its own linked checkout', async t => {
 
 for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'changed worktree push URL',
   'missing ready ref', 'mismatched ready ref', 'unavailable ready refs', 'ready after retirement',
-  'ready after retirement with lost read', 'ready after retirement with mismatched action', 'unexplained first readiness',
+  'ready after retirement with lost read', 'ready after retirement with mismatched action',
+  'ready after retirement with restored handoff', 'unexplained first readiness',
   'conflicting committed PR', 'interrupted PR checkpoint', 'first draft refusal', 'reserved repair refusal']) test(`Land settlement and admission: ${scenario}`, async t => {
   const firstDraft = scenario === 'draft', sharedDrift = scenario === 'changed shared origin';
   const pushDrift = scenario === 'changed worktree push URL';
   const uncertainReady = scenario.endsWith('ready ref') || scenario === 'unavailable ready refs';
   const retiredReady = scenario.startsWith('ready after retirement');
-  const lostRead = retiredReady && scenario !== 'ready after retirement';
   const mismatchedAction = scenario === 'ready after retirement with mismatched action';
+  const lostRead = mismatchedAction || scenario === 'ready after retirement with lost read';
+  const lostHandoff = scenario === 'ready after retirement with restored handoff';
   const unexplainedReady = scenario === 'unexplained first readiness';
   const conflictingPR = scenario === 'conflicting committed PR';
   const f = fixture(t, 'land', true, firstDraft || retiredReady), { root, request, entries, ctx } = f;
@@ -911,6 +913,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     assert.deepEqual([pushes, creates], [1, 1]);
     return;
   }
+  let originalHandoff;
   const first = await run(({ record, settle }) => {
     writeFileSync(request.record, taskRecord('done', conflictingPR ? pr.replace('/71', '/72') : ''));
     commit('Close the accepted TASK locally');
@@ -923,6 +926,8 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
       const action = mismatchedAction ? readinessLine().replace(pr, pr.replace('/71', '/72')) : readinessLine();
       writeFileSync(handoff, `${action}- Accepted input: ${request.head}\n- Final local head: ${prs[0].headRefOid}\n- Exact ready PR: ${pr}\n`);
       git(root, 'worktree', 'remove', request.checkout);
+      originalHandoff = readFileSync(handoff);
+      if (lostHandoff) rmSync(handoff);
     }
     if (sharedDrift) git(root, 'remote', 'set-url', 'origin', 'git@github.com:fixture/other.git');
     if (pushDrift) {
@@ -939,20 +944,37 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     writeFileSync(path, [header, ...entries].map(row => JSON.stringify(row)).join('\n') + '\n');
     const resume = () => resolveBuild({ cwd: root, task: request.task, find: cwd => cwd === request.checkout ? path : undefined });
     const receipt = join(first.attempt, 'sdk-outcome.json');
-    const evidence = [readFileSync(receipt), readFileSync(handoff)];
-    if (lostRead) {
+    const evidence = [readFileSync(receipt), originalHandoff];
+    if (lostRead || lostHandoff) {
       assert.equal(first.reason, 'stage-publication-unverified');
-      assert.match(first.publicationError, /could not verify origin/i);
+      assert.match(first.publicationError, lostRead ? /could not verify origin/i : /reconcile the original readiness action/);
       assert.equal(first.localLand, undefined);
-      assert.equal(first.landReadiness?.head, head);
+      assert.equal(first.landReadiness?.head, lostRead ? head : undefined);
       assert.equal(first.publication, undefined);
-      const held = await resume();
-      assert.equal(held.closeout.publication, undefined);
+      const expectHold = async issue => {
+        const result = await resume();
+        assert.equal(result.closeout.publication, undefined);
+        assert.equal(result.closeout.localHead, undefined);
+        assert.equal(result.repairsUsed, first.repairsUsed);
+        if (issue) assert.match(result.closeout.issue, issue);
+      };
+      await expectHold(lostRead ? /could not verify origin/i : undefined);
       remoteUnavailable = false;
+      if (lostHandoff) {
+        const original = originalHandoff.toString();
+        for (const invalid of [original.replace(request.attempt, `${request.attempt}-other`),
+          original.replace(pr, pr.replace('/71', '/72')), `${original}${readinessLine()}`]) {
+          writeFileSync(handoff, invalid);
+          await expectHold();
+        }
+        writeFileSync(handoff, originalHandoff);
+      }
       if (mismatchedAction) {
+        writeFileSync(handoff, readinessLine()); // An edited handoff cannot replace saved proof.
         const invalid = await resume();
         assert.equal(invalid.closeout.publication, undefined);
         assert.match(invalid.closeout.issue, /reconcile the original readiness action/);
+        writeFileSync(handoff, originalHandoff);
       } else {
         for (let i = 0; i < 2; i++) {
           const resumed = await resume();
@@ -960,8 +982,6 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
           assert.equal(resumed.closeout.removed, true);
           assert.equal(resumed.repairsUsed, first.repairsUsed);
         }
-        assert.match(held.closeout.issue, /could not verify origin/i);
-        assert.equal(held.closeout.localHead, undefined);
         git(remote, 'update-ref', ref, request.head, head);
         prs[0].headRefOid = request.head;
         const changedHead = await resume();
