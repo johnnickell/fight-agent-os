@@ -1,9 +1,13 @@
 # SDLC template specifications
 
-This is the complete eight-template **authoring catalog, revision 2**, accepted by the maintainer and
-independent technical Review and instruction QA under [TASK-00248](../../planning/tasks/00248-TASK.md).
-It supplies reviewed inputs to [TASK-00299](../../planning/tasks/00299-TASK.md), not a runtime registry,
-seed command, installed profile, Agent or grant. No loader consumes these files today.
+This is the current eight-template **authoring catalog**. [TASK-00248](../../planning/tasks/00248-TASK.md)
+records acceptance of the [historical revision-2 catalog](#publication-and-acceptance-boundary).
+[TASK-00818](../../planning/tasks/00818-TASK.md) updates the [QA Engineer prompt](qa-engineer.md#role-prompt)
+in specification revision 3. The historical acceptance does not cover that update or approve the current
+catalog as seed input for [TASK-00299](../../planning/tasks/00299-TASK.md).
+
+The catalog is not a runtime registry, seed command, installed profile, Agent or grant.
+No loader consumes these files today.
 
 ## Catalog and provenance
 
@@ -102,7 +106,7 @@ cannot override correctness or authority. No provider call is required to review
 
 Applicability is Workspace-available specification intent, usable only for an explicitly authorized registered
 Project/operation. It gives no installation-wide data access. TASK-00299 owns one atomic initial seed and retained
-history; after initialization the database owns current selections. These files are retained reviewed input,
+history; after initialization the database owns current selections. These specifications are authoring inputs,
 never a recurring reconciler, source fallback or automatic update of existing Agents, credentials or sessions.
 [TICKET-00076](../../planning/tickets/00076-TICKET.md) owns later human publication and
 [TICKET-00078](../../planning/tickets/00078-TICKET.md) explicit one-time Permission reconciliation.
@@ -117,6 +121,5 @@ Technical and QA repairs share the existing revision allowance; neither resets i
 **Human acceptance: recorded** for the complete revision-2 catalog at
 `8a39a28734031476a9f9c4b44bdda723c2045519`, followed by independent technical Review ACCEPT and instruction
 QA PASS (35 scenarios). [TASK-00248](../../planning/tasks/00248-TASK.md) records the decision and evidence.
-This factual closeout changes no prompt, identity or capability contract. Implementation authorization,
-walkthroughs and mechanical checks alone are not human acceptance. No seed, grant, launch, publication,
-merge, release or deployment is authorized by this document.
+Implementation authorization, walkthroughs and mechanical checks alone are not human acceptance.
+This document authorizes no seed, grant, launch, publication, merge, release or deployment.
