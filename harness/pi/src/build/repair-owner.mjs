@@ -212,7 +212,7 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
   if (uncertain) hold('a dispatch has no saved outcome');
   if (!parent || receipts.some(row => row.parent !== parent || row.workflow !== 'build')) hold('no single owning Pi session is recorded');
   // A settled Land may have removed the session's original cwd. Use it only to locate history, never source.
-  const lastCheckouts = receipts.filter(row => (completedLand(row) || unverifiedDraftLand(row) ||
+  const lastCheckouts = receipts.filter(row => (completedLand(row) || unreadDraftLand(row) ||
     unverifiedLand(row) && row.landAdmission) && printable(row.checkout) && isAbsolute(row.checkout));
   const sessionRoots = [...new Set([...roots, ...lastCheckouts.map(row => row.checkout)])];
   const files = new Set(sessionRoots.map(root => find(root, parent)).filter(Boolean));
@@ -568,7 +568,10 @@ const unverifiedLand = row => row.workflow === 'build' && row.role === 'land' &&
 
 const admittedDraft = (row, publication) => publication?.draft === true && publication.head === row.head &&
   publication.branch === row.branch && !!row.publicationBase && publication.baseBranch === row.publicationBase;
-const unverifiedDraftLand = row => unverifiedLand(row) && admittedDraft(row, row.deliveryPublication);
+// A stopped Land can have recorded the action before settlement had a chance to read the forge.
+const unreadDraftLand = row => !row.cleanupOnly && admittedDraft(row, row.deliveryPublication) &&
+  (unverifiedLand(row) || row.workflow === 'build' && row.role === 'land' && !row.repair && boundSettlement(row) &&
+    row.state === 'stopped' && row.upstreamStatus === 'stopped' && row.reason === 'abort' && row.publication === undefined);
 
 function replacementCandidate(stages, request, reopening, engineer = replacementEngineer(stages, reopening)) {
   if (!engineer ||
@@ -1126,7 +1129,7 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
       const land = outcome.role === 'land' && !outcome.cleanupOnly;
       const settledAssessor = assessor && boundSettlement(outcome) && sdkTerminalStatus(outcome.upstreamStatus) &&
         sdkTerminalStatus(outcome.state) && !outcome.settledCandidate && !outcome.publication && !outcome.publicationError;
-      const settledDelivery = land && boundSettlement(outcome) && (settledLand(outcome) || unverifiedDraftLand(outcome));
+      const settledDelivery = land && boundSettlement(outcome) && (settledLand(outcome) || unreadDraftLand(outcome));
       if (noStart && (!dispatchIdentity(dispatch) || !unbound && (outcome.deliveryPublication.draft !== true ||
           outcome.publicationBase !== outcome.deliveryPublication.baseBranch))) throw unsettledAttempt(outcome);
       if (firstDraft && !(noStart || settledAssessor || settledDelivery || !unbound && prerequisiteError(outcome) ||
@@ -1141,7 +1144,7 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
         if (!isDeepStrictEqual(outcome.landAdmission, ready)) throw Error('The cleanup refusal does not match the original delivery subject');
       }
       if (outcome.role === 'land' && outcome.admitted === true) {
-        unreadLand = !preflightRefusal && unverifiedDraftLand(outcome) && !outcome.cleanupOnly &&
+        unreadLand = !preflightRefusal && unreadDraftLand(outcome) &&
           dispatchIdentity(dispatch) && dispatch.publicationBase === outcome.publicationBase &&
           isDeepStrictEqual(dispatch.deliveryPublication, outcome.deliveryPublication) ? { row: outcome, head: outcome.head } : undefined;
       }

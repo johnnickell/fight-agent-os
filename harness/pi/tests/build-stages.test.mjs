@@ -665,9 +665,12 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
   'ready after retirement with lost read', 'ready after retirement with mismatched action',
   'ready after retirement with restored handoff', 'unexplained first readiness',
   'continued draft retired', 'continued draft retired with lost read', 'continued draft retired with restored handoff',
+  'settled draft ready after completion', 'settled draft ready after stop', 'settled draft ready after stop with missing action',
+  'settled draft ready after stop with conflicting action',
   'conflicting committed PR', 'interrupted PR checkpoint', 'first draft refusal', 'reserved repair refusal']) test(`Land settlement and admission: ${scenario}`, async t => {
   const retiredContinuation = scenario.startsWith('continued draft retired');
-  const firstDraft = scenario === 'draft' || retiredContinuation, sharedDrift = scenario === 'changed shared origin';
+  const settledDraftReady = scenario.startsWith('settled draft ready');
+  const firstDraft = scenario === 'draft' || retiredContinuation || settledDraftReady, sharedDrift = scenario === 'changed shared origin';
   const pushDrift = scenario === 'changed worktree push URL';
   const uncertainReady = scenario.endsWith('ready ref') || scenario === 'unavailable ready refs';
   const retiredReady = scenario.startsWith('ready after retirement');
@@ -716,9 +719,9 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
   syncBuiltinESMExports();
   t.after(() => { mock.mock.restore(); syncBuiltinESMExports(); });
   const append = data => entries.push({ type: 'custom', customType: 'fight-build-sdk-attempt-v1', id: randomUUID(), data });
-  const run = async behavior => {
+  const run = async (behavior, signal) => {
     const e = engine(f, behavior);
-    const outcome = await runStage(e.pi, ctx, request, { registry: e.registry,
+    const outcome = await runStage(e.pi, ctx, request, { registry: e.registry, signal,
       dispatched: identity => append({ ...identity, executionSettled: false }) });
     append(outcome);
     return outcome;
@@ -922,6 +925,12 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     if (firstDraft || pushDrift || retiredReady || unexplainedReady || conflictingPR || scenario === 'unavailable ready refs') push();
     if (firstDraft || pushDrift || retiredReady || unexplainedReady || uncertainReady || conflictingPR) create(firstDraft || retiredReady || unexplainedReady);
     if (retiredReady || unexplainedReady) readyPR(!unexplainedReady);
+    if (settledDraftReady) {
+      writeFileSync(request.record, taskRecord('done', pr));
+      commit('Record original draft PR');
+      push();
+      prs[0].headRefOid = git(request.checkout, 'rev-parse', 'HEAD');
+    }
     if (scenario === 'mismatched ready ref') git(request.checkout, 'push', remote, `${request.head}:refs/heads/${request.branch}`);
     remoteUnavailable = lostRead || scenario === 'unavailable ready refs';
     if (retiredReady) {
@@ -938,6 +947,71 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     }
     record.status = retiredContinuation ? 'aborted' : 'completed'; settle();
   });
+  if (settledDraftReady) {
+    const head = prs[0].headRefOid, ref = `refs/heads/${request.branch}`;
+    const expected = { pr, head, branch: request.branch, baseBranch: 'develop' };
+    assert.deepEqual(first.publication, { ...expected, draft: true }, first.publicationError);
+    request.head = head;
+    request.attempt = join(dirname(request.context), 'make-exact-draft-ready');
+    mkdirSync(request.attempt);
+    writeFileSync(join(request.attempt, 'request.md'), 'Make only the exact existing draft ready.');
+    assert.deepEqual(prepareStage(ctx, request, f.options).expectedPublication, first.publication);
+    const stopped = scenario.includes('after stop');
+    const missing = scenario.endsWith('missing action'), conflicting = scenario.endsWith('conflicting action');
+    const caller = new AbortController();
+    const ready = await run(({ record, settle, signal }) => {
+      markReady();
+      if (missing) rmSync(handoff);
+      if (conflicting) writeFileSync(handoff, readinessLine().replace(pr, pr.replace('/71', '/72')));
+      if (stopped) {
+        signal.addEventListener('abort', () => { record.status = 'stopped'; settle(); }, { once: true });
+        caller.abort();
+      } else { record.status = 'completed'; settle(); }
+    }, caller.signal);
+    assert.deepEqual([ready.state, ready.upstreamStatus, ready.reason, ready.admitted, ready.executionSettled],
+      stopped ? ['stopped', 'stopped', 'abort', true, true] : ['completed', 'completed', null, true, true]);
+    assert.equal(ready.landReadiness?.attempt, missing ? undefined : ready.attempt);
+    assert.equal(ready.landReadiness?.head, missing ? undefined : head);
+    const path = join(root, '.runs/settled-draft-build.jsonl');
+    writeFileSync(path, [{ type: 'session', id: ctx.sessionManager.getSessionId(), cwd: request.checkout }, ...entries]
+      .map(row => JSON.stringify(row)).join('\n') + '\n');
+    const resume = () => resolveBuild({ cwd: root, task: request.task, find: cwd => cwd === request.checkout ? path : undefined });
+    const receipt = join(ready.attempt, 'sdk-outcome.json'), saved = readFileSync(receipt);
+    const expectReady = async (removed = false) => {
+      const result = await resume();
+      assert.equal(result.readinessHold, undefined);
+      assert.deepEqual(result.publication, { ...expected, removed });
+      if (!removed) assert.ok(result.delivery || result.revisionReady);
+      assert.equal(result.repairsUsed, first.repairsUsed);
+    };
+    const cleanup = { ...request, attempt: join(dirname(request.context), 'remaining-cleanup') };
+    mkdirSync(cleanup.attempt);
+    writeFileSync(join(cleanup.attempt, 'request.md'), 'Finish only remaining cleanup.');
+    if (missing || conflicting) {
+      const held = await resume();
+      assert.match(held.readinessHold, /reconcile the original readiness action/);
+      assert.equal(held.repairsUsed, first.repairsUsed);
+      assert.throws(() => prepareStage(ctx, cleanup, f.options), /reconcile the original readiness action/);
+      writeFileSync(handoff, readinessLine());
+      if (conflicting) assert.equal((await resume()).readinessHold, held.readinessHold);
+      else await expectReady();
+    } else {
+      await expectReady();
+      await expectReady();
+      assert.equal(prepareStage(ctx, cleanup, f.options).publication.cleanupOnly, true);
+      if (stopped) {
+        git(remote, 'update-ref', ref, first.head, head);
+        await assert.rejects(resume(), /origin|exact draft/i);
+        git(remote, 'update-ref', ref, head, first.head);
+        git(root, 'worktree', 'remove', request.checkout);
+        await expectReady(true);
+      }
+    }
+    assert.equal(git(root, 'ls-remote', remote, ref).split('\t')[0], head);
+    assert.deepEqual(readFileSync(receipt), saved);
+    assert.deepEqual([pushes, creates, readinessWrites, ready.repairsUsed], [2, 1, 1, 0]);
+    return;
+  }
   if (retiredReady) {
     const head = prs[0].headRefOid, ref = `refs/heads/${request.branch}`;
     const expected = { pr, head, branch: request.branch, baseBranch: 'develop' };
