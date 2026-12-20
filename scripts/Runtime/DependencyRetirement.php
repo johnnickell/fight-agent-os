@@ -64,8 +64,10 @@ final class DependencyRetirement
                     ARRAY_FILTER_USE_KEY
                 );
                 $installation->verifyTeardownIdentity();
-                SourceProtection::checkConsumers(
-                    $installation,
+                SourceProtection::checkRoots(
+                    $installation->main,
+                    'dependency retirement',
+                    ['dependency install' => $root],
                     static fn () => Teardown::requireAbsent($installation)
                 );
                 $recheckSource();

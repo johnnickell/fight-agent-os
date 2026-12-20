@@ -64,8 +64,36 @@ registration, ingress proof or saved cleanup intent. An explicit bad pin fails; 
 copy. Only the provider checkout defaults to bundled code. Distributing a published archive and adopting it
 in starters are separate actions. An older pin may still support offline Planning or checkout selection; commands
 that need `runtime-workflow`, `ingress-workflow`, `build-workflow`, `consumer-recheck` or `configured-mounts`
-stop when the pin does not advertise the required capability. Before protected removal, Agent OS requires
-both `consumer-recheck` and `configured-mounts`.
+stop when the pin does not advertise the required capability.
+
+### Check host readers immediately before removal
+
+Discover `host-readers` with `./bin/planning-check --setup` in Agent OS (bundled or with an installed pin),
+or read `Provider::CAPABILITIES` through the consumer's qualified native tooling launch. Consumers must
+call `Provider::require(1, ['host-readers'])` before using
+`MountGuard::requireIdleHost($root, $path, $operation, $targetClass)`. It accepts one canonical file or
+one directory tree. It stops that deletion on an open reader, writer or working directory, or when visibility
+is unknown. `MountGuard::hostReaders($root, $path)` returns the observation (`open`, `idle` or `unknown`)
+and its reason for read-only diagnosis. Do not treat a missing target as `idle`: the caller must separately
+prove absence on a retry. Qualify mounts and aliases separately: a directory scan does not follow symlinks
+or cross mount points. Use the same native account and host as the cleanup; a container cannot certify
+macOS host readers.
+
+The scan must see a temporary read on the exact target. Exit 0 or 1 alone is not evidence. On Linux, a
+filesystem-stat warning is separate only if an unchanged kernel mount table identifies the warned mount
+unambiguously on a different device, outside the target and its ancestors, with no mount nested in the target.
+Unknown diagnostics, missing target visibility and unproved scope (including macOS filesystem warnings)
+hold the target. The check is a snapshot of native visibility, not a lock or proof about hidden processes on
+an untrusted host. Agent OS keeps its configured mount and alias checks, ownership, hard links, and storage
+rules. It checks directory targets between the two configured-mount snapshots (`consumer-recheck` and
+`configured-mounts`); it does not scan on startup, status, logs, or a stop that has nothing to delete.
+
+An older provider reports the missing capability and holds the affected deletion, not already-completed
+Docker teardown. Restore access or release the reader and repeat the original command. For new operations,
+rollback may select the earlier compatible pair and its matching caller. For interrupted operations use the
+saved provider and CLI pair; if either is missing, restore it rather than editing the saved intent or switching
+that operation to the active default. Do not fall back to suppressing warnings. Archive installation and
+consumer rollout do not change a managed channel.
 
 ### Check hard links before retiring a dependency install
 
