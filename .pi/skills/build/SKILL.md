@@ -494,15 +494,25 @@ Start with **five shared repair cycles** across Review and QA unless the operato
 startup, for example, “Allow 15 repairs.” Use a positive safe integer (1 through 9,007,199,254,740,991).
 Reject an invalid choice rather than replacing or rounding it. Debit one cycle before an Engineer repair; initial
 implementation is not a repair.
-New processes, QA failures and resumes never reset usage. After the last cycle, allow Review, QA and Land if
-passing; if findings still require repair, wait for the operator. Pi can [record a direct increase](../../../harness/pi/SUBAGENTS.md#dispatch-one-stage),
-such as “Give it three more repairs and continue.” Do not send the operator to a command or ask for a second
-approval. Ask only for a missing decision, such as which TASK or how many repairs. A question, a quotation, or
-“continue” alone grants no increase. Use Pi’s verified counts, not an older ledger total or an unsaved chat claim.
-An increase alone starts no worker and consumes no repair. If the operator also asked to continue, reconcile the
-current findings and dispatch only the next eligible step. Normal admission reserves one cycle for an Engineer
-repair before dispatch. Obtain fresh independent Review and applicable QA after a repair. Evidence recovery consumes no repair, but unchanged holds
-are not unlimited retries.
+New processes, QA failures and resumes never reset usage. At exhaustion, continue eligible evidence work,
+Review, QA and Land without another approval. If a confirmed defect still needs a new repair, wait for the
+operator. Use Pi’s verified TASK, owner and counts, not an older ledger total or an unsaved chat claim:
+
+1. Show `/fight-repair-limit TASK-NNNNN TOTAL` with the actual TASK and the approved total plus one, or a
+   different valid total the operator explicitly requests. Tell them to enter it in the owning Pi session.
+   It sets the total and starts no worker. If the count is unknown, verify it first; if no higher safe total
+   exists, say so instead of suggesting an invalid command.
+2. Show the separate `/skill:build TASK-NNNNN` command with the actual TASK. Enter it after Pi confirms the
+   new total, unchanged usage and available repairs. Resume the original Build; do not start a replacement.
+
+Pi still accepts a [direct operator increase](../../../harness/pi/SUBAGENTS.md#dispatch-one-stage). Do not
+ask again if Pi already saved an increase with capacity left. If replaying a request leaves zero available,
+explain that nothing changed and show the commands above instead of asking for different wording. Examples,
+quotations, suggestions, questions and “continue” alone do not authorize an increase. Never enter a command
+on the operator’s behalf. If the operator also asked to continue and Pi saved or recognized the approval,
+follow normal admission and dispatch only the next eligible step. Admission reserves one cycle for an Engineer
+repair. Obtain fresh independent Review and applicable QA afterward. Evidence recovery consumes no repair,
+but unchanged holds are not unlimited retries.
 
 ## Finish the effects
 

@@ -124,6 +124,12 @@ export default function installWorkflow(pi: ExtensionAPI) {
   let interpretRequest: { manager: ExtensionContext['sessionManager']; continue: () => Promise<string> } | undefined;
   let inspectedPublication: { task: string; pr: string } | undefined;
   const counts = (run: RecoveredBuild) => `${run.repairsUsed} used, ${run.limit} approved, ${run.limit - run.repairsUsed} available`;
+  const repairLimitSteps = (run: RecoveredBuild) => {
+    const total = run.limit + 1;
+    if (run.reviewHead || run.refusals?.length || !Number.isSafeInteger(run.limit) || run.limit < 1 || run.repairsUsed !== run.limit) return '';
+    if (!Number.isSafeInteger(total)) return '\nPi cannot store a higher repair total.';
+    return `\nTo approve one more repair, enter this in the owning Pi session (it sets the total and starts no work):\n/fight-repair-limit ${run.task} ${total}\nAfter Pi confirms ${run.repairsUsed} used, ${total} approved and 1 available, resume separately:\n/skill:build ${run.task}`;
+  };
   const taskEvidenceDetails = (run: RecoveredBuild) => run.evidenceDir
     ? `Canonical TASK evidence: ${run.evidenceDir}. Follow the handoff links recorded in the ledger.`
     : run.evidenceIssue;
@@ -178,7 +184,8 @@ export default function installWorkflow(pi: ExtensionAPI) {
     const next = run.reviewHead ? `${run.previous.admitted === false ? 'The previous stage did not bind to the candidate.' : 'The legacy Engineer did not record an output commit.'} Only fresh independent Review of current HEAD ${run.reviewHead} on the recorded branch can proceed, with the last stage's total, unchanged usage, and repair: false. Keep the old approval in history without applying it to this Review. After Review binds and settles, the operator can request the increase again.`
       : run.scope?.afterEntry && run.scope.afterEntry === run.latest ? 'Dispatch fresh independent Review on the adopted commit now if no implementation remains. If implementation is still needed, dispatch Engineer; debit only an actual repair.'
           : 'Choose the next unfinished step from current evidence. Continue ordinary implementation and evidence work without charging a repair, even at the approved total. Charge only an Engineer assignment for named, confirmed Review or QA defects on this candidate. When those defects exist, a free request contains only one Independent work scope line; never put a confirmed fix there. Reconcile the ledger with saved approvals and corrections; do not seek them again.';
-    return `${start} ${settled} Repair accounting for continuation: ${counts(run)}. Recovery does not debit a repair.${scope}${published} ${next} Do not repeat settled effects or infer acceptance from an outcome.${revision ? ` Carry every operator limit into the assignment and later stages. Confirmation of local work does not authorize publication.${revisionLimits(revision)}\n\nOperator's requested revision:\n${revision.text}` : ''}`;
+    const repairSteps = repairLimitSteps(run);
+    return `${start} ${settled} Repair accounting for continuation: ${counts(run)}. Recovery does not debit a repair.${scope}${published} ${next} Do not repeat settled effects or infer acceptance from an outcome.${revision ? ` Carry every operator limit into the assignment and later stages. Confirmation of local work does not authorize publication.${revisionLimits(revision)}\n\nOperator's requested revision:\n${revision.text}` : ''}${repairSteps ? `\nIf a confirmed defect needs a repair and none are available, show the operator these steps. Use a different total if the operator explicitly requests a valid one. Do not enter the commands on their behalf.${repairSteps}` : ''}`;
   };
   const locateBuild = (ctx: ExtensionContext, task: string, initialCheckout?: string, simplify = false, repairIncrease = false,
     candidateApproval?: { head: string; paths: string[]; reason: string; decision: string }) => {
@@ -238,7 +245,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
       const replay = entries.findLast(entry => entry.type === 'custom' && entry.customType === allowanceType &&
         entry.data?.task === run.task && entry.data?.inputKey === increase.key);
       if (replay) {
-        ctx.ui.notify(`${run.task}: this increase was already recorded. ${counts(run)}.`, 'info');
+        ctx.ui.notify(`${run.task}: this increase was already recorded; nothing changed. ${counts(run)}.${repairLimitSteps(run)}`, 'info');
         // Only continue a replay if nothing superseded the approval, including any stage dispatch.
         if (!increase.resume || replay.id !== run.checkpoint) return false;
       } else {
