@@ -5,7 +5,7 @@ from diagrams import Cluster, Diagram, Edge, Node
 
 with Diagram(
     "Pi Build publication and recovery | Existing implementation\n"
-    "Runtime: 9c4c2653d32edac9346f574c719be88bd2b79d3f | Traces: README.md\n"
+    "Runtime: 25aa07c13e719ef45baf7d61bc1e27c227f0f8d1 | Traces: README.md\n"
     "Dotted arrows: ordered runtime calls and evidence flow",
     filename=str(Path(__file__).with_suffix("")), outformat="png", show=False, direction="TB",
     graph_attr={"fontname": "DejaVu Sans", "fontsize": "16", "pad": "0.3", "ranksep": "0.65", "dpi": "120"},
@@ -20,7 +20,7 @@ with Diagram(
         check = Node("workflow-extension.ts + repair-owner.mjs + publication.mjs\n2. Find original Build; resolve the PR from the receipt or committed TASK\nCheck PR identity before readiness; match its head to the live origin ref", nodeid="check")
         report = Node("Report status only\nNo Build lock or checkout allocation", nodeid="report")
         draft = Node("Verified draft | Keep the same repository, PR, base and branch\nFirst Land refusal can pin identity without proving closeout.\nMatch later heads to settled repair, fresh Review and exact Work supply;\nrecheck the live PR and Git ref. Readiness needs final-head proof.", nodeid="draft")
-        closeout = Node("3a. closeoutCheckpoint | Observe the exact PR and origin ref\nUse the bound Land attempt and verify history.\nReturn the observed draft or forward the still-ready\nsubject to ordinary publication verification.", nodeid="closeout")
+        closeout = Node("3a. closeoutCheckpoint | Observe the exact PR and origin ref\nUse the bound Land attempt and verify history.\nReturn the observed draft or forward the still-ready\nPR and ref without looking them up again.", nodeid="closeout")
         pending = Node("4a. Land continuation | Only missing authorized effects\nReuse a verified push or draft. Check again before writing.\nA redraft keeps the PR and head. Pending hosted proof\nholds readiness, not independent evidence.", nodeid="pending")
         ready = Node("4a. publication.mjs | Verify retained readiness\nRequire the original Land action and policy proof\nfor the exact PR, base and head, plus TASK closeout.\nA ready flag alone is not proof.", nodeid="ready")
         local = Node("Hold dependent writes and cleanup\nContinue authorized local evidence on the clean candidate.\nReturn restored original proof to this Build for recheck.", nodeid="local")
@@ -28,7 +28,7 @@ with Diagram(
         cleanup = Node("workflow-extension.ts | Continue only pending retirement\nUse the safe checkout and exact original path.\nDo not restore source or repeat publication.", nodeid="cleanup")
         retained = Node("3b. Retained checkout\nClaim original Build; verify latest published head\nor confirm matching pending edits\nA later Land can retain the restored checkout", nodeid="retained")
         restore = Node("3c. Open PR, restoration anchored to last Land\nShow the full request and exact PR\nConfirm local restoration or reuse before claiming\nVerify retirement, exact PR and live origin ref\nSave path before allocating; reuse it on restart", nodeid="restore")
-        merged = Node("3d. Merged PR, reopened TASK\nVerify merge, runnable TASK and refs\nClaim original Build; save replacement path\nbefore creating one worktree", nodeid="merged")
+        merged = Node("3d. Merged PR, reopened TASK\nVerify the merged predecessor and runnable TASK\nUse one replacement PR and ref observation per decision\nClaim original Build; save replacement path\nbefore creating one worktree", nodeid="merged")
         admission = Node("history.mjs + repair-owner.mjs + stages.mjs\n4b. Recheck proof at preflight and worker binding\nKeep the verified checkout change in stage history,\nwith the original model choices and repair counts\nOpen PR: fresh Engineer, then independent assessment\nLand can update only the same open PR", nodeid="admission")
         hold = Node("Hold on changed proof or competing ownership\nVerify the no-start and current proof before retrying its assignment.\nSame-head Work and a reserved repair keep separate holds.\nContinue independent work under its own checks.", nodeid="hold")
     with Cluster("Existing resource tools | Retire only eligible resources"):
