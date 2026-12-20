@@ -137,10 +137,13 @@ branch, settled output and direct parent. Follow [recovery instructions](../../.
 if it refuses. Do not move the branch back, edit a receipt or send the commit through Engineer to change
 its recorded owner. This path is separate from TASK scope amendments, missing Engineer output and unfinished Land.
 
-After adoption, use the same run and dispatch fresh Standards and Spec Review, including after a restart.
-Read the original limits and findings and carry them forward; do not carry forward the verdict. Approval
-of the commit is not a check exclusion, repair, authorization to push or authorization to merge. Obtain
-current independent acceptance and applicable QA before Land.
+After adoption, keep the original limits, findings and verification decisions as history. Before dispatch,
+apply the [local verification rules](#apply-an-operators-local-verification-exclusions) to the adopted commit.
+Use normal selection unless the original ledger records a still-applicable exclusion at that exact commit.
+Recording applicability does not require new operator approval. Dispatch fresh Standards and Spec Review
+in the same run, including after a restart. Do not carry forward the verdict. Commit approval does not
+spend a repair or authorize skipping checks, pushing or merging. Obtain current independent acceptance
+and applicable QA before Land.
 
 ### Adopt an approved TASK scope change
 

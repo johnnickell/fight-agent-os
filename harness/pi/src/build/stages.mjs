@@ -43,7 +43,7 @@ const digest = value => createHash('sha256').update(value).digest('hex');
 const localPasses = ['planning', 'php', 'frontend', 'browser_smoke', 'pi_harness'];
 
 // Read the existing coordinator ledger, not examples in the TASK or worker requests.
-function verificationDecision({ workflow, context, task, branch, head }, adoption) {
+function verificationDecision({ workflow, context, task, branch, head }) {
   if (!['build', 'sync'].includes(workflow)) return;
   let ledger;
   try { ledger = document(join(dirname(context), 'ledger.md')); }
@@ -60,7 +60,6 @@ function verificationDecision({ workflow, context, task, branch, head }, adoptio
     if (row.task === task && row.branch === branch) current = row;
   }
   if (current?.head === head) return current;
-  if (adoption?.head === head && current?.head === adoption.from) return { ...current, head };
 }
 const requestedWorkflow = request => request.standaloneReview ? 'review' : request.sync === undefined ? 'build' : 'sync';
 const candidateHead = request => {
@@ -151,11 +150,11 @@ export function prepareStage(ctx, request, { registry }, recovery) {
   const { publication: original, reopening, delivery, closeoutHead, replacementPublication, cleanupOnly, readinessHold, publicationIssue } = publication ?? {};
   const definition = stageDefinition(workflow, role, cleanupOnly ? 'cleanup-only' : sync?.action);
   if (!definition) fail('stage-assignment-invalid');
-  const verification = verificationDecision(request, adoption);
+  const verification = verificationDecision(request);
   const checkRecoverySubject = () => {
     if (recovery && (recovery.resumeInputs.snapshot !== revisionSnapshot(request.checkout).digest ||
         recovery.resumeInputs.contextDigest !== digest(document(request.context)) ||
-        !isDeepStrictEqual(recovery.verification, verificationDecision(request, adoption)) ||
+        !isDeepStrictEqual(recovery.verification, verificationDecision(request)) ||
         digest(document(requestFile)) !== recovery.requestDigest)) throw reconcileStage(recovery);
   };
   checkRecoverySubject();
@@ -207,7 +206,7 @@ export function prepareStage(ctx, request, { registry }, recovery) {
     if (refusal) checkReportRecovery(current, refusal);
     checkReview?.(current, facts);
   };
-  const prepared = { workflow, sync, evidenceDir, publication, checkScope, checkSimplify, simplification, verification, retainReport, adoption, initial, expectedPublication, model, prompt, instructions, requiredExtensions, base, role,
+  const prepared = { workflow, sync, evidenceDir, publication, checkScope, checkSimplify, simplification, verification, retainReport, initial, expectedPublication, model, prompt, instructions, requiredExtensions, base, role,
     definition, report, reportBefore, reportEvidence, pair, refusal, checkRefusals, checkPrerequisiteCheckout, sameHeadPrerequisite,
     requestDigest, repairEvidence, checkRecoverySubject, assignmentBytes, contextDigest };
   if (lstatSync(join(request.attempt, 'dispatch.lock'), { throwIfNoEntry: false })) {
@@ -415,7 +414,7 @@ async function runReviewPair(pi, ctx, request, options, prepared, assignment, id
   const check = () => {
     candidate(request);
     if (!isDeepStrictEqual(reviewSubject(request), snapshot) ||
-        reviewInputs(request, prepared.instructions, verificationDecision(request, prepared.adoption)) !== inputs) {
+        reviewInputs(request, prepared.instructions, verificationDecision(request)) !== inputs) {
       fail('stage-review-subject-changed');
     }
     if (reportSnapshot(report).digest !== reportBefore.digest) fail('stage-review-canonical-changed');
@@ -681,7 +680,7 @@ async function runWorker(pi, ctx, request, options, prepared, assignment, identi
           prepared.checkRecoverySubject();
           try { prepared.checkPrerequisiteCheckout(); }
           catch (error) { dirtyAtBinding = error.message === dirtyPrerequisiteCheckout; throw error; }
-          if (!isDeepStrictEqual(verificationDecision(request, prepared.adoption), prepared.verification)) {
+          if (!isDeepStrictEqual(verificationDecision(request), prepared.verification)) {
             fail('stage-local-verification-decision-changed');
           }
           requireCanonicalDirectories(prepared.evidenceDir, 'Task evidence directory');

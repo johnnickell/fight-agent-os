@@ -420,24 +420,42 @@ if (accountingOnly) {
       const review = await assess('adopted-review', 4);
       assert.equal(review.reviewPair.verdict, 'accept');
       assert.equal(review.head, head);
-      assert.deepEqual(review.verification, { ...exclusion, head });
+      assert.equal(review.verification, undefined, 'an A-only exclusion must not bind to adopted B');
       assert.equal(readFileSync(ledger, 'utf8'), ledgerBytes);
       assert.deepEqual(review.priorReport.candidate, from);
       assert.deepEqual(readFileSync(review.priorReport.path), prior);
       assert.deepEqual(Object.values(review.reviewPair.workers).map(worker => [worker.head, worker.admitted]), [[head, true], [head, true]]);
       assert.equal(starts, started + 2);
       await status(4);
+
+      // The coordinator re-records applicability using the original approval, not a new operator request.
+      const applicable = { ...exclusion, head };
+      const applicableLedger = ledgerBytes + `- Local verification decision: ${JSON.stringify(applicable)}\n`;
+      writeFileSync(ledger, applicableLedger);
+      const scopedReview = await assess('adopted-review-with-applicability', 4);
+      assert.equal(scopedReview.reviewPair.verdict, 'accept');
+      assert.equal(scopedReview.head, head);
+      assert.deepEqual(scopedReview.verification, applicable);
+      assert.deepEqual(Object.values(scopedReview.reviewPair.workers).map(worker => [worker.head, worker.admitted]), [[head, true], [head, true]]);
+      assert.equal(readFileSync(ledger, 'utf8'), applicableLedger);
+      assert.equal(starts, started + 4);
+      assert.equal(decisions().length, 1);
+      await status(4);
+
       git('switch', 'topic/unapproved-successor');
       git('branch', '-f', exclusion.branch, drift);
       git('switch', exclusion.branch);
       const after = rows();
       await refused(owner, { ...fresh('drifted-review', 'reviewer', 4), reviewBase }, /candidate changed/i, 'an unapproved successor must not dispatch');
       assert.deepEqual(rows(), after);
-      assert.equal(starts, started + 2);
+      assert.equal(starts, started + 4);
       assert.deepEqual(errors, []);
       writeFileSync(join(evidence, 'candidate-adoption.json'), JSON.stringify({ from, head, drift, repairCount: [4, 5],
-        reviewStarts: starts - started, decisions: decisions().length, boundary: 'Disposable saved Pi session; scripted model/operator and assessments; no hosted effects.' }, null, 2) + '\n');
-      console.log(`PASS: Pi ${sdk.VERSION} candidate adoption, restart, fresh pair and drift refusal`);
+        reviewStarts: starts - started, decisions: decisions().length, verification: [
+          { attempt: 'adopted-review', head: review.head, passes: review.verification?.passes ?? [], reviewStarts: 2 },
+          { attempt: 'adopted-review-with-applicability', head: scopedReview.head, passes: scopedReview.verification.passes, reviewStarts: 2 },
+        ], boundary: 'Disposable saved Pi session; scripted model/operator and assessments; no hosted effects.' }, null, 2) + '\n');
+      console.log(`PASS: Pi ${sdk.VERSION} candidate adoption, restart, exact-head verification decisions and drift refusal`);
     } finally { await shutdown(); }
     process.exit(0);
   }

@@ -345,7 +345,10 @@ worker, change repairs or grant delivery authority.
 If you restart before dispatch, use `/skill:build TASK-NNNNN` to recover the recorded commit. Repeating the
 request does not create another adoption or redo a settled stage. Fresh Review binds both workers to the
 adopted commit and retains the earlier report before replacing it. Keep the original Engineer output, role
-pins, findings, limits and accounting. Read current verdicts and obtain applicable QA before Land.
+pins, findings, limits and accounting. Keep earlier [local verification decisions](#local-verification-decisions)
+as history. Before dispatch, check their applicability to the adopted commit. Use normal selection unless
+an applicable decision has been recorded for that exact HEAD. Read current verdicts and obtain applicable QA
+before Land.
 
 On a refusal, preserve the checkout and history. Compare the named paths with the complete approved diff;
 for a branch, ancestry or HEAD mismatch, inspect the actual revisions without resetting them. Preserve
