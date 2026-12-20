@@ -1,6 +1,6 @@
 # Terminal screenshots for QA
 
-Use this procedure for applicable macOS TUI visuals under the [QA capture scope](QA.md#terminal-capture-authority).
+Use this procedure only for macOS terminal visual criteria identified under the [QA visual-evidence rules](QA.md#visual-evidence).
 It captures the real terminal through installed Peekaboo; transcripts remain separate interaction evidence.
 The helper manages iTerm sessions and checks their identity. It is trusted local tooling, not process isolation.
 Use the provider's [terminal-window helper](../../.pi/skills/qa/scripts/terminal-window.applescript) even when the
@@ -114,8 +114,8 @@ Resize through the owned session, verify the returned actual dimensions, wait fo
 osascript "$qa_window_helper" resize "$qa_window_id" "$qa_session_id" 80 24
 ```
 
-Use comparable baseline/result scenarios and required narrow/scroll/confirmation states. A new feature can use
-“Not present before”; neither a fabricated baseline nor a screenshot of transcript text replaces a real state.
+Capture the required narrow, scroll or confirmation states. For comparisons, follow the baseline rules in the
+[QA guide](QA.md#capture-quality); a screenshot of transcript text cannot replace a real state.
 
 ## Cleanup and handoff
 

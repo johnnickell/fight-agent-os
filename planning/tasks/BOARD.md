@@ -29,7 +29,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 |---|---|---|---|---|---|---|
 | 2 | [TASK-00777](00777-TASK.md) | Resume only unfinished publication and cleanup work | — (standalone chore) | ready-for-agent | — | — |
 | 3 | [TASK-00772](00772-TASK.md) | Pilot the shared PHP toolchain with Symfony and Laravel | — (standalone chore) | ready-for-agent | — | — |
-| 5 | [TASK-00816](00816-TASK.md) | Require QA screenshots only for visual acceptance criteria | — (standalone chore) | ready-for-agent | — | — |
+| 5 | [TASK-00818](00818-TASK.md) | Make adversarial testing opt-in for routine delivery | — (standalone chore) | ready-for-agent | — | — |
 | 8 | [TASK-00086](00086-TASK.md) | Complete Wayfinder decisions and handoff readiness | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
 | 9 | [TASK-00088](00088-TASK.md) | Create and revise EPIC and TICKET artifacts | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
 | 11 | [TASK-00327](00327-TASK.md) | Reconcile and inspect managed static Skills | [TICKET-00086 — Manage versioned Harness resources](../tickets/00086-TICKET.md) | ready-for-agent | — | — |
@@ -48,8 +48,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00401](00401-TASK.md) | Administer the scoped starter catalog | [TICKET-00099 — Manage trusted immutable starter releases](../tickets/00099-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00673](00673-TASK.md) | Improve Roles and establish the pilot guide | [TICKET-00159 — Ship the Fight design system pilot on Roles, Users, and Permissions](../tickets/00159-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00715](00715-TASK.md) | Persist the web theme choice per signed-in user | [TICKET-00166 — Save web appearance as a user preference](../tickets/00166-TICKET.md) | ready-for-agent | — | — |
-| — | [TASK-00801](00801-TASK.md) | Retire the PHP stage renderer and obsolete Sync guidance | — (standalone chore) | ready-for-agent | — | — |
-| — | [TASK-00802](00802-TASK.md) | Reuse one verification handoff across independent delivery roles | — (standalone chore) | ready-for-agent | — | — |
+| — | [TASK-00803](00803-TASK.md) | Shorten the ordinary Build Work Land and Sync paths | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00804](00804-TASK.md) | Shorten read-only routing comparison and writing skills | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00805](00805-TASK.md) | Derive repair accounting inside Pi stage admission | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00808](00808-TASK.md) | Bind Simplify limits without interpreting exact English phrases | — (standalone chore) | ready-for-agent | — | — |
@@ -311,7 +310,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00676](00676-TASK.md) | Improve sign-in and document public form patterns | [TICKET-00160 — Improve login, password reset, and activation with the Fight design system](../tickets/00160-TICKET.md) | ready-for-agent | [TASK-00673](00673-TASK.md), [TASK-00674](00674-TASK.md), [TASK-00675](00675-TASK.md) | — |
 | — | [TASK-00677](00677-TASK.md) | Improve password reset from request to completion | [TICKET-00160 — Improve login, password reset, and activation with the Fight design system](../tickets/00160-TICKET.md) | ready-for-agent | [TASK-00673](00673-TASK.md), [TASK-00674](00674-TASK.md), [TASK-00675](00675-TASK.md) | — |
 | — | [TASK-00678](00678-TASK.md) | Improve activation and its recovery guidance | [TICKET-00160 — Improve login, password reset, and activation with the Fight design system](../tickets/00160-TICKET.md) | ready-for-agent | [TASK-00673](00673-TASK.md), [TASK-00674](00674-TASK.md), [TASK-00675](00675-TASK.md) | — |
-| — | [TASK-00803](00803-TASK.md) | Shorten the ordinary Build Work Land and Sync paths | — (standalone chore) | ready-for-agent | [TASK-00802](00802-TASK.md) | — |
 | — | [TASK-00807](00807-TASK.md) | Bind Build repair intent without parsing new assignment prose | — (standalone chore) | ready-for-agent | [TASK-00805](00805-TASK.md) | — |
 
 ## Owner decision needed
@@ -572,6 +570,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 5 | [TASK-00705](00705-TASK.md) | Route account and session authority reads through registered queries | — (standalone chore) | done | — | [PR #461](https://github.com/johnnickell/fight-agent-os/pull/461) |
 | 5 | [TASK-00722](00722-TASK.md) | Use the approved repair limit when a paused Build continues | — (standalone bug) | done | — | [PR #493](https://github.com/johnnickell/fight-agent-os/pull/493) |
 | 5 | [TASK-00760](00760-TASK.md) | Continue a refused Build stage once its prerequisite is verified | — (standalone chore) | done | — | [PR #589](https://github.com/johnnickell/fight-agent-os/pull/589) |
+| 5 | [TASK-00816](00816-TASK.md) | Require QA screenshots only for visual acceptance criteria | — (standalone chore) | done | — | [PR #612](https://github.com/johnnickell/fight-agent-os/pull/612) |
 | 6 | [TASK-00006](00006-TASK.md) | Establish and prove independent design review | [TICKET-00006 — Establish independent design review](../tickets/00006-TICKET.md) | done | — | [PR #10](https://github.com/johnnickell/fight-agent-os/pull/10) |
 | 6 | [TASK-00134](00134-TASK.md) | Design the project-alignment adopt skill | — (standalone chore) | done | — | — |
 | 6 | [TASK-00569](00569-TASK.md) | Reconcile Harness, proposal and memory plans | [TICKET-00132 — Reconcile every unfinished product plan](../tickets/00132-TICKET.md) | done | — | [PR #226](https://github.com/johnnickell/fight-agent-os/pull/226) |
@@ -880,4 +879,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00748](00748-TASK.md) | Skip redundant APT setup in hosted Pi Harness CI | [TICKET-00169 — Check whether a change improved delivery across comparable work](../tickets/00169-TICKET.md) | done | — | [PR #511](https://github.com/johnnickell/fight-agent-os/pull/511) |
 | — | [TASK-00775](00775-TASK.md) | Route a named local app in the zone owner's checkout | — (standalone chore) | done | — | [PR #571](https://github.com/johnnickell/fight-agent-os/pull/571) |
 | — | [TASK-00780](00780-TASK.md) | Rename the assessment to audit-simplify and let simplify deliver cleanup after Build or Land | — (standalone chore) | done | — | [PR #577](https://github.com/johnnickell/fight-agent-os/pull/577) |
+| — | [TASK-00801](00801-TASK.md) | Retire the PHP stage renderer and obsolete Sync guidance | — (standalone chore) | done | — | [PR #609](https://github.com/johnnickell/fight-agent-os/pull/609) |
+| — | [TASK-00802](00802-TASK.md) | Reuse one verification handoff across independent delivery roles | — (standalone chore) | done | — | [PR #610](https://github.com/johnnickell/fight-agent-os/pull/610) |
 <!-- /planning:board -->

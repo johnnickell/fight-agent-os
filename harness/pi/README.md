@@ -280,10 +280,14 @@ The manifest loads capability-named `*-extension.ts` entries exactly once, inclu
 The retired `jev-extension.ts`, `file-screening-integration.ts`, `screening-bootstrap.mjs`, enrollment UI and
 `src/jev/` have no compatibility shim. Replace any explicit retired entry/filter with the complete package or
 `workflow-extension.ts` in the intended scope only. A broad `src/*.ts` glob is unsupported. Header-only loading
-uses `src/header-extension.ts`, not the old `src/extension.ts`. If an explicit entry or filter names
-`src/native-observation-extension.ts`, remove it or replace it with `src/bash-stage-renderer-extension.ts`
-if you still want Bash stage rows. Use the complete package for the bundled subagent streams. After changing
-an explicit entry or filter, start a new Pi process at a [safe boundary](WORKFLOW.md#safe-boundary-adoption).
+uses `src/header-extension.ts`, not the old `src/extension.ts`.
+
+Remove explicit extension paths or filters for `src/native-observation-extension.ts` or
+`src/bash-stage-renderer-extension.ts`; neither has a replacement. Normal package loading follows the
+manifest without a settings change. When reopened in the updated package, old PHP stage calls appear as
+ordinary Bash rows, without changing or replaying the saved commands or results. Bash execution and any
+separately selected executor are unchanged. Use the complete package and its [subagent viewer](#follow-a-subagent-in-pi)
+for current Build and Sync workers. Start a new Pi process at a [safe boundary](WORKFLOW.md#safe-boundary-adoption).
 
 ## Appearance
 

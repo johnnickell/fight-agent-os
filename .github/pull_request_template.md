@@ -25,9 +25,8 @@ The image/render is context, not acceptance proof or authority to publish. -->
 | Check | Result, counts, warnings or limits |
 |---|---|
 | Focused checks | Not yet recorded |
-| `./bin/planning-check` (when applicable) | Not yet recorded |
 | `git diff --check` | Not yet recorded |
-| `./bin/build` | Not yet recorded |
+| Selected local gate (list passes and original evidence, including Planning when selected) | Not yet recorded |
 
 <!-- List each local pass excluded by operator and the behavior left untested. An exclusion is not a pass.
 Record independent post-review behavioral QA separately from technical review/build results. Include
@@ -36,20 +35,16 @@ Non-UI changes still need applicable behavioral QA. For no behavioral consequenc
 
 - Behavioral QA disposition, scenarios and evidence:
 
-## Visual changes
+## Visual evidence (when required)
 
-<!-- For UI/TUI changes use actual comparable baseline/result captures after technical review and before land.
-Record scenario and base/head identities; use PR-accessible image links. TUI image capture may be unavailable:
-state the limitation and link a sanitized real transcript/recording. For a new screen explain absent baseline.
-Remove this section for non-visual work. Do not leave placeholders or substitute mockups for actual behavior. -->
+<!-- Follow the [QA visual-evidence rules](../docs/engineering/QA.md#visual-evidence).
+Remove this whole section when no criterion requires screenshots; keep the behavioral QA summary above.
+For applicable criteria, cite the criterion, scenario, captured state, viewport or dimensions, and candidate commit.
+Link real, inspected captures accessible to the PR audience. Use a Before | After table only when comparison is
+required; cite both commits and explain a verified absent baseline. Disclose missing required proof; transcripts
+and mockups cannot replace it. Follow docs/engineering/LANDING.md#visual-evidence. -->
 
-Scenario and baseline/result commits:
-
-| Before | After |
-|---|---|
-| Baseline capture | Reviewed-result capture |
-
-QA actions/results and remaining limits:
+Visual criteria and evidence:
 
 ## Evidence and review limits
 
