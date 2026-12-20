@@ -104,8 +104,9 @@ executable-instruction scenarios and writes canonical
 PASS/FAIL/INCOMPLETE/N/A evidence. Use `/skill:qa TASK-NNNNN` or `/skill:qa <PR URL>` in an independent session.
 Default flow is `work → review → qa → land → human merge`; `work` consumes QA failures and `land` publishes
 suitable evidence. Changed behavior requires applicable QA regardless of UI; pure non-behavioral edits can have
-reasoned N/A. Visual changes use inspected, comparable before/after captures; non-visual changes use appropriate
-request/output/state evidence. This local skill does not provision managed QA Agents or enforce a hosted merge gate.
+reasoned N/A. Follow the [QA guide's visual-evidence rules](../../docs/engineering/QA.md#visual-evidence) to decide
+whether to capture screenshots or compare them. Use relevant requests, outputs and observed state to verify
+behavior. This local skill does not provision managed QA Agents or enforce a hosted merge gate.
 
 [Release](release/SKILL.md) coordinates versioned package releases from their observed stage, using each target's
 own policy and certifier. It covers docs, release-scoped independent review and applicable QA, branches, human
