@@ -1092,12 +1092,11 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
         stageHistory(history, row, previous.parent, () => expected, reopening);
       }
       if (checkpoint.readinessHold) return checkpoint;
-    } else {
-      checkCleanupAdmission(attempts.at(-2)?.data, previous);
-      checkReceipt(previous);
-      if (!settledInterruption(previous) && !settledLand(previous)) throw unsettledAttempt(previous);
       return { publication: anchor, revisionReady: false, cleanupAdmission: true };
     }
+    checkCleanupAdmission(attempts.at(-2)?.data, previous);
+    checkReceipt(previous);
+    if (!settledInterruption(previous) && !settledLand(previous)) throw unsettledAttempt(previous);
     if (settledInterruption(previous)) {
       const { publication, removed, head, localIssue } = verifyReadyCleanup(previous, expected);
       if (localIssue) {
