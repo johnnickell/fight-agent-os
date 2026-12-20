@@ -164,6 +164,22 @@ scenario INCOMPLETE with a specific recovery action; they do not authorize modif
 
 ## Visual evidence
 
+Before preparing capture, identify the accepted criterion and the observable result that would prove it.
+Require screenshots only for criteria that judge visible presentation, such as layout, clipping, legibility or
+responsive rendering. A UI or TUI change, a wording change, a suggested probe or a report or PR template
+cannot make a screenshot required. Review and Land check evidence against the accepted criteria; they do not
+add screenshot requirements.
+
+For behavior, use the real interface and check outputs and effects. For example, the repair-limit notice in
+[TASK-00799](../../planning/tasks/00799-TASK.md) can be checked with a sanitized transcript from a real
+interactive terminal, repair counts and observed command effects. In a browser, perform the interaction and
+assert the relevant page or application state. Neither case needs a screenshot waiver or PR image table.
+Do not request screen access for a nonvisual check.
+
+For mixed work, collect images only for visual criteria. If required visual proof is unavailable, mark the
+affected check INCOMPLETE, name the missing prerequisite and retain the other results. A transcript can still
+prove terminal behavior, not layout. Images alone cannot prove behavior.
+
 ### Terminal capture authority
 
 An operator invocation of QA, directly or delegated by Build, includes creating dedicated QA terminal sessions,
@@ -180,10 +196,13 @@ repeatedly requesting screenshot consent already supplied by the QA invocation.
 
 ### Capture quality
 
-For affected UI/TUI behavior, capture Before from the recorded baseline and After from the reviewed implementation.
-Use comparable scenario, data, viewport/terminal dimensions, theme and zoom; note intentional differences. Wait
-for the intended render state (including assets/fonts where relevant) and capture loading/error states separately
-when they are part of the contract. Do not hide a genuine transient defect to make a cleaner screenshot.
+For browser visual criteria, prefer Playwright when available. Otherwise use an existing supported alternative.
+Capture and inspect the relevant state at the required viewport. For terminal visual criteria, use the terminal
+capture procedure above where supported. When the criterion requires comparison, capture Before from the recorded
+baseline and After from the reviewed implementation. Match scenario, data, viewport/terminal dimensions, theme
+and zoom; note intentional differences. Wait for the intended render state (including assets/fonts where relevant)
+and capture loading/error states separately when they are part of the contract. Do not hide a genuine transient
+defect to make a cleaner screenshot.
 
 Choose readable, well-framed captures: enough page/screen context to orient the reviewer, with a detail capture
 when a full-page image makes the change illegible. Keep comparable framing and include the relevant success,
@@ -191,16 +210,12 @@ failure or responsive state rather than only a polished initial screen. Inspect 
 before citing it for correctness, clipping, legibility and accidental secrets/personal data. Retain captions that
 explain the action and visible result; do not alter application content to manufacture visual proof.
 
-For a new screen, capture the real prior state or state "Not present before"; never invent a Before image.
-Unavailable baseline or capture tooling is a limitation, not evidence of absence. Missing required visual proof
-is INCOMPLETE. If TUI image capture is unavailable, retain a sanitized real transcript/recording and explain which
-criteria it can and cannot prove. It cannot substitute for required visual layout evidence.
+For a new screen that requires comparison, capture the real prior state or state "Not present before" when
+verified; never invent a Before image. Unavailable baseline or capture tooling is not evidence of absence.
 
-Screenshots support behavioral assertions; they do not replace interaction evidence. Record capture time,
-scenario, commit identities, dimensions, artifact references and SHA-256 digests of the final sanitized artifacts.
-Keep real failure captures and reproducible steps. Preserve relevant console/network/process diagnostics without
-dumping credentials, personal data or unrestricted logs. Non-visual scenarios use request/output/state artifacts;
-do not manufacture screenshots of code or logs simply to populate a Before/After table.
+Record capture time, scenario, commit identities, dimensions, artifact references and SHA-256 digests of the
+final sanitized artifacts. Keep real failure captures and reproducible steps. Preserve relevant
+console/network/process diagnostics without dumping credentials, personal data or unrestricted logs.
 
 ## Dispositions and repair routing
 
@@ -253,10 +268,10 @@ claiming delivery complete, verify that required evidence is accessible to the i
 paths and private or expired links are not usable public GitHub evidence. No supported upload path means pending
 publication with an exact human action, not fabricated URLs or committing screenshots to product source.
 
-Use the PR template's simple **Before | After** table with scenario captions and links to appropriate evidence.
-Remove it or explain visual N/A for non-visual work, while retaining the behavioral scenarios/results and relevant
-request, output or state evidence in the PR verification summary. Publish only sanitized artifacts within the approved audience; an
-existing PR or QA invocation alone does not authorize posting comments or uploading private captures.
+Follow [Land's visual-evidence guidance](LANDING.md#visual-evidence) for the PR format. Keep behavioral results
+and relevant request, output or state evidence in the verification summary. Publish only sanitized artifacts
+within the approved audience; an existing PR or QA invocation alone does not authorize posting comments or
+uploading private captures.
 
 Apply [gate evidence reuse](EXECUTION.md#gate-evidence-reuse) to the complete suite; QA adds independent
 adversarial probes, not an automatic full build. Record fresh scenario execution separately from reused gate

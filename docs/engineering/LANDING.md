@@ -691,7 +691,11 @@ publication is pending. Already-open PRs can receive QA before merge; this does 
 
 ## Visual evidence
 
-For UI/TUI changes consume current post-review QA evidence under [QA standards](QA.md) and include the PR
-Before/After table with accessible real captures. Non-visual work records visual N/A or omits that section while
-retaining its behavioral QA results and relevant evidence in the PR verification summary. Do not run
-unnecessary screenshot steps on documentation-only changes. Missing required evidence remains visible.
+Use current post-review QA evidence and the [QA visual-evidence rules](QA.md#visual-evidence). If no criterion
+requires screenshots, omit the PR's visual section and image table; no waiver is needed. Keep behavioral QA
+results and evidence in the verification summary for both visual and nonvisual work.
+
+For applicable visual criteria, cite the criterion, scenario, commit and relevant state or viewport with
+accessible real captures. Use a **Before | After** table with baseline and result identities only when the
+criterion requires comparison. Do not add screenshot requirements. Disclose missing required proof and route
+it back to QA or its named prerequisite before accepted landing; behavioral results do not fill that gap.

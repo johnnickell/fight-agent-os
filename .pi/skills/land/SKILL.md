@@ -174,10 +174,11 @@ capture sanitization, captions and provenance. Prefer **`gh pr edit --attach`** 
 separate `gh upload` command. Do not request browser/manual upload, use gists or commit screenshots to product
 source merely because no separate upload command exists. Keep credentials and private images out of logs/publication.
 
-Preserve the current PR body and other contributors' work in a task-owned body file, adding/updating the readable
-Before/After table with matching local Markdown image references. Recheck the live body before editing; reconcile
-concurrent changes rather than overwrite them. For example, with `pr_url`/`repo` bound to the verified exact PR
-and `evidence_dir` the owned sanitized capture directory, preserve the body in `pr-body.md` there and include:
+Follow [Land's visual-evidence guidance](../../../docs/engineering/LANDING.md#visual-evidence) for PR format.
+Preserve the current PR body and other contributors' work in a task-owned body file. Match local Markdown image
+references to the attachments. Recheck the live body before editing and reconcile concurrent changes. For a
+required comparison, with `pr_url`/`repo` bound to the exact PR and `evidence_dir` the owned sanitized capture
+directory, preserve the body in `pr-body.md` there and include:
 
 ```markdown
 | Before | After |
@@ -205,7 +206,7 @@ comment body and uploaded URLs first. Retain successful asset URLs/references; r
 without duplicate uploads/comments or replacing successful URLs with local paths. If current state is unverified,
 hold retries. Before claiming upload unavailable, inspect relevant native help/capabilities and actual authorized
 errors; do not blindly update the global CLI or broaden authentication grants. Report the precise capability,
-authority or access prerequisite when blocked. Verify the actual rendered body/table and each required asset's
+authority or access prerequisite when blocked. Verify the rendered body and each required asset's
 access for the intended PR audience; command success, an uploader-only view or local paths alone is insufficient.
 Missing required access keeps delivery incomplete.
 
