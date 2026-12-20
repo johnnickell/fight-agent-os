@@ -50,7 +50,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00401](00401-TASK.md) | Administer the scoped starter catalog | [TICKET-00099 — Manage trusted immutable starter releases](../tickets/00099-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00673](00673-TASK.md) | Improve Roles and establish the pilot guide | [TICKET-00159 — Ship the Fight design system pilot on Roles, Users, and Permissions](../tickets/00159-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00715](00715-TASK.md) | Persist the web theme choice per signed-in user | [TICKET-00166 — Save web appearance as a user preference](../tickets/00166-TICKET.md) | ready-for-agent | — | — |
-| — | [TASK-00801](00801-TASK.md) | Retire the PHP stage renderer and obsolete Sync guidance | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00802](00802-TASK.md) | Reuse one verification handoff across independent delivery roles | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00804](00804-TASK.md) | Shorten read-only routing comparison and writing skills | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00805](00805-TASK.md) | Derive repair accounting inside Pi stage admission | — (standalone chore) | ready-for-agent | — | — |
@@ -880,4 +879,5 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00748](00748-TASK.md) | Skip redundant APT setup in hosted Pi Harness CI | [TICKET-00169 — Check whether a change improved delivery across comparable work](../tickets/00169-TICKET.md) | done | — | [PR #511](https://github.com/johnnickell/fight-agent-os/pull/511) |
 | — | [TASK-00775](00775-TASK.md) | Route a named local app in the zone owner's checkout | — (standalone chore) | done | — | [PR #571](https://github.com/johnnickell/fight-agent-os/pull/571) |
 | — | [TASK-00780](00780-TASK.md) | Rename the assessment to audit-simplify and let simplify deliver cleanup after Build or Land | — (standalone chore) | done | — | [PR #577](https://github.com/johnnickell/fight-agent-os/pull/577) |
+| — | [TASK-00801](00801-TASK.md) | Retire the PHP stage renderer and obsolete Sync guidance | — (standalone chore) | done | — | — |
 <!-- /planning:board -->
