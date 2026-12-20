@@ -9,7 +9,7 @@ See the [recovery procedure](../../SUBAGENTS.md#outcomes-reports-and-recovery).
 The [editable Python source on `develop`](https://github.com/johnnickell/fight-agent-os/blob/develop/harness/pi/docs/pi-build-publication/publication-flow.py)
 may be newer or older than the installed image. In the checkout that supplied this package, open
 `harness/pi/docs/pi-build-publication/publication-flow.py` for the matching source. The image and trace below
-describe the implementation at `25aa07c13e719ef45baf7d61bc1e27c227f0f8d1`. The table traces shared draft
+describe the implementation at `26a464c6e9e53622888e77291f5dbaf48b73b696`. The table traces shared draft
 takeover, redraft and cleanup recovery alongside the other Build routes. The [dispatch-bound view](https://github.com/johnnickell/fight-agent-os/tree/2711340fffe16049c24d3494f11167367efbc68c/harness/pi/docs/pi-build-publication), [prior view](https://github.com/johnnickell/fight-agent-os/tree/7d84263ec53ad60ce1cbb3f1a07d41db54121bb6/harness/pi/docs/pi-build-publication)
 and the [original view](https://github.com/johnnickell/fight-agent-os/tree/a1efefc74da603b7e420334a9e0cd5d0685e6e5d/harness/pi/docs/pi-build-publication)
 remain in Git history.
@@ -45,7 +45,7 @@ it already read to check the stage's initial publication binding. A failed forge
 local evidence routes; it is not a verified open PR. A later admission, settlement or write boundary rechecks
 mutable evidence rather than reusing an earlier decision.
 
-To read matching source, use `git show 25aa07c13e719ef45baf7d61bc1e27c227f0f8d1:harness/pi/src/build/repair-owner.mjs`,
+To read matching source, use `git show 26a464c6e9e53622888e77291f5dbaf48b73b696:harness/pi/src/build/repair-owner.mjs`,
 substituting the relevant path. This is a source trace, not a runtime observation. It omits detailed SDK setup,
 report succession, repair accounting, hosted job selection and the individual ownership, consumer, hook and
 storage guards in the linked retirement procedure. It does not establish acceptance, live PR state or completed retirement.

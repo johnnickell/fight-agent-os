@@ -5,7 +5,7 @@ from diagrams import Cluster, Diagram, Edge, Node
 
 with Diagram(
     "Pi Build publication and recovery | Existing implementation\n"
-    "Runtime: 25aa07c13e719ef45baf7d61bc1e27c227f0f8d1 | Traces: README.md\n"
+    "Runtime: 26a464c6e9e53622888e77291f5dbaf48b73b696 | Traces: README.md\n"
     "Dotted arrows: ordered runtime calls and evidence flow",
     filename=str(Path(__file__).with_suffix("")), outformat="png", show=False, direction="TB",
     graph_attr={"fontname": "DejaVu Sans", "fontsize": "16", "pad": "0.3", "ranksep": "0.65", "dpi": "120"},
