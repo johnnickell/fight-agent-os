@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Fight\Runtime;
 
+use Fight\Tooling\Provider;
+use Generator;
 use RuntimeException;
 
 /**
@@ -28,6 +30,7 @@ final class DependencyRetirement
      */
     public static function retire(Installation $installation, callable $recheckSource): void
     {
+        Provider::require(1, ['dependency-hard-links']);
         $checkout = $installation->checkout;
         clearstatcache(true);
         $fileStat = @lstat($checkout);
@@ -174,7 +177,7 @@ final class DependencyRetirement
             self::checkTracked($checkout, $relative, $tracked);
             [$ignored] = Native::process(['git', 'check-ignore', '--quiet', '--', $relative], $checkout);
             Native::require($ignored === 0, 'Dependency root is not confirmed ignored: '.$relative);
-            self::inventory($path, $device, $entries);
+            Provider::requireConfinedHardLinks(self::inventory($path, $device, $entries));
         }
 
         return ['ancestors' => $ancestors, 'entries' => $entries];
@@ -246,22 +249,26 @@ final class DependencyRetirement
     }
 
     /**
-     * Records parents before descendants without following links
+     * Records entry snapshots and yields regular-file stats without following links
      *
      * @phpstan-param array<string,string> $entries
+     * @return Generator<string, array{dev: int, ino: int, nlink: int}>
      */
-    private static function inventory(string $path, int $device, array &$entries): void
+    private static function inventory(string $path, int $device, array &$entries): Generator
     {
-        $entry = self::entry($path, $device);
-        $entries[$path] = $entry;
-        if (str_starts_with($entry, self::DIRECTORY.':')) {
+        $stat = self::entry($path, $device);
+        $entries[$path] = self::identity($stat);
+        $kind = $stat['mode'] & 0170000;
+        if ($kind === 0100000) {
+            yield $path => $stat;
+        } elseif ($kind === self::DIRECTORY) {
             Native::require(realpath($path) === $path, 'Dependency directory is aliased: '.$path);
             $names = scandir($path);
             Native::require($names !== false, 'Cannot inspect dependency directory: '.$path);
             self::checkGitBoundary($path);
             foreach ($names as $name) {
                 if ($name !== '.' && $name !== '..') {
-                    self::inventory($path.'/'.$name, $device, $entries);
+                    yield from self::inventory($path.'/'.$name, $device, $entries);
                 }
             }
         }
@@ -281,14 +288,14 @@ final class DependencyRetirement
      */
     private static function directory(string $path, int $device): string
     {
-        $entry = self::entry($path, $device);
+        $stat = self::entry($path, $device);
         Native::require(
-            str_starts_with($entry, self::DIRECTORY.':') && realpath($path) === $path,
+            ($stat['mode'] & 0170000) === self::DIRECTORY && realpath($path) === $path,
             'Dependency root ancestor is aliased or not a directory: '.$path
         );
         self::checkSpelling($path);
 
-        return $entry;
+        return self::identity($stat);
     }
 
     /**
@@ -305,9 +312,11 @@ final class DependencyRetirement
     }
 
     /**
-     * Reads entry identity and change metadata without opening files or following links
+     * Reads and qualifies entry metadata without opening files or following links
+     *
+     * @return array{dev: int, ino: int, mode: int, nlink: int, mtime: int, ctime: int, size: int}
      */
-    private static function entry(string $path, int $device): string
+    private static function entry(string $path, int $device): array
     {
         clearstatcache(true);
         $fileStat = @lstat($path);
@@ -317,16 +326,28 @@ final class DependencyRetirement
             'Dependency entry changed or has an alias, foreign owner or filesystem: '.$path
         );
         $kind = $fileStat['mode'] & 0170000;
-        $identity = $kind.':'.$fileStat['ino'].':'.$fileStat['mode'];
+        Native::require(
+            $kind === self::DIRECTORY || $kind === 0100000 || ($kind === 0120000 && $fileStat['nlink'] === 1),
+            'Special or hard-linked symlink dependency entry retained: '.$path
+        );
+
+        return $fileStat;
+    }
+
+    /**
+     * Records the comparison fields for the pre-removal inventory recheck
+     *
+     * @param array{ino: int, mode: int, nlink: int, mtime: int, ctime: int, size: int} $stat
+     */
+    private static function identity(array $stat): string
+    {
+        $kind = $stat['mode'] & 0170000;
+        $identity = $kind.':'.$stat['ino'].':'.$stat['mode'];
         if ($kind === self::DIRECTORY) {
             // Our own unlinks change directory timestamps and link counts.
             return $identity;
         }
-        Native::require(
-            in_array($kind, [0100000, 0120000], true) && $fileStat['nlink'] === 1,
-            'Special or hard-linked dependency entry retained: '.$path
-        );
 
-        return $identity.':'.$fileStat['mtime'].':'.$fileStat['ctime'].':'.$fileStat['size'];
+        return $identity.':'.$stat['mtime'].':'.$stat['ctime'].':'.$stat['size'].':'.$stat['nlink'];
     }
 }

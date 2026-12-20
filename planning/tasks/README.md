@@ -802,7 +802,7 @@
 | [TASK-00797](00797-TASK.md) | Adopt an operator-approved commit during an active Build | done | — |
 | [TASK-00798](00798-TASK.md) | Restore bin/install-harness and --check for local checkout updates | done | — |
 | [TASK-00799](00799-TASK.md) | Prompt for the exact repair limit command when Build runs out | done | — |
-| [TASK-00800](00800-TASK.md) | Allow hard links confined to one disposable dependency directory | ready-for-agent | — |
+| [TASK-00800](00800-TASK.md) | Allow hard links confined to one disposable dependency directory | done | — |
 | [TASK-00801](00801-TASK.md) | Retire the PHP stage renderer and obsolete Sync guidance | done | — |
 | [TASK-00802](00802-TASK.md) | Reuse one verification handoff across independent delivery roles | ready-for-agent | — |
 | [TASK-00803](00803-TASK.md) | Shorten the ordinary Build Work Land and Sync paths | ready-for-agent | — |

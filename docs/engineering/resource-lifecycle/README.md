@@ -168,3 +168,21 @@ container startup order, process visibility or proof of retirement.
 
 This view omits Docker teardown details, other worktree types and Worktrunk postconditions. Checks and
 removals are not atomic. Source tracing does not prove live retirement.
+
+## Hard links in dependency retirement
+
+![Agent OS inventories one install root at a time, the shared provider accounts for links, and Agent OS rechecks before removal](dependency-hard-links.png)
+
+**Existing implementation at `0c33a9a916716296bca13f38dc888ad4220d0b8b`.**
+[Editable Python](dependency-hard-links.py) · [Provider and pin guidance](../LOCAL_TOOLING.md#check-hard-links-before-retiring-a-dependency-install).
+
+| Step | Source trace at that revision |
+|---|---|
+| 1 | Delivered-worktree finish ([`WorktreeRemoval::remove`](../../../scripts/Runtime/WorktreeRemoval.php#L406-L412)) and human QA down ([`Command::dispose`](../../../scripts/HumanQa/Command.php#L636-L653)) reach [`DependencyRetirement::retire`](../../../scripts/Runtime/DependencyRetirement.php#L31-L40). It requires `dependency-hard-links` before the walk. The [tooling loader](../../../scripts/tooling.php#L7-L26) uses the qualified installed pin when selected and otherwise uses the bundled provider. A pin that lacks the capability reports incompatibility; it does not fall back or change the saved selection. |
+| 2 → 3 | [`DependencyRetirement::selection`](../../../scripts/Runtime/DependencyRetirement.php#L140-L183) keeps root eligibility in Agent OS, and [`entry`](../../../scripts/Runtime/DependencyRetirement.php#L319-L335) checks ownership, filesystem and file type. The physical [walk](../../../scripts/Runtime/DependencyRetirement.php#L253-L273) records entry snapshots and passes only regular-file names and `lstat` fields `dev`, `ino` and `nlink` from one root to [`Provider::requireConfinedHardLinks`](../../../scripts/Tooling/Provider.php#L51-L83). The provider groups distinct names by device and inode. A missing, inconsistent or unaccounted link count stops removal, even when another name is in a different eligible root. The provider neither walks nor deletes files. |
+| 4 → 5 | For each root, [`DependencyRetirement::retire`](../../../scripts/Runtime/DependencyRetirement.php#L66-L92) rechecks identity, [mounts and readers](../../../scripts/Runtime/SourceProtection.php#L91-L127), selected Docker absence and source. It reruns selection and the provider decision for this root, compares the [snapshots, including file link counts](../../../scripts/Runtime/DependencyRetirement.php#L338-L354), then checks native protections and the locator again. Only then does [`removeRoot`](../../../scripts/Runtime/DependencyRetirement.php#L124-L136) invoke device-limited native removal and verify absence. A failed recheck keeps the remaining source, registration and recovery state; prior effects are not rolled back. |
+
+This source trace focuses on the handoff from the native walk to the installed decision and back to
+native deletion. It omits teardown and Worktrunk details: independently safe Docker teardown can finish
+even if source is held. The checks are snapshots, not an atomic check and delete. This view does not
+qualify additional mounts or replace live allow, hold and retry evidence.
