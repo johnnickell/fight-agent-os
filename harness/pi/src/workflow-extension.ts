@@ -148,7 +148,10 @@ export default function installWorkflow(pi: ExtensionAPI) {
     const holds = run.refusals?.filter(row => row !== run.landRefusal).map(row =>
       ` ${row.role} did not start at ${row.attempt}. Keep ${row.branch} at ${row.head}, repair: ${row.repair}, with unchanged usage. ${recoveryAction(row)}`).join('') ?? '';
     const start = `Continue the original ${run.task} Build in ${run.run}, without expanding the original operator scope. Read the current Build skill, ${run.ledger}, ${run.context}, and the current canonical reports. Reconcile any Local verification decision with the current TASK, branch, candidate and actual diff. If a decision changed only the scope of an evidence-only Review hold, retain the prior attempt and send fresh independent Review with unchanged repair accounting. ${taskEvidenceDetails(run)}${landHold}${holds}${holds ? ' Continue separately authorized work on the same head under its own admission rules; keep prior reports and acceptance unchanged by the refusal.' : ''}`;
-    if (run.publicationIssue) return `${start} Hosted evidence is pending: ${run.publicationIssue}. Do not infer current PR state from an unavailable lookup. Choose authorized independent evidence work on ${run.deliveryHead ?? historyCandidate(run.previous).head} in ${run.previous.checkout}. Hosted action waits for verification of the exact subject. Keep ${counts(run)} unchanged.`;
+    if (run.publicationIssue) {
+      const head = run.deliveryHead ?? run.closeoutHead ?? historyCandidate(run.previous).head;
+      return `${start} Hosted evidence is pending: ${run.publicationIssue}. Do not infer current PR state from an unavailable lookup. Choose authorized independent evidence work on ${head} in ${run.previous.checkout}. Hosted action and delivery cleanup wait for verification of the exact subject. Keep ${counts(run)} unchanged.`;
+    }
     if (run.readinessHold) return `${start} ${run.readinessHold} The exact retained candidate is ${run.deliveryHead} in ${run.previous.checkout}. Continue authorized independent evidence work on it under the normal report rules. No source changes, PR writes, closeout or cleanup; do not infer delivery. Keep ${counts(run)} unchanged.`;
     if (!revision && run.retirement?.state === 'pending') {
       const { publication, removed, localIssue } = run.retirement;
@@ -661,7 +664,8 @@ export default function installWorkflow(pi: ExtensionAPI) {
             }
             const revision = cleanup && run.revisionReady && (run.cleanNoOp || !run.simplification?.engineer) ? { text: cleanup.text } : undefined;
             if (run.file) {
-              if (!simplify && !run.simplification && run.revisionReady && !revision && !run.publication.removed && scope !== undefined) {
+              if (!simplify && !run.simplification && run.revisionReady && !revision && !run.publication.removed &&
+                  scope !== undefined && (explicit || !run.retirement)) {
                 const checkout = run.checkout ?? run.previous.checkout;
                 if (explicit && explicit !== checkout) {
                   throw new Error(`${task}: requested checkout ${explicit} does not match the verified Build checkout ${checkout}.`);

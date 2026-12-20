@@ -3283,6 +3283,7 @@ console.log(JSON.stringify(view ? row : mode === 'all' || row.state === 'OPEN' ?
       await revisionHost.session.prompt(command);
       assert.match(notices.at(-1), /Active Build owner/);
       const statusCommand = `/skill:build ${task}`, statusNotices = [];
+      const inspectCheckout = `${statusCommand} --checkout "${checkout}"`;
       const viewerManager = sdk.SessionManager.create(root, settingsData.sessionDir), viewerId = viewerManager.getSessionId();
       viewerManager.appendMessage({ role: 'user', content: 'Status viewer in a separate conversation.', timestamp: Date.now() });
       viewerManager.appendMessage(ai.fauxAssistantMessage('Start the status fixture.'));
@@ -3296,7 +3297,7 @@ console.log(JSON.stringify(view ? row : mode === 'all' || row.state === 'OPEN' ?
       const savedBuild = readFileSync(originFile), savedViewer = readFileSync(viewerManager.getSessionFile());
       const existingLock = identity(ownerFile), existingOwner = readFileSync(ownerFile);
       const hasStatus = notices => notices.some(message => [pr, head, ledger, '1 used, 5 approved, 4 available'].every(fact => message.includes(fact)));
-      await statusHost.session.prompt(statusCommand);
+      await statusHost.session.prompt(inspectCheckout);
       const observedWhileOwned = hasStatus(statusNotices);
       assert.deepEqual(readFileSync(ownerFile), existingOwner);
       assert.deepEqual(identity(ownerFile), existingLock);
@@ -3308,12 +3309,11 @@ console.log(JSON.stringify(view ? row : mode === 'all' || row.state === 'OPEN' ?
       const savedIndex = readIndex(), savedLedger = readFileSync(ledger);
       const missingStatus = [];
       for (const input of [
-        `${statusCommand} --checkout "${checkout}"`,
+        inspectCheckout,
         `${statusCommand} --checkout ${checkout}/`,
         `${statusCommand} --checkout  ${checkout}`,
         `${statusCommand} --checkout "${checkout}/path with spaces/.."`,
         `/skill:build  ${task}\t--checkout\t'${checkout}/.'  `,
-        `/skill:build  ${task}  `,
       ]) {
         statusNotices.length = 0;
         await statusHost.session.prompt(input);
@@ -3357,7 +3357,7 @@ console.log(JSON.stringify(view ? row : mode === 'all' || row.state === 'OPEN' ?
       const originalNotices = [];
       ({ session: originalViewer } = await create(sdk.SessionManager.open(originFile, settingsData.sessionDir),
         { mode: 'tui', notify: message => originalNotices.push(message) }));
-      await originalViewer.prompt(statusCommand);
+      await originalViewer.prompt(inspectCheckout);
       assert.equal(existsSync(ownerFile), false, 'same-session status must not reserve the Build');
       assert.ok(hasStatus(originalNotices));
       assert.deepEqual(readFileSync(originFile), savedBuild);

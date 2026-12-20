@@ -713,7 +713,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
   commit('Accepted input');
   request.head = git(request.checkout, 'rev-parse', 'HEAD');
   preparedLedger(request);
-  if (retiredReady || retiredContinuation || settledDraftReady && scenario.includes('with cleanup')) {
+  if (retiredReady || retiredContinuation || settledDraftReady && !scenario.includes('after stop')) {
     mkdirSync(join(root, 'harness/pi'), { recursive: true });
     writeFileSync(join(root, 'harness/pi/package.json'), '{"name":"@fight/agent-os-pi"}');
     git(root, 'add', 'harness/pi/package.json');
@@ -1017,7 +1017,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     }
     git(request.checkout, 'reset', '--hard', head); // Restore the disposable fixture, never the Build checkout.
   };
-  const expectRetirement = async (head, { savedState = [], retained = false } = {}) => {
+  const expectRetirement = async (head, { savedState = [], retained = false, registered = false } = {}) => {
     const owner = await adapter(root, entries, ctx.sessionManager.getSessionId());
     try {
       owner.save();
@@ -1041,6 +1041,15 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
         assert.deepEqual(entries, completed);
       };
       assert.equal(git(root, 'rev-parse', ref), head);
+      if (registered) {
+        const beforeStatus = [...entries];
+        assert.deepEqual(await owner.input(`${input} --checkout ${request.checkout}`), { action: 'handled' });
+        assert.match(owner.notices.at(-1), /verified open/);
+        assert.deepEqual(entries, beforeStatus);
+        await expectContinuation();
+        assert.equal(existsSync(request.checkout), true);
+        git(root, 'worktree', 'remove', request.checkout);
+      }
       await expectContinuation(); // A surviving ref alone is neither a completed removal nor authority to remove it.
       if (retained) {
         const saved = readFileSync(handoff);
@@ -1118,7 +1127,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
       await expectReady();
       await expectReady();
       assert.equal(prepareStage(ctx, cleanup, f.options).publication.cleanupOnly, true);
-      if (stopped) {
+      if (!scenario.includes('with cleanup')) {
         git(remote, 'update-ref', ref, first.head, head);
         await assert.rejects(resume(), /origin|exact draft/i);
         git(remote, 'update-ref', ref, head, first.head);
@@ -1126,8 +1135,15 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
         mkdirSync(review.attempt);
         writeFileSync(join(review.attempt, 'request.md'), 'Review the exact clean local candidate only.');
         forgeUnavailable = true;
-        assert.match((await resume()).publicationIssue, /could not be read from GitHub/i);
-        prepareStage(ctx, review, f.options).publication.check();
+        const [beforeForge, beforeRefs] = [forgeReads, refReads];
+        const offline = await resume();
+        assert.match(offline.publicationIssue, /could not be read from GitHub/i);
+        assert.equal(offline.retirement, undefined);
+        assert.ok(!offline.revisionReady);
+        assert.deepEqual([forgeReads - beforeForge, refReads - beforeRefs], [1, 1]);
+        const reviewStage = prepareStage(ctx, review, f.options);
+        assert.match(reviewStage.prompt, /Local evidence only.*Do not treat saved publication details as current/);
+        reviewStage.publication.check();
         assert.throws(() => prepareStage(ctx, cleanup, f.options), /could not be read from GitHub/i);
         git(remote, 'update-ref', ref, first.head, head);
         assert.throws(() => prepareStage(ctx, review, f.options), /origin/i);
@@ -1138,10 +1154,12 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
         rmSync(untracked);
         forgeUnavailable = false;
         await expectReady();
-        await expectSourceHolds(resume, expected);
-        git(root, 'worktree', 'remove', request.checkout);
+        if (stopped) {
+          await expectSourceHolds(resume, expected);
+          git(root, 'worktree', 'remove', request.checkout);
+        } else await expectRetirement(head, { registered: true });
         await expectReady(true);
-      } else if (scenario.includes('with cleanup')) {
+      } else {
         const timed = scenario.endsWith('timeout');
         const stopCleanup = new AbortController();
         request.attempt = cleanup.attempt;

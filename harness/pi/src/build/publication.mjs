@@ -12,7 +12,9 @@ const fields = 'url,state,title,isCrossRepository,baseRefName,headRefName,headRe
 const openFields = `${fields},isDraft`;
 const fail = reason => { throw new Error(`${reason}. Reconcile the original Land attempt and exact open PR before dispatch; do not replay Land`); };
 const competingOpen = pr => fail(`Found a competing open PR ${pr} on the original branch`);
-export class ForgeUnavailable extends Error {}
+export class ForgeUnavailable extends Error {
+  constructor(message = 'Publication could not be read from GitHub (PR history unavailable)') { super(message); }
+}
 const gh = (cwd, ...args) => JSON.parse(execFileSync('gh', args, {
   cwd, encoding: 'utf8', timeout: 10000, maxBuffer: 128 * 1024, stdio: ['ignore', 'pipe', 'pipe'],
 }));
@@ -58,7 +60,7 @@ function observeOpen({ base, branch, task }, expected, allowMissing = false, req
     rows = gh(base, 'pr', 'list', '--state', 'open', '--head', branch, '--limit', '2', ...options);
   } catch (error) {
     if (error instanceof SyntaxError) fail('Publication could not be read: invalid GitHub response');
-    throw new ForgeUnavailable('Publication could not be read from GitHub');
+    throw new ForgeUnavailable();
   }
   if (!Array.isArray(rows) || rows.length > 1) fail('Ambiguous publication for the original branch');
   if (!rows.length) {
@@ -477,6 +479,15 @@ export function observeCloseout(row, repo, head, { settled = false, continuedPR,
   const cwd = settled && checkoutRemoved(row) ? base : row.checkout;
   checkDestination(row, repo, cwd);
   checkedBase(row, { baseBranch });
+  const recorded = originalPR(row, head, { input: row.head, continuedPR, historicalPR });
+  let rows;
+  try {
+    rows = gh(base, 'pr', 'list', '--state', 'all', '--head', branch, '--limit', '2', '--repo', `github.com/${repo}`,
+      '--json', `${openFields},mergeCommit`);
+  } catch (error) {
+    if (error instanceof SyntaxError) throw Error(`Could not read PR history for ${branch} in ${repo}: invalid GitHub response`);
+    throw new ForgeUnavailable();
+  }
   const { remoteHead, baseHead } = originHeads(cwd, branch, baseBranch);
   const related = commit => {
     try { ancestor(base, row.head, commit); ancestor(base, commit, head); }
@@ -487,14 +498,8 @@ export function observeCloseout(row, repo, head, { settled = false, continuedPR,
     try { ancestor(base, row.closeoutRemoteHead, remoteHead); }
     catch { throw Error('The origin branch no longer retains the head verified in the earlier Land attempt'); }
   }
-  let rows;
-  try {
-    rows = gh(base, 'pr', 'list', '--state', 'all', '--head', branch, '--limit', '2', '--repo', `github.com/${repo}`,
-      '--json', `${openFields},mergeCommit`);
-  } catch { throw Error(`Could not read PR history for ${branch} in ${repo}`); }
   if (!Array.isArray(rows) || rows.length > 1) throw Error('PR history for the original branch is ambiguous');
   const pr = rows[0], binding = { repo, branch, baseBranch, baseHead, remoteHead };
-  const recorded = originalPR(row, head, { input: row.head, continuedPR, historicalPR });
   if (!pr && !recorded) {
     if (!remoteHead && row.closeoutRemoteHead) throw Error('The origin branch verified in the earlier Land attempt is now missing');
     return { ...binding, state: remoteHead ? 'branch-only' : 'unpublished' };
@@ -702,14 +707,19 @@ export function recoverRecordedPublication(row, removed, allowMissing = false, o
     requireReadyPublication(publication);
     // Matched history and receipt already bind the locally verified output; no tracking ref need survive restart.
     verifyRetiredPublication(row, publication, true);
-    verifyPublishedCommit(row, publication);
   }
+  verifyRecordedLandOutput(row, publication);
+  return publication;
+}
+
+// Historical output checks do not establish current PR state.
+export function verifyRecordedLandOutput(row, publication) {
+  verifyPublishedCommit(row, publication);
   if (row.landAdmission?.draft || row.deliveryPublication?.draft || row.closeoutFrom && !publication.draft) {
     draftCloseoutHead(row, publication);
     if (!row.cleanupOnly && !publication.draft && !row.publication.draft) verifyDraftReadiness(row, publication);
   }
   if (row.cleanupOnly && ![row.head, row.landAdmission?.head].every(head => publication.head === head)) fail('The ready cleanup head changed');
-  return publication;
 }
 
 export function recoverPublication(row, candidate, removed, allowMissing = false, observed) {
