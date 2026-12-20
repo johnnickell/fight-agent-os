@@ -14,7 +14,7 @@ Resolve the exact PR, branch, TASK, revision range or current change from the re
 Prefer the unambiguous Build just completed or PR just inspected when the operator names no target. Ask only
 for a missing choice. Check repository, comparison base, head, ownership, local changes and live publication
 state before acting. A closed unmerged PR, competing writer or contradictory evidence holds the affected work.
-Use the [Build cleanup intake](../build/SKILL.md#simplify-a-completed-change) in this conversation. Do not ask
+Use the [Build cleanup intake](../build/references/exceptions.md#simplify-a-completed-change) in this conversation. Do not ask
 for another command, run an automatic cleanup after ordinary Build, or start a second delivery workflow.
 
 Assign fresh Engineer to read the **whole change** against its verified base, including earlier attempts,
