@@ -80,7 +80,7 @@ Report the actual commit, remote head or PR, as applicable. Writing a plan grant
 ## Batch selected assessment findings
 
 Use the same intake for `audit-code`, `audit-runs`, `compare` and `retro`, whether one or several workers
-explored the evidence. Accept the [shared draft request](../audit-code/references/selectable-findings.md#from-selection-to-draft-request)
+explored the evidence. Accept the [shared draft request](../../../harness/pi/src/selectable-findings.md#from-selection-to-draft-request)
 or the operator's explicit report name, version and finding IDs with the shareable finding summaries. Check
 that the selection matches the issued reports before acting. Do not guess selections, include unselected
 findings, or open private runs to fill in missing context. Ask only for unresolved decisions or required inputs.

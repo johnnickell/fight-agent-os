@@ -46,7 +46,7 @@ Keep confirmed defects, unanswered questions and optional improvements distinct.
 of a defect; style taste is not a failure unless an applicable accepted rule requires it. No findings is valid for
 a small sample, and does not certify the rest of the system.
 
-Deliver findings in impact order using the shared [selectable audit findings](references/selectable-findings.md)
+Deliver findings in impact order using the shared [selectable audit findings](../../../harness/pi/src/selectable-findings.md)
 format. When the operator selects findings, use the shared checks to return a copyable draft request or explain
 what blocks it. Never dispatch the writer or write a TASK. Keep ordinary reports in the response; requested
 local evidence belongs under ignored `.runs/` subfolders. No PDF, Desktop output, scanner or repository-wide

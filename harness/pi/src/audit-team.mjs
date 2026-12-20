@@ -1,4 +1,4 @@
-import { closeSync, constants, fstatSync, openSync, readSync } from 'node:fs';
+import { closeSync, constants, fstatSync, openSync, readFileSync, readSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 
@@ -60,9 +60,8 @@ const synthesize = 'Write one Audit Runs report. First state the answer, coverag
   'For each candidate cite exact source labels, frequency over eligible cases, effort and likely benefit with uncertainty. ' +
   'Name the owner, inputs, expected result, allowed effects, exceptions, response to unknown state, steps removed and a representative check with its expected result. Never guess an ambiguous target. ' +
   'Rank by impact, cost and risk. Cite existing work from the packet before proposing a new TASK; if coverage is unknown, say so. Consolidate overlapping findings. ' +
-  'Use plain Markdown with report name and version, repository, inspected revision, scope and limits. Give each finding a stable ID, observation, shareable evidence, cause and confidence, impact and disposition. ' +
-  'Mark proposals unselected; if any are actionable, use Next: to invite explicit selection by report name, version and IDs for a chat-only draft, not execution. ' +
-  'If no change is supported, say so and use Next: to name existing work, the evidence gap or no change. Do not expand the audit or start follow-up work.';
+  'If no change is supported, say so and use Next: to name existing work, the evidence gap or no change. Do not expand the audit or start follow-up work. ' +
+  'Apply the shared rules below to this report and any invitation to select findings. Only the owning session handles operator selections.';
 
 function handoff(result, assignment) {
   const { assignment: id, question, evidence } = assignment;
@@ -87,6 +86,7 @@ export async function runAuditTeam({ packet, mode, registry, agentFile, pi, ctx,
   requireThat(registry?.capabilities?.beforeSessionStart === true && registry.capabilities.boundRootSession === true &&
     registry.capabilities.requiredAgentFile === true && registry.capabilities.evidenceOnly === true && typeof registry.spawn === 'function' && typeof registry.getRecord === 'function' && registry.hasRunning?.() === false,
   'The bundled engine is missing, busy or lacks the required startup hooks.');
+  const findingsRules = readFileSync(new URL('./selectable-findings.md', import.meta.url), 'utf8').trim();
   const start = performance.now(), deadline = start + budget.seconds * 1000;
   const timer = AbortSignal.timeout(budget.seconds * 1000);
   const stop = AbortSignal.any([signal, timer]);
@@ -176,7 +176,7 @@ export async function runAuditTeam({ packet, mode, registry, agentFile, pi, ctx,
     const review = team && handoffs.some(item => item.status === 'reported') ?
       await run('citation reviewer', sol, 'high', reconcile, { scope, assignments, handoffs }) : { status: 'not-started' };
     const final = !team || review.status === 'completed' ?
-      await run('coordinator', sol, 'high', synthesize, { scope, assignments, handoffs, review }) : { status: 'not-started' };
+      await run('coordinator', sol, 'high', `${synthesize}\n\n${findingsRules}`, { scope, assignments, handoffs, review }) : { status: 'not-started' };
     const reported = calls.filter(call => call.usage);
     const sum = key => reported.length && reported.every(call => Number.isFinite(call.usage[key])) ?
       reported.reduce((total, call) => total + call.usage[key], 0) : null;

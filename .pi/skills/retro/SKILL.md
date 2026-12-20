@@ -80,7 +80,7 @@ Link each conclusion to shareable evidence. Name any missing proof and its owner
 list is valid; do not invent a new TASK to fill it.
 
 Check relevant open work first and point to an existing owner or TASK instead of proposing a duplicate. For
-new proposals and any operator selection, read and apply the [shared selectable findings and draft format](../audit-code/references/selectable-findings.md).
+new proposals and any operator selection, read and apply the [shared selectable findings and draft format](../../../harness/pi/src/selectable-findings.md).
 If that reference is unavailable, report the gap and stop before offering a selection or draft. Offer unselected,
 owner-grouped proposals with verification; only a valid selection from an unchanged report can produce a
 copyable, chat-only draft request for Writing for Agents. Do not invoke it. End with `Next:` naming the

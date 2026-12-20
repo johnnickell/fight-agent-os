@@ -77,7 +77,7 @@ Group proposals by responsible repository or owner and rank by impact, cost and 
 across groups. Link existing work before proposing a new TASK and consolidate overlapping findings. Keep
 practices to preserve and open questions separate from selectable changes.
 
-Read and apply the [shared selectable findings format](../audit-code/references/selectable-findings.md) before
+Read and apply the [shared selectable findings format](../../../harness/pi/src/selectable-findings.md) before
 issuing a selectable report or turning a selection into a draft. If you cannot read the format, name the missing
 reference and stop before offering a selection or draft.
 
