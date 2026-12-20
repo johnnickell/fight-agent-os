@@ -25,6 +25,7 @@ delete process.env.PI_CODING_AGENT_SESSION_DIR;
 process.env.FIGHT_WORKFLOW_PHASE = 'build'; process.env.FIGHT_WORKFLOW_TASK = 'TASK-00561'; process.env.FIGHT_WORKFLOW_CHECKOUT = root;
 const load = path => import(pathToFileURL(path));
 const accountingOnly = process.argv[5] === '--repair-accounting';
+const adoptCandidate = accountingOnly && process.argv[6] === '--adopt-candidate';
 const syncOnly = process.argv[5] === '--sync-only';
 const admissionContinuation = process.argv[5] === '--admission-continuation';
 const workRefusal = process.argv[5] === '--work-refusal';
@@ -47,7 +48,7 @@ if (accountingOnly) {
 }
 git('add', '.'); git('-c', 'user.name=Harness fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'Controlled fixture');
 const settingsData = { packages: [harness], skills: [fileURLToPath(new URL('../../../../.pi/skills', import.meta.url))], sessionDir: join(agentDir, 'sessions'),
-  compaction: { enabled: false }, retry: { enabled: false } };
+  compaction: { enabled: false }, retry: { enabled: adoptCandidate, maxRetries: 1, baseDelayMs: 1 } };
 writeFileSync(join(agentDir, 'settings.json'), JSON.stringify(settingsData)); process.chdir(root);
 const roles = ['engineer', 'reviewer', 'qa', 'land'];
 const faux = ai.fauxProvider({ provider: 'faux', tokensPerSecond: 1000,
@@ -69,10 +70,10 @@ const fresh = (name, role = 'engineer', repairsUsed = 0, repair = false, timeout
     record: buildRecord, head: git('rev-parse', 'HEAD'), attempt,
     provider: 'faux', model: role, thinking: 'high', timeout, repair, repairsUsed, repairLimit: 5 };
 };
-async function loadSession({ sessionManager, sessionStartEvent }) {
+async function loadSession({ sessionManager, sessionStartEvent }, extensionFactories) {
   const settings = sdk.SettingsManager.create(root, agentDir, { projectTrusted: true }), events = sdk.createEventBus();
   const loader = new sdk.DefaultResourceLoader({ cwd: root, agentDir, settingsManager: settings, eventBus: events,
-    noThemes: true, noPromptTemplates: true });
+    noThemes: true, noPromptTemplates: true, extensionFactories });
   await loader.reload(); assert.deepEqual(loader.getExtensions().errors, []);
   const { session } = await sdk.createAgentSession({ cwd: root, agentDir, modelRuntime: runtime,
     model: faux.getModel('coordinator'), thinkingLevel: 'medium', settingsManager: settings, resourceLoader: loader,
@@ -82,8 +83,8 @@ async function loadSession({ sessionManager, sessionStartEvent }) {
   assert.equal(loader.getExtensions().extensions.filter(extension => extension.path.endsWith('/src/subagents-extension.ts')).length, 1);
   return { session, services: { cwd: root, agentDir, modelRuntime: runtime }, diagnostics: [] };
 }
-async function create(sessionManager = sdk.SessionManager.create(root, settingsData.sessionDir), { mode, notify } = {}) {
-  const loaded = await loadSession({ sessionManager }), { session } = loaded;
+async function create(sessionManager = sdk.SessionManager.create(root, settingsData.sessionDir), { mode, notify, extensionFactories } = {}) {
+  const loaded = await loadSession({ sessionManager }, extensionFactories), { session } = loaded;
   await session.bindExtensions({ onError: error => errors.push(error.message), mode,
     ...(notify && { uiContext: { ...session.extensionRunner.getUIContext(), notify } }) });
   return loaded;
@@ -271,8 +272,14 @@ if (admissionContinuation) {
 if (accountingOnly) {
   writeFileSync(join(root, '.git/info/exclude'), '/.runs/\n');
   const direct = /^--direct-(add|total|continue)$/.exec(process.argv[6] ?? '')?.[1];
-  const adoptCandidate = process.argv[6] === '--adopt-candidate';
-  const notices = [], tui = { mode: 'tui', notify: message => notices.push(message) };
+  let continueOnce = false;
+  const notices = [], tui = { mode: 'tui', notify: message => notices.push(message),
+    ...(adoptCandidate && { extensionFactories: [pi => pi.on('agent_before_settle', event => {
+      if (!continueOnce) return;
+      continueOnce = false;
+      return { continue: true, entries: [...event.entries, { type: 'custom_message', customType: 'fixture-follow-up',
+        content: 'Controlled extension continuation, not operator input.', display: false }] };
+    })] }) };
   let { session: owner } = await create(undefined, direct || adoptCandidate ? tui : undefined);
   const file = owner.sessionManager.getSessionFile();
   const status = async (used, limit = 5) => assert.deepEqual(
@@ -379,7 +386,35 @@ if (accountingOnly) {
       faux.setResponses([success]);
       await input('What changed in this commit?');
       assert.deepEqual(rows(), before);
+      const noApproval = (isError, refusal) => {
+        assert.equal(isError, true, 'a later turn cannot borrow unused approval');
+        assert.match(text({ result: refusal }), /No current interactive operator request/);
+      };
+      const noIdleApproval = async () => {
+        const refusal = await call(owner, 'fight_build_adopt_candidate', args);
+        noApproval(refusal.isError, refusal.result);
+      };
+      continueOnce = true;
+      faux.setResponses([success, use(args), success]);
+      await input(approval);
+      assert.equal(continueOnce, false);
+      const continuation = result('fight_build_adopt_candidate');
+      noApproval(continuation?.isError, continuation);
+      await noIdleApproval();
+      let abort, aborted;
+      const stop = owner.subscribe(event => {
+        if (event.type === 'agent_start') abort = owner.abort();
+        if (event.type === 'agent_settled') aborted = event.aborted;
+      });
+      try {
+        faux.setResponses([success]);
+        await input(approval);
+        await abort;
+      } finally { stop(); }
+      assert.equal(aborted, true, 'Pi must settle the aborted approval turn');
+      await noIdleApproval();
       await deny(args, /No current interactive operator request/, 'extension');
+      await deny(args, /No current interactive operator request/, 'rpc');
       await deny({ ...args, paths: paths.slice(1) }, /unapproved.*README\.md/);
       git('switch', '-c', 'topic/wrong-adoption-branch');
       await deny(args, /checkout branch.*differs/);
@@ -398,13 +433,28 @@ if (accountingOnly) {
       git('switch', 'topic/unapproved-successor');
       git('branch', '-f', exclusion.branch, head);
       git('switch', exclusion.branch);
-      faux.setResponses([use(args), success]);
-      await input(approval);
+      let retry;
+      const unsubscribe = owner.subscribe(event => { if (event.type === 'auto_retry_start') retry = event.attempt; });
+      try {
+        faux.setResponses([
+          ai.fauxAssistantMessage([], { stopReason: 'error', errorMessage: '503 Service Unavailable' }),
+          ({ messages }) => {
+            assert.equal(messages.at(-1).content[0].text, approval);
+            return use(args)();
+          },
+          success,
+        ]);
+        await input(approval);
+      } finally { unsubscribe(); }
+      assert.equal(retry, 1, 'Pi must retry the same operator prompt');
+      assert.equal(result('fight_build_adopt_candidate').isError, false, result('fight_build_adopt_candidate').content[0].text);
       assert.equal(decisions().length, 1, 'the approved three-file direct child should become the Build candidate');
+      assert.equal(decisions()[0].data.decision, approval);
       assert.equal(starts, started, 'approval is not a worker dispatch');
       assert.deepEqual(rows().slice(0, -1), before);
       await shutdown();
       ({ session: owner } = await create(sdk.SessionManager.open(file, settingsData.sessionDir), tui));
+      await noIdleApproval();
       faux.setResponses([use(args), success]);
       await input(approval);
       assert.equal(decisions().length, 1);
@@ -451,7 +501,7 @@ if (accountingOnly) {
       assert.equal(starts, started + 4);
       assert.deepEqual(errors, []);
       writeFileSync(join(evidence, 'candidate-adoption.json'), JSON.stringify({ from, head, drift, repairCount: [4, 5],
-        reviewStarts: starts - started, decisions: decisions().length, verification: [
+        nativeRetry: retry, reviewStarts: starts - started, decisions: decisions().length, verification: [
           { attempt: 'adopted-review', head: review.head, passes: review.verification?.passes ?? [], reviewStarts: 2 },
           { attempt: 'adopted-review-with-applicability', head: scopedReview.head, passes: scopedReview.verification.passes, reviewStarts: 2 },
         ], boundary: 'Disposable saved Pi session; scripted model/operator and assessments; no hosted effects.' }, null, 2) + '\n');

@@ -121,7 +121,6 @@ export default function installWorkflow(pi: ExtensionAPI) {
   type Recovery = false | { run: RecoveredBuild; approvedEdits?: string };
   let pendingBuild: PendingBuild | undefined;
   let candidateInput: { manager: ExtensionContext['sessionManager']; text: string } | undefined;
-  pi.on('agent_end', () => { candidateInput = undefined; });
   let interpretRequest: { manager: ExtensionContext['sessionManager']; continue: () => Promise<string> } | undefined;
   let inspectedPublication: { task: string; pr: string } | undefined;
   const counts = (run: RecoveredBuild) => `${run.repairsUsed} used, ${run.limit} approved, ${run.limit - run.repairsUsed} available`;
@@ -807,7 +806,10 @@ export default function installWorkflow(pi: ExtensionAPI) {
     if (!name) return;
     question = name;
   });
+  // Native retries precede this boundary; an extension continuation must not inherit approval.
+  pi.on('agent_before_settle', () => { candidateInput = undefined; });
   pi.on('agent_settled', event => {
+    candidateInput = undefined; // Aborts skip agent_before_settle.
     question = undefined;
     interpretRequest = undefined;
     if (!pendingBuild?.afterTurn) return;
@@ -817,6 +819,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
     } else sendBuildSwitch();
   });
   pi.on('session_shutdown', (event, ctx) => {
+    candidateInput = undefined;
     const manager = ctx.sessionManager;
     recoveredPublications.delete(manager);
     interpretRequest = undefined;
