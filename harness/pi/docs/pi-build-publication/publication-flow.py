@@ -5,7 +5,7 @@ from diagrams import Cluster, Diagram, Edge, Node
 
 with Diagram(
     "Pi Build publication and recovery | Existing implementation\n"
-    "Runtime: 2908ab6400e691c48125aa56ef173a1dbc07222f | Traces: README.md\n"
+    "Runtime: 7d7f75c49c20c8c19a86634de750eea9478826b9 | Traces: README.md\n"
     "Dotted arrows: ordered runtime calls and evidence flow",
     filename=str(Path(__file__).with_suffix("")), outformat="png", show=False, direction="TB",
     graph_attr={"fontname": "DejaVu Sans", "fontsize": "16", "pad": "0.3", "ranksep": "0.65", "dpi": "120"},
@@ -24,7 +24,7 @@ with Diagram(
         pending = Node("4a. Land continuation | Only missing authorized effects\nReuse a verified push or draft. Check again before writing.\nA redraft keeps the PR and head. Pending hosted proof\nholds readiness, not independent evidence.", nodeid="pending")
         ready = Node("4a. publication.mjs | Verify retained readiness\nRequire the original Land action and policy proof\nfor the exact PR, base and head, plus TASK closeout.\nA ready flag alone is not proof.", nodeid="ready")
         local = Node("Hold dependent writes and cleanup\nContinue authorized local evidence on the clean candidate.\nReturn restored original proof to this Build for recheck.", nodeid="local")
-        checkpoint = Node("repair-owner.mjs | Settled cleanup-only worker stopped\nVerify the bound ready PR, live origin ref and exact original locator.\nWith source gone, verify ref and runtime absence before stopping.", nodeid="checkpoint")
+        checkpoint = Node("repair-owner.mjs | Settled cleanup-only worker stopped\nVerify the bound ready PR, live origin ref and exact original locator.\nWith source gone, verify ref, runtime and saved state absence.", nodeid="checkpoint")
         cleanup = Node("workflow-extension.ts | Preserve pending cleanup through input\nUse the safe checkout and exact original path.\nDo not restore source, dispatch Land again or repeat publication.", nodeid="cleanup")
         retained = Node("3b. Retained checkout\nClaim original Build; verify latest published head\nor confirm matching pending edits\nA later Land can retain the restored checkout", nodeid="retained")
         restore = Node("3c. Open PR, restoration anchored to last Land\nShow the full request and exact PR\nConfirm local restoration or reuse before claiming\nVerify retirement, exact PR and live origin ref\nSave path before allocating; reuse it on restart", nodeid="restore")
