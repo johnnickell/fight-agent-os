@@ -59,8 +59,9 @@ semantic maintenance stays an explicit scoped Graphify skill operation. No graph
 
 ## Install
 
-Use [an exact npm release](#managed-personal-installation) for normal use or opt into
-[mutable checkout development](#mutable-checkout-development). Neither path grants trust, permissions,
+Install from a [reviewed local checkout](#install-or-update-from-a-checkout) or an
+[exact npm release](#install-or-update-one-exact-release). To test source without selecting it, use
+[mutable checkout development](#mutable-checkout-development). These paths do not grant trust, permissions,
 credentials or managed Agent access. For the registered personal package, follow the [bundled-agent profile and
 standalone-companion migration](SUBAGENTS.md#select-the-supported-profile) before launching. Never load two engines.
 
@@ -146,10 +147,6 @@ The Fight palettes are adapted from [Herdr’s named palettes][herdr-palette-inv
 
 ### Managed personal installation
 
-The release identity is `@fight/agent-os-pi` on `https://registry.npmjs.org/`, built from `harness/pi` in
-[`johnnickell/fight-agent-os`](https://github.com/johnnickell/fight-agent-os). The npm version is independent of
-Pi and Agent OS. This source does not publish the package or claim that it is available on the registry yet.
-
 Run as your normal user on macOS or Linux with npm, Node 22+ and a Pi that supports that Node runtime and
 can load this package. Leave `PI_CODING_AGENT_DIR` unset for the default (`~/.pi/agent`), or set it to the
 same absolute path, `~`, or `~/…` path for the installer and Pi. The installer rejects relative paths and
@@ -157,7 +154,36 @@ file URLs; use the corresponding absolute path instead. Do not override the prof
 at launch. The launchers in `~/.local/bin` point to one selected profile. Do not run installation commands
 as part of a repository setup script. Installation and selection are explicit personal operations.
 
+#### Install or update from a checkout
+
+After pulling reviewed changes, run these commands from the repository root:
+
+```sh
+./bin/install-harness          # Prepare and select this checkout for new Pi sessions
+./bin/install-harness --check  # Verify the current selection without updating it
+./bin/install-harness inspect  # Show what is selected and where it came from
+```
+
+The bare command prepares the files npm would ship, installs their locked runtime dependencies and probes
+Pi before switching the profile and its launchers. Dependency preparation may reach the npm registry; it never
+publishes the package. The command reuses a matching, verified copy and leaves older copies in place. A failed
+preparation or Pi probe leaves the previous selection in use. If a prior checkout installer selected a snapshot,
+`inspect` identifies it as `legacy-checkout-snapshot`. Run the bare command to migrate it; do not edit Pi settings
+or add a release receipt. An exact release with damaged or missing evidence is not a legacy snapshot.
+
+A `checkout-snapshot` reports its content ID, package version, source commit and whether Harness source had local
+edits at preparation. It has no registry provenance. `--check` works offline and succeeds only if the files npm
+would ship and the runtime lock match the selected snapshot, its installed files are intact, and it is registered
+with matching launchers. A changed shipped file counts even if the package version is unchanged; unrelated planning
+edits do not count. If the checkout differs or a launcher is missing, run the bare command. If the installed copy
+is damaged or a launcher belongs to something else, inspect that state before changing anything; the installer
+will not overwrite a damaged retained copy or a foreign launcher.
+
 #### Install or update one exact release
+
+The release identity is `@fight/agent-os-pi` on `https://registry.npmjs.org/`, built from `harness/pi` in
+[`johnnickell/fight-agent-os`](https://github.com/johnnickell/fight-agent-os). The npm version is independent of
+Pi and Agent OS. This source does not publish the package or claim that it is available on the registry yet.
 
 Obtain the exact stable `version` and `integrity` (`sha512-…`) from the reviewed release information. Compare
 them with the package's registry metadata. Work in an empty private directory with no alternate registry
@@ -176,9 +202,10 @@ test "$actual" = "$integrity" &&
   node ./agent-os-harness.mjs install "$version" "$integrity" "$archive"
 ```
 
-Stop if retrieval fails, the metadata differs, or the final command fails. The verified archive script (or
-`./bin/install-harness` from a separately reviewed checkout) invokes npm **offline** with lifecycle scripts
-and automatic peer installation disabled. The archive bundles just its two locked runtime dependencies;
+Stop if retrieval fails, the metadata differs, or the final command fails. The verified archive script invokes
+npm **offline** with lifecycle scripts and automatic peer installation disabled. From a separately reviewed
+checkout, `./bin/install-harness install "$version" "$integrity" "$archive"` does the same. The archive bundles
+just its two locked runtime dependencies;
 Pi supplies its own SDK peers. The installer checks the manifest and probes the exact package with the
 installed Pi in a temporary profile before changing selection. The probe checks loading and required flags,
 not all SDK behaviors, provider access or native terminal visuals. It does not pin a Pi version.
@@ -206,11 +233,18 @@ Pi still manages unrelated personal packages normally. With trust-gated project 
 [Pi's package precedence rules](https://pi.dev/docs/latest/packages#understand-scope-and-identity) apply;
 do not treat that as a verified exact launch. The installer does not edit project settings or override Pi trust.
 
-Use `agent-os-harness inspect-release "$version" "$integrity"` to inspect a retained target, then
-`agent-os-harness select "$version" "$integrity"` to roll back or select it again. Neither command fetches
-a substitute. Use the reviewed bootstrap if the launcher is missing. A missing, modified or unsupported
-copy stops the operation. On failure or interruption, compare the selection and launchers with `inspect`,
-`inspect-release` and private `pi list --no-approve`; do not relaunch or retry until the exact state is known.
+Before updating, use `inspect` to check the selected mode. If it reports `checkout-snapshot`, save its `id`
+and use `agent-os-harness select-snapshot "$id"` to return to that retained copy. Migration leaves a
+`legacy-checkout-snapshot` in place, but this rollback command cannot select it. For an exact release, use
+`agent-os-harness inspect-release "$version" "$integrity"` to inspect it, then
+`agent-os-harness select "$version" "$integrity"` to select it. Neither rollback fetches a substitute.
+Use the reviewed checkout wrapper if the launcher is missing or predates `select-snapshot`. A missing,
+modified or unsupported copy stops the operation. For a verified current checkout snapshot or exact release,
+`inspect` reports the selection but exits nonzero and names a missing or mismatched launcher. An intact legacy
+copy may lack launchers added since it was installed: `inspect` can exit 0 with `launchersMatch: false`.
+Check that field rather than relying on the exit status alone. On failure or interruption, compare the selection
+and launchers with `inspect`, `inspect-release` and private `pi list --no-approve`; do not relaunch or retry until
+the exact state is known.
 On an existing lock, check for a live installer/settings writer before clearing an abandoned lock.
 
 Updates select a new physical path for future loads only. Prior bytes, sessions and history are not removed.

@@ -800,5 +800,5 @@
 | [TASK-00795](00795-TASK.md) | Recover independent Review after an interrupted Engineer advances HEAD | done | — |
 | [TASK-00796](00796-TASK.md) | Accept multiline Build scope decisions and explain invalid records | done | — |
 | [TASK-00797](00797-TASK.md) | Adopt an operator-approved commit during an active Build | ready-for-agent | — |
-| [TASK-00798](00798-TASK.md) | Restore bin/install-harness and --check for local checkout updates | ready-for-agent | — |
+| [TASK-00798](00798-TASK.md) | Restore bin/install-harness and --check for local checkout updates | done | — |
 <!-- /planning:records -->

@@ -27,7 +27,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 1 | [TASK-00798](00798-TASK.md) | Restore bin/install-harness and --check for local checkout updates | — (standalone bug) | ready-for-agent | — | — |
 | 2 | [TASK-00777](00777-TASK.md) | Resume only unfinished publication and cleanup work | — (standalone chore) | ready-for-agent | — | — |
 | 3 | [TASK-00772](00772-TASK.md) | Pilot the shared PHP toolchain with Symfony and Laravel | — (standalone chore) | ready-for-agent | — | — |
 | 4 | [TASK-00797](00797-TASK.md) | Adopt an operator-approved commit during an active Build | — (standalone bug) | ready-for-agent | — | — |
@@ -480,6 +479,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 1 | [TASK-00779](00779-TASK.md) | Finish a worktree on OrbStack while unrelated bind-mounted projects keep running | — (standalone bug) | done | — | [PR #556](https://github.com/johnnickell/fight-agent-os/pull/556) |
 | 1 | [TASK-00790](00790-TASK.md) | Resume Sync when develop advances after an unpublished merge | — (standalone bug) | done | — | [PR #578](https://github.com/johnnickell/fight-agent-os/pull/578) |
 | 1 | [TASK-00795](00795-TASK.md) | Recover independent Review after an interrupted Engineer advances HEAD | — (standalone bug) | done | — | [PR #585](https://github.com/johnnickell/fight-agent-os/pull/585) |
+| 1 | [TASK-00798](00798-TASK.md) | Restore bin/install-harness and --check for local checkout updates | — (standalone bug) | done | — | [PR #599](https://github.com/johnnickell/fight-agent-os/pull/599) |
 | 2 | [TASK-00002](00002-TASK.md) | Establish and prove safe TASK execution | [TICKET-00002 — Establish safe TASK execution](../tickets/00002-TICKET.md) | done | — | [PR #2](https://github.com/johnnickell/fight-agent-os/pull/2) |
 | 2 | [TASK-00130](00130-TASK.md) | Strengthen engineering guidance and TASK delivery conventions | — (standalone chore) | done | — | [PR #33](https://github.com/johnnickell/fight-agent-os/pull/33) |
 | 2 | [TASK-00136](00136-TASK.md) | Design the project-local security audit skill | — (standalone chore) | done | — | — |

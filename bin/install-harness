@@ -1,3 +1,7 @@
 #!/usr/bin/env sh
 set -eu
-exec node "$(dirname "$0")/../harness/pi/bin/agent-os-harness" "$@"
+root=$(CDPATH= cd -P -- "$(dirname "$0")/.." && pwd)
+case "$#:${1:-}" in
+  0:|1:--check) set -- checkout "$root" "$@" ;;
+esac
+exec node "$root/harness/pi/bin/agent-os-harness" "$@"
