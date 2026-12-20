@@ -203,16 +203,24 @@ If the current session does not identify one Build, include its TASK ID: “Add 
 Pi can reopen the owning session from the same repository without starting a new Build. Questions, quoted or
 model-generated suggestions, and “continue” alone do not authorize an increase.
 
-`/fight-repair-limit TASK-NNNNN TOTAL` still sets the total in the owning session without continuing. Both paths
-require a larger whole-number total that Pi can store exactly. They check the registered checkout and the latest
-settled attempt before saving approval; the commit and any recorded branch must match. With older entries that
-record only the commit, the approval pins the current branch. Pi shows the used, approved and available counts.
+If a confirmed defect still needs a repair at exhaustion, use the exact commands Pi recommends. For example,
+if a Build for TASK-12345 has 8 used and 8 approved:
 
-An increase alone starts no worker. Adding “and continue” goes through normal Build admission using the saved
-counts. A replay does not add the same amount again or repeat a dispatch; to request more after a prior increase,
-give a new amount or a higher total. The approval stays in the original saved Build session, not another run or a
-fork. Do not use stale Markdown to infer it. If the count is unknown, do not charge a repair; continue independent
-actions that do not need it. A rejected preflight launches no worker.
+1. In its owning Pi session, enter `/fight-repair-limit TASK-12345 9`. This sets the **total**, not the amount
+   to add, and starts no worker. Use a higher valid total instead if you want more than one repair.
+2. Confirm 8 used, 9 approved and 1 available. Then enter `/skill:build TASK-12345` to resume the original
+   Build. Only normal admission can spend a repair.
+
+Both input paths require a larger whole-number total that Pi can store exactly. They check the registered
+checkout and latest settled attempt before saving approval; the commit and any recorded branch must match.
+With older entries that record only the commit, the approval pins the current branch. Adding “and continue”
+to a direct request goes through normal Build admission using the saved counts.
+
+A replay does not add the same amount again or repeat a dispatch. If the replay leaves zero available, use the
+exact total command and separate resume step above instead of rewording the request. If capacity remains,
+resume without another approval. Approval stays in the original saved Build, not a replacement or a fork.
+Do not infer counts from stale Markdown. If the count is unknown, do not suggest a total or charge a repair.
+Evidence work, Review, QA and Land can still proceed when otherwise eligible. A rejected preflight starts no worker.
 
 If an older Engineer attempt did not record its output commit and the checkout no longer matches its input,
 Pi defers approval. If the original terminal is closed, reopen the same Build by TASK ID; Pi admits
