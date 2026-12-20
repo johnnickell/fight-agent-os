@@ -835,13 +835,16 @@ function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, r
       // Legacy retained receipts already use the local output (or exact older handoff), not an action to find it.
       const index = attempts.findLastIndex(({ data }) => data === lastLand);
       if (!settledInterruption(lastLand) || !matchesDispatch(attempts[index - 1]?.data, lastLand)) {
-        throw Error('The interrupted Land outcome does not match its original dispatch');
+        if (removed || lastLand.landAdmission) throw Error('The interrupted Land outcome does not match its original dispatch');
+        // An older continuation can explain a hold, not prove a readiness action without its dispatch.
+        actionEvidence = { attempt: lastLand.attempt, landReadiness: null };
+      } else {
+        if (lastLand !== land && lastLand !== previous) checkReceipt(lastLand);
+        // The bound action supplies a candidate head, never permission to retire anything.
+        actionEvidence = retainedReadinessEvidence(lastLand, evidenceDir);
+        const proof = actionEvidence.landReadiness;
+        if (proof?.attempt === lastLand.attempt && /^[a-f0-9]{40}$/.test(proof.head)) actionHead = proof.head;
       }
-      if (lastLand !== land && lastLand !== previous) checkReceipt(lastLand);
-      // The bound action supplies a candidate head, never permission to retire anything.
-      actionEvidence = retainedReadinessEvidence(lastLand, evidenceDir);
-      const proof = actionEvidence.landReadiness;
-      if (proof?.attempt === lastLand.attempt && /^[a-f0-9]{40}$/.test(proof.head)) actionHead = proof.head;
     }
     const settledHead = readinessOnly ? land.publication?.head ?? previous.closeoutLocal?.head :
       lastLand.localLand?.head ?? lastLand.landHead ?? actionHead;
@@ -860,8 +863,12 @@ function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, r
       const publishedHead = settledHead ?? head;
       if (!removed) result.localIssue = retainedSourceHold(land, head, publishedHead);
       if (publicationIssue) throw Error(publicationIssue);
-      const { baseBranch = land.publicationBase, branch = land.branch } = land.publication ?? {};
-      const pr = land.publication?.pr ?? originalPR(land, publishedHead, { input: land.head });
+      const saved = land.publication;
+      if (saved !== undefined && (!saved?.pr || !saved.baseBranch || saved.branch !== land.branch || !/^[a-f0-9]{40}$/.test(saved.head))) {
+        throw Error('Recorded publication is missing its exact PR, base, branch or head');
+      }
+      const baseBranch = saved?.baseBranch ?? land.publicationBase, branch = land.branch;
+      const pr = saved?.pr ?? originalPR(land, publishedHead, { input: land.head });
       if (!pr || !repo || branch !== land.branch || githubOriginRepo(pr.split('/pull/')[0]) !== repo ||
           baseBranch !== (land.publicationBase ?? land.publication?.baseBranch)) {
         throw Error('Cannot continue PR readiness without the original repository, exact PR and recorded target base');
