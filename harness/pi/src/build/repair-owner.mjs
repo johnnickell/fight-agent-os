@@ -568,9 +568,9 @@ const unverifiedLand = row => row.workflow === 'build' && row.role === 'land' &&
 
 const admittedDraft = (row, publication) => publication?.draft === true && publication.head === row.head &&
   publication.branch === row.branch && !!row.publicationBase && publication.baseBranch === row.publicationBase;
-// A stopped Land can have recorded the action before settlement had a chance to read the forge.
+// Caller cancellation and the worker deadline can both stop Land after it records an action.
 const stoppedLand = row => row?.workflow === 'build' && row.role === 'land' && !row.repair && boundSettlement(row) &&
-  row.state === 'stopped' && row.upstreamStatus === 'stopped' && row.reason === 'abort' && row.publication === undefined;
+  row.state === 'stopped' && row.upstreamStatus === 'stopped' && ['abort', 'timeout'].includes(row.reason) && row.publication === undefined;
 const stoppedCloseoutLand = row => stoppedLand(row) && !row.cleanupOnly && !row.revisionPublication &&
   (row.closeoutFrom || !row.deliveryPublication && !row.localLand && row.landAdmission?.repo &&
     !row.landAdmission.head && !row.landAdmission.draft);

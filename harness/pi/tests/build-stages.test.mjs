@@ -662,9 +662,10 @@ test('Land settles after retiring its own linked checkout', async t => {
 
 for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'changed worktree push URL',
   'missing ready ref', 'mismatched ready ref', 'unavailable ready refs', 'ready after retirement',
-  'ready after retirement with caller stop', 'ready after retirement with lost read', 'ready after retirement with mismatched action',
+  'ready after retirement with caller stop', 'ready after retirement with timeout',
+  'ready after retirement with lost read', 'ready after retirement with mismatched action',
   'ready after retirement with restored handoff', 'unexplained first readiness',
-  'continued draft retired', 'continued draft retired with caller stop',
+  'continued draft retired', 'continued draft retired with caller stop', 'continued draft retired with timeout',
   'continued draft retired with lost read', 'continued draft retired with restored handoff',
   'settled draft ready after completion', 'settled draft ready after stop', 'settled draft ready after stop with missing action',
   'settled draft ready after stop with conflicting action',
@@ -675,7 +676,9 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
   const pushDrift = scenario === 'changed worktree push URL';
   const uncertainReady = scenario.endsWith('ready ref') || scenario === 'unavailable ready refs';
   const retiredReady = scenario.startsWith('ready after retirement');
-  const stoppedFirst = scenario === 'ready after retirement with caller stop';
+  const interruption = scenario.endsWith('with timeout') ? 'timeout' : scenario.endsWith('with caller stop') ? 'abort' : undefined;
+  const stoppedFirst = retiredReady && !!interruption;
+  const stoppedContinuation = retiredContinuation && !!interruption;
   const mismatchedAction = scenario === 'ready after retirement with mismatched action';
   const lostRead = mismatchedAction || scenario === 'ready after retirement with lost read';
   const lostHandoff = scenario === 'ready after retirement with restored handoff';
@@ -920,8 +923,22 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     assert.deepEqual([pushes, creates], [1, 1]);
     return;
   }
-  let originalHandoff;
-  const firstCaller = new AbortController();
+  let originalHandoff, expire;
+  const callerStop = new AbortController();
+  if (interruption === 'timeout') {
+    request.timeout = 2345;
+    const nativeSetTimeout = globalThis.setTimeout;
+    t.mock.method(globalThis, 'setTimeout', (callback, delay, ...args) => {
+      if (delay === request.timeout * 1000) expire = callback;
+      return nativeSetTimeout(callback, delay, ...args);
+    });
+  }
+  const interrupt = ({ record, settle, signal }) => {
+    signal.addEventListener('abort', () => { record.status = 'stopped'; settle(); }, { once: true });
+    // Fire the worker's actual deadline at the same fixture postcondition as caller cancellation.
+    if (interruption === 'timeout') expire();
+    else callerStop.abort();
+  };
   const first = await run(({ record, settle, signal }) => {
     writeFileSync(request.record, taskRecord('done', conflictingPR ? pr.replace('/71', '/72') : ''));
     commit('Close the accepted TASK locally');
@@ -948,11 +965,9 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
       git(root, 'config', 'extensions.worktreeConfig', 'true');
       git(request.checkout, 'config', '--worktree', 'remote.origin.pushurl', 'git@github.com:fixture/other.git');
     }
-    if (stoppedFirst) {
-      signal.addEventListener('abort', () => { record.status = 'stopped'; settle(); }, { once: true });
-      firstCaller.abort();
-    } else { record.status = retiredContinuation ? 'aborted' : 'completed'; settle(); }
-  }, firstCaller.signal);
+    if (stoppedFirst) interrupt({ record, settle, signal });
+    else { record.status = retiredContinuation ? 'aborted' : 'completed'; settle(); }
+  }, callerStop.signal);
   if (settledDraftReady) {
     const head = prs[0].headRefOid, ref = `refs/heads/${request.branch}`;
     const expected = { pr, head, branch: request.branch, baseBranch: 'develop' };
@@ -1029,7 +1044,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     const evidence = [readFileSync(receipt), originalHandoff];
     if (stoppedFirst) {
       assert.deepEqual([first.state, first.upstreamStatus, first.reason, first.admitted, first.executionSettled],
-        ['stopped', 'stopped', 'abort', true, true]);
+        ['stopped', 'stopped', interruption, true, true]);
       assert.equal(first.publication, undefined);
       assert.equal(first.landReadiness?.attempt, first.attempt);
       assert.equal(git(root, 'rev-parse', ref), head); // An exact, unregistered fixture ref remains to retire.
@@ -1274,8 +1289,6 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
   assert.equal(closeout.pr, firstDraft ? pr : undefined);
   const dropRead = retiredContinuation && scenario.endsWith('lost read');
   const dropHandoff = retiredContinuation && scenario.endsWith('restored handoff');
-  const stoppedContinuation = retiredContinuation && scenario.endsWith('caller stop');
-  const continuedCaller = new AbortController();
   let continuationHandoff;
   const delivered = await run(({ record, settle, signal }) => {
     if (!firstDraft) create(true);
@@ -1287,11 +1300,9 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
       remoteUnavailable = dropRead;
       if (dropHandoff) rmSync(handoff);
     }
-    if (stoppedContinuation) {
-      signal.addEventListener('abort', () => { record.status = 'stopped'; settle(); }, { once: true });
-      continuedCaller.abort();
-    } else { record.status = 'completed'; settle(); }
-  }, continuedCaller.signal);
+    if (stoppedContinuation) interrupt({ record, settle, signal });
+    else { record.status = 'completed'; settle(); }
+  }, callerStop.signal);
   if (retiredContinuation) {
     const final = prs[0].headRefOid, ref = `refs/heads/${request.branch}`;
     const expected = { pr, head: final, branch: request.branch, baseBranch: 'develop' };
@@ -1304,7 +1315,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     } else if (stoppedContinuation) {
       assert.deepEqual([delivered.state, delivered.upstreamStatus, delivered.reason, delivered.admitted,
         delivered.executionSettled, delivered.publication, delivered.localLand],
-      ['stopped', 'stopped', 'abort', true, true, undefined, undefined]);
+      ['stopped', 'stopped', interruption, true, true, undefined, undefined]);
     } else assert.deepEqual(delivered.publication, expected);
 
     const file = join(root, '.runs/retired-continuation.jsonl');
