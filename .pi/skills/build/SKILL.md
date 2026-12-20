@@ -42,8 +42,9 @@ can supersede them without erasing history. No fallback, implicit refresh or sha
 Use [SDK dispatch](../../../harness/pi/SUBAGENTS.md#dispatch-one-stage) for one logical stage at a time. Only
 its actual fresh binding grants worker custody. No nested dispatch, process fallback or shared transcripts.
 Read back each `request.md` under the [readability rules](../../../docs/engineering/HANDOFFS.md#readable-handoff-text).
-Send only the role's resolved context, applicable checks, evidence and limits. Missing support holds dispatch;
-use [safe-boundary adoption](../../../harness/pi/WORKFLOW.md#safe-boundary-adoption) only when authorized.
+Send only the role's resolved context, applicable checks, evidence and limits. Under the [QA scenario scope](../../../docs/engineering/QA.md#scenario-scope),
+carry any approved adversarial objective, bounds and source decision through assignments, repairs and resume.
+Missing support holds dispatch; use [safe-boundary adoption](../../../harness/pi/WORKFLOW.md#safe-boundary-adoption) only when authorized.
 
 ## Advance by evidence
 

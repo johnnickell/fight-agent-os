@@ -63,6 +63,7 @@ remain in `adr/` with `NNNN-description.md` names; focused agent instructions re
 
 Grill writes the EPIC only. Decompose it into TICKETs, then TASKs before implementation. Record use cases,
 commands, queries, events, expected side effects, validation, permissions, and observable acceptance evidence.
+Use the [QA scenario scope](../docs/engineering/QA.md#scenario-scope) when writing verification requirements.
 Explain concerns that are not applicable rather than silently omitting them.
 
 A TASK normally delivers a complete use case. Layer-based SUBTASKs coordinate Domain, migrations, Application,
