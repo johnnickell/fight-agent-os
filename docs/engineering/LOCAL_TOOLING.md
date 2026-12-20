@@ -67,6 +67,21 @@ that need `runtime-workflow`, `ingress-workflow`, `build-workflow`, `consumer-re
 stop when the pin does not advertise the required capability. Before protected removal, Agent OS requires
 both `consumer-recheck` and `configured-mounts`.
 
+### Check hard links before retiring a dependency install
+
+For dependency retirement, require `Provider::require(1, ['dependency-hard-links'])` before calling
+`Provider::requireConfinedHardLinks($files)`. Pass the regular-file entries from the existing physical
+walk of **one** eligible install directory, keyed by path, with `dev`, `ino` and `nlink` from `lstat`.
+Do not follow symlinks or combine install roots. The provider throws if the number of distinct names
+for a file does not match its link count, or if the observations disagree. An older pin reports the
+missing requirement as an incompatible provider and holds dependency removal. Leave saved settings
+and recovery state in place; select an exact compatible pin explicitly to retry.
+
+Agent OS uses this check for both delivered-worktree finish and human QA down. The caller still owns
+root eligibility, symlink and special-file restrictions, ownership, mounts, live readers, and deletion.
+Run the check again with the fresh inventory before deleting a root; compare that inventory, including
+link counts, with the original. The provider does not walk or delete files or alter their permissions.
+
 ### Command and effects boundary
 
 | Project entrypoints | Provider interface | Keep in the project |
