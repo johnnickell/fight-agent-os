@@ -1689,9 +1689,21 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
   let state = 'MERGED', remote = merge, oldBranchOpen = false, oldRemote, remoteUnavailable = false;
   let replacementRemote, replacementPR, replacementUnavailable = false, mergedUnavailable = false, malformedLookup;
   const replacementRef = `refs/heads/feature/${row.task.toLowerCase()}-after-pr-49`;
+  let reads, dropDuplicate;
+  const oneObservation = async (decide, state) => {
+    reads = [];
+    dropDuplicate = true;
+    try {
+      const result = await decide();
+      assert.deepEqual(reads.filter(read => read.startsWith('forge:')), [`forge:${state}`]);
+      assert.equal(reads.filter(read => read === 'git:replacement').length, 1);
+      return result;
+    } finally { reads = undefined; dropDuplicate = false; }
+  };
   const mock = t.mock.method(childProcess, 'execFileSync', (command, args, ...options) => {
     if (command === 'git' && args[2] === 'fetch') return execute('git', ['-C', row.base, 'update-ref', 'refs/remotes/origin/develop', remote], ...options);
     if (command === 'git' && args[2] === 'ls-remote') {
+      if (args.includes(replacementRef)) reads?.push('git:replacement');
       if (remoteUnavailable) throw Error('fixture remote unavailable');
       if (args.at(-1) === replacementRef && args.at(-2) === 'origin') return replacementRemote?.() ?? '';
       return `${remote}\trefs/heads/develop\n` + (args.includes(ref) && oldRemote ? `${oldRemote}\t${ref}\n` : '') +
@@ -1710,7 +1722,10 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
       }
       if (args.includes('merged')) return JSON.stringify(state === 'MERGED' ? [publication] : []);
     } else {
-      if (replacementUnavailable) throw Error('fixture replacement lookup unavailable');
+      reads?.push(`forge:${args[args.indexOf('--state') + 1]}`);
+      if (replacementUnavailable || dropDuplicate && reads.filter(read => read.startsWith('forge:')).length > 1) {
+        throw Error('fixture replacement lookup unavailable');
+      }
       if (malformedLookup === 'replacement') return '{';
       return JSON.stringify(replacementPR ? [replacementPR] : []);
     }
@@ -2135,10 +2150,10 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
         try {
           const interrupted = settle('replacement-land-push', { ...land, ...effectsError,
             state: 'aborted', upstreamStatus: 'aborted', localLand });
-          const admission = checkPublicationStage(ctx, resume, [...afterPush, ...interrupted]);
+          const admission = await oneObservation(() => checkPublicationStage(ctx, resume, [...afterPush, ...interrupted]), 'all');
           assert.deepEqual([admission.closeout.state, admission.closeout.pr, admission.closeout.remoteHead], ['branch-only', undefined, candidate]);
-          admission.check();
-          const recovered = await resolve();
+          await oneObservation(admission.check, 'all');
+          const recovered = await oneObservation(resolve, 'all');
           assert.deepEqual(recovered.closeout, admission.closeout);
           assert.equal(recovered.repairsUsed, 1);
           const pinned = settle('replacement-land-push-with-pin', { ...land, ...effectsError,
@@ -2171,9 +2186,12 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
         isDraft: true, baseRefName: 'develop', headRefName: data.branch, headRefOid: candidate };
       const draft = settle('replacement-draft', { ...effectsError, replacementPublication: { head: candidate } });
       assert.equal((await resolve()).previous.attempt, draft.at(-1).data.attempt);
-      const binding = checkPublicationStage(ctx, qa, [...afterPush, ...draft]);
-      binding.check();
-      checkPublicationStage(ctx, { ...review, role: 'land' }, [...afterPush, ...draft]).check();
+      const binding = await oneObservation(() => checkPublicationStage(ctx, qa, [...afterPush, ...draft]), 'open');
+      await oneObservation(binding.check, 'open');
+      const firstLand = { ...review, role: 'land', publicationBase: 'develop' };
+      const landBinding = await oneObservation(() => checkPublicationStage(ctx, firstLand, [...afterPush, ...draft]), 'open');
+      assert.equal(landBinding.initial.pr, openPR);
+      await oneObservation(landBinding.check, 'open');
       await t.test('a verified dirty Work no-start does not block independent QA on the clean replacement draft', async () => {
         const savedHistory = readFileSync(file, 'utf8');
         const work = { ...review, role: 'engineer', repair: false };
@@ -2499,11 +2517,19 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
             const ready = settledReady.at(-1).data.publication;
             try {
               const start = () => checkPublicationStage(ctx, atCloseout, [...history, ...settledReady]);
-              assert.equal((await resolve()).publication.head, closed);
-              const binding = start();
+              const resumed = await oneObservation(resolve, 'open');
+              assert.equal(resumed.publication.head, closed);
+              assert.equal(resumed.retirement.state, 'pending');
+              assert.equal(resumed.repairsUsed, 1);
+              const binding = await oneObservation(start, 'open');
               assert.equal(binding.cleanupOnly, true);
               assert.deepEqual(binding.publication, ready);
-              binding.check();
+              await oneObservation(binding.check, 'open');
+              replacementUnavailable = true;
+              try {
+                await assert.rejects(resolve, /could not be read/i);
+                assert.throws(binding.check, /could not be read/i);
+              } finally { replacementUnavailable = false; }
               const revisionAttempt = join(recovered.run, 'revise-ready-replacement');
               mkdirSync(revisionAttempt); saved.push(revisionAttempt);
               writeFileSync(join(revisionAttempt, 'request.md'), 'Revise this exact ready PR locally. No push.');

@@ -164,10 +164,9 @@ export function prepareStage(ctx, request, { registry }, recovery) {
   checkReview?.(entries, admissions);
   if (reopening && role === 'land' && !original && request.publicationBase !== reopening.merged.baseBranch) fail('stage-reopened-publication-base-changed');
   const closeout = publication?.closeout;
-  const initial = workflow === 'build' && role === 'land' && !original && !closeout ?
-    () => initialLandPublication(request, ctx.sessionManager.getEntries(), relative(request.checkout, request.record),
-      reopening?.merged.pr, replacementPublication?.pr) : null;
-  const expectedPublication = original ?? (role === 'land' && closeout ? closeout : undefined) ?? initial?.();
+  const initial = workflow === 'build' && role === 'land' && !original && !closeout && !reopening ?
+    () => initialLandPublication(request, ctx.sessionManager.getEntries(), relative(request.checkout, request.record)) : null;
+  const expectedPublication = original ?? (role === 'land' && closeout ? closeout : undefined) ?? publication?.initial ?? initial?.();
   const retainReport = !!(original || reopening || scope || closeout || refusal || pair || simplification || verification ||
     entries.some(entry => attemptEntry(entry) && entry.data.context === request.context && entry.data.verification));
   const reportEvidence = retainReport && report ? priorReportEvidence(entries, request, ctx.sessionManager.getSessionId(), report)?.reportObservation : undefined;
@@ -582,7 +581,7 @@ async function runPreparedStage(pi, ctx, request, options, prepared, parent, adm
     ...(prepared.publication?.replacementPublication && { replacementPublication: prepared.publication.replacementPublication }),
     ...(build && prepared.role === 'land' && { landRecord: relative(request.checkout, request.record) }),
     ...(prepared.publication?.cleanupOnly && { cleanupOnly: true }),
-    ...((prepared.initial || prepared.publication?.cleanupOnly) && prepared.expectedPublication && { landAdmission: prepared.expectedPublication }),
+    ...((prepared.initial || prepared.publication?.initial || prepared.publication?.cleanupOnly) && prepared.expectedPublication && { landAdmission: prepared.expectedPublication }),
 
     ...(prepared.publication?.closeout && { closeoutFrom: prepared.publication.closeout.attempt,
       closeoutLocal: { repo: prepared.publication.closeout.repo, head: prepared.publication.closeout.localHead },

@@ -190,7 +190,7 @@ function observeExactPR(row, expected, allowMissing) {
   return observeOpen(row, expected, allowMissing);
 }
 
-function observeRecordedPublication(row, expected, allowMissing = false, historicalPR) {
+function observeRecordedPublication(row, expected, allowMissing = false, historicalPR, readRefs) {
   if (!expected?.pr || !expected.baseBranch || expected.branch !== row.branch || !oid.test(expected.head)) {
     fail('Recorded publication is missing its exact PR, base, branch or head');
   }
@@ -199,18 +199,18 @@ function observeRecordedPublication(row, expected, allowMissing = false, histori
   const actual = observeExactPR(row, checkedBase(row, { ...expected, pr }), allowMissing);
   if (!actual && allowMissing) return null;
   if (!actual || actual.head !== expected.head || actual.branch !== expected.branch) fail('The exact open PR head changed');
-  verifyOriginHead(row, actual);
+  verifyOriginHead(row, actual, readRefs);
   return actual;
 }
 
-export function verifyPublication(row, expected) {
-  return requireReadyPublication(observeRecordedPublication(row, expected));
+export function verifyPublication(row, expected, readRefs) {
+  return requireReadyPublication(observeRecordedPublication(row, expected, false, undefined, readRefs));
 }
 
-export function reconcileDraft(row, recorded, supplied, recovered = false) {
+export function reconcileDraft(row, recorded, supplied, recovered = false, readRefs) {
   const actual = observeExactPR(row, recovered ? checkedBase(row, recorded) : recorded);
   if (actual.head !== recorded.head && actual.head !== supplied) fail('The exact open PR head changed');
-  verifyOriginHead(row, actual);
+  verifyOriginHead(row, actual, readRefs);
   return actual;
 }
 
@@ -231,8 +231,8 @@ function verifyLandOutput(row, publication, removed) {
   verifyPublishedCommit(row, publication);
 }
 
-export function recoverDraftDelivery(row, expected, removed, historicalPR) {
-  const publication = observeRecordedPublication(row, expected, false, historicalPR);
+export function recoverDraftDelivery(row, expected, removed, historicalPR, readRefs) {
+  const publication = observeRecordedPublication(row, expected, false, historicalPR, readRefs);
   if (removed && publication.draft) fail('The checkout was retired while delivery was still a draft');
   if (removed || publication.draft) verifyLandOutput(row, publication, removed);
   else {
@@ -251,8 +251,8 @@ export function verifyRetainedCloseoutReady(row, publication, removed, evidenceD
   return { publication };
 }
 
-export function verifyReadyCleanup(row, expected, removed = checkoutRemoved(row)) {
-  const publication = verifyPublication(row, expected);
+export function verifyReadyCleanup(row, expected, removed = checkoutRemoved(row), readRefs) {
+  const publication = verifyPublication(row, expected, readRefs);
   return readyCleanupCheckout(row, publication, removed);
 }
 
@@ -291,7 +291,7 @@ function checkDestination({ base }, repo, cwd) {
   if (originUrl.exec(push)?.[1] !== repo) throw Error('The Land checkout origin push destination does not match the original publication repository');
 }
 
-export function initialPublication(row, baseBranch, recordPath, historicalPR, originalRepo, expectedPR) {
+export function publicationBinding(row, baseBranch, recordPath, historicalPR, originalRepo, expectedPR) {
   const retired = checkoutRemoved(row), cwd = retired ? row.base : row.checkout;
   const repo = originalRepo === undefined ? prUrl.exec(historicalPR)?.[1] : originalRepo;
   if (!repo) {
@@ -302,9 +302,22 @@ export function initialPublication(row, baseBranch, recordPath, historicalPR, or
   const committed = taskRecord(row.base, row.head, recordPath);
   const pr = field(committed, 'id') === row.task ? field(committed, 'pr') : undefined;
   if (expectedPR && pr && pr !== historicalPR && pr !== expectedPR) fail('The TASK record names a different PR from the verified draft');
-  const expected = { repo, baseBranch, ...(pr && pr !== historicalPR && { pr }), ...(expectedPR && { pr: expectedPR }) };
-  const live = observeOpen(row, checkedBase(row, expected));
-  if (live) verifyOriginHead(row, live);
+  return checkedBase(row, { repo, baseBranch, ...(pr && pr !== historicalPR && { pr }), ...(expectedPR && { pr: expectedPR }) });
+}
+
+export function initialPublication(row, baseBranch, recordPath, historicalPR, originalRepo, expectedPR, evidence = {}) {
+  const expected = publicationBinding(row, baseBranch, recordPath, historicalPR, originalRepo, expectedPR);
+  if (!expected) return;
+  const observed = Object.hasOwn(evidence, 'open');
+  const live = observed ? evidence.open : observeOpen(row, expected);
+  if (expected.pr && !live) fail('The original PR is no longer the open PR for this branch');
+  if (live && (live.branch !== row.branch || live.baseBranch !== baseBranch || expected.pr && live.pr !== expected.pr)) {
+    fail('The observed PR does not match the initial publication binding');
+  }
+  if (live && !observed) {
+    if (Object.hasOwn(evidence, 'remoteHead')) requireOpenHead(evidence.remoteHead, live.head);
+    else verifyOriginHead(row, live, evidence.readRefs);
+  }
   return { ...expected, ...live };
 }
 
@@ -443,12 +456,10 @@ export function recordLocalLand(row, repo) {
   return { repo, head };
 }
 
-function originHeads(cwd, branch, baseBranch) {
-  const ref = `refs/heads/${branch}`, baseRef = baseBranch && `refs/heads/${baseBranch}`;
-  const wanted = baseRef ? [ref, baseRef] : [ref];
+export function readOriginRefs(cwd, wanted) {
   let remote;
   try { remote = git(cwd, 'ls-remote', '--refs', 'origin', ...wanted); }
-  catch { throw Error(`Could not verify origin/${branch}${baseRef ? ` and origin/${baseBranch}` : ''}`); }
+  catch { throw Error(`Could not verify ${wanted.map(ref => `origin/${ref.slice('refs/heads/'.length)}`).join(' and ')}`); }
   const refs = new Map();
   for (const line of remote ? remote.split('\n') : []) {
     const [sha, name, extra] = line.split('\t');
@@ -457,6 +468,12 @@ function originHeads(cwd, branch, baseBranch) {
     }
     refs.set(name, sha);
   }
+  return refs;
+}
+
+function originHeads(cwd, branch, baseBranch, readRefs) {
+  const ref = `refs/heads/${branch}`, baseRef = baseBranch && `refs/heads/${baseBranch}`;
+  const refs = readRefs(cwd, baseRef ? [ref, baseRef] : [ref]);
   const baseHead = refs.get(baseRef);
   if (baseRef && !baseHead) throw Error(`The intended base origin/${baseBranch} is missing`);
   return { remoteHead: refs.get(ref) ?? null, baseHead };
@@ -466,14 +483,14 @@ function requireOpenHead(remoteHead, prHead) {
   if (remoteHead !== prHead) throw Error('The open PR head disagrees with the exact origin branch');
 }
 
-export function verifyOriginHead(row, publication) {
+export function verifyOriginHead(row, publication, readRefs = readOriginRefs) {
   const cwd = checkoutRemoved(row) ? row.base : row.checkout;
   checkDestination(row, prUrl.exec(publication.pr)?.[1], cwd);
-  requireOpenHead(originHeads(cwd, row.branch).remoteHead, publication.head);
+  requireOpenHead(originHeads(cwd, row.branch, undefined, readRefs).remoteHead, publication.head);
 }
 
 /** Observe effects without fetching, mutating GitHub, or inferring acceptance from a commit. */
-export function observeCloseout(row, repo, head, { settled = false, continuedPR, historicalPR } = {}) {
+export function observeCloseout(row, repo, head, { settled = false, continuedPR, historicalPR, readRefs = readOriginRefs } = {}) {
   const { base, branch, task, publicationBase: baseBranch } = row;
   // Settlement can observe a ready PR after Land has already retired its checkout.
   const cwd = settled && checkoutRemoved(row) ? base : row.checkout;
@@ -488,7 +505,7 @@ export function observeCloseout(row, repo, head, { settled = false, continuedPR,
     if (error instanceof SyntaxError) throw Error(`Could not read PR history for ${branch} in ${repo}: invalid GitHub response`);
     throw new ForgeUnavailable();
   }
-  const { remoteHead, baseHead } = originHeads(cwd, branch, baseBranch);
+  const { remoteHead, baseHead } = originHeads(cwd, branch, baseBranch, readRefs);
   const related = commit => {
     try { ancestor(base, row.head, commit); ancestor(base, commit, head); }
     catch { throw Error('Publication head is not on the verified Land history'); }
@@ -541,14 +558,16 @@ function branchCheckouts(base, ref) {
 
 const branchRegistered = (base, ref) => branchCheckouts(base, ref).length > 0;
 
-export function verifyRestoredPublication(land, replacement, onUnavailable) {
+export function verifyRestoredPublication(land, replacement, onUnavailable, readRefs) {
   if (!checkoutRemoved(land)) fail('The original checkout is not retired');
   if (!land.publication || land.publicationBase !== undefined && land.publicationBase !== land.publication.baseBranch) {
     fail('The settled Land base does not match its recorded publication');
   }
   const restored = replacement && !checkoutRemoved({ base: land.base, checkout: replacement });
   let publication, unavailable;
-  try { publication = verifyPublication(land, checkedBase(land, land.publication)); }
+  const subject = restored ? { ...land, checkout: replacement } : land;
+  if (restored) checkDestination(land, prUrl.exec(land.publication.pr)?.[1], land.base);
+  try { publication = verifyPublication(subject, land.publication, readRefs); }
   catch (error) {
     if (!(error instanceof ForgeUnavailable) || !onUnavailable || !restored) throw error;
     publication = requireReadyPublication(land.publication);
@@ -556,8 +575,10 @@ export function verifyRestoredPublication(land, replacement, onUnavailable) {
   }
   verifyPublishedCommit(land, publication);
   verifyPublicationCheckout(land, publication, replacement);
-  if (restored) verifyOriginHead({ ...land, checkout: replacement }, publication);
-  if (unavailable) onUnavailable(unavailable);
+  if (unavailable) {
+    verifyOriginHead(subject, publication, readRefs);
+    onUnavailable(unavailable);
+  }
   return publication;
 }
 
@@ -699,9 +720,10 @@ export function reopenedTask(row, merged) {
 }
 
 // A recorded publication is verified at its saved subject, not at the current checkout HEAD.
-export function recoverRecordedPublication(row, removed, allowMissing = false, observed) {
+export function recoverRecordedPublication(row, removed, allowMissing = false, observed, readRefs) {
+  if (observed === null && !allowMissing) fail('The original PR is no longer the open PR for this branch');
   if (observed && observed !== row.publication) fail('The live observation does not match the recorded Land output');
-  const publication = observed ?? observeRecordedPublication(row, row.publication, allowMissing);
+  const publication = observed === undefined ? observeRecordedPublication(row, row.publication, allowMissing, undefined, readRefs) : observed;
   if (!publication) return;
   if (removed) {
     requireReadyPublication(publication);
@@ -722,9 +744,9 @@ export function verifyRecordedLandOutput(row, publication) {
   if (row.cleanupOnly && ![row.head, row.landAdmission?.head].every(head => publication.head === head)) fail('The ready cleanup head changed');
 }
 
-export function recoverPublication(row, candidate, removed, allowMissing = false, observed) {
+export function recoverPublication(row, candidate, removed, allowMissing = false, observed, readRefs) {
   if (row.publication !== undefined && row.publication !== null) {
-    const publication = recoverRecordedPublication(row, removed, allowMissing, observed);
+    const publication = recoverRecordedPublication(row, removed, allowMissing, observed, readRefs);
     if (publication && !removed && publication.head !== candidate.head) fail('Original checkout and published PR head disagree');
     return publication;
   }
@@ -745,6 +767,6 @@ export function recoverPublication(row, candidate, removed, allowMissing = false
   if (publication.head !== candidate?.head) fail('Original checkout and published PR head disagree');
   checkedBase(row, publication);
   if (!oid.test(row.head)) fail('The legacy Land input is not an exact commit ID');
-  verifyOriginHead(row, publication);
+  verifyOriginHead(row, publication, readRefs);
   return publication;
 }
