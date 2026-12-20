@@ -50,6 +50,22 @@ function snapshotFixture(t, legacy = false) {
   return { run, id, commit, version, packageName, seal, config, settings, home, path };
 }
 
+test('checkout check distinguishes a missing selected directory from a missing receipt', t => {
+  const { run, config, settings, home, path } = snapshotFixture(t);
+  rmSync(join(path, 'snapshot.json'));
+  const missingReceipt = run('checkout', home, '--check');
+  assert.equal(missingReceipt.status, 2, missingReceipt.stderr);
+  assert.match(missingReceipt.stderr, /No readable exact release or checkout snapshot receipt; preserve the existing copy/);
+
+  rmSync(path, { recursive: true });
+  const missingCopy = run('checkout', home, '--check');
+  assert.equal(missingCopy.status, 2, missingCopy.stderr);
+  assert.match(missingCopy.stderr, /The selected Harness directory is missing.*\.\/bin\/install-harness/);
+  assert.equal(readFileSync(settings, 'utf8'), config);
+  assert.equal(lstatSync(path, { throwIfNoEntry: false }), undefined);
+  assert.equal(lstatSync(join(home, '.local'), { throwIfNoEntry: false }), undefined);
+});
+
 test('inspect reports the verified selection and identifies a missing launcher without repairing it', t => {
   const { run, id, commit, version, packageName, seal, config, settings, home } = snapshotFixture(t);
   const result = run('inspect');

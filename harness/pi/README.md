@@ -239,10 +239,12 @@ and use `agent-os-harness select-snapshot "$id"` to return to that retained copy
 `agent-os-harness inspect-release "$version" "$integrity"` to inspect it, then
 `agent-os-harness select "$version" "$integrity"` to select it. Neither rollback fetches a substitute.
 Use the reviewed checkout wrapper if the launcher is missing or predates `select-snapshot`. A missing,
-modified or unsupported copy stops the operation. If a launcher is missing or wrong, `inspect` still reports
-verified current selection details, but exits nonzero and names the launcher. On failure or interruption, compare
-the selection and launchers with `inspect`, `inspect-release` and private `pi list --no-approve`; do not relaunch
-or retry until the exact state is known.
+modified or unsupported copy stops the operation. For a verified current checkout snapshot or exact release,
+`inspect` reports the selection but exits nonzero and names a missing or mismatched launcher. An intact legacy
+copy may lack launchers added since it was installed: `inspect` can exit 0 with `launchersMatch: false`.
+Check that field rather than relying on the exit status alone. On failure or interruption, compare the selection
+and launchers with `inspect`, `inspect-release` and private `pi list --no-approve`; do not relaunch or retry until
+the exact state is known.
 On an existing lock, check for a live installer/settings writer before clearing an abandoned lock.
 
 Updates select a new physical path for future loads only. Prior bytes, sessions and history are not removed.

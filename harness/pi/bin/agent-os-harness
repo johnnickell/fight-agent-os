@@ -359,6 +359,9 @@ function checkCheckout(checkout) {
   const install = 'Run ./bin/install-harness to select this checkout.';
   if (!selected) fail(`No personal Harness is selected. ${install}`);
   const dir = selected.dir;
+  if (managed(dir) && !stat(dir)) {
+    fail('The selected Harness directory is missing. Restore it from backup, or inspect stale launcher links before running ./bin/install-harness.');
+  }
   if (!managed(dir) || hasExactEvidence(dir) || !stat(join(dir, snapshotReceipt))) {
     const current = inspectSelected(dir);
     fail(`The selected Harness is ${current.mode}, not a current checkout snapshot. ${install}`);
