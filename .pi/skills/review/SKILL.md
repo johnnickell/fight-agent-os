@@ -53,8 +53,9 @@ report and publication procedure.
    Never fix findings yourself.
 5. **Submit and stop.** Write and read back the assessment named in the binding's request. The designated
    publisher's submission authorizes Pi to publish the two settled results as one version-3 report at the canonical
-   path. An incomplete pair or failed publication is not a chat-only verdict. Spec assesses QA applicability:
-   changed behavior needs affected independent QA even without a UI; justify criterion-specific N/A.
+   path. An incomplete pair or failed publication is not a chat-only verdict. Spec assesses QA applicability
+   and hands off the [QA scope](../../../docs/engineering/REVIEW.md#two-named-passes): changed behavior needs
+   independent QA even without a UI; justify criterion-specific N/A.
 
 Return verdict, absolute report path and [readable next action](../../../docs/engineering/HANDOFFS.md):
 confirmed defects to Work, requirements clarification to the coordinator or operator, technical acceptance to applicable QA,

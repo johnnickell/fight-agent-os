@@ -59,7 +59,8 @@ own repaired behavior independently passed. Mechanical changes may reuse evidenc
 
 At authoring and intake, identify what the TASK changes and which observations the current acceptance criteria
 require. Check each part of a mixed change, including behavior changed by executable Markdown instructions.
-Carry the distinction and evidence into Review, QA and Land.
+Apply the [QA scenario scope](QA.md#scenario-scope) when defining checks. Carry the distinction, any approved
+adversarial scope and the evidence into Review, QA and Land.
 
 | Deliverable | What the team verifies |
 |---|---|
@@ -147,9 +148,9 @@ trigger a full gate or new independent acceptance. Report hosted results against
 local evidence does not waive branch protection.
 
 Each role records fresh, reused, unaffected, excluded, failed and unverified results separately, with original
-warnings and evidence locations. Review owns its independent verdict; QA still runs applicable adversarial
-probes. Neither repeats the complete suite merely to establish independence. Live identity and pre-effect
-checks still run at their required decision points.
+warnings and evidence locations. Review owns its independent verdict; QA runs independent checks within
+its [scenario scope](QA.md#scenario-scope). Neither repeats the complete suite merely to establish
+independence. Live identity and pre-effect checks still run at their required decision points.
 
 ## Handoff
 
