@@ -806,20 +806,23 @@
 | [TASK-00801](00801-TASK.md) | Retire the PHP stage renderer and obsolete Sync guidance | done | — |
 | [TASK-00802](00802-TASK.md) | Reuse one verification handoff across independent delivery roles | done | — |
 | [TASK-00803](00803-TASK.md) | Shorten the ordinary Build Work Land and Sync paths | ready-for-agent | — |
-| [TASK-00804](00804-TASK.md) | Shorten read-only routing comparison and writing skills | ready-for-agent | — |
+| [TASK-00804](00804-TASK.md) | Shorten read-only routing comparison and writing skills | needs-info | — |
 | [TASK-00805](00805-TASK.md) | Derive repair accounting inside Pi stage admission | ready-for-agent | — |
 | [TASK-00806](00806-TASK.md) | Use only the explicit command for Build repair increases | needs-info | — |
 | [TASK-00807](00807-TASK.md) | Bind Build repair intent without parsing new assignment prose | ready-for-agent | — |
-| [TASK-00808](00808-TASK.md) | Bind Simplify limits without interpreting exact English phrases | ready-for-agent | — |
-| [TASK-00809](00809-TASK.md) | Stop repeating verified project context in worker prompts | ready-for-agent | — |
+| [TASK-00808](00808-TASK.md) | Bind Simplify limits without interpreting exact English phrases | needs-info | — |
+| [TASK-00809](00809-TASK.md) | Stop repeating verified project context in worker prompts | needs-info | — |
 | [TASK-00810](00810-TASK.md) | Replace blanket project orientation with applicable guidance | needs-info | — |
-| [TASK-00811](00811-TASK.md) | Retire historical skill comparison and qualification from active guidance | ready-for-agent | — |
+| [TASK-00811](00811-TASK.md) | Retire historical skill comparison and qualification from active guidance | needs-info | — |
 | [TASK-00812](00812-TASK.md) | Retire the historical foundation inventory from live navigation | needs-info | — |
 | [TASK-00813](00813-TASK.md) | Keep future TASK completion notes concise and durable | needs-info | — |
 | [TASK-00814](00814-TASK.md) | Require maintained diagrams only for lasting architecture evidence | needs-info | — |
-| [TASK-00815](00815-TASK.md) | Clarify shared workflow and released contract references for starter projects | ready-for-agent | — |
+| [TASK-00815](00815-TASK.md) | Clarify shared workflow and released contract references for starter projects | needs-info | — |
 | [TASK-00816](00816-TASK.md) | Require QA screenshots only for visual acceptance criteria | done | — |
 | [TASK-00817](00817-TASK.md) | Allow cleanup when an unrelated Docker container restarts | done | — |
 | [TASK-00818](00818-TASK.md) | Make adversarial testing opt-in for routine delivery | done | — |
-| [TASK-00819](00819-TASK.md) | Simplify Build recovery and eliminate duplicated coordinator decisions | ready-for-agent | — |
+| [TASK-00819](00819-TASK.md) | Simplify Build recovery and eliminate duplicated coordinator decisions | wontfix | — |
+| [TASK-00820](00820-TASK.md) | Share host reader checks at the point of removal | ready-for-agent | — |
+| [TASK-00821](00821-TASK.md) | Provide one checkout-aware project command for local environments | ready-for-agent | — |
+| [TASK-00822](00822-TASK.md) | Use one project selection through Build and cleanup | ready-for-agent | — |
 <!-- /planning:records -->
