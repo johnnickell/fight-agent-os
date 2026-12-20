@@ -819,7 +819,7 @@ final class Recovery
     }
 
     /**
-     * Holds exact saved files that are still in use after Docker teardown
+     * Checks exact saved files for host readers after Docker teardown
      */
     private function guardCleanupFile(string $path, string $targetClass): void
     {

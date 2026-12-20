@@ -106,12 +106,16 @@ final class SourceProtection
     public static function checkRoots(string $main, string $operation, array $roots, ?callable $verify = null): void
     {
         Provider::require(1, ['consumer-recheck', 'configured-mounts', 'host-readers']);
-        MountGuard::check($main, array_values($roots), checkHost: static function () use ($main, $operation, $roots): void {
-            foreach ($roots as $class => $root) {
-                DependencyRetirement::checkMounts($root);
-                MountGuard::requireIdleHost($main, $root, $operation, $class);
+        MountGuard::check(
+            $main,
+            array_values($roots),
+            checkHost: static function () use ($main, $operation, $roots): void {
+                foreach ($roots as $class => $root) {
+                    DependencyRetirement::checkMounts($root);
+                    MountGuard::requireIdleHost($main, $root, $operation, $class);
+                }
             }
-        });
+        );
         // Empty networks, unattached volumes, builders and tags are not covered by MountGuard.
         if ($verify !== null) {
             $verify();

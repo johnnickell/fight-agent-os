@@ -60,7 +60,7 @@ final class MountGuard
     }
 
     /**
-     * Observes readers of one canonical regular file or directory without changing it
+     * Checks readers of one canonical regular file or directory without changing it
      *
      * @return array{state: 'open'|'idle'|'unknown', reason: string}
      */
@@ -74,7 +74,8 @@ final class MountGuard
         }
         $type = $entry['mode'] & 0170000;
         $directory = $type === 0040000;
-        if ((!$directory && $type !== 0100000) || realpath($target) !== $target
+        if (
+            (!$directory && $type !== 0100000) || realpath($target) !== $target
             || !posix_access($target, $directory ? POSIX_R_OK | POSIX_X_OK : POSIX_R_OK)
         ) {
             return ['state' => 'unknown', 'reason' => 'target is not a visible canonical file or directory'];
@@ -92,7 +93,8 @@ final class MountGuard
                 'lsof', '-nP', '-F0puaftni', ...($directory ? ['+D'] : ['--']), $target
             ], $root, capture: true, timeout: 60);
             clearstatcache(true);
-            if (realpath($target) !== $target || $identity($entry) !== $identity(fstat($probe))
+            if (
+                realpath($target) !== $target || $identity($entry) !== $identity(fstat($probe))
                 || $identity($entry) !== $identity(@lstat($target))
             ) {
                 return ['state' => 'unknown', 'reason' => 'target identity changed during the scan'];
@@ -102,7 +104,8 @@ final class MountGuard
             $sharing = [];
             foreach ($readers as [$pid, $uid, $file]) {
                 $descriptor = preg_match('/^\*?[0-9]+$/D', $file['f']) === 1;
-                if (!$seen && $pid === (string) getmypid() && $uid === (string) posix_getuid()
+                if (
+                    !$seen && $pid === (string) getmypid() && $uid === (string) posix_getuid()
                     && $descriptor && ($file['a'] ?? null) === 'r'
                     && ($file['t'] ?? null) === ($directory ? 'DIR' : 'REG')
                     && ($file['i'] ?? null) === (string) $entry['ino'] && ($file['n'] ?? null) === $target
@@ -111,14 +114,18 @@ final class MountGuard
                     $seen = true;
                     continue;
                 }
-                if (PHP_OS_FAMILY === 'Darwin' && $uid === (string) posix_getuid() && $descriptor
+                if (
+                    PHP_OS_FAMILY === 'Darwin' && $uid === (string) posix_getuid() && $descriptor
                     && ($file['a'] ?? null) === 'r' && in_array($file['t'] ?? null, ['REG', 'DIR'], true)
                     && ($sharing[$pid] ??= self::dockerDesktopReader($root, $pid))
                 ) {
                     continue;
                 }
 
-                return ['state' => 'open', 'reason' => 'native scan found an active reader, writer or working directory'];
+                return [
+                    'state'  => 'open',
+                    'reason' => 'native scan found an active reader, writer or working directory'
+                ];
             }
             if (!$seen || !in_array($exit, [0, 1], true)) {
                 return ['state' => 'unknown', 'reason' => 'scan did not establish target visibility (exit '.$exit.')'];
@@ -126,7 +133,8 @@ final class MountGuard
             if ($error === '') {
                 return ['state' => 'idle', 'reason' => 'native scan saw the target and no active readers'];
             }
-            if ($mounts !== false && $mounts === @file_get_contents('/proc/self/mountinfo')
+            if (
+                $mounts !== false && $mounts === @file_get_contents('/proc/self/mountinfo')
                 && self::disjointWarnings($error, $mounts, $target, $entry['dev'])
             ) {
                 return ['state' => 'idle', 'reason' => 'native scan saw the target; filesystem warnings are disjoint'];
@@ -141,13 +149,15 @@ final class MountGuard
     }
 
     /**
-     * Holds an exact deletion target when its host readers are open or unknown
+     * Requires known idle host readers for the exact deletion target
      */
     public static function requireIdleHost(string $root, string $target, string $operation, string $targetClass): void
     {
         $observation = self::hostReaders($root, $target);
+        $message = '%s retained %s %s (host readers: %s; %s). ';
+        $message .= 'Clear the reader or restore visibility and retry the same operation.';
         Native::require($observation['state'] === 'idle', sprintf(
-            '%s retained %s %s (host readers: %s; %s). Clear the reader or restore visibility and retry the same operation.',
+            $message,
             $operation,
             $targetClass,
             '"'.addcslashes($target, "\0..\37\177..\377\"\\").'"',
@@ -196,9 +206,10 @@ final class MountGuard
         try {
             $executable = Native::text(['ps', '-p', $pid, '-o', 'comm='], $root);
             $account = posix_getpwuid(posix_getuid());
-            if (!is_array($account) || $executable !== '/System/Library/Frameworks/Virtualization.framework/Versions/A/'
-                .'XPCServices/com.apple.Virtualization.VirtualMachine.xpc/Contents/MacOS/com.apple.Virtualization.VirtualMachine'
-            ) {
+            $sharingExecutable = '/System/Library/Frameworks/Virtualization.framework/Versions/A/';
+            $sharingExecutable .= 'XPCServices/com.apple.Virtualization.VirtualMachine.xpc/';
+            $sharingExecutable .= 'Contents/MacOS/com.apple.Virtualization.VirtualMachine';
+            if (!is_array($account) || $executable !== $sharingExecutable) {
                 return false;
             }
             $disk = $account['dir'].'/Library/Containers/com.docker.docker/Data/vms/0/data/Docker.raw';
@@ -212,7 +223,7 @@ final class MountGuard
     }
 
     /**
-     * Proves each recognized Linux filesystem warning concerns a separate mount
+     * Checks that each recognized Linux filesystem warning concerns a separate mount
      */
     private static function disjointWarnings(string $error, string $inventory, string $target, int $device): bool
     {
@@ -220,8 +231,9 @@ final class MountGuard
             return false;
         }
         // Linux dev_t packs a device's major and minor numbers into separate bit ranges.
-        $targetDevice = ((($device >> 8) & 0xfff) | (($device >> 32) & ~0xfff)).':'
-            .(($device & 0xff) | (($device >> 12) & ~0xff));
+        $major = (($device >> 8) & 0xfff) | (($device >> 32) & ~0xfff);
+        $minor = ($device & 0xff) | (($device >> 12) & ~0xff);
+        $targetDevice = $major.':'.$minor;
         $mounts = [];
         foreach (Native::lines(substr($inventory, 0, -1)) as $line) {
             if (preg_match('~^\d+ \d+ (\d+:\d+) /\S* (/\S*) \S+ (?:\S+ )*- (\S+) \S+ \S+$~D', $line, $row) !== 1) {
@@ -238,14 +250,16 @@ final class MountGuard
         $lines = Native::lines(substr($error, 0, -1));
         $statWarning = "~^lsof: WARNING: can't stat\\(\\) ([a-zA-Z0-9_.-]+) file system (/[^\\x00-\\x1f\\\\\\\\]+)$~D";
         foreach (array_chunk($lines, 2) as $warning) {
-            if (($warning[1] ?? '') !== '      Output information may be incomplete.'
+            if (
+                ($warning[1] ?? '') !== '      Output information may be incomplete.'
                 || preg_match($statWarning, $warning[0], $parts) !== 1
             ) {
                 return false;
             }
             [, $type, $point] = $parts;
             $matches = $mounts[$point] ?? [];
-            if (count($matches) !== 1 || $matches[0][0] === $targetDevice || $matches[0][1] !== $type
+            if (
+                count($matches) !== 1 || $matches[0][0] === $targetDevice || $matches[0][1] !== $type
                 || $point === '/' || $point === $target || str_starts_with($target, $point.'/')
             ) {
                 return false;
