@@ -2683,7 +2683,10 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
               const dirty = join(data.checkout, 'cleanup-untracked');
               writeFileSync(dirty, 'Preserve untracked work');
               try {
-                await assert.rejects(resolve, /checkout is not clean/i);
+                const { retirement } = await resolve();
+                assert.deepEqual([retirement.state, retirement.publication, retirement.removed], ['pending', ready, false]);
+                assert.match(retirement.localIssue, /uncommitted changes/i);
+                assert.equal(readFileSync(dirty, 'utf8'), 'Preserve untracked work');
                 assert.throws(retry.check, /checkout is not clean/i);
               } finally { rmSync(dirty); }
               state = 'CLOSED';
