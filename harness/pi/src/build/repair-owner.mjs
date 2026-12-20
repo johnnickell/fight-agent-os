@@ -897,7 +897,7 @@ function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, r
       const history = closeoutHistory(attempts, land, local, publishedHead, checkReceipt, historicalPR);
       observingHistorical = historical && !!saved;
       const live = observeCloseout({ ...land, publicationBase: baseBranch, closeoutRemoteHead: history.remoteHead }, repo, publishedHead,
-        { continuedPR: history.pr ?? pr, historicalPR, settled: removed, readRefs: origin?.read });
+        { continuedPR: history.pr ?? pr, historicalPR, settled: removed, ...(observingHistorical && { exactHead: publishedHead }), readRefs: origin?.read });
       if (observingHistorical && ['closed', 'merged'].includes(live.state)) {
         onHistorical(null);
         return;

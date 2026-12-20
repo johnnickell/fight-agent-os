@@ -490,7 +490,7 @@ export function verifyOriginHead(row, publication, readRefs = readOriginRefs) {
 }
 
 /** Observe effects without fetching, mutating GitHub, or inferring acceptance from a commit. */
-export function observeCloseout(row, repo, head, { settled = false, continuedPR, historicalPR, readRefs = readOriginRefs } = {}) {
+export function observeCloseout(row, repo, head, { settled = false, continuedPR, historicalPR, exactHead, readRefs = readOriginRefs } = {}) {
   const { base, branch, task, publicationBase: baseBranch } = row;
   // Settlement can observe a ready PR after Land has already retired its checkout.
   const cwd = settled && checkoutRemoved(row) ? base : row.checkout;
@@ -506,6 +506,10 @@ export function observeCloseout(row, repo, head, { settled = false, continuedPR,
     throw new ForgeUnavailable();
   }
   const { remoteHead, baseHead } = originHeads(cwd, branch, baseBranch, readRefs);
+  if (exactHead && Array.isArray(rows) && rows.length === 1 && rows[0]?.url === recorded &&
+      rows[0].state === 'OPEN' && rows[0].headRefOid !== exactHead) {
+    fail('The exact open PR head changed');
+  }
   const related = commit => {
     try { ancestor(base, row.head, commit); ancestor(base, commit, head); }
     catch { throw Error('Publication head is not on the verified Land history'); }
@@ -521,7 +525,7 @@ export function observeCloseout(row, repo, head, { settled = false, continuedPR,
     if (!remoteHead && row.closeoutRemoteHead) throw Error('The origin branch verified in the earlier Land attempt is now missing');
     return { ...binding, state: remoteHead ? 'branch-only' : 'unpublished' };
   }
-  if (recorded && !pr) throw Error(`PR history is missing the recorded PR ${recorded}`);
+  if (recorded && !pr) throw Error(`PR history is missing the recorded PR ${recorded}; the original PR is no longer the open PR for this branch`);
   if (recorded && recorded !== pr.url) {
     throw Error(`PR history reports ${pr.state === 'OPEN' ? 'competing open PR ' : ''}${pr.url} instead of the recorded PR ${recorded}`);
   }
