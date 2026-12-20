@@ -500,7 +500,9 @@ export function observeCloseout(row, repo, head, { settled = false, continuedPR,
     return { ...binding, state: remoteHead ? 'branch-only' : 'unpublished' };
   }
   if (recorded && !pr) throw Error(`PR history is missing the recorded PR ${recorded}`);
-  if (recorded && recorded !== pr.url) throw Error(`PR history reports ${pr.url} instead of the recorded PR ${recorded}`);
+  if (recorded && recorded !== pr.url) {
+    throw Error(`PR history reports ${pr.state === 'OPEN' ? 'competing open PR ' : ''}${pr.url} instead of the recorded PR ${recorded}`);
+  }
   if (pr.url === historicalPR || prUrl.exec(pr.url)?.[1] !== repo ||
       pr.isCrossRepository !== false || pr.headRefName !== branch || pr.baseRefName !== baseBranch ||
       !new RegExp(`\\b${task}\\b`).test(pr.title) || !['OPEN', 'CLOSED', 'MERGED'].includes(pr.state) ||

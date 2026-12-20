@@ -816,8 +816,8 @@ function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, r
     historical || recoverableCloseout(previous) ? previous : undefined;
   if (!land && !previous?.closeoutFrom) return;
   const readinessOnly = completedLand(land);
-  // Only a recorded open publication can be redrafted. Retired subjects and old receipts use normal publication recovery.
-  if (historical && (checkoutRemoved(land) || !land.publication)) return;
+  // Retired completed deliveries use normal publication recovery, not readiness dispatch.
+  if (historical && checkoutRemoved(land)) return;
   const result = { attempt: land?.attempt ?? previous.closeoutFrom, ...(readinessOnly && { readinessOnly: true }) };
   try {
     if (!land || [land, previous].some(row => dirname(row.attempt) !== dirname(row.context)) ||
@@ -831,7 +831,8 @@ function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, r
       boundLand(data) && data.closeoutFrom === land.attempt)?.data ?? land;
     const evidenceDir = taskEvidenceDir(lastLand.base, lastLand.task, dirname(lastLand.context));
     let actionEvidence, actionHead;
-    if (interruptedLand(lastLand)) {
+    if (interruptedLand(lastLand) && (removed || lastLand.landAdmission || lastLand.closeoutFrom)) {
+      // Legacy retained receipts already use the local output (or exact older handoff), not an action to find it.
       const index = attempts.findLastIndex(({ data }) => data === lastLand);
       if (!settledInterruption(lastLand) || !matchesDispatch(attempts[index - 1]?.data, lastLand)) {
         throw Error('The interrupted Land outcome does not match its original dispatch');
@@ -842,7 +843,8 @@ function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, r
       const proof = actionEvidence.landReadiness;
       if (proof?.attempt === lastLand.attempt && /^[a-f0-9]{40}$/.test(proof.head)) actionHead = proof.head;
     }
-    const settledHead = readinessOnly ? land.publication?.head : lastLand.localLand?.head ?? lastLand.landHead ?? actionHead;
+    const settledHead = readinessOnly ? land.publication?.head ?? previous.closeoutLocal?.head :
+      lastLand.localLand?.head ?? lastLand.landHead ?? actionHead;
     const head = removed ? settledHead : landCheckout(land, cwd).head;
     if (!head) throw Error('No verified Land output remains for the retired checkout');
     Object.assign(result, { head, branch: land.branch, baseBranch: land.publicationBase });
@@ -858,7 +860,8 @@ function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, r
       const publishedHead = settledHead ?? head;
       if (!removed) result.localIssue = retainedSourceHold(land, head, publishedHead);
       if (publicationIssue) throw Error(publicationIssue);
-      const { pr, branch, baseBranch } = land.publication ?? {};
+      const { baseBranch = land.publicationBase, branch = land.branch } = land.publication ?? {};
+      const pr = land.publication?.pr ?? originalPR(land, publishedHead, { input: land.head });
       if (!pr || !repo || branch !== land.branch || githubOriginRepo(pr.split('/pull/')[0]) !== repo ||
           baseBranch !== (land.publicationBase ?? land.publication?.baseBranch)) {
         throw Error('Cannot continue PR readiness without the original repository, exact PR and recorded target base');
