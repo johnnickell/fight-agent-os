@@ -56,6 +56,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00808](00808-TASK.md) | Bind Simplify limits without interpreting exact English phrases | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00809](00809-TASK.md) | Stop repeating verified project context in worker prompts | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00811](00811-TASK.md) | Retire historical skill comparison and qualification from active guidance | — (standalone chore) | ready-for-agent | — | — |
+| — | [TASK-00815](00815-TASK.md) | Clarify shared workflow and released contract references for starter projects | — (standalone chore) | ready-for-agent | — | — |
 
 ## Waiting
 

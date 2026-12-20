@@ -817,5 +817,6 @@
 | [TASK-00812](00812-TASK.md) | Retire the historical foundation inventory from live navigation | needs-info | — |
 | [TASK-00813](00813-TASK.md) | Keep future TASK completion notes concise and durable | needs-info | — |
 | [TASK-00814](00814-TASK.md) | Require maintained diagrams only for lasting architecture evidence | needs-info | — |
+| [TASK-00815](00815-TASK.md) | Clarify shared workflow and released contract references for starter projects | ready-for-agent | — |
 | [TASK-00816](00816-TASK.md) | Require QA screenshots only for visual acceptance criteria | ready-for-agent | — |
 <!-- /planning:records -->
