@@ -801,4 +801,5 @@
 | [TASK-00796](00796-TASK.md) | Accept multiline Build scope decisions and explain invalid records | done | — |
 | [TASK-00797](00797-TASK.md) | Adopt an operator-approved commit during an active Build | done | — |
 | [TASK-00798](00798-TASK.md) | Restore bin/install-harness and --check for local checkout updates | done | — |
+| [TASK-00799](00799-TASK.md) | Prompt for the exact repair limit command when Build runs out | ready-for-agent | — |
 <!-- /planning:records -->
