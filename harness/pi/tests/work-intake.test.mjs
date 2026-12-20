@@ -503,7 +503,7 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
   mkdirSync(join(cwd, 'harness/pi'), { recursive: true });
   writeFileSync(join(cwd, 'harness/pi/package.json'), '{"name":"@fight/agent-os-pi"}\n');
   git(cwd, 'add', 'harness/pi/package.json');
-  git(cwd, 'commit', '-m', 'Identify fixture runtime owner');
+  git(cwd, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'Identify fixture runtime owner');
   const facts = { checkout, branch, head, repairsUsed: 0, repairLimit: 5 };
   writeFileSync(context, 'Original context');
   writeFileSync(join(run, 'ledger.md'), ordinaryBuildLedger(facts) + '- Land handoff: land.md\n');
