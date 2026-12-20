@@ -663,6 +663,7 @@ test('Land settles after retiring its own linked checkout', async t => {
 for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'changed worktree push URL',
   'missing ready ref', 'mismatched ready ref', 'unavailable ready refs', 'ready after retirement',
   'ready after retirement with caller stop', 'ready after retirement with timeout',
+  'ready after retirement taking over draft with timeout', 'ready after retirement taking over draft with caller stop',
   'ready after retirement with lost read', 'ready after retirement with mismatched action',
   'ready after retirement with restored handoff', 'unexplained first readiness',
   'continued draft retired', 'continued draft retired with caller stop', 'continued draft retired with timeout',
@@ -679,6 +680,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
   const retiredReady = scenario.startsWith('ready after retirement');
   const interruption = scenario.endsWith('with timeout') ? 'timeout' : scenario.endsWith('with caller stop') ? 'abort' : undefined;
   const stoppedFirst = retiredReady && !!interruption;
+  const takesOverDraft = stoppedFirst && scenario.includes('taking over draft');
   const stoppedContinuation = retiredContinuation && !!interruption;
   const mismatchedAction = scenario === 'ready after retirement with mismatched action';
   const lostRead = mismatchedAction || scenario === 'ready after retirement with lost read';
@@ -711,14 +713,17 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
   request.head = git(request.checkout, 'rev-parse', 'HEAD');
   preparedLedger(request);
   let prs = [], remoteUnavailable = false, forgeUnavailable = false;
+  let forgeReads = 0, refReads = 0;
   const mock = t.mock.method(childProcess, 'execFileSync', (command, args, ...options) => {
     if (command === 'gh') {
+      forgeReads++;
       if (forgeUnavailable) throw Error('Controlled forge lookup outage');
       if (retiredReady) assert.deepEqual(args.slice(0, 2), ['pr', 'list']);
       assert.equal(args[args.indexOf('--repo') + 1], 'github.com/fixture/target');
       return JSON.stringify(prs);
     }
     if (command === 'git' && args[2] === 'ls-remote') {
+      refReads++;
       return execute(command, args.map(arg => arg === 'origin' ? remoteUnavailable ? `${remote}.unavailable` : remote : arg), ...options);
     }
     return execute(command, args, ...options);
@@ -941,11 +946,14 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     if (interruption === 'timeout') expire();
     else callerStop.abort();
   };
+  if (takesOverDraft) { push(); create(true); }
   const first = await run(({ record, settle, signal }) => {
     writeFileSync(request.record, taskRecord('done', conflictingPR ? pr.replace('/71', '/72') : ''));
     commit('Close the accepted TASK locally');
-    if (firstDraft || pushDrift || retiredReady || unexplainedReady || conflictingPR || scenario === 'unavailable ready refs') push();
-    if (firstDraft || pushDrift || retiredReady || unexplainedReady || uncertainReady || conflictingPR) create(firstDraft || retiredReady || unexplainedReady);
+    if (!takesOverDraft) {
+      if (firstDraft || pushDrift || retiredReady || unexplainedReady || conflictingPR || scenario === 'unavailable ready refs') push();
+      if (firstDraft || pushDrift || retiredReady || unexplainedReady || uncertainReady || conflictingPR) create(firstDraft || retiredReady || unexplainedReady);
+    }
     if (retiredReady || unexplainedReady) readyPR(!unexplainedReady);
     if (settledDraftReady) {
       writeFileSync(request.record, taskRecord('done', pr));
@@ -1137,8 +1145,14 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
         ['stopped', 'stopped', interruption, true, true]);
       assert.equal(first.publication, undefined);
       assert.equal(first.landReadiness?.attempt, first.attempt);
+      if (takesOverDraft) {
+        assert.deepEqual(first.landAdmission, { repo: 'fixture/target', ...expected, head: request.head, draft: true });
+        assert.equal(first.closeoutFrom ?? first.deliveryPublication, undefined);
+      }
       if (interruption === 'abort') {
-        assert.deepEqual(first.localLand, { repo: 'fixture/target', head });
+        const retained = await resume();
+        assert.deepEqual(retained.closeout?.publication, expected, retained.closeout?.issue);
+        assert.equal(retained.closeout.localIssue, undefined);
         await expectSourceHolds(resume, expected);
         git(root, 'worktree', 'remove', request.checkout);
       }
@@ -1481,8 +1495,10 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
   if (firstDraft) {
     prs[0].isDraft = true;
     freshLand('continue-redrafted-published-pr', finalHead);
+    const readsBefore = [forgeReads, refReads];
     const retry = prepareStage(ctx, request, f.options);
     assert.equal(retry.publication.closeout.readinessOnly, true);
+    assert.deepEqual([forgeReads, refReads], readsBefore.map(reads => reads + 1));
     assert.match(retry.prompt, /Do not commit, push or create a PR/);
     const stillDraft = await run(({ record, settle }) => { record.status = 'completed'; settle(); });
     assert.equal(stillDraft.reason, 'stage-publication-unverified');

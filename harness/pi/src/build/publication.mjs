@@ -38,10 +38,13 @@ export const boundLand = row => row?.workflow === 'build' && row.role === 'land'
   row.executionSettled === true && row.acceptance === false && sessionId.test(row.session) && row.session !== row.parent;
 export const settledLand = row => boundLand(row) && row.state === 'completed' && row.upstreamStatus === 'completed' && !row.reason;
 export const completedLand = row => settledLand(row) && !row.publication?.draft && !row.publication?.isDraft;
+export const unverifiedLand = row => row?.state === 'error' && row.upstreamStatus === 'completed' &&
+  row.reason === 'stage-publication-unverified' && typeof row.publicationError === 'string' && !!row.publicationError;
+export const interruptedLand = row => boundLand(row) && !row.repair && row.publication === undefined && (unverifiedLand(row) ||
+  row.state === 'stopped' && row.upstreamStatus === 'stopped' && ['abort', 'timeout'].includes(row.reason));
 export const recoverableCloseout = row => boundLand(row) && row.route === 'upstream-sdk-stage' &&
-  !row.publication && !row.publicationAdmissionError && !row.revisionPublication && !row.landAdmission?.draft &&
-  !row.deliveryPublication && !row.cleanupOnly && (row.localLand ||
-    row.state === 'error' && row.upstreamStatus === 'completed' && row.reason === 'stage-publication-unverified' && !!row.publicationError);
+  !row.publication && !row.publicationAdmissionError && !row.revisionPublication && !row.deliveryPublication && !row.cleanupOnly &&
+  !(row.landAdmission?.draft && row.landHead) && (row.localLand || unverifiedLand(row) || row.landAdmission?.repo && interruptedLand(row));
 
 function observeOpen({ base, branch, task }, expected, allowMissing = false, requireIdentity = false) {
   const repo = repoFor(base);
@@ -238,8 +241,7 @@ export function recoverDraftDelivery(row, expected, removed, historicalPR) {
   return publication;
 }
 
-export function verifyRetainedCloseoutReady(row, live, removed, evidenceDir) {
-  const publication = { pr: live.pr, baseBranch: live.baseBranch, branch: live.branch, head: live.prHead };
+export function verifyRetainedCloseoutReady(row, publication, removed, evidenceDir) {
   const issue = draftReadinessHold(retainedReadinessEvidence(row, evidenceDir), publication, evidenceDir);
   if (issue) return { issue };
   draftCloseoutHead(row, publication);
@@ -249,6 +251,11 @@ export function verifyRetainedCloseoutReady(row, live, removed, evidenceDir) {
 
 export function verifyReadyCleanup(row, expected, removed = checkoutRemoved(row)) {
   const publication = verifyPublication(row, expected);
+  return readyCleanupCheckout(row, publication, removed);
+}
+
+// An admission may already have observed live publication; don't read it again for Git/source eligibility.
+export function readyCleanupCheckout(row, publication, removed = checkoutRemoved(row)) {
   verifyPublishedCommit(row, publication);
   // Cleanup admission already binds a verified output; a removed checkout may have no ref left.
   if (removed) {
@@ -344,7 +351,7 @@ export function verifyDraftReadiness(row, publication) {
   if (hold) fail(hold);
 }
 
-export function capturePublication(row, expected, exactHead, closeout, historicalPR) {
+export function capturePublication(row, expected, exactHead, closeout, historicalPR, observeIdentity = () => {}) {
   const retired = checkoutRemoved(row);
   const cwd = retired ? row.base : row.checkout;
   const repo = expected?.repo ?? prUrl.exec(expected?.pr)?.[1];
@@ -372,9 +379,10 @@ export function capturePublication(row, expected, exactHead, closeout, historica
   }
   const pr = originalPR(row, publication.head, { continuedPR: expected?.pr, historicalPR });
   if (publication.pr === historicalPR || pr && pr !== publication.pr) competingOpen(publication.pr);
-  if (knownDraft && !live) verifyOriginHead(row, publication);
+  observeIdentity(publication.pr);
+  if (!live) verifyOriginHead(row, publication);
   const previouslyReady = expected?.readinessOnly && row.closeoutFrom === expected.attempt && publication.head === exactHead;
-  const needsReadiness = !publication.draft && (knownDraft || closeout?.readinessOnly);
+  const needsReadiness = !publication.draft && (knownDraft || closeout?.readinessOnly || row.landAdmission && !row.landAdmission.head);
   if (knownDraft || needsReadiness || publication.draft && !previouslyReady) draftCloseoutHead(row, publication);
   if (needsReadiness) verifyDraftReadiness(row, publication);
   return publication;
@@ -683,8 +691,9 @@ export function reopenedTask(row, merged) {
 }
 
 // A recorded publication is verified at its saved subject, not at the current checkout HEAD.
-export function recoverRecordedPublication(row, removed, allowMissing = false) {
-  const publication = observeRecordedPublication(row, row.publication, allowMissing);
+export function recoverRecordedPublication(row, removed, allowMissing = false, observed) {
+  if (observed && observed !== row.publication) fail('The live observation does not match the recorded Land output');
+  const publication = observed ?? observeRecordedPublication(row, row.publication, allowMissing);
   if (!publication) return;
   if (removed) {
     requireReadyPublication(publication);
@@ -700,9 +709,9 @@ export function recoverRecordedPublication(row, removed, allowMissing = false) {
   return publication;
 }
 
-export function recoverPublication(row, candidate, removed, allowMissing = false) {
+export function recoverPublication(row, candidate, removed, allowMissing = false, observed) {
   if (row.publication !== undefined && row.publication !== null) {
-    const publication = recoverRecordedPublication(row, removed, allowMissing);
+    const publication = recoverRecordedPublication(row, removed, allowMissing, observed);
     if (publication && !removed && publication.head !== candidate.head) fail('Original checkout and published PR head disagree');
     return publication;
   }

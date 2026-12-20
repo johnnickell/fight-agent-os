@@ -9,7 +9,7 @@ import { activeScope, admissionPrerequisite, admissionRefusal, attemptEntry, bui
 import { checkBuildOwner, checkPreparedStage, checkPublicationStage, checkScopeStage, checkSyncRepairAccounting, claimBuild, initialLandPublication, ownsBuild, recordedSimplifyLimits, reopeningEntry, releaseBuilds, revisionEdits } from './repair-owner.mjs';
 import { checkSimplifyStage } from './simplify.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
-import { capturePublication, draftCloseoutHead, landOutputHead, readinessObservation, recordLocalLand, verifyDraftReadiness, verifyOriginHead, verifyReadyCleanup } from './publication.mjs';
+import { capturePublication, landOutputHead, readinessObservation, recordLocalLand, verifyReadyCleanup } from './publication.mjs';
 import { assessment, passInstructions, publishReview, reviewPasses, reviewPassPath, reviewSubject } from './review-pair.mjs';
 import { canonical, git, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, taskEvidenceDir } from './target.mjs';
 import { stageRole } from '../stage-roles.mjs';
@@ -767,15 +767,9 @@ async function runWorker(pi, ctx, request, options, prepared, assignment, identi
         try {
           const captured = identity.cleanupOnly ? verifyReadyCleanup(identity, prepared.expectedPublication).publication :
             capturePublication({ ...identity, landReadiness }, prepared.expectedPublication, exactHead, closeout,
-              closeout?.historicalPR ?? prepared.publication?.reopening?.merged.pr);
-          observedPR = captured?.pr;
+              closeout?.historicalPR ?? prepared.publication?.reopening?.merged.pr, pr => { observedPR = pr; });
           if (prepared.publication?.reopening && !captured) fail('The replacement Land did not verify a new open PR');
           if (closeout?.readinessOnly && captured.draft) fail('Land has an exact draft PR that is not ready');
-          if (!closeout && captured && !identity.cleanupOnly && !draft?.draft) verifyOriginHead(identity, captured);
-          if (captured && !captured.draft && identity.landAdmission && !draft.head) {
-            verifyDraftReadiness({ ...identity, landReadiness }, captured);
-            draftCloseoutHead(identity, captured);
-          }
           publication = captured;
         } catch (error) {
           publicationError = error.message;
@@ -784,7 +778,8 @@ async function runWorker(pi, ctx, request, options, prepared, assignment, identi
           }
         }
       }
-      if (!publication && !identity.revisionPublication && !identity.cleanupOnly && !draft?.draft) {
+      if (!publication && !identity.revisionPublication && !identity.cleanupOnly && !identity.deliveryPublication &&
+          (!draft?.draft || reason === 'abort' || reason === 'timeout')) {
         try { localLand = recordLocalLand(identity, prepared.expectedPublication?.repo); }
         catch (error) { publicationError ??= error.message; }
       }

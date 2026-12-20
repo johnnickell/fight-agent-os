@@ -125,8 +125,9 @@ subjects may continue.
 
 ## Record the Build readiness attempt
 
-For any Build Land that marks a PR ready, including one that created the draft, use `land.md` in the assigned canonical TASK run. Immediately after
-actually invoking the readiness write, record one `Readiness: ` line with a single JSON object. Do this before
+Use the same readiness handoff for every Build Land readiness write, whether Land created or reused the draft.
+Immediately after invoking the write, record one `Readiness: ` line with a single JSON object in the assigned
+canonical TASK run's `land.md`. Do this before
 cleanup, even if the write's response is lost; preserve the other handoff evidence. Use the exact absolute
 `attempt` from the trusted stage binding, the canonical `pr` URL, `baseBranch`, full final `head`, and
 `"action":"mark-ready-attempted"`. For `hosted`, record `status: "passed"` and `runs`, listing each required
@@ -155,8 +156,8 @@ if the local candidate changed; substantive changes need their own acceptance. R
 Push only the missing authorized descendant without force. Create a draft only after an authoritative check shows
 no PR on that branch. If assigned readiness only, do not integrate, commit, push or create a PR. Recheck required
 hosted proof at the final head before marking the same draft ready. Do not reopen or replace an ended PR.
-If delivery is already verified, follow [automatic cleanup continuation](../../../docs/engineering/LANDING.md#automatic-cleanup-continuation)
-for only the remaining resources; do not send publication through Land again.
+For a cleanup-only assignment, use [automatic cleanup continuation](../../../docs/engineering/LANDING.md#automatic-cleanup-continuation).
+Do not repeat any publication step.
 
 If work stops after committing locally, record ``- Local closeout: `<full commit ID>` `` in the original
 canonical `land.md`. Record the checkout, base, acceptance bridge, current publication facts and remaining

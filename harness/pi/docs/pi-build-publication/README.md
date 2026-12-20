@@ -6,8 +6,11 @@ See the [recovery procedure](../../SUBAGENTS.md#outcomes-reports-and-recovery).
 
 ![Pi Build publication and recovery, including the retained readiness and cleanup decision](publication-flow.png)
 
-The [maintained Python source](publication-flow.py) and trace describe the **existing implementation** at
-`460c0fbc8feabe1f630d86fe06e1120897be8df1`. The table also explains draft and stage-refusal checks. The [dispatch-bound view](https://github.com/johnnickell/fight-agent-os/tree/2711340fffe16049c24d3494f11167367efbc68c/harness/pi/docs/pi-build-publication), [prior view](https://github.com/johnnickell/fight-agent-os/tree/7d84263ec53ad60ce1cbb3f1a07d41db54121bb6/harness/pi/docs/pi-build-publication)
+The [editable Python source on `develop`](https://github.com/johnnickell/fight-agent-os/blob/develop/harness/pi/docs/pi-build-publication/publication-flow.py)
+may be newer or older than the installed image. In the checkout that supplied this package, open
+`harness/pi/docs/pi-build-publication/publication-flow.py` for the matching source. The image and trace below
+describe the implementation at `460c0fbc8feabe1f630d86fe06e1120897be8df1`, before consolidation of the
+first-Land draft takeover and redraft decisions. The table also explains draft and stage-refusal checks. The [dispatch-bound view](https://github.com/johnnickell/fight-agent-os/tree/2711340fffe16049c24d3494f11167367efbc68c/harness/pi/docs/pi-build-publication), [prior view](https://github.com/johnnickell/fight-agent-os/tree/7d84263ec53ad60ce1cbb3f1a07d41db54121bb6/harness/pi/docs/pi-build-publication)
 and the [original view](https://github.com/johnnickell/fight-agent-os/tree/a1efefc74da603b7e420334a9e0cd5d0685e6e5d/harness/pi/docs/pi-build-publication)
 remain in Git history.
 Dotted arrows show runtime calls or requested evidence, not static dependencies. SDK is Pi's software
@@ -63,7 +66,7 @@ current entry points after integration with paired Review and ordinary PR revisi
 substituting the relevant repository-relative path for the other entries.
 
 From the selected registered checkout, prepare its settings with `./bin/runtime setup`, then run
-`./bin/diagrams setup` and `./bin/diagrams versions` as described in the [diagram guide](../../../../docs/engineering/DIAGRAMS.md#render-locally).
+`./bin/diagrams setup` and `./bin/diagrams versions` as described in the [diagram guide](https://github.com/johnnickell/fight-agent-os/blob/02a580b1ee7ddbf0d2ea14e0e898112b8250cb55/docs/engineering/DIAGRAMS.md#render-locally).
 No app services or shared ingress are needed. From that same checkout, this command replaces the PNG:
 
 ```sh
