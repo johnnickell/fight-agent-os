@@ -212,7 +212,7 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
   if (uncertain) hold('a dispatch has no saved outcome');
   if (!parent || receipts.some(row => row.parent !== parent || row.workflow !== 'build')) hold('no single owning Pi session is recorded');
   // A settled Land may have removed the session's original cwd. Use it only to locate history, never source.
-  const lastCheckouts = receipts.filter(row => (completedLand(row) || unreadDraftLand(row) ||
+  const lastCheckouts = receipts.filter(row => (completedLand(row) || unreadDraftLand(row) || stoppedFirstLand(row) ||
     unverifiedLand(row) && row.landAdmission) && printable(row.checkout) && isAbsolute(row.checkout));
   const sessionRoots = [...new Set([...roots, ...lastCheckouts.map(row => row.checkout)])];
   const files = new Set(sessionRoots.map(root => find(root, parent)).filter(Boolean));
@@ -569,9 +569,13 @@ const unverifiedLand = row => row.workflow === 'build' && row.role === 'land' &&
 const admittedDraft = (row, publication) => publication?.draft === true && publication.head === row.head &&
   publication.branch === row.branch && !!row.publicationBase && publication.baseBranch === row.publicationBase;
 // A stopped Land can have recorded the action before settlement had a chance to read the forge.
+const stoppedLand = row => row?.workflow === 'build' && row.role === 'land' && !row.repair && boundSettlement(row) &&
+  row.state === 'stopped' && row.upstreamStatus === 'stopped' && row.reason === 'abort' && row.publication === undefined;
+const stoppedFirstLand = row => stoppedLand(row) && !row.cleanupOnly && !row.revisionPublication &&
+  !row.closeoutFrom && !row.deliveryPublication && !row.localLand && row.landAdmission?.repo &&
+  !row.landAdmission.head && !row.landAdmission.draft;
 const unreadDraftLand = row => !row.cleanupOnly && admittedDraft(row, row.deliveryPublication) &&
-  (unverifiedLand(row) || row.workflow === 'build' && row.role === 'land' && !row.repair && boundSettlement(row) &&
-    row.state === 'stopped' && row.upstreamStatus === 'stopped' && row.reason === 'abort' && row.publication === undefined);
+  (unverifiedLand(row) || stoppedLand(row));
 
 function replacementCandidate(stages, request, reopening, engineer = replacementEngineer(stages, reopening)) {
   if (!engineer ||
@@ -814,9 +818,10 @@ function retainedSourceHold(row, head, publishedHead) {
 function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, remote = true, recheckReadiness = false } = {}) {
   const previous = attempts.at(-1)?.data;
   const historical = completedLand(previous);
+  const retiredStop = stoppedFirstLand(previous) && checkoutRemoved(previous);
   const land = !historical && previous?.closeoutFrom ?
     attempts.find(({ data }) => data.attempt === previous.closeoutFrom && (recoverableCloseout(data) || completedLand(data)))?.data :
-    historical || recoverableCloseout(previous) ? previous : undefined;
+    historical || recoverableCloseout(previous) || retiredStop ? previous : undefined;
   if (!land && !previous?.closeoutFrom) return;
   const readinessOnly = completedLand(land);
   let observed;
@@ -845,7 +850,8 @@ function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, r
       boundLand(data) && data.closeoutFrom === land.attempt)?.data ?? land;
     const evidenceDir = taskEvidenceDir(lastLand.base, lastLand.task, dirname(lastLand.context));
     let retiredEvidence, retiredHead;
-    if (removed && remote && !lastLand.localLand && !lastLand.cleanupOnly && unverifiedLand(lastLand)) {
+    if (retiredStop && !removed) throw Error('The retired Land checkout path is no longer absent');
+    if (removed && remote && !lastLand.localLand && !lastLand.cleanupOnly && (retiredStop || unverifiedLand(lastLand))) {
       const index = attempts.findLastIndex(({ data }) => data === lastLand);
       if (!matchesDispatch(attempts[index - 1]?.data, lastLand)) {
         throw Error('The retired Land outcome does not match its original dispatch');

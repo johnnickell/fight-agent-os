@@ -662,7 +662,7 @@ test('Land settles after retiring its own linked checkout', async t => {
 
 for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'changed worktree push URL',
   'missing ready ref', 'mismatched ready ref', 'unavailable ready refs', 'ready after retirement',
-  'ready after retirement with lost read', 'ready after retirement with mismatched action',
+  'ready after retirement with caller stop', 'ready after retirement with lost read', 'ready after retirement with mismatched action',
   'ready after retirement with restored handoff', 'unexplained first readiness',
   'continued draft retired', 'continued draft retired with lost read', 'continued draft retired with restored handoff',
   'settled draft ready after completion', 'settled draft ready after stop', 'settled draft ready after stop with missing action',
@@ -674,6 +674,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
   const pushDrift = scenario === 'changed worktree push URL';
   const uncertainReady = scenario.endsWith('ready ref') || scenario === 'unavailable ready refs';
   const retiredReady = scenario.startsWith('ready after retirement');
+  const stoppedFirst = scenario === 'ready after retirement with caller stop';
   const mismatchedAction = scenario === 'ready after retirement with mismatched action';
   const lostRead = mismatchedAction || scenario === 'ready after retirement with lost read';
   const lostHandoff = scenario === 'ready after retirement with restored handoff';
@@ -919,7 +920,8 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     return;
   }
   let originalHandoff;
-  const first = await run(({ record, settle }) => {
+  const firstCaller = new AbortController();
+  const first = await run(({ record, settle, signal }) => {
     writeFileSync(request.record, taskRecord('done', conflictingPR ? pr.replace('/71', '/72') : ''));
     commit('Close the accepted TASK locally');
     if (firstDraft || pushDrift || retiredReady || unexplainedReady || conflictingPR || scenario === 'unavailable ready refs') push();
@@ -945,8 +947,11 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
       git(root, 'config', 'extensions.worktreeConfig', 'true');
       git(request.checkout, 'config', '--worktree', 'remote.origin.pushurl', 'git@github.com:fixture/other.git');
     }
-    record.status = retiredContinuation ? 'aborted' : 'completed'; settle();
-  });
+    if (stoppedFirst) {
+      signal.addEventListener('abort', () => { record.status = 'stopped'; settle(); }, { once: true });
+      firstCaller.abort();
+    } else { record.status = retiredContinuation ? 'aborted' : 'completed'; settle(); }
+  }, firstCaller.signal);
   if (settledDraftReady) {
     const head = prs[0].headRefOid, ref = `refs/heads/${request.branch}`;
     const expected = { pr, head, branch: request.branch, baseBranch: 'develop' };
@@ -1021,7 +1026,30 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     const resume = () => resolveBuild({ cwd: root, task: request.task, find: cwd => cwd === request.checkout ? path : undefined });
     const receipt = join(first.attempt, 'sdk-outcome.json');
     const evidence = [readFileSync(receipt), originalHandoff];
-    if (lostRead || lostHandoff) {
+    if (stoppedFirst) {
+      assert.deepEqual([first.state, first.upstreamStatus, first.reason, first.admitted, first.executionSettled],
+        ['stopped', 'stopped', 'abort', true, true]);
+      assert.equal(first.publication, undefined);
+      assert.equal(first.landReadiness?.attempt, first.attempt);
+      assert.equal(git(root, 'rev-parse', ref), head); // An exact, unregistered fixture ref remains to retire.
+      let retirements = 0;
+      for (let i = 0; i < 2; i++) {
+        const resumed = await resume();
+        assert.deepEqual(resumed.closeout?.publication, expected, resumed.closeout?.issue);
+        assert.equal(resumed.closeout.removed, true);
+        assert.equal(resumed.checkout, request.checkout);
+        assert.equal(resumed.repairsUsed, first.repairsUsed);
+        assert.equal(existsSync(request.checkout), false);
+        // Model only the final Git effect from the safe checkout, not the resource tool's ownership checks.
+        if (git(root, 'for-each-ref', '--format=%(objectname)', ref)) {
+          git(root, 'update-ref', '-d', ref, head);
+          retirements++;
+        }
+      }
+      assert.equal(retirements, 1);
+      assert.equal(git(root, 'for-each-ref', '--format=%(objectname)', ref), '');
+      assert.equal(git(root, 'ls-remote', remote, ref).split('\t')[0], head);
+    } else if (lostRead || lostHandoff) {
       assert.equal(first.reason, 'stage-publication-unverified');
       assert.match(first.publicationError, lostRead ? /could not verify origin/i : /reconcile the original readiness action/);
       assert.equal(first.localLand, undefined);
@@ -1077,7 +1105,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     }
     assert.equal(existsSync(request.checkout), false);
     assert.equal(git(root, 'worktree', 'list', '--porcelain').includes(`worktree ${request.checkout}`), false);
-    assert.equal(git(root, 'rev-parse', ref), head);
+    if (!stoppedFirst) assert.equal(git(root, 'rev-parse', ref), head);
     assert.deepEqual([readFileSync(receipt), readFileSync(handoff)], evidence);
     assert.deepEqual([pushes, creates, readinessWrites, first.repairsUsed], [2, 1, 1, 0]);
     return;
