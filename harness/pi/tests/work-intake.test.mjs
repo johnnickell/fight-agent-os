@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { agentOsBase, selectTaskCheckout } from '../src/workflow/task-checkout.mjs';
 import { adapter } from './helpers/workflow-adapter.mjs';
 const git = (path, ...args) => execFileSync('git', ['-C', path, '-c', 'core.hooksPath=/dev/null',

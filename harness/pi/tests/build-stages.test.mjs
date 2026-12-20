@@ -713,13 +713,20 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
   commit('Accepted input');
   request.head = git(request.checkout, 'rev-parse', 'HEAD');
   preparedLedger(request);
+  if (settledDraftReady && scenario.includes('with cleanup')) {
+    mkdirSync(join(root, 'harness/pi'), { recursive: true });
+    writeFileSync(join(root, 'harness/pi/package.json'), '{"name":"@fight/agent-os-pi"}');
+    git(root, 'add', 'harness/pi/package.json');
+    git(root, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'Identify owning runtime supplier');
+  }
   let prs = [], remoteUnavailable = false, forgeUnavailable = false;
   let forgeReads = 0, refReads = 0;
-  const runtime = join(root, '.runs/fixture-runtime');
+  const project = 'fight-wt-' + createHash('sha256').update(`${root}\0${request.checkout}`).digest('hex').slice(0, 12);
+  const runtime = join(root, 'var/worktrees', project), cache = join(root, '.runs/compose', project);
   const mock = t.mock.method(childProcess, 'execFileSync', (command, args, ...options) => {
     if (command === join(root, 'bin/runtime')) {
       assert.deepEqual(args, ['inspect', '--worktree', request.checkout]);
-      return JSON.stringify({ checkout: request.checkout, runtime, recovery: null,
+      return JSON.stringify({ checkout: request.checkout, project, runtime, recovery: null,
         resources: { containers: [], volumes: [], networks: [] } });
     }
     if (command === 'gh') {
@@ -1144,9 +1151,11 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
           assert.equal(git(root, 'rev-parse', ref), head);
           // Model the guarded owner's Git effect, then leave only saved runtime state.
           git(root, 'update-ref', '-d', ref, head);
-          mkdirSync(runtime);
-          await expectContinuation();
-          rmSync(runtime, { recursive: true });
+          for (const savedState of [runtime, cache]) {
+            mkdirSync(savedState, { recursive: true });
+            await expectContinuation();
+            rmSync(savedState, { recursive: true });
+          }
           const completed = [...entries];
           assert.deepEqual(await owner.input(input), { action: 'handled' });
           assert.match(owner.notices.at(-1), /No checkout was selected/);

@@ -10,6 +10,7 @@ import { boundLand, checkoutRemoved, cleanLandCheckout, completedLand, draftClos
 import { activeRestoration, activeScope, admissionRefusal, approvalAfter, approvalRequiresReview, attemptEntry, boundSettlement, buildAdmissions, buildRepairCount, checkOutcomeReceipt, correctionType, dirtyPrerequisiteCheckout, dispatchIdentity, historyCandidate, legacyReviewRequired, matchesDispatch, outstandingAttempt, reconcileStage, refusedStage, restorationEntry, restorationSlug, restorationTransition, restorationType, scopeAnchor, scopeEntry, scopeType, sdkTerminalStatus, stageHistory, validRestoration } from './history.mjs';
 
 import { sameSyncSubject } from './sync.mjs';
+import { agentOsBase } from '../workflow/task-checkout.mjs';
 
 const sessionId = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const nativeRunOwner = name => {
@@ -1016,11 +1017,14 @@ const settledRevisionAssessor = row => ['reviewer', 'qa'].includes(row.role) && 
 // Ask the runtime owner about absence; a failed or unsupported query cannot establish completion.
 function retiredRuntimeAbsent({ base, checkout }) {
   try {
+    if (agentOsBase(base) !== base) return false;
     const report = JSON.parse(execFileSync(join(base, 'bin/runtime'), ['inspect', '--worktree', checkout],
       { cwd: base, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 30000 }));
     if (report.checkout !== checkout || report.recovery !== null || report.recovery_hold || !isAbsolute(report.runtime) ||
+        !/^fight-wt-[a-f0-9]{12}$/.test(report.project) ||
         !['containers', 'volumes', 'networks'].every(kind => Array.isArray(report.resources?.[kind]) && !report.resources[kind].length)) return false;
-    return !lstatSync(report.runtime, { throwIfNoEntry: false });
+    // Legacy allocations can leave the Compose cache separate from the reported state directory.
+    return [report.runtime, join(base, '.runs/compose', report.project)].every(path => !lstatSync(path, { throwIfNoEntry: false }));
   } catch { return false; }
 }
 
