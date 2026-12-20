@@ -664,7 +664,8 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
   'missing ready ref', 'mismatched ready ref', 'unavailable ready refs', 'ready after retirement',
   'ready after retirement with caller stop', 'ready after retirement with lost read', 'ready after retirement with mismatched action',
   'ready after retirement with restored handoff', 'unexplained first readiness',
-  'continued draft retired', 'continued draft retired with lost read', 'continued draft retired with restored handoff',
+  'continued draft retired', 'continued draft retired with caller stop',
+  'continued draft retired with lost read', 'continued draft retired with restored handoff',
   'settled draft ready after completion', 'settled draft ready after stop', 'settled draft ready after stop with missing action',
   'settled draft ready after stop with conflicting action',
   'conflicting committed PR', 'interrupted PR checkpoint', 'first draft refusal', 'reserved repair refusal']) test(`Land settlement and admission: ${scenario}`, async t => {
@@ -1273,8 +1274,10 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
   assert.equal(closeout.pr, firstDraft ? pr : undefined);
   const dropRead = retiredContinuation && scenario.endsWith('lost read');
   const dropHandoff = retiredContinuation && scenario.endsWith('restored handoff');
+  const stoppedContinuation = retiredContinuation && scenario.endsWith('caller stop');
+  const continuedCaller = new AbortController();
   let continuationHandoff;
-  const delivered = await run(({ record, settle }) => {
+  const delivered = await run(({ record, settle, signal }) => {
     if (!firstDraft) create(true);
     readyPR();
     if (retiredContinuation) {
@@ -1284,8 +1287,11 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
       remoteUnavailable = dropRead;
       if (dropHandoff) rmSync(handoff);
     }
-    record.status = 'completed'; settle();
-  });
+    if (stoppedContinuation) {
+      signal.addEventListener('abort', () => { record.status = 'stopped'; settle(); }, { once: true });
+      continuedCaller.abort();
+    } else { record.status = 'completed'; settle(); }
+  }, continuedCaller.signal);
   if (retiredContinuation) {
     const final = prs[0].headRefOid, ref = `refs/heads/${request.branch}`;
     const expected = { pr, head: final, branch: request.branch, baseBranch: 'develop' };
@@ -1295,12 +1301,17 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
       assert.equal(delivered.reason, 'stage-publication-unverified');
       assert.match(delivered.publicationError, dropRead ? /could not verify origin/i : /reconcile the original readiness action/);
       assert.equal(delivered.localLand, undefined);
+    } else if (stoppedContinuation) {
+      assert.deepEqual([delivered.state, delivered.upstreamStatus, delivered.reason, delivered.admitted,
+        delivered.executionSettled, delivered.publication, delivered.localLand],
+      ['stopped', 'stopped', 'abort', true, true, undefined, undefined]);
     } else assert.deepEqual(delivered.publication, expected);
 
     const file = join(root, '.runs/retired-continuation.jsonl');
-    const header = { type: 'session', id: ctx.sessionManager.getSessionId(), cwd: root };
+    const sessionCwd = stoppedContinuation ? request.checkout : root;
+    const header = { type: 'session', id: ctx.sessionManager.getSessionId(), cwd: sessionCwd };
     writeFileSync(file, [header, ...entries].map(row => JSON.stringify(row)).join('\n') + '\n');
-    const resume = () => resolveBuild({ cwd: root, task: request.task, find: () => file });
+    const resume = () => resolveBuild({ cwd: root, task: request.task, find: cwd => cwd === sessionCwd ? file : undefined });
     const receipts = [first, delivered].map(row => join(row.attempt, 'sdk-outcome.json'));
     const retained = receipts.map(path => readFileSync(path));
     const held = async issue => {
@@ -1321,14 +1332,23 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
       await held(/reconcile the original readiness action/i);
       writeFileSync(handoff, continuationHandoff);
     }
+    assert.equal(git(root, 'rev-parse', ref), final);
+    let retirements = 0;
     for (let i = 0; i < 2; i++) {
       const resumed = await resume();
-      if (dropRead || dropHandoff) {
+      if (dropRead || dropHandoff || stoppedContinuation) {
         assert.deepEqual(resumed.closeout.publication, expected, resumed.closeout.issue);
         assert.equal(resumed.closeout.removed, true);
+        assert.equal(resumed.checkout, request.checkout);
       } else assert.deepEqual(resumed.publication, { ...expected, removed: true });
       assert.equal(resumed.repairsUsed, 0);
+      if (stoppedContinuation && git(root, 'for-each-ref', '--format=%(objectname)', ref)) {
+        // Model the remaining Git effect, not the resource tool's ownership checks.
+        git(root, 'update-ref', '-d', ref, final);
+        retirements++;
+      }
     }
+    assert.equal(retirements, stoppedContinuation ? 1 : 0);
     if (dropRead) {
       git(remote, 'update-ref', ref, first.localLand.head, final);
       prs[0].headRefOid = first.localLand.head;
@@ -1340,7 +1360,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     assert.deepEqual(receipts.map(path => readFileSync(path)), retained);
     assert.equal(existsSync(request.checkout), false);
     assert.ok(!git(root, 'worktree', 'list', '--porcelain').includes(request.checkout));
-    assert.equal(git(root, 'rev-parse', ref), final);
+    assert.equal(git(root, 'for-each-ref', '--format=%(objectname)', ref), stoppedContinuation ? '' : final);
     assert.equal(git(root, 'ls-remote', remote, ref).split('\t')[0], final);
     assert.deepEqual([pushes, creates, readinessWrites, delivered.repairsUsed], [2, 1, 1, 0]);
     return;
