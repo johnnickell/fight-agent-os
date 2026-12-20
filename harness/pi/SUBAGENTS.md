@@ -297,7 +297,7 @@ A prepared run without SDK outcomes needs its saved intake, context and the orig
 in `ledger.md`. Pi checks those facts against Git on recovery and against the first stage request before
 launching a worker. For a run with outcomes, Pi checks that the receipts and session history agree and the
 recorded candidate matches the registered checkout, except for a verified retained Land closeout, an adopted TASK
-scope commit or the legacy Review-only path above. Pi shows used, approved and available repairs independently
+scope commit, an [approved in-scope commit](#adopt-a-commit-in-the-original-build), or the legacy Review-only path above. Pi shows used, approved and available repairs independently
 of whether publication can be verified. Recovery spends none and preserves the original history, findings,
 role pins and approvals. Read the original ledger and current reports before choosing the next step. A TASK
 without Build evidence starts normally; a known run missing preparation facts does not.
@@ -332,6 +332,25 @@ For first Land, these checks stay in place across successive proven non-starts, 
 Pi checks the earlier Land history and outcome files as well as the latest prerequisite. A later Engineer candidate
 must still descend from the adopted scope commit and have fresh independent acceptance. If a prior Land start
 cannot be ruled out, reconcile publication and cleanup instead of using the scope retry.
+
+#### Adopt a commit in the original Build
+
+Use this path for a clean direct child of a known, settled Engineer output before Land, when the current
+interactive operator request approves the entire change without amending TASK scope. Follow the
+[Build decision procedure](../../.pi/skills/build/SKILL.md#adopt-an-approved-commit-without-changing-task-scope)
+and call `fight_build_adopt_candidate` in the original saved session. Pi records both commits, the operator’s
+words and the reason once in native session history. The tool does not write Git, change the ledger, open a
+worker, change repairs or grant delivery authority.
+
+If you restart before dispatch, use `/skill:build TASK-NNNNN` to recover the recorded commit. Repeating the
+request does not create another adoption or redo a settled stage. Fresh Review binds both workers to the
+adopted commit and retains the earlier report before replacing it. Keep the original Engineer output, role
+pins, findings, limits and accounting. Read current verdicts and obtain applicable QA before Land.
+
+On a refusal, preserve the checkout and history. Compare the named paths with the complete approved diff;
+for a branch, ancestry or HEAD mismatch, inspect the actual revisions without resetting them. Preserve
+pending edits and let an unsettled worker or admission hold reach its own verified outcome. Do not use
+adoption to clear a hold, retry a different subject or finish a prior Land attempt.
 
 Native Build can reserve the shared task `active` directory at intake. Direct dispatch verifies the requested run
 before claiming it. Check for a conflicting writer to that TASK, not the conversation’s last selection. After a

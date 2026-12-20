@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { Type } from 'typebox';
 import { SessionManager, type ExtensionAPI, type ExtensionContext } from '@earendil-works/pi-coding-agent';
-import { adoptScope, buildCheckpoint, buildResumeHandoffs, buildTaskDir, checkBuildOwner, claimBuild, intakeRun, intakeType, ownsBuild, pendingRevision, prepareReopening, prepareRestoration, recordedSimplifyLimits, recoveredPublications, releaseBuilds, resolveBuild, revisionEdits, workOwner } from './build/repair-owner.mjs';
+import { adoptCandidate, adoptScope, buildCheckpoint, buildResumeHandoffs, buildTaskDir, checkBuildOwner, claimBuild, intakeRun, intakeType, ownsBuild, pendingRevision, prepareReopening, prepareRestoration, recordedSimplifyLimits, recoveredPublications, releaseBuilds, resolveBuild, revisionEdits, workOwner } from './build/repair-owner.mjs';
 import { allowanceType, attemptEntry, buildRepairCount, historyCandidate, outstandingAttempt } from './build/history.mjs';
 import { directRepairIncrease, repairApprovalError, saveRepairAllowance } from './build/repair-approval.ts';
 import { activeSimplify, simplifyAttempt, simplifyType } from './build/simplify.mjs';
@@ -84,6 +84,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
   const selectedCheckout = (task: string, { checkout, branch, head }: { checkout: string; branch: string; head: string }) =>
     `Native Pi selected ${checkout} on ${branch} at ${head} for ${task}. Pi’s working directory has not changed.`;
   pi.on('session_start', async (event, ctx) => {
+    candidateInput = undefined;
     sessionId = ctx.sessionManager.getSessionId(); failure = undefined; question = undefined;
     try {
       const handoff = buildResumeHandoffs.get(sessionId);
@@ -119,6 +120,8 @@ export default function installWorkflow(pi: ExtensionAPI) {
     simplify?: SimplifyRequest; interpretedRequest?: string; increase?: RepairIncrease };
   type Recovery = false | { run: RecoveredBuild; approvedEdits?: string };
   let pendingBuild: PendingBuild | undefined;
+  let candidateInput: { manager: ExtensionContext['sessionManager']; text: string } | undefined;
+  pi.on('agent_end', () => { candidateInput = undefined; });
   let interpretRequest: { manager: ExtensionContext['sessionManager']; continue: () => Promise<string> } | undefined;
   let inspectedPublication: { task: string; pr: string } | undefined;
   const counts = (run: RecoveredBuild) => `${run.repairsUsed} used, ${run.limit} approved, ${run.limit - run.repairsUsed} available`;
@@ -166,6 +169,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
         `Origin branch: ${remoteHead ?? 'absent'}; PR: ${pr ? `${pr} (${isDraft ? 'draft' : 'ready'})` : 'absent'}. Reuse verified effects; use Land for only the outstanding authorized ones.`;
       return `${start} Original Land attempt: ${attempt}. Checkout: ${run.checkout}. ${localHead ? `Verified local closeout: ${localHead}; current HEAD: ${head}.` : 'Local closeout identity is unverified.'} Repair accounting: ${counts(run)}. ${delivery} ${localIssue ? `Checkout: ${localIssue}. Resolve it before changing that checkout. ` : ''}Continue independently authorized local work, including an operator-directed administrative collision resolution, without another approval or Engineer debit. Preserve prior independent reports and verify their applicability against the resulting candidate; route substantive changes through normal independent acceptance. Do not repeat completed commits, pushes, PR creation or cleanup.`;
     }
+    if (run.pendingAdoption) return `${start} The operator approved ${run.adoption.head} after ${run.adoption.from}. ${counts(run)}. Use fresh Standards and Spec Review on the adopted commit; the earlier verdict does not apply. Keep prior reports, findings and limits. Adoption did not start a worker or authorize a push or other delivery.`;
     const scope = !run.scope || run.publication || run.reopening ? '' : ` Pi adopted the TASK scope commit ${run.scope.head} after ${run.scope.from}. Recorded operator decision: ${JSON.stringify(run.scope.decision)}. Reconcile the changed TASK and prior findings. Carry the exclusion and remaining obligations into each fresh assignment. Do not rerun the excluded check or count it as passed. Old verdicts do not accept the changed requirements.`;
     if (run.delivery) return `${start} Delivery is unfinished on ${run.delivery.pr} into ${run.delivery.baseBranch}. Pi verified PR head ${run.publication.head} ${run.publication.draft ? 'in draft' : 'ready'}. The settled local candidate is ${run.deliveryHead}. ${run.closeoutHead ? `Land already recorded closeout ${run.closeoutHead}. Do not repeat it for unchanged work.` : 'No verified closeout. Resolve remaining prerequisites and send the missing closeout to authorized Land on this same draft.'} Recheck the exact PR and hold readiness while required hosted proof is pending or failed. Route missing evidence to its owner without a repair debit. ${run.landRefusal ? 'Keep the same candidate and repair count.' : `Repair only confirmed in-scope defects within the original authority and allowance (${counts(run)}); changed behavior needs fresh independent Review and applicable QA before Land, plus required hosted proof at the final head.`}`;
     if (run.reopening && !run.publication) return `${start} ${run.reopening.merged.pr} merged into develop. The old PR and retired checkout are historical, and prior acceptance does not cover the reopened TASK. Use ${run.reopening.checkout} on ${run.reopening.branch}, prepared from origin/develop at ${run.reopening.onto}. Repair accounting: ${counts(run)}; recovery debits nothing. The replacement branch is for one new PR to develop. Honor any separate operator limits on checkout or publication before dispatch. ${run.merged ? 'The replacement has no verified implementation yet. Assign fresh Engineer without a repair debit.' : 'Choose the next authorized action from the replacement candidate, current reports and outstanding prerequisites.'} Keep the old reports and role pins.`;
@@ -177,9 +181,10 @@ export default function installWorkflow(pi: ExtensionAPI) {
           : 'Choose the next unfinished step from current evidence. Continue ordinary implementation and evidence work without charging a repair, even at the approved total. Charge only an Engineer assignment for named, confirmed Review or QA defects on this candidate. When those defects exist, a free request contains only one Independent work scope line; never put a confirmed fix there. Reconcile the ledger with saved approvals and corrections; do not seek them again.';
     return `${start} ${settled} Repair accounting for continuation: ${counts(run)}. Recovery does not debit a repair.${scope}${published} ${next} Do not repeat settled effects or infer acceptance from an outcome.${revision ? ` Carry every operator limit into the assignment and later stages. Confirmation of local work does not authorize publication.${revisionLimits(revision)}\n\nOperator's requested revision:\n${revision.text}` : ''}`;
   };
-  const locateBuild = (ctx: ExtensionContext, task: string, initialCheckout?: string, simplify = false, repairIncrease = false) => {
+  const locateBuild = (ctx: ExtensionContext, task: string, initialCheckout?: string, simplify = false, repairIncrease = false,
+    candidateApproval?: { head: string; paths: string[]; reason: string; decision: string }) => {
     const directory = ctx.sessionManager.getSessionDir();
-    return resolveBuild({ cwd: ctx.cwd, task, current: sessionId, initialCheckout, simplify, repairIncrease,
+    return resolveBuild({ cwd: ctx.cwd, task, current: sessionId, initialCheckout, simplify, repairIncrease, candidateApproval,
       find: (cwd: string, id: string) => SessionManager.findById(cwd, id, directory) ?? SessionManager.findById(cwd, id) });
   };
   const selectRecovered = async (ctx: ExtensionContext, run: RecoveredBuild, requestedCheckout?: string,
@@ -464,7 +469,35 @@ export default function installWorkflow(pi: ExtensionAPI) {
       return { content: [{ type: 'text', text: await pending.continue() }] };
     },
   });
+  pi.registerTool({ name: 'fight_build_adopt_candidate', label: 'Adopt an approved Build candidate', defaultActive: !childFactory,
+    description: 'In the original saved Build, adopt a committed direct child for fresh independent Review. Use only for a clear approval in the current interactive operator turn, after reading the complete diff and verifying every change is covered by the actual request and existing TASK scope. Pass only the paths whose complete changes are approved, the exact approved head and the reason. Never call for a question, unapproved change, scope amendment, interrupted Work or unfinished delivery. No worker starts or publication is authorized by this tool.',
+    parameters: Type.Object({ task: Type.String({ pattern: '^TASK-\\d{5}$' }), head: Type.String({ pattern: '^[a-f0-9]{40}$' }),
+      paths: Type.Array(Type.String(), { minItems: 1, uniqueItems: true }), reason: Type.String({ minLength: 1, maxLength: 4096 }) }, { additionalProperties: false }),
+    executionMode: 'sequential',
+    async execute(_id, { task, head, paths, reason }, signal, _update, ctx) {
+      const input = candidateInput, manager = ctx.sessionManager;
+      if (!input || input.manager !== manager || ctx.mode !== 'tui' || childFactory || isSdkSession(manager) || stageBinding(manager)) {
+        throw Error('No current interactive operator request for candidate adoption in this terminal');
+      }
+      if (!hasSkill('build') || pendingBuild) throw Error('Load the Build skill in the original idle Build before adoption');
+      const run = await locateBuild(ctx, task, undefined, false, false, { head, paths, reason, decision: input.text });
+      if (signal?.aborted || input !== candidateInput || run.parent !== manager.getSessionId() || run.file !== manager.getSessionFile()) {
+        throw Error('Candidate adoption needs the original saved Build. Open that session and continue there without changing Git.');
+      }
+      if (!run.proposedAdoption) {
+        if (run.adoption?.head !== head) throw Error('No eligible pre-Land candidate to adopt; reconcile the original Build');
+        return { content: [{ type: 'text', text: `${head} is already recorded in this Build. Check current Review before dispatch; do not repeat a settled stage. ${counts(run)}.` }] };
+      }
+      const owned = ownsBuild(run.taskDir, run.parent, run.run);
+      claimBuild(run.taskDir, run.parent, run.run);
+      try { adoptCandidate(run, manager.getEntries(), (type: string, data: unknown) => pi.appendEntry(type, data)); }
+      catch (error) { if (!owned) releaseBuilds(run.parent, run.taskDir); throw error; }
+      candidateInput = undefined;
+      return { content: [{ type: 'text', text: continuation({ ...run, adoption: run.proposedAdoption, pendingAdoption: true }) }] };
+    },
+  });
   pi.on('input', async (event, ctx) => {
+    candidateInput = undefined;
     const binding = stageBinding(ctx.sessionManager);
     if (binding) {
       if (!stageIdentity({ sessionManager: ctx.sessionManager, model: ctx.model, thinkingLevel: ctx.thinkingLevel }, binding.parent)) {
@@ -477,6 +510,10 @@ export default function installWorkflow(pi: ExtensionAPI) {
     // SDK input may report "interactive" but is not an operator selection.
     if (isSdkSession(ctx.sessionManager)) return;
     if (event.source === 'interactive') interpretRequest = undefined;
+    if (ctx.mode === 'tui' && event.source === 'interactive' && !childFactory && !event.images?.length &&
+        !event.streamingBehavior && ctx.isIdle() && event.text.trim() && !event.text.startsWith('/')) {
+      candidateInput = { manager: ctx.sessionManager, text: event.text };
+    }
     const increase = ctx.mode === 'tui' && event.source === 'interactive' && !childFactory && !event.images?.length
       ? directRepairIncrease(event.text) : undefined;
     if (increase) {

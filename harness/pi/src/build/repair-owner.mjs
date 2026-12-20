@@ -7,7 +7,7 @@ import { allocationRoot, git, gitOutput, legacyWorktreeRoot, readCandidate, requ
 import { revisionSnapshot } from './revision-edits.mjs';
 import { activeSimplify, simplifyLimits, simplifyType } from './simplify.mjs';
 import { boundLand, checkoutRemoved, cleanLandCheckout, completedLand, draftCloseoutHead, draftReadinessHold, ForgeUnavailable, githubOriginRepo, initialPublication, landCheckout, observeCloseout, observeMerged, originalPR, readinessObservation, reconcileDraft, recoverDraftDelivery, recoverPublication, recoverableCloseout, reopenedTask, requireReadyPublication, settledLand, verifyOriginHead, verifyPublication, verifyReadyCleanup, verifyRestoredPublication } from './publication.mjs';
-import { activeRestoration, activeScope, admissionRefusal, approvalAfter, approvalRequiresReview, attemptEntry, boundSettlement, buildAdmissions, buildRepairCount, checkOutcomeReceipt, correctionType, dirtyPrerequisiteCheckout, dispatchIdentity, historyCandidate, legacyReviewRequired, matchesDispatch, outstandingAttempt, reconcileStage, refusedStage, restorationEntry, restorationSlug, restorationTransition, restorationType, scopeAnchor, scopeEntry, scopeType, sdkTerminalStatus, stageHistory, validRestoration } from './history.mjs';
+import { activeRestoration, activeScope, adoptionAnchor, candidateAdoption, candidateAdoptionEntry, candidateAdoptionType, admissionRefusal, approvalAfter, approvalRequiresReview, attemptEntry, boundSettlement, buildAdmissions, buildRepairCount, checkOutcomeReceipt, correctionType, dirtyPrerequisiteCheckout, dispatchIdentity, historyCandidate, legacyReviewRequired, matchesDispatch, outstandingAttempt, reconcileStage, refusedStage, restorationEntry, restorationSlug, restorationTransition, restorationType, scopeAnchor, scopeEntry, scopeType, sdkTerminalStatus, stageHistory, validRestoration } from './history.mjs';
 
 import { sameSyncSubject } from './sync.mjs';
 
@@ -37,7 +37,7 @@ export function recordedSimplifyLimits(ledger, task, entries, interpreted) {
 export const intakeType = 'fight-build-intake-v1';
 export const reopeningType = 'fight-build-reopening-v1';
 export const reopeningEntry = entry => entry.type === 'custom' && entry.customType === reopeningType;
-export const buildCheckpoint = entry => attemptEntry(entry) || scopeEntry(entry) || reopeningEntry(entry) || restorationEntry(entry) || entry.type === 'custom' &&
+export const buildCheckpoint = entry => attemptEntry(entry) || scopeEntry(entry) || candidateAdoptionEntry(entry) || reopeningEntry(entry) || restorationEntry(entry) || entry.type === 'custom' &&
   [intakeType, 'fight-build-repair-allowance-v1', correctionType].includes(entry.customType);
 
 function preparedStart(run) {
@@ -142,7 +142,7 @@ export async function checkSyncRepairAccounting(ctx, request, find = () => undef
   }
 }
 
-export async function resolveBuild({ cwd, task, find, current, initialCheckout, sync, simplify, repairIncrease }) {
+export async function resolveBuild({ cwd, task, find, current, initialCheckout, sync, simplify, repairIncrease, candidateApproval }) {
   const roots = worktreeRoots(cwd), base = roots[0], taskDir = join(base, '.runs/build', task);
   const location = await realpath(taskDir).catch(error => { if (!missing(error)) throw error; });
   if (!location) return { taskDir };
@@ -269,7 +269,7 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
   const count = buildRepairCount(saved.evidence, task);
   if (!count) hold('the repair allowance disagrees with the settled attempt');
   const { used: repairsUsed, limit: approvedLimit } = count, { repairLimit } = previous;
-  let active, prior, adoptedScope, checkout = related[0].data.checkout;
+  let active, prior, adoptedScope, adoption, checkout = related[0].data.checkout;
   const checkpoints = saved.evidence.filter(entry => entry.data.task === task && (!attemptEntry(entry) || entry.data.workflow === 'build'));
   for (const entry of checkpoints) {
     if (scopeEntry(entry)) {
@@ -279,6 +279,12 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
         hold('the adopted TASK scope does not match its settled candidate');
       }
       adoptedScope = scope;
+    } else if (candidateAdoptionEntry(entry)) {
+      if (!adoptionAnchor(prior, entry.data) || adoption?.afterEntry === entry.data.afterEntry ||
+          adoptedScope?.afterEntry === prior.id || prior.data.checkout !== checkout || active) {
+        hold('the candidate adoption does not match its settled Build checkpoint');
+      }
+      adoption = entry.data;
     } else if (reopeningEntry(entry)) {
       if (!completedLand(prior?.data) || prior.id !== entry.data.afterEntry || prior.data.checkout !== checkout ||
           !validReopening(prior.data, entry.data)) hold('the merged revision checkpoint does not match the original settled Land');
@@ -383,23 +389,44 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
   try { requireRegisteredCheckout(cwd, previous); candidate = readCandidate(previous.checkout); }
   catch { hold(`the original checkout is unavailable: ${previous.checkout}`); }
   if (admissions.checkoutRefusal && revisionEdits(previous.checkout)) hold(dirtyPrerequisiteCheckout);
+  const pendingAdoption = !!adoption && adoption.afterEntry === latest.id;
   const adopting = adoptedScope?.afterEntry === latest.id;
-  const expected = delivery ? { branch: delivery.branch, head: deliveryHead } : revisionReady ? publication : adopting ? adoptedScope : historyCandidate(previous);
+  const expected = delivery ? { branch: delivery.branch, head: deliveryHead } : revisionReady ? publication :
+    pendingAdoption ? adoption : adopting ? adoptedScope : historyCandidate(previous);
   // The existing allowance preflight can pin the branch of an older receipt on its exact recorded commit.
   const branch = expected.branch ?? approval?.branch ?? (repairIncrease && candidate.head === expected.head ? candidate.branch : undefined);
-  const legacyEngineer = !adopting && !refusals.length && !revisionReady && legacyReviewRequired(related.map(entry => entry.data), candidate.head);
+  const legacyEngineer = !pendingAdoption && !adopting && !refusals.length && !revisionReady && legacyReviewRequired(related.map(entry => entry.data), candidate.head);
   if (!branch || candidate.branch !== branch || approval?.branch && approval.branch !== branch) {
-    hold(`checkout branch or HEAD differs from ${branch ?? 'the recorded branch'} at ${expected.head}`);
+    hold(`checkout branch or HEAD differs from ${branch ?? 'the recorded branch'} at ${expected.head}; found ${candidate.branch || 'detached HEAD'} at ${candidate.head}`);
   }
-  let scope = adoptedScope, needsScopeCheckpoint = false;
+  let scope = adoptedScope, needsScopeCheckpoint = false, proposedAdoption;
   try {
+    if (adoption && adoption.head === candidate.head && !active && !restoration) verifyCandidateAdoption(adoption, candidate);
+    if (pendingAdoption && candidate.head !== expected.head) {
+      throw Error(`HEAD moved from adopted ${expected.head} to ${candidate.head}; verify the new diff before continuing Review`);
+    }
+    const knownEngineer = related.some(({ data }) => data.role === 'engineer' && data.executionSettled === true &&
+      data.admitted === true && data.state === 'completed' && data.settledCandidate?.branch === branch &&
+      data.settledCandidate.head === expected.head);
+    if (candidateApproval && !(adoption?.head === candidateApproval.head && candidate.head === adoption.head)) {
+      if (adopting || pendingAdoption || active || restoration || simplification || legacyEngineer || publication ||
+          previous.admitted !== true || previous.state !== 'completed' && !settledAssessorFailure(previous) ||
+          !['engineer', 'reviewer', 'qa'].includes(previous.role) ||
+          related.some(({ data }) => data.role === 'land' || data.revisionPublication || data.deliveryPublication)) {
+        throw Error('This is not a settled pre-Land candidate with a recorded Engineer output; use the existing scope, Work or delivery recovery');
+      }
+      const held = refusals[0] ?? admissions.checkoutRefusal ?? admissions.publicationRefusal;
+      if (held) throw Error(`The ${held.role} admission at ${held.attempt} is still held; reconcile that prerequisite without replacing it`);
+      if (!knownEngineer) throw Error(`No settled Engineer output verifies ${expected.head}; reconcile the original candidate`);
+      proposedAdoption = { ...candidateApproval, from: expected.head, task, parent, checkout, branch, base,
+        context: previous.context, afterEntry: latest.id };
+      verifyCandidateAdoption(proposedAdoption, candidate);
+    }
     if (adoptedScope?.head === candidate.head) verifyScope(adoptedScope, candidate);
-    if (candidate.head !== expected.head && !legacyEngineer) {
+    if (candidate.head !== expected.head && !legacyEngineer && !proposedAdoption) {
       if (adopting || refusals.length || active || related.some(({ data }) => data.role === 'land' || data.revisionPublication) ||
-          adoptedScope?.head !== expected.head && !related.some(({ data }) => data.role === 'engineer' &&
-            data.executionSettled === true && data.admitted === true && data.state === 'completed' &&
-            data.settledCandidate?.branch === branch && data.settledCandidate.head === expected.head)) {
-        throw Error(`checkout branch or HEAD differs from ${branch} at ${expected.head}`);
+          adoptedScope?.head !== expected.head && !knownEngineer) {
+        throw Error(`checkout branch or HEAD differs from ${branch} at ${expected.head}; found ${candidate.head}. Inspect the full diff before continuing`);
       }
       const decision = scopeDecision(ledgerText, expected.head, candidate.head);
       scope = { ...decision, task, parent, checkout, branch, base, context: previous.context, afterEntry: latest.id };
@@ -407,7 +434,7 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
       needsScopeCheckpoint = true;
     }
   } catch (error) { hold(error.message); }
-  const reviewHead = !adopting && !needsScopeCheckpoint && !refusals.length &&
+  const reviewHead = !pendingAdoption && !proposedAdoption && !adopting && !needsScopeCheckpoint && !refusals.length &&
     (legacyEngineer || approval && approvalRequiresReview(previous, candidate.head)) ? candidate.head : undefined;
   const cleanNoOp = settledNoOp && candidate.head === simplification.scope.head && !revisionEdits(previous.checkout);
   return { ...recovery, ...(cleanNoOp && { cleanNoOp, retirementPending, retirementHold }),
@@ -418,6 +445,7 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
     ...(active && { reopening: active.data, originalCwd: saved.cwd }), ...(restoration && { restoration }),
     ...(refusals.length && { refusals }), ...(readinessHold && { readinessHold }), ...(landRefusal && { landRefusal }),
     ...(retryWarning && { retryWarning }), ...(publicationIssue && { publicationIssue }), ...(scope && { scope, needsScopeCheckpoint, latest: latest.id }),
+    ...(adoption && { adoption, pendingAdoption }), ...(proposedAdoption && { proposedAdoption }),
   };
 }
 
@@ -512,6 +540,40 @@ export function adoptScope(run, append, entries) {
   append(scopeType, scope);
 }
 
+function verifyCandidateAdoption(adoption, candidate = readCandidate(adoption.checkout)) {
+  const { checkout, branch, from, head, paths, decision, reason } = adoption;
+  if (candidate.branch !== branch) throw Error(`The checkout is on ${candidate.branch || 'a detached HEAD'}, not ${branch}; preserve it and verify the original branch`);
+  if (candidate.head !== head) throw Error(`Approved HEAD ${head} differs from current HEAD ${candidate.head}; inspect the new commit before continuing`);
+  if (revisionEdits(checkout)) throw Error('The checkout has pending edits; preserve and reconcile them before adopting the commit');
+  if (!/^[a-f0-9]{40}$/.test(head) || git(checkout, '--no-replace-objects', 'rev-list', '--parents', '-n1', head) !== `${head} ${from}`) {
+    throw Error(`${head} is not a direct child of ${from}; inspect the intervening history before continuing`);
+  }
+  if (!printable(reason) || !reason.trim() || !decision?.trim()) throw Error('The operator decision and reason for adoption must be recorded');
+  const actual = gitOutput(checkout, '--no-replace-objects', 'diff-tree', '--no-commit-id', '--no-renames', '--name-only', '-r', '-z', from, head)
+    .split('\0').slice(0, -1);
+  const unexpected = actual.filter(path => !paths.includes(path));
+  const missing = paths.filter(path => !actual.includes(path));
+  if (!actual.length || unexpected.length || missing.length || paths.length !== actual.length) {
+    throw Error(`The full diff differs from the approved paths (unapproved: ${JSON.stringify(unexpected)}; absent: ${JSON.stringify(missing)}). Inspect the complete diff before continuing`);
+  }
+}
+
+export function adoptCandidate(run, entries, append) {
+  const adoption = run.proposedAdoption;
+  if (!adoption) throw Error('No eligible candidate to adopt in this Build');
+  if (!ownsBuild(run.taskDir, run.parent, run.run)) throw Error('The original Build lock is required to adopt a candidate');
+  const pending = outstandingAttempt(entries.filter(entry => attemptEntry(entry) &&
+    (entry.data.task === run.task || entry.data.checkout === adoption.checkout)));
+  if (pending) throw unsettledAttempt(pending);
+  const anchor = entries.findLast(entry => buildCheckpoint(entry) && entry.data?.task === run.task &&
+    (!attemptEntry(entry) || entry.data.workflow === 'build'));
+  const settled = entries.findLast(entry => attemptEntry(entry) && entry.data.task === run.task && entry.data.workflow === 'build');
+  if (anchor?.id !== run.checkpoint || !adoptionAnchor(settled, adoption)) throw Error('The Build changed during adoption; recheck its latest checkpoint');
+  requireRegisteredCheckout(adoption.base, adoption);
+  verifyCandidateAdoption(adoption);
+  append(candidateAdoptionType, adoption);
+}
+
 export function checkScopeStage(request, entries) {
   if (request.workflow !== 'build') return;
   const attempts = entries.filter(entry => attemptEntry(entry) && entry.data.task === request.task && entry.data.workflow === 'build');
@@ -521,29 +583,38 @@ export function checkScopeStage(request, entries) {
     if (scope && request.role === 'land') throw reconcileStage(latest.data);
     return;
   }
+  const adoption = candidateAdoption(entries, request.task);
+  const atAdoptedHead = adoption?.head === request.head;
   const firstLand = attempts.findIndex(({ data }) => data.role === 'land');
   if (firstLand !== -1) {
-    if (!scope || request.role !== 'land') return;
+    if (!(atAdoptedHead || scope) || request.role !== 'land') return;
     // First publication keeps its scope verifier until Land binds; any unproven start holds this dispatch.
     for (let i = firstLand; i < attempts.length; i++) {
       const { data } = attempts[i];
       if (data.role !== 'land') continue;
       if (matchesDispatch(data, attempts[i + 1]?.data ?? {})) continue;
-      if (!scopeAnchor(data, scope) || !admissionRefusal(attempts, i)) throw reconcileStage(data);
+      if (!scopeAnchor(data, atAdoptedHead ? adoption : scope) || !admissionRefusal(attempts, i)) throw reconcileStage(data);
       try { checkOutcomeReceipt(data); } catch { throw reconcileStage(data); }
     }
   }
   const adopting = !!scope && scope.afterEntry === latest.id;
-  const expected = adopting ? scope : historyCandidate(latest.data);
+  const adoptingCommit = !!adoption && adoption.afterEntry === latest.id;
+  const expected = adoptingCommit ? adoption : adopting ? scope : historyCandidate(latest.data);
   // Stage preparation checks live HEAD; an interrupted Engineer's input is not its Review subject.
-  const recoveredReview = !adopting && request.role === 'reviewer' && legacyReviewRequired(attempts.map(({ data }) => data), request.head);
+  const recoveredReview = !adoptingCommit && !adopting && request.role === 'reviewer' && legacyReviewRequired(attempts.map(({ data }) => data), request.head);
   if ((scope || attempts.some(({ data }) => data.settledCandidate && data.role === 'engineer')) &&
       (expected.branch !== request.branch || expected.head !== request.head && !recoveredReview)) {
-    throw Error('The Build candidate changed. Resume the original Build and reconcile the changed commit before dispatch.');
+    throw Error(`The Build candidate changed: expected ${expected.head} on ${expected.branch}, requested ${request.head} on ${request.branch}. Inspect the full diff and reconcile the changed commit in the original Build before dispatch.`);
   }
-  if (scope && request.record !== join(request.checkout, scopePath(request.task))) throw Error('The stage does not use the adopted TASK record');
-  if (scope && (scope.head === request.head || request.role === 'land')) {
-    const check = () => verifyScope(scope, readCandidate(scope.checkout), request.head);
+  if ((atAdoptedHead || scope) && request.record !== join(request.checkout, scopePath(request.task))) {
+    throw Error('The stage does not use the original TASK record for the adopted revision');
+  }
+  const verifyTaskScope = scope && (scope.head === request.head || request.role === 'land');
+  if (atAdoptedHead || verifyTaskScope) {
+    const check = () => {
+      if (atAdoptedHead) verifyCandidateAdoption(adoption);
+      if (verifyTaskScope) verifyScope(scope, readCandidate(scope.checkout), request.head);
+    };
     check();
     return check;
   }

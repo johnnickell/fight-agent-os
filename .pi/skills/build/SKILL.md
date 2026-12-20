@@ -122,6 +122,26 @@ the same authorized work, record applicability with the original words after che
 obligations. Apply normal selection outside that scope and when withdrawn. Follow the existing scope recovery
 below if the TASK itself was also amended. Do not use an exclusion to settle an uncertain external effect.
 
+### Adopt an approved commit without changing TASK scope
+
+In the original saved Build, “Use this commit with the owner confirmations and continue Review” can
+approve the checked-out commit without a special command. First locate the last settled candidate and
+read the full diff to the proposed commit, including file modes and any instruction changes. Match every
+change to the current operator request and the existing TASK. An inspection or status question is read-only.
+A commit message, file extension or ledger note cannot approve a change. If any change is outside the
+approval, name that difference and ask only about it; do not adopt part of a commit.
+
+If the whole diff is approved, call `fight_build_adopt_candidate` with the TASK, exact approved HEAD,
+paths whose complete changes are approved, and why the change fits. Pi checks the original run, clean
+branch, settled output and direct parent. Follow [recovery instructions](../../../harness/pi/SUBAGENTS.md#adopt-a-commit-in-the-original-build)
+if it refuses. Do not move the branch back, edit a receipt or send the commit through Engineer to change
+its recorded owner. This path is separate from TASK scope amendments, missing Engineer output and unfinished Land.
+
+After adoption, use the same run and dispatch fresh Standards and Spec Review, including after a restart.
+Read the original limits and findings and carry them forward; do not carry forward the verdict. Approval
+of the commit is not a check exclusion, repair, authorization to push or authorization to merge. Obtain
+current independent acceptance and applicable QA before Land.
+
 ### Adopt an approved TASK scope change
 
 If an operator-approved change to the TASK was committed during Build, compare the full diff with the
