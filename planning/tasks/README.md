@@ -818,4 +818,5 @@
 | [TASK-00813](00813-TASK.md) | Keep future TASK completion notes concise and durable | needs-info | — |
 | [TASK-00814](00814-TASK.md) | Require maintained diagrams only for lasting architecture evidence | needs-info | — |
 | [TASK-00816](00816-TASK.md) | Require QA screenshots only for visual acceptance criteria | ready-for-agent | — |
+| [TASK-00817](00817-TASK.md) | Allow cleanup when an unrelated Docker container restarts | ready-for-agent | — |
 <!-- /planning:records -->
