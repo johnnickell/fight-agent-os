@@ -169,7 +169,7 @@ final class MountGuard
     /**
      * Reads the process and descriptor sets in native NUL-framed field output
      *
-     * @return list<array{string,string,array<string,string>&array{f:string}}>
+     * @return list<array{string,string,array{f:string,a?:string,t?:string,i?:string,n?:string,...<array-key,string>}}>
      */
     private static function readerFields(string $output): array
     {
@@ -190,7 +190,7 @@ final class MountGuard
                 $uid = $fields['u'] ?? '';
                 Native::require(ctype_digit($pid) && ctype_digit($uid), 'Invalid native reader process');
             } else {
-                Native::require($pid !== null && $uid !== null && isset($fields['f']), 'Invalid native reader record');
+                Native::require($pid !== null && isset($fields['f']), 'Invalid native reader record');
                 $readers[] = [$pid, $uid, $fields];
             }
         }
@@ -240,7 +240,7 @@ final class MountGuard
                 return false;
             }
             $point = (string) preg_replace_callback('/\\\\([0-7]{3})/', static fn (array $byte): string => chr(
-                (int) octdec($byte[1])
+                (int) octdec($byte[1]) & 0xff
             ), $row[2]);
             if (str_starts_with($point, $target.'/')) {
                 return false;
