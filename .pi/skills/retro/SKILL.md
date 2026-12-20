@@ -55,17 +55,22 @@ problem stopped. Mark missing and contradictory evidence explicitly; unknown doe
   model usage and cost. Keep measured costs and estimates separate. Do not treat a skipped or weakened check
   as a saving, or a control or unmatched sample as an after result.
 
-### If a decision moved into software
+### If a selected improvement moves work into software
 
-Use the owner's agreed rule and version, inputs, expected results and exceptions. Replay comparable authorized
-or synthetic cases against the rule and compare with the earlier decisions on equivalent inputs. Check that
-repeated identical inputs give consistent results, legitimate exceptions still take the intended path, and
-unknown input takes the agreed safe path or goes to the decision owner. Use a safe, non-mutating replay or an
-approved replay result; never repeat live effects. Say which cases could not be replayed and why.
+Follow the selected finding from its predicted benefit to evidence of actual use. Identify the owner's rule and
+version, inputs, expected results and effects, and exceptions. Replay comparable authorized or synthetic cases
+against the rule and compare with the earlier decisions. Check that repeated identical inputs give consistent
+results on the intended target, exceptions take the intended path and unknown input takes the agreed safe path
+or goes to the decision owner. Use a safe, non-mutating replay or an approved replay result; never repeat live
+effects. Label simulations and say which cases could not be compared and why.
 
-Compare before and after model calls, cost, inconsistent results, overrides, maintenance effort and missed
-defects, with matched denominators, units and gaps. Flag regressions even if usage falls. If the rule, comparable
-cases or measurements are missing, do not claim equivalence or savings.
+For the matched before and after cases, show which routine operations completed without model decisions and
+what still needed judgment. Report model calls and tokens per delivered TASK, human interventions, first-pass
+success over eligible cases and escaped defects through a comparable cutoff where recorded. Include failed and
+recovery effort, exceptions, overrides and maintenance cost. State units, observed denominators and gaps. Count
+shared effort and savings once. Separate estimates and replay results from savings observed in actual use.
+Flag worse outcomes even if model use falls. If the rule, comparable cases or measurements are missing, keep
+those results unknown; do not claim equivalence or savings.
 
 ## Report and stop
 

@@ -58,23 +58,24 @@ supports it. If a decision record is missing, retain the action and result and s
 for taking that action is unknown. Do not substitute a different unknown (such as why the preceding result
 occurred), or infer a motive from timing, a changed session or a green gate. Label any hypothesis separately.
 
-Compare equivalent inputs and outcomes in successful, failed and unfinished attempts where available. Say
-what matches (for example the gate, revision validity, prerequisites and evidence) and what differs. Distinguish
-an intentional difference or necessary retry from an avoidable repeat, even on a passing run. Cite helpful
+Look for recurring sequences of model decisions and tool calls even when every run passed. Compare equivalent
+inputs, permissions and outcomes across successful, failed, interrupted and recovered attempts where available.
+Say what matches and what differs. Distinguish a necessary check or retry from an avoidable repeat. Cite helpful
 behavior to preserve, including required checks and human decisions. Give frequency as a numerator over the
 eligible, observed cases; label one-offs and report how many cases could not be compared.
 
-For repeated decisions, identify what can be made consistent and what still needs judgment. If a stable rule
-could replace model calls, name the owner, inputs, expected outputs and exceptions. Show an actual ambiguous
-case and the question that would settle it when supported; otherwise identify the missing example or evidence.
-Do not turn an unresolved judgment into an automatic rule.
-
 ## Offer improvements without starting work
 
-Group proposals by responsible repository or owner and rank by impact, with priorities visible across groups.
-Use observed frequency, measured or estimated model cost, correction effort and risk; qualify unknowns instead
-of projecting an unsupported saving. Consider removing redundant work or reusing an existing tool before
-proposing code. Keep practices to preserve and open questions separate from selectable changes.
+Apply the [engineering standard for repeatable work](../../../docs/engineering/STANDARDS.md#module-depth-and-interface-simplicity):
+distinguish steps to delete, commands to reuse, stable operations for the owning software and choices that still
+need judgment. For each candidate, cite the sequence, eligible frequency, effort and likely benefit; separate
+measurements from estimates and unknowns. Name the owner, inputs, expected result, allowed effects, exceptions,
+what happens when state is unknown, which steps disappear and one representative check with its expected result.
+Leave an ambiguous target unresolved and name the evidence or decision that would settle it.
+
+Group proposals by responsible repository or owner and rank by impact, cost and risk, with priorities visible
+across groups. Link existing work before proposing a new TASK and consolidate overlapping findings. Keep
+practices to preserve and open questions separate from selectable changes.
 
 Read and apply the [shared selectable findings format](../audit-code/references/selectable-findings.md) before
 issuing a selectable report or turning a selection into a draft. If you cannot read the format, name the missing
