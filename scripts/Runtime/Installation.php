@@ -527,7 +527,7 @@ final class Installation
     /**
      * Records the minimal locator needed after source has disappeared
      */
-    public function writeLocator(bool $recovery = false): void
+    public function writeLocator(bool $recovery = false, ?string $composeDaemon = null): void
     {
         Native::require($this->registration !== null, 'Runtime locator requires an exact registered checkout');
         if ($this->locator() !== null) {
@@ -536,9 +536,29 @@ final class Installation
         Native::mkdir($this->state());
         Native::writePrivate(
             $this->state().'/locator.json',
-            $this->locatorContent($this->registration['branch'], $this->stateIdentity(), $recovery),
+            $this->locatorContent($this->registration['branch'], $this->stateIdentity(), $recovery, $composeDaemon),
             exclusive: true
         );
+    }
+
+    /**
+     * Verifies the original Docker engine for a directly managed Compose allocation
+     */
+    public function verifyComposeDaemon(): bool
+    {
+        $data = $this->isolated && $this->hasLocator() ? json_decode(
+            self::locatorBytes($this->state().'/locator.json'),
+            true,
+            flags: JSON_THROW_ON_ERROR
+        ) : [];
+        $daemon = $data['compose_daemon'] ?? null;
+        Native::require(
+            $daemon === null || (is_string($daemon) && $daemon !== ''
+                && $daemon === Native::text(['docker', 'info', '--format', '{{.ID}}'], $this->main)),
+            'Original Docker engine does not match the checkout locator: '.$this->checkout
+        );
+
+        return $daemon !== null;
     }
 
     /**
@@ -604,7 +624,7 @@ final class Installation
      *
      * @return array{
      *     path:string,branch:string,project?:mixed,main?:mixed,runtime?:mixed,identity?:mixed,
-     *     enrolled?:mixed,recovery?:mixed
+     *     enrolled?:mixed,recovery?:mixed,compose_daemon?:mixed
      * }
      */
     private static function locatorEntry(mixed $data, string $path): array
@@ -724,16 +744,28 @@ final class Installation
      *
      * @phpstan-param array{int,int} $identity
      */
-    private function locatorContent(string $branch, array $identity, bool $recovery = false): string
-    {
-        return Native::json([
+    private function locatorContent(
+        string $branch,
+        array $identity,
+        bool $recovery = false,
+        ?string $composeDaemon = null
+    ): string {
+        $data = [
             'path'     => $this->checkout,
             'branch'   => $branch,
             'project'  => $this->project,
             'main'     => $this->main,
             'runtime'  => $this->runtime,
             'identity' => $identity
-        ] + ($recovery ? ['recovery' => true] : []), JSON_PRETTY_PRINT)."\n";
+        ];
+        if ($recovery) {
+            $data['recovery'] = true;
+        }
+        if ($composeDaemon !== null) {
+            $data['compose_daemon'] = $composeDaemon;
+        }
+
+        return Native::json($data, JSON_PRETTY_PRINT)."\n";
     }
 
     /**
@@ -775,7 +807,7 @@ final class Installation
                 'Replaced or moved runtime state: '.$this->runtime
             );
         }
-        if (!array_key_exists('recovery', $data)) {
+        if (!isset($data['compose_daemon']) && !array_key_exists('recovery', $data)) {
             $legacyPin = count($data) !== 3 || !$legacy;
         }
 

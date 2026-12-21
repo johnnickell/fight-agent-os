@@ -105,9 +105,18 @@ final class DomainBinding
      *
      * @return array<string,mixed>
      */
-    public static function lookup(string $supplier, Installation $target, ?string $expected): array
-    {
+    public static function lookup(
+        string $supplier,
+        Installation $target,
+        ?string $expected,
+        bool $allowMissing = false
+    ): array {
         [$availability, $data] = DomainRetirement::inventory($supplier, $expected);
+        if ($allowMissing && $expected === null && $availability === 'missing') {
+            Native::require(self::native($target)[2] === null, 'Original registry missing for marked checkout');
+
+            return ['state' => 'unenrolled', 'binding' => null];
+        }
         Native::require($data !== null, 'Registry is '.$availability);
         $native = self::native($target);
         [$key, , $id] = $native;

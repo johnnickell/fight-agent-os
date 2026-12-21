@@ -74,10 +74,9 @@ The operator approved this sequence. Continue the [first hosted delivery](#paral
 in parallel. It does not depend on migrating every workstation. Use the [Board](tasks/BOARD.md) for
 selection and the original Build for work already underway.
 
-1. Start [TASK-00821](tasks/00821-TASK.md) now that [host reader detection](tasks/00820-TASK.md)
-   is complete. Deliver one project command on shared OrbStack. It can proceed independently of
-   the remaining Symfony pilot observations.
-2. After the command qualifies, resume [TASK-00772](tasks/00772-TASK.md) in its original Build and
+1. [TASK-00821](tasks/00821-TASK.md) qualified the project command on shared OrbStack for its
+   approved scope. Live qualification of separate repositories sharing one enrolled zone remains deferred.
+2. Once the command is integrated, resume [TASK-00772](tasks/00772-TASK.md) in its original Build and
    run [TASK-00822](tasks/00822-TASK.md) in parallel. Preserve accepted Laravel, installer and CI
    evidence. Symfony still owes enrolled QA retirement with repeat and peer continuity (SP-E01)
    and settings recovery on the original saved pair with separate storage outcomes (SP-E02).
@@ -94,7 +93,8 @@ workflow before doing more instruction cleanup. Preserve open decisions and reti
 
 ### Shared worktree cleanup
 
-Deliver `bin/project <project-slug> <action> <TASK-ID>` in Agent OS and install that same implementation
+[TASK-00821](tasks/00821-TASK.md) provides `bin/project <project-slug> <action> <TASK-ID>` in Agent OS.
+The [runbook](../docs/engineering/PROJECT_ENVIRONMENTS.md) explains how to install that same implementation
 as `fight-project` for use anywhere. Projects declare their Compose services, readiness, storage and
 endpoints. Retain local delegates only for existing callers. Keep the [managed PHP tooling](../docs/engineering/LOCAL_TOOLING.md#shared-php-tooling-api-1)
 and verify starter commands without Python. Libraries retain their own data policies.

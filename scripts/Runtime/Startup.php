@@ -23,8 +23,10 @@ final class Startup
      * @param array $options Startup options
      * @param callable|null $prepareOutputs Explicit dependency and asset maintenance
      * @param callable|null $maintainApi Explicit API-container maintenance before gateway startup
+     * @param array         $verifiedUrls URLs confirmed by the readiness checks
      *
      * @phpstan-param array<string,string|true> $options
+     * @phpstan-param list<string> $verifiedUrls
      * @phpstan-param (callable():void)|null $prepareOutputs
      * @phpstan-param (callable(list<string>, callable():void):void)|null $maintainApi
      */
@@ -32,7 +34,8 @@ final class Startup
         Installation $installation,
         array $options,
         ?callable $prepareOutputs = null,
-        ?callable $maintainApi = null
+        ?callable $maintainApi = null,
+        array &$verifiedUrls = []
     ): int {
         Provider::require(1, ['runtime-workflow']);
         $checkout = $installation->checkout;
@@ -294,8 +297,10 @@ final class Startup
             Native::require($inbox !== null, 'Invalid derived Mailpit inbox name');
             Ingress::live($installation->main, $inbox);
         }
+        $verifiedUrls = [$url];
         echo ($maintainApi === null ? '' : 'Dashboard ready: ').$url."\n";
         if ($inbox !== null) {
+            $verifiedUrls[] = 'https://'.$inbox;
             echo 'Mailpit inbox ready: https://'.$inbox."\n";
         } elseif ($maintainApi !== null) {
             echo "Mailpit inbox unavailable: HTTPS inbox is not configured for this checkout.\n";

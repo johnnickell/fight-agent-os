@@ -15,6 +15,9 @@ final class DomainCommand
 {
     /**
      * Writes a preview bound to the registry and exact checkout identity
+     *
+     * @phpstan-param array<string,string>|null $originalRetirement
+     * @return array<string,mixed>
      */
     public static function plan(
         string $supplier,
@@ -25,8 +28,10 @@ final class DomainCommand
         bool $remove,
         ?string $mailpit,
         ?string $tool,
-        ?string $toolState
-    ): void {
+        ?string $toolState,
+        bool $report = true,
+        ?array $originalRetirement = null
+    ): array {
         $data = DomainBinding::inventory($supplier);
         $zone ??= $data['projects'][$target->main]['namespace'] ?? '';
         DomainBinding::qualifyZone($data['projects'], $target->main, $zone);
@@ -69,7 +74,7 @@ final class DomainCommand
             DomainTool::inventory($projects);
         }
         $willBeEnabled = (bool) ($desired['mailpit'] ?? false);
-        $operation = Native::uuid();
+        $operation = $originalRetirement['operation'] ?? Native::uuid();
         $retirement = null;
         if ($remove) {
             Native::require(
@@ -98,6 +103,10 @@ final class DomainCommand
         if ($retirement !== null) {
             $proposal['retirement'] = $retirement;
         }
+        Native::require(
+            $originalRetirement === null || $retirement === $originalRetirement,
+            'Original binding or registry changed; retirement retained'
+        );
         $path = self::plans($supplier).'/'.$operation.'.json';
         Native::writePrivate($path, Native::json($proposal, JSON_PRETTY_PRINT)."\n");
         $effects = [$remove ? 'Remove selected hostname binding' : 'Register project namespace and Checkout UUID'];
@@ -113,7 +122,7 @@ final class DomainCommand
         }
         $slug = $data['projects'][$target->main]['named_app'] ?? null;
         $nextNamedHost = $desired === null || $slug === null ? null : DomainBinding::namedHost($zone, $desired, $slug);
-        echo Native::json([
+        $result = [
             'plan'                       => $path,
             'checkout'                   => $target->checkout,
             'previous_host'              => $current['host'] ?? null,
@@ -128,7 +137,12 @@ final class DomainCommand
             'next_tool_urls'             => self::toolUrls($desired),
             'effects'                    => $effects,
             'separate_operations'        => ['DNS enrollment', 'Project leaf preparation', 'Supplier and app startup']
-        ] + ($retirement === null ? [] : ['retirement' => $retirement]), JSON_PRETTY_PRINT)."\n";
+        ] + ($retirement === null ? [] : ['retirement' => $retirement]);
+        if ($report) {
+            echo Native::json($result, JSON_PRETTY_PRINT)."\n";
+        }
+
+        return $result;
     }
 
     /**
@@ -181,15 +195,23 @@ final class DomainCommand
 
     /**
      * Validates and applies the prepared plan to the registry
+     *
+     * @phpstan-param array<string,string>|null $expectedRetirement
      */
-    public static function apply(string $supplier, string $path): void
+    public static function apply(string $supplier, string $path, ?array $expectedRetirement = null): void
     {
         Native::require(
             dirname($path) === self::plans($supplier) && realpath($path) === $path && is_file($path),
             'Apply requires the exact prepared local-domain plan path'
         );
-        DomainBinding::locked($supplier, static function () use ($supplier, $path): void {
+        DomainBinding::locked($supplier, static function () use ($supplier, $path, $expectedRetirement): void {
             $proposal = json_decode(Native::read($path), true, flags: JSON_THROW_ON_ERROR);
+            Native::require(
+                $expectedRetirement === null || (($proposal['retirement'] ?? null) === $expectedRetirement
+                    && ($proposal['version'] ?? null) === 1
+                    && array_key_exists('desired', $proposal) && $proposal['desired'] === null),
+                'Prepared plan does not match the original binding retirement'
+            );
             Native::require(
                 in_array($proposal['version'] ?? null, [1, 2, 3], true) && ($proposal['owner'] ?? null) === $supplier,
                 'Foreign or unknown proposal'
