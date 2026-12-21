@@ -21,6 +21,42 @@ env:
   SUBJECT: ${{ github.event.pull_request.head.sha }}
 
 jobs:
+  combined-host-readers:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      HOST_READERS_KIT: >-
+        {"tag":"tooling-pilot-acccd92","commit":"acccd921c871eff302fa0afadd72c5264aee2aa4","manifest_sha256":"079a88d487d5f493a2ad16797104335e4b316207d99ec35201c60568c52525dc"}
+      REQUIRED_CAPABILITIES: planning,retirement,consumer-recheck,configured-mounts,protected-files,verification-selection,dependency-hard-links,host-readers
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ env.SUBJECT }}
+          persist-credentials: false
+      - name: Install the exact combined host-reader kit for new work
+        id: combined
+        uses: johnnickell/fight-agent-os/.github/actions/setup-fight-tooling@bbdded6ab15ce83e05d46fd991ff2db0378a72cc
+        with:
+          subject: ${{ env.SUBJECT }}
+          api: '1'
+          kit: ${{ env.HOST_READERS_KIT }}
+          capabilities: ${{ env.REQUIRED_CAPABILITIES }}
+      - name: Verify selection and installed Linux identity
+        shell: bash
+        env:
+          SELECTION: ${{ steps.combined.outputs.selection }}
+          IDENTITY: ${{ steps.combined.outputs.identity }}
+        run: |
+          test "$RUNNER_ENVIRONMENT:$RUNNER_ARCH:$(uname -s):$(uname -m)" = github-hosted:X64:Linux:x86_64
+          jq -e --argjson kit "$HOST_READERS_KIT" '. == {kit: $kit, source: "override", supplier_revision: null}' <<< "$SELECTION"
+          jq -e '.pair == "4f4603416e7a7720e17a685ea3a3d71624bb40f80203580312f97ae824c84c14"
+            and .api == 1 and .platform == "linux-x86_64" and .php == "8.5.13"
+            and .provider_sha256 == "a937d53b4103bacf0f8e248eb7871f86be55860aa76f6dd659c014924a1075c0"
+            and .cli_archive_sha256 == "4ca44366c128abdde7a1ce8f26dfcde0f6d26e7c1a6f224f02c01dbdc0eeb35f"
+            and .cli_sha256 == "068e7e9ff91bc26ae1d9f1c37f751e5b27a510e5008f51d9896fa3f52521c03b"' <<< "$IDENTITY"
+          test "$("$FIGHT_TOOLING_LAUNCHER" discover "$FIGHT_TOOLING_PAIR" 1 "$REQUIRED_CAPABILITIES")" = "$IDENTITY"
+
   linux-x86-64:
     runs-on: ubuntu-latest
     steps:
