@@ -44,3 +44,6 @@ changes run implicitly. Libraries without Compose can use Git alone. Existing pr
 [their application setup, private verification and recovery](RESOURCE_LIFECYCLE.md). The native wrappers, scoped
 Worktrunk hook and Human QA keep their existing callers; [TASK-00822](../../planning/tasks/00822-TASK.md) owns Pi
 adoption. Symfony illustrates the interface, not a migration claim.
+
+See the [startup and retirement diagram and source trace](project-environments/README.md) for how the command
+hands off to Git, Compose, the domain supplier and Worktrunk.
