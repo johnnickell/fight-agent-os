@@ -7,372 +7,323 @@ namespace Fight\Runtime;
 /**
  * Class ProjectCompose
  *
- * Runs explicit Compose models without managing shared infrastructure
+ * Runs Compose against one selected checkout
  */
 final readonly class ProjectCompose
 {
     /**
      * Constructs ProjectCompose
      *
-     * Constructs the selected Compose workflow
+     * Selects one native Compose project
      */
-    public function __construct(private Installation $target, private bool $firstParty)
+    public function __construct(private Installation $target)
     {
     }
 
     /**
-     * Runs non-retirement actions and returns only verified URLs after startup
+     * Runs Compose and reports readiness, inspection or completed shutdown
      *
      * @phpstan-param list<string> $completed
      * @return array<string,mixed>
      */
-    public function act(string $supplier, ?string $task, string $action, array &$completed): array
+    public function run(string $supplier, ?string $task, string $action, array &$completed): array
     {
         $target = $this->target;
         $checkout = $target->checkout;
-        if ($action === 'up' && $target->isolated) {
+        $state = $target->state();
+        // Prepared application runtimes keep their original setup and recovery owners.
+        $prepared = $target->isolated ? (
+            Native::exists($state.'/task.env') || Native::exists($state.'/down.json')
+        ) : Native::exists($state.'/secrets/tooling.json');
+        if ($action === 'up') {
             Native::require(
-                !Native::exists($target->state().'/domain-retirement.json')
-                && !Native::exists($target->state().'/finish.json'),
-                'Retirement is pending; repeat down on the original checkout before starting another environment'
+                !Native::exists($state.'/domain-retirement.json') && !Native::exists($state.'/finish.json'),
+                'Retirement is pending; repeat down on the original checkout'
             );
-        }
-        if ($action === 'up' && $this->firstParty) {
-            $urls = [];
-            Native::require(
-                Startup::up($target, $task === null ? [] : ['--task' => $task], verifiedUrls: $urls) === 0,
-                'Original application startup incomplete'
-            );
-            $completed[] = 'runtime_ready';
+            if ($prepared) {
+                Native::require($supplier === $target->main, 'Use the prepared runtime’s original ingress supplier');
+                $urls = [];
+                Native::require(
+                    Startup::up($target, $task === null ? [] : ['--task' => $task], verifiedUrls: $urls) === 0,
+                    'Prepared application startup incomplete'
+                );
+                $completed[] = 'runtime_ready';
 
-            return ['urls' => $urls];
+                return ['urls' => $urls];
+            }
         }
-        if (!$this->firstParty) {
-            $target->verifyComposeDaemon();
-        }
-        $environment = $this->firstParty ? Installation::environment($target->isolated) : null;
-        $base = $this->command();
-        if ($base === []) {
-            Native::require(
-                $action !== 'stop' || !$this->hasResources(),
-                'Original Compose files missing; services retained'
-            );
-            $completed[] = 'source_only';
+        if ($action === 'down' && $prepared && $target->isolated) {
+            Native::require(Teardown::down($target) === 0, 'Prepared runtime teardown incomplete');
+            $completed[] = 'runtime_absent';
 
-            return ['urls' => []];
+            return [];
+        }
+        $pinned = $target->verifyComposeDaemon();
+        $environment = Installation::environment($prepared && $target->isolated) + [
+            'COMPOSE_IGNORE_ORPHANS' => 'false', 'COMPOSE_REMOVE_ORPHANS' => 'false'
+        ];
+        $shared = !$target->isolated && Native::exists($checkout.'/var/local-ingress/main/ingress.yaml');
+        $base = $prepared ? $target->compose($shared) : $this->command($action !== 'up');
+        $inspect = $action === 'status' || $action === 'logs';
+        $running = $this->containers(servicesOnly: $inspect);
+        $disposable = $action === 'down' && $target->isolated;
+        if ($disposable) {
+            $target->verifyTeardownIdentity();
+        }
+        if ($base === [] || ($disposable && !$pinned)) {
+            Native::require($running === [], 'Original Compose model or allocation missing; services retained');
+            if ($disposable) {
+                Teardown::requireAbsent($target);
+            }
+            $completed[] = $disposable ? 'runtime_absent' : 'source_only';
+
+            return match ($action) {
+                'up'     => ['urls' => []],
+                'status' => ['services' => []],
+                default  => []
+            };
+        }
+        if ($inspect) {
+            return $this->inspect($base, $environment, $action, $completed);
+        }
+        $command = [...$base, '--profile', '*'];
+        if ($action !== 'stop' && !$prepared) {
+            $model = Native::query([...$command, 'config', '--format=json'], $checkout, $environment);
+            $this->checkResources($model, $disposable);
         }
         if ($action === 'up') {
-            $profile = is_file($checkout.'/etc/local-tooling.json') ? IngressClient::profile($checkout) : [];
-            $lookup = ProjectRetirement::lookup($supplier, $target);
-            $preview = isset($profile['https_preview']) && $lookup['state'] !== 'unenrolled';
-            Native::require(
-                $lookup['state'] === 'unenrolled' || $preview,
-                'Enrolled project requires a declared HTTPS preview or its original runtime'
-            );
-            Native::require(
-                $lookup['binding'] === null || $lookup['binding']['task'] === $task,
-                'Binding belongs to another TASK'
-            );
-            $model = $this->model($base);
-            $this->proveOwnership($model);
-            if ($target->isolated) {
-                if (!$target->hasLocator()) {
-                    Native::require(
-                        !$this->hasResources(),
-                        'Native resources predate this allocation; keep their tools'
-                    );
-                    $daemon = Native::text(['docker', 'info', '--format', '{{.ID}}'], $target->main);
-                    Native::require($daemon !== '', 'Docker engine identity unavailable');
-                    $target->writeLocator(composeDaemon: $daemon);
-                }
-                $target->verifyComposeDaemon(required: true);
-            }
-            if ($preview) {
-                $this->preparePreview($model, $profile);
-                $base = $this->command();
-            }
-            $binding = $preview ? DomainBinding::ensure($target, $task, false, $supplier) : null;
-            $services = [];
-            if ($binding !== null) {
-                $services = Native::lines(Native::text([...$base, 'config', '--services'], $checkout));
-                $services[] = IngressPreview::backend($profile['https_preview'])[0];
-                if ($binding['named_app'] ?? null) {
-                    $services[] = IngressPreview::backend($profile['https_named_app'] ?? null)[0];
-                }
-            }
-            Native::run([
-                ...$base, 'up', '--detach', '--wait', '--wait-timeout', '120', ...array_unique($services)
-            ], $checkout);
-            $completed[] = 'services_ready';
-            $urls = [];
-            if ($binding !== null) {
-                $urls = IngressPreview::start($supplier, $target, $binding['id'].':'.$binding['host'], $base);
-                $completed[] = 'https_verified';
+            if ($target->isolated && !$pinned) {
+                Native::require(!$target->hasLocator(), 'Resume the original checkout runtime or retirement tools');
+                Teardown::requireAbsent($target);
+                $daemon = Native::text(['docker', 'info', '--format', '{{.ID}}'], $checkout);
+                Native::require($daemon !== '', 'Docker engine identity unavailable');
+                $target->writeLocator(composeDaemon: $daemon);
             }
 
-            return ['urls' => $urls];
+            return ['urls' => $this->start($supplier, $task, $base, $model ?? [], $environment, $completed)];
         }
-        $command = [...$this->command(previews: true), '--profile', '*'];
-        if ($action === 'status') {
-            $status = Native::run(
-                [...$command, 'ps', '--all', '--format', 'json'],
-                $checkout,
-                $environment,
-                capture: true
-            );
-            $rows = str_starts_with($status, '[') ? $status : '['.implode(',', Native::lines($status)).']';
-            $completed[] = 'inspected';
-
-            return ['services' => array_map(static fn (array $row): array => array_intersect_key(
-                $row,
-                array_flip(['Service', 'State', 'Health', 'ExitCode'])
-            ), json_decode($rows, true, flags: JSON_THROW_ON_ERROR))];
-        }
-        if ($action === 'logs') {
-            Native::run([...$command, 'logs', '--tail', '100'], $checkout, $environment);
-            $completed[] = 'logs_read';
-
-            return [];
-        }
-        if ($action === 'down') {
-            if ($this->firstParty) {
-                Native::require(Teardown::down($target) === 0, 'Original application shutdown incomplete');
-            } else {
-                $this->proveOwnership($this->model($command));
-                Native::run([...$command, 'down', '--remove-orphans'], $checkout);
-            }
+        Native::run($action === 'stop' ? [...$command, 'stop'] : [
+            ...$command, 'down', '--remove-orphans', ...($disposable ? ['--volumes', '--rmi', 'local'] : [])
+        ], $checkout, $environment);
+        if ($action === 'stop') {
+            Native::require($this->containers(running: true) === [], 'Project containers still running');
+            $completed[] = 'services_stopped';
+        } elseif ($disposable) {
+            Teardown::requireAbsent($target);
+            $completed[] = 'runtime_absent';
+        } else {
+            Native::require($this->containers() === [], 'Project containers still present');
             $completed[] = 'services_removed_data_retained';
-
-            return [];
         }
-        if (!$this->firstParty) {
-            $this->proveOwnership($this->model($command));
-        }
-        Native::run([...$command, 'stop'], $checkout, $environment);
-        foreach (Native::ids($target->main, 'containers', $target->project) as $id) {
-            $running = Native::text(['docker', 'inspect', '--format', '{{.State.Running}}', $id], $target->main);
-            Native::require($running === 'false', 'Project container still running: '.$id);
-        }
-        $completed[] = 'services_stopped';
 
         return [];
     }
 
     /**
-     * Removes only the project-owned task storage, never external storage
+     * Starts project-owned services and connects only the verified checkout routes
+     *
+     * @phpstan-param list<string> $base
+     * @phpstan-param array<string,mixed> $model
+     * @phpstan-param array<string,string> $environment
+     * @phpstan-param list<string> $completed
+     * @return list<string>
      */
-    public function down(): void
-    {
+    private function start(
+        string $supplier,
+        ?string $task,
+        array $base,
+        array $model,
+        array $environment,
+        array &$completed
+    ): array {
         $target = $this->target;
-        if ($this->firstParty) {
-            Native::require(Teardown::down($target) === 0, 'Original runtime teardown incomplete');
-            Teardown::requireAbsent($target);
+        $checkout = $target->checkout;
+        $selection = ProjectRetirement::lookup($supplier, $target, $task);
+        $binding = null;
+        $profiles = [];
+        if ($selection['state'] !== 'unenrolled') {
+            $profile = IngressClient::profile($checkout);
+            $labels = [];
+            $needed = false;
+            foreach (['https_preview', 'https_named_app'] as $key) {
+                if ($key === 'https_named_app' && !isset($profile[$key])) {
+                    continue;
+                }
+                [$service] = IngressPreview::backend($profile[$key] ?? null);
+                Native::require(isset($model['services'][$service]), 'Missing preview service: '.$service);
+                $label = $model['services'][$service]['labels']['io.fight.checkout'] ?? null;
+                Native::require($label === null || $label === $checkout, 'Conflicting preview checkout label');
+                $needed = $needed || $label === null;
+                $labels[$service] = ['labels' => ['io.fight.checkout' => $checkout]];
+                if (isset($model['services'][$service]['profiles'][0])) {
+                    $profiles[$model['services'][$service]['profiles'][0]] = true;
+                }
+            }
+            $state = $this->previewState();
+            Native::mkdir($state);
+            if ($needed) {
+                Native::writePrivate($state.'/compose.override.yaml', Native::json(['services' => $labels])."\n");
+                $base = $this->command(false);
+            }
+            $binding = DomainBinding::ensure($target, $task, false, $supplier);
+            Native::require($binding !== null, 'Original ingress enrollment changed');
+        }
+        foreach (array_keys($profiles) as $profile) {
+            array_push($base, '--profile', $profile);
+        }
+        Native::run([...$base, 'up', '--detach', '--wait', '--wait-timeout', '120'], $checkout, $environment);
+        $completed[] = 'services_ready';
+        if ($binding === null) {
+            return [];
+        }
+        $urls = IngressPreview::start($supplier, $target, $binding['id'].':'.$binding['host'], $base, $environment);
+        $completed[] = 'https_verified';
 
-            return;
-        }
-        if ($target->hasRegisteredSource()) {
-            $this->requireOriginalProject();
-        }
-        $hasResources = $this->hasResources();
-        $target->verifyComposeDaemon(required: $hasResources);
-        if ($hasResources) {
-            Native::require(
-                $target->hasRegisteredSource() && $target->verifyTeardownIdentity() !== null,
-                'Original Compose checkout or locator missing; native resources retained'
-            );
-            $command = [...$this->command(previews: true), '--profile', '*'];
-            $this->proveOwnership($this->model($command));
-            Native::run([...$command, 'down', '--volumes', '--remove-orphans', '--rmi', 'local'], $target->checkout);
-        }
-        Teardown::requireAbsent($target);
+        return $urls;
     }
 
     /**
-     * Rejects aliases before using model or environment files
+     * Reads selected status or logs without changing the runtime
+     *
+     * @phpstan-param list<string> $base
+     * @phpstan-param array<string,string> $environment
+     * @phpstan-param list<string> $completed
+     * @return array<string,mixed>
      */
-    private static function file(string $path): string
+    private function inspect(array $base, array $environment, string $action, array &$completed): array
     {
-        Native::require(is_file($path) && realpath($path) === $path, 'Missing or aliased configuration: '.$path);
+        $base = [...$base, '--profile', '*'];
+        $checkout = $this->target->checkout;
+        if ($action === 'logs') {
+            Native::run([...$base, 'logs', '--tail', '100'], $checkout, $environment);
+            $completed[] = 'logs_read';
 
-        return $path;
-    }
-
-    /**
-     * Reads whether any selected Compose objects remain
-     */
-    private function hasResources(): bool
-    {
-        $found = false;
-        foreach (['containers', 'volumes', 'networks'] as $kind) {
-            $found = Native::ids($this->target->main, $kind, $this->target->project) !== [] || $found;
+            return [];
         }
+        $rows = Native::run([...$base, 'ps', '--all', '--format', 'json'], $checkout, $environment, capture: true);
+        $json = str_starts_with($rows, '[') ? $rows : '['.implode(',', Native::lines($rows)).']';
+        $completed[] = 'inspected';
 
-        return $found;
+        return ['services' => array_map(static fn (array $row): array => array_intersect_key(
+            $row,
+            array_flip(['Service', 'State', 'Health', 'ExitCode'])
+        ), json_decode($json, true, flags: JSON_THROW_ON_ERROR))];
     }
 
     /**
-     * Builds explicit project, env and Compose file arguments
+     * Uses the same project, user files and generated overlay for every action
      *
      * @return list<string>
      */
-    private function command(bool $previews = false): array
+    private function command(bool $includePreview): array
     {
         $target = $this->target;
-        if ($this->firstParty) {
-            if ($target->isolated && !is_file($target->state().'/task.env')) {
-                Native::require(!$this->hasResources(), 'Original runtime configuration missing');
-
-                return [];
-            }
-
-            return $target->compose();
-        }
-        $state = $target->isolated ? $target->state() : $target->checkout.'/var/worktrees/'.$target->project;
-        $files = [];
-        foreach (['compose.yaml', 'compose.yml', 'docker-compose.yaml', 'docker-compose.yml'] as $name) {
-            if (Native::exists($target->checkout.'/'.$name)) {
-                $files[] = $target->checkout.'/'.$name;
-            }
-        }
+        $checkout = $target->checkout;
+        $files = array_filter(
+            ['compose.yaml', 'compose.yml', 'docker-compose.yaml', 'docker-compose.yml'],
+            static fn (string $name): bool => Native::exists($checkout.'/'.$name)
+        );
         Native::require(count($files) <= 1, 'Ambiguous base Compose file');
         if ($files === []) {
             return [];
         }
-        foreach (
-            [$target->checkout.'/compose.override.yaml', $target->checkout.'/compose.override.yml',
-            $state.'/compose.override.yaml', ...($previews ? [
-                $state.'/ingress-preview/compose.json', $state.'/ingress-preview-app/compose.json'
-            ] : [])] as $path
-        ) {
-            if (Native::exists($path)) {
-                $files[] = $path;
+        $state = $this->previewState();
+        $env = Native::exists($checkout.'/.env') ? $checkout.'/.env' : '/dev/null';
+        $base = ['docker', 'compose', '--project-name', $target->project, '--project-directory', $checkout,
+            '--env-file', $env];
+        $layers = [$checkout.'/'.reset($files), $checkout.'/compose.override.yaml', $checkout.'/compose.override.yml',
+            $state.'/compose.override.yaml'];
+        if ($includePreview) {
+            array_push($layers, $state.'/ingress-preview/compose.json', $state.'/ingress-preview-app/compose.json');
+        }
+        foreach ($layers as $file) {
+            if (Native::exists($file)) {
+                Native::require(is_file($file) && realpath($file) === $file, 'Aliased Compose file: '.$file);
+                array_push($base, '--file', $file);
             }
         }
-        $env = $target->checkout.'/.env';
-        $command = ['env', 'COMPOSE_PROFILES=', 'COMPOSE_IGNORE_ORPHANS=false', 'COMPOSE_REMOVE_ORPHANS=false',
-            'docker', 'compose', '--project-name', $target->project, '--project-directory', $target->checkout,
-            '--env-file', Native::exists($env) ? self::file($env) : '/dev/null'];
-        foreach ($files as $file) {
-            array_push($command, '--file', self::file($file));
-        }
+        Native::require($env === '/dev/null' || (is_file($env) && realpath($env) === $env), 'Aliased .env');
 
-        return $command;
+        return $base;
     }
 
     /**
-     * Returns the owner model including inactive profile declarations
-     *
-     * @phpstan-param list<string> $command
-     * @return array<mixed>
+     * Resolves the supplier’s selected preview state
      */
-    private function model(array $command): array
-    {
-        Native::require($command !== [] && $command !== ['--profile', '*'], 'Original Compose files missing');
-
-        return Native::query([...$command, '--profile', '*', 'config', '--format=json'], $this->target->checkout);
-    }
-
-    /**
-     * Rejects shared or foreign model objects before changing the selected Compose project
-     *
-     * @phpstan-param array<mixed> $model
-     */
-    private function proveOwnership(array $model): void
+    private function previewState(): string
     {
         $target = $this->target;
-        $this->requireOriginalProject();
-        foreach (['volumes', 'networks'] as $kind) {
-            $owned = [];
-            foreach ($model[$kind] ?? [] as $key => $resource) {
-                if ($resource['external'] ?? false) {
-                    continue;
-                }
-                $name = $resource['name'] ?? '';
-                if ($target->isolated) {
-                    Native::require(
-                        $name === $target->project.'_'.$key && empty($resource['driver_opts'])
-                        && ($kind !== 'volumes' || ($resource['driver'] ?? 'local') === 'local'),
-                        'Declare shared or persistent '.$kind.' external: '.$key
-                    );
-                }
-                $owned[$name] = $key;
-            }
-            foreach (Native::ids($target->main, $kind, $target->project) as $id) {
-                $name = $kind === 'volumes' ? $id : Native::text([
-                    'docker', 'network', 'inspect', '--format', '{{.Name}}', $id
-                ], $target->main);
-                Native::require(isset($owned[$name]), 'Unexpected project '.$kind.' object retained: '.$name);
-            }
-            foreach ($owned as $name => $key) {
-                $noun = $kind === 'volumes' ? 'volume' : 'network';
-                $ids = Native::lines(Native::text(
-                    ['docker', $noun, 'ls', '--quiet', '--filter', 'name=^'.$name.'$'],
-                    $target->main
-                ));
-                if ($ids === []) {
-                    continue;
-                }
-                [$object] = Native::query(['docker', $noun, 'inspect', $name], $target->main);
-                $labels = $object['Labels'] ?? [];
-                Native::require(
-                    ($labels['com.docker.compose.project'] ?? null) === $target->project
-                    && ($labels['com.docker.compose.'.$noun] ?? null) === $key
-                    && (!$target->isolated || $kind !== 'volumes'
-                        || (($object['Driver'] ?? null) === 'local' && empty($object['Options']))),
-                    'Foreign or persistent '.$noun.' retained: '.$name
-                );
-            }
-        }
-        foreach (Native::ids($target->main, 'containers', $target->project) as $id) {
-            [$object] = Native::query(['docker', 'inspect', '--type', 'container', $id], $target->main);
-            Native::require(
-                ($object['Config']['Labels']['com.docker.compose.project.working_dir'] ?? null) === $target->checkout,
-                'Foreign Compose container retained: '.$id
-            );
-        }
+        $state = $target->isolated ? $target->state() : $target->checkout.'/var/worktrees/'.$target->project;
+        WorktreeLayout::check($state);
+
+        return $state;
     }
 
     /**
-     * Checks that the checkout is not already running on another Compose project
+     * Finds selected containers and refuses conflicting project or checkout labels
+     *
+     * @return list<string>
      */
-    private function requireOriginalProject(): void
+    private function containers(bool $running = false, bool $servicesOnly = false): array
     {
         $target = $this->target;
-        $projects = Native::lines(Native::text([
-            'docker', 'ps', '--all', '--filter', 'label=com.docker.compose.project.working_dir='.$target->checkout,
-            '--format', '{{.Label "com.docker.compose.project"}}'
+        $label = 'com.docker.compose.project';
+        $rows = Native::lines(Native::text([
+            'docker', 'ps', ...($running ? [] : ['--all']), '--filter', 'label='.$label,
+            ...($servicesOnly ? ['--filter', 'label=com.docker.compose.service'] : []),
+            '--format', '{{.ID}}\t{{.Label "'.$label.'"}}\t{{.Label "'.$label.'.working_dir"}}'
         ], $target->main));
-        Native::require(
-            array_diff($projects, [$target->project]) === [],
-            'Checkout already uses another Compose identity; retain its original lifecycle: '.$target->checkout
-        );
+        $ids = [];
+        foreach ($rows as $row) {
+            [$id, $project, $checkout] = array_pad(explode("\t", $row, 3), 3, '');
+            if ($checkout === $target->checkout || $project === $target->project) {
+                Native::require(
+                    $checkout === $target->checkout && $project === $target->project,
+                    'Container conflicts with selected checkout or Compose project: '.$id
+                );
+                $ids[] = $id;
+            }
+        }
+
+        return $ids;
     }
 
     /**
-     * Adds missing checkout labels only for declared preview backends
+     * Checks native ownership before Compose changes or removes project resources
      *
-     * @phpstan-param array<mixed> $model
-     * @phpstan-param array<string,mixed> $profile
+     * @phpstan-param array<string,mixed> $model
      */
-    private function preparePreview(array $model, array $profile): void
+    private function checkResources(array $model, bool $disposable): void
     {
         $target = $this->target;
-        $services = [];
-        $needed = false;
-        foreach (['https_preview', 'https_named_app'] as $key) {
-            if (isset($profile[$key])) {
-                [$service] = IngressPreview::backend($profile[$key]);
-                Native::require(isset($model['services'][$service]), 'Missing preview service: '.$service);
-                $label = $model['services'][$service]['labels']['io.fight.checkout'] ?? null;
-                Native::require($label === null || $label === $target->checkout, 'Conflicting preview checkout label');
-                $needed = $needed || $label === null;
-                $services[$service] = ['labels' => ['io.fight.checkout' => $target->checkout]];
+        foreach (['volume', 'network'] as $kind) {
+            $owned = [];
+            foreach ($model[$kind.'s'] ?? [] as $key => $resource) {
+                if (!($resource['external'] ?? false)) {
+                    $name = $resource['name'];
+                    $private = $name === $target->project.'_'.$key && empty($resource['driver_opts'])
+                        && ($kind !== 'volume' || ($resource['driver'] ?? 'local') === 'local');
+                    Native::require(!$target->isolated || $private, 'Use external '.$kind.' for shared data: '.$key);
+                    $owned[$name] = $key;
+                }
             }
-        }
-        if ($needed) {
-            $state = $target->isolated ? $target->state() : $target->checkout.'/var/worktrees/'.$target->project;
-            WorktreeLayout::check($state);
-            Native::writePrivate($state.'/compose.override.yaml', Native::json(['services' => $services])."\n");
+            $rows = Native::lines(Native::text([
+                'docker', $kind, 'ls', '--format',
+                '{{.Name}}\t{{.Label "com.docker.compose.project"}}\t{{.Label "com.docker.compose.'.$kind.'"}}'
+            ], $target->main));
+            foreach ($rows as $row) {
+                [$name, $project, $key] = array_pad(explode("\t", $row, 3), 3, '');
+                if (isset($owned[$name])) {
+                    Native::require($project === $target->project && $owned[$name] === $key, 'Foreign: '.$name);
+                    if ($disposable && $kind === 'volume') {
+                        [$volume] = Native::query(['docker', 'volume', 'inspect', $name], $target->main);
+                        $local = ($volume['Driver'] ?? null) === 'local' && empty($volume['Options']);
+                        Native::require($local, 'Persistent volume retained: '.$name);
+                    }
+                } elseif ($disposable) {
+                    Native::require($project !== $target->project, 'Unexpected project '.$kind.' retained: '.$name);
+                }
+            }
         }
     }
 }

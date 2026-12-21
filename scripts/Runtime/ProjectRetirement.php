@@ -7,36 +7,37 @@ namespace Fight\Runtime;
 /**
  * Class ProjectRetirement
  *
- * Keeps guarded source removal separate from safe runtime shutdown
+ * Hands exact binding retirement and source removal to their native owners
  */
 final class ProjectRetirement
 {
     /**
-     * Resolves the selected binding without creating registry or checkout state
+     * Qualifies the selected binding without creating registry or checkout state
      *
      * @return array<string,mixed>
      */
-    public static function lookup(string $supplier, Installation $target): array
+    public static function lookup(string $supplier, Installation $target, ?string $task): array
     {
-        [$availability] = DomainRetirement::inventory($supplier);
-        if ($availability === 'missing' && getenv('FIGHT_INGRESS_SUPPLIER') === false) {
-            [, , $id] = DomainBinding::native($target);
-            Native::require($id === null, 'Original local domain registry missing for marked checkout');
+        $allowMissing = getenv('FIGHT_INGRESS_SUPPLIER') === false;
+        $selection = DomainBinding::lookup($supplier, $target, null, allowMissing: $allowMissing);
+        Native::require(($selection['binding']['task'] ?? $task) === $task, 'Binding belongs to another TASK');
 
-            return ['state' => 'unenrolled', 'binding' => null];
-        }
-
-        return DomainBinding::lookup($supplier, $target, null);
+        return $selection;
     }
 
     /**
-     * Removes an exact binding and finishes only delivered or QA-purpose source
+     * Removes only the exact binding and delivered or disposable QA source
      *
      * @phpstan-param list<string> $completed
+     * @phpstan-param ?array<string,mixed> $selection
      */
-    public static function finish(string $supplier, Installation $target, string $task, array &$completed): void
-    {
-        $source = $target->hasRegisteredSource();
+    public static function finish(
+        string $supplier,
+        Installation $target,
+        string $task,
+        ?array $selection,
+        array &$completed
+    ): void {
         if ($target->registration === null) {
             WorktreeLayout::requireSourceAbsent($target->checkout);
             Native::require(!Native::exists($target->state()), 'Unlocated runtime settings retained');
@@ -44,81 +45,57 @@ final class ProjectRetirement
 
             return;
         }
-        $oid = self::removalOid($target, $task);
-        Native::require(
-            !$source || Native::text(['git', 'rev-parse', 'HEAD'], $target->checkout) === $oid,
-            'Selected source no longer matches the retirement OID'
-        );
-        $planned = null;
+        [$oid, $pr, $outcome] = self::evidence($target, $task);
         $saved = $target->state().'/domain-retirement.json';
+        $proof = null;
         if (Native::exists($saved)) {
             Native::require(is_file($saved) && realpath($saved) === $saved, 'Invalid saved domain retirement path');
             $proof = json_decode(Native::read($saved), true, flags: JSON_THROW_ON_ERROR);
-        } else {
-            if (!$source) {
-                $registry = DomainBinding::inventory($supplier);
-                Native::require(
-                    !isset($registry['projects'][$target->main]),
-                    'Original enrolled checkout no longer registered; missing domain retirement proof'
+            Native::require(
+                DomainRetirement::valid($proof) && $proof['root'] === $target->main
+                    && $proof['checkout'] === $target->checkout && $proof['supplier'] === $supplier,
+                'Saved retirement does not match the original project and supplier'
+            );
+        } elseif ($selection === null || $selection['binding'] === null) {
+            Native::require(
+                $selection !== null || !isset(DomainBinding::inventory($supplier)['projects'][$target->main]),
+                'Original enrolled checkout no longer registered; missing domain retirement proof'
+            );
+            self::remove($target, $task);
+            $completed[] = 'source_retired';
+
+            return;
+        }
+        $state = $proof === null ? 'uncommitted' : DomainRetirement::result($supplier, $proof)['state'];
+        if ($state === 'uncommitted') {
+            Native::require(
+                is_array($binding = $selection['binding'] ?? null)
+                    && Native::text(['git', 'rev-parse', 'HEAD'], $target->checkout) === $oid,
+                'Original binding retirement requires the selected source and OID'
+            );
+            if ($pr !== false && $outcome !== false) {
+                WorktreeRemoval::delivery($outcome, $oid, $pr)(
+                    $target->main,
+                    $target->checkout,
+                    'refs/heads/'.$target->registration['branch']
                 );
-                self::remove($target, $task);
-                $completed[] = 'source_retired';
-
-                return;
             }
-            $binding = self::lookup($supplier, $target)['binding'];
-            if ($binding === null) {
-                self::remove($target, $task);
-                $completed[] = 'source_retired';
-
-                return;
-            }
-            Native::require($binding['task'] === $task, 'Binding belongs to another TASK');
             $target->initializeTeardownLocator();
-            $planned = DomainCommand::plan(
-                $supplier,
-                $target,
-                null,
-                null,
-                false,
-                true,
-                null,
-                null,
-                null,
-                report: false
-            );
-            $proof = $planned['retirement'];
-            Native::writePrivate($saved, Native::json($proof)."\n", exclusive: true);
+            $plan = DomainCommand::plan($supplier, $target, null, null, false, true, null, null, null, false, $proof);
+            if ($proof === null) {
+                $proof = $plan['retirement'];
+                Native::require(
+                    $proof['checkout_id'] === $binding['id'] && $proof['host'] === $binding['host'],
+                    'Binding changed during teardown; retain its original assignment'
+                );
+                Native::writePrivate($saved, Native::json($proof)."\n", exclusive: true);
+            }
+            DomainCommand::apply($supplier, $plan['plan'], $proof);
+        } else {
+            Native::require($state === 'retired', 'Original binding retirement not verified: '.$state);
         }
-        Native::require(
-            DomainRetirement::valid($proof) && $proof['root'] === $target->main
-            && $proof['checkout'] === $target->checkout && $proof['supplier'] === $supplier,
-            'Saved retirement does not match original project and supplier'
-        );
-        $result = DomainRetirement::result($supplier, $proof);
-        if ($source && $result['state'] === 'uncommitted') {
-            $planned ??= DomainCommand::plan(
-                $supplier,
-                $target,
-                null,
-                null,
-                false,
-                true,
-                null,
-                null,
-                null,
-                report: false,
-                originalRetirement: $proof
-            );
-            DomainCommand::apply($supplier, $planned['plan'], $proof);
-        }
-        $phase = $source ? 'registered' : 'removed';
-        Native::require(
-            DomainRetirement::result($supplier, $proof)['cleanup'] === $phase,
-            'Registry cannot verify retirement of the original checkout'
-        );
         $completed[] = 'binding_retired';
-        DomainRetirement::guard($supplier, $proof, $phase, [
+        DomainRetirement::guard($supplier, $proof, $selection === null ? 'removed' : 'registered', [
             PHP_BINARY, dirname(__DIR__).'/project.php', '--finish-guarded', $target->main,
             $target->checkout, $task, Native::json($proof)
         ]);
@@ -126,13 +103,12 @@ final class ProjectRetirement
     }
 
     /**
-     * Runs as the synchronous child of the original supplier guard
+     * Removes source within the supplier’s inherited writer lock
      */
     public static function guarded(string $root, string $checkout, string $task, mixed $proof): int
     {
         Native::require(DomainRetirement::valid($proof) && $proof['root'] === $root && $proof['checkout'] === $checkout
             && is_resource($lock = @fopen('php://fd/3', 'r')), 'Original supplier guard required');
-        // Keep the inherited descriptor open until the entire source effect returns.
         $target = Installation::resolve($root, $checkout, teardown: true);
         $phase = $target->hasRegisteredSource() ? 'registered' : 'removed';
         Native::require(
@@ -146,42 +122,38 @@ final class ProjectRetirement
     }
 
     /**
-     * Checks delivery or disposable QA evidence before source retirement
+     * Uses the shared delivery or QA guard after checking the original engine
      */
     private static function remove(Installation $target, string $task): void
     {
         $target->verifyComposeDaemon();
-        $oid = self::removalOid($target, $task);
-        $pr = getenv('FIGHT_PROJECT_RETIRE_PR');
-        $outcome = getenv('FIGHT_PROJECT_RETIRE_OUTCOME');
-        if (is_string($pr) && is_string($outcome)) {
+        [$oid, $pr, $outcome] = self::evidence($target, $task);
+        if ($pr !== false && $outcome !== false) {
             WorktreeRemoval::finish($target->main, $target, $outcome, $oid, $pr, runtimeAlreadyDown: true);
-
-            return;
+        } else {
+            WorktreeRemoval::remove($target->main, $target, $oid, prepareQaSource: static function (): void {
+                // The shared guard requires clean QA source, including ignored files.
+            }, runtimeAlreadyDown: true);
         }
-        WorktreeRemoval::remove($target->main, $target, $oid, prepareQaSource: static function (): void {
-            // The shared guard still requires clean QA source and no ignored files.
-        }, runtimeAlreadyDown: true);
     }
 
     /**
-     * Requires the original checkout's delivery or QA identity before retiring a binding
+     * Requires an original delivery or QA identity, never just a TASK selection
+     *
+     * @return array{string,string|false,string|false}
      */
-    private static function removalOid(Installation $target, string $task): string
+    private static function evidence(Installation $target, string $task): array
     {
         $oid = getenv('FIGHT_PROJECT_RETIRE_OID') ?: '';
-        Native::require(
-            preg_match('/^[a-f0-9]{40}$/D', $oid) === 1,
-            'Source retained: supply FIGHT_PROJECT_RETIRE_OID and the original delivery or QA evidence'
-        );
         $pr = getenv('FIGHT_PROJECT_RETIRE_PR');
         $outcome = getenv('FIGHT_PROJECT_RETIRE_OUTCOME');
+        $qa = $pr === false && $outcome === false
+            && ($target->registration['branch'] ?? null) === 'qa/'.strtolower($task).'/'.$oid;
         Native::require(
-            (is_string($pr) && is_string($outcome)) || ($pr === false && $outcome === false
-            && ($target->registration['branch'] ?? null) === 'qa/'.strtolower($task).'/'.$oid),
-            'Source retained: exact published delivery or matching disposable QA ref required'
+            preg_match('/^[a-f0-9]{40}$/D', $oid) === 1 && (($pr && $outcome) || $qa),
+            'Source retained: supply the exact retirement OID with original delivery or disposable QA evidence'
         );
 
-        return $oid;
+        return [$oid, $pr, $outcome];
     }
 }

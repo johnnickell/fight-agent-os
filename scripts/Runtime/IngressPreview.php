@@ -34,13 +34,15 @@ final class IngressPreview
      * Starts the preview against the selected Compose command and reports verified URLs
      *
      * @phpstan-param list<string>|null $command
+     * @phpstan-param array<string,string>|null $environment
      * @return list<string>
      */
     public static function start(
         string $supplier,
         Installation $target,
         ?string $expectedBinding,
-        ?array $command = null
+        ?array $command = null,
+        ?array $environment = null
     ): array {
         $urls = [];
         $project = $target->project;
@@ -85,7 +87,8 @@ final class IngressPreview
                     $binding['id'] ?? '',
                     $leaf,
                     $suffix,
-                    $command
+                    $command,
+                    $environment
                 ),
                 static fn () => Ingress::live($supplier, $name, preview: true)
             );
@@ -117,6 +120,7 @@ final class IngressPreview
      * Applies the project's approved preview gateway and isolated backend relay
      *
      * @phpstan-param list<string>|null $command
+     * @phpstan-param array<string,string>|null $environment
      */
     private static function deploy(
         Installation $target,
@@ -127,7 +131,8 @@ final class IngressPreview
         string $bindingId,
         string $certificateDirectory,
         string $suffix,
-        ?array $command
+        ?array $command,
+        ?array $environment
     ): void {
         $checkout = $target->checkout;
         $project = $target->project;
@@ -142,7 +147,7 @@ final class IngressPreview
             $command = [...$docker, ...($target->isolated ? ['--worktree', $checkout] : []), 'compose'];
         }
         // Include inactive services: Compose can merge their keys before applying profiles.
-        $model = Native::query([...$command, '--profile', '*', 'config', '--format=json'], $checkout);
+        $model = Native::query([...$command, '--profile', '*', 'config', '--format=json'], $checkout, $environment);
         $services = $model['services'] ?? [];
         foreach ([self::GATEWAY, self::RELAY, self::GATEWAY.self::APP_SUFFIX, self::RELAY.self::APP_SUFFIX] as $key) {
             Native::require(!array_key_exists($key, $services), 'Preview service key is already in use: '.$key);
@@ -163,7 +168,12 @@ final class IngressPreview
                 || in_array((string) $port, $backend['expose'] ?? [], true)),
             'Preview profile must select the checkout-owned HTTP service, private network and port'
         );
-        $ids = Native::lines(Native::text([...$command, 'ps', '--status', 'running', '--quiet', $service], $checkout));
+        $ids = Native::lines(Native::run(
+            [...$command, 'ps', '--status', 'running', '--quiet', $service],
+            $checkout,
+            $environment,
+            capture: true
+        ));
         Native::require($ids !== [], 'Start the selected checkout before preview');
         Native::require(count($ids) === 1, 'Preview requires exactly one running container for the selected service');
         [$container] = Native::query([...$docker, 'inspect', '--type', 'container', $ids[0]], $checkout);
@@ -301,7 +311,7 @@ final class IngressPreview
             'networks' => [self::INGRESS_NETWORK => ['external' => true, 'name' => Ingress::PROJECT]]
         ], JSON_PRETTY_PRINT)."\n");
         $preview = [...$command, '--file', $overlay];
-        $effective = Native::query([...$preview, 'config', '--format=json'], $checkout);
+        $effective = Native::query([...$preview, 'config', '--format=json'], $checkout, $environment);
         self::checkIngressNetwork($effective['networks'][self::INGRESS_NETWORK] ?? []);
         $private = $effective['networks'][$network] ?? [];
         Native::require(
@@ -313,7 +323,8 @@ final class IngressPreview
         );
         Native::run(
             [...$preview, 'up', '--detach', '--no-deps', '--force-recreate', $relayService, $gatewayService],
-            $checkout
+            $checkout,
+            $environment
         );
     }
 

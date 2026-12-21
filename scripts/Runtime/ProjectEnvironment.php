@@ -27,43 +27,34 @@ final class ProjectEnvironment
             && ($main ? $action !== 'worktree' : preg_match('/^TASK-\d{5}$/D', $selector) === 1),
             'Use project SLUG {worktree|up|status|logs|stop|down} {TASK-NNNNN|--main}'
         );
-        $provider = Native::registrations($source)[0]['path'];
-        $installation = getenv('FIGHT_PROJECT_INSTALLATION') ?: $provider;
-        $root = self::root($installation, $slug);
         $task = $main ? null : $selector;
-        $firstParty = $root === $provider;
-        $supplier = $firstParty ? $root : (getenv('FIGHT_INGRESS_SUPPLIER') ?: $installation);
-        $target = $task === null ? self::main($root, $firstParty) : self::task($root, $task, $action);
-        $compose = new ProjectCompose($target, $firstParty);
-        $result = [
-            'slug'            => $slug,
-            'task'            => $task,
-            'action'          => $action,
-            'checkout'        => $target->checkout,
-            'compose_project' => $target->project
-        ];
+        $result = ['slug' => $slug, 'task' => $task, 'action' => $action];
         $completed = [];
         try {
-            if ($task !== null && in_array($action, ['stop', 'down'], true) && $target->hasRegisteredSource()) {
-                [$availability] = DomainRetirement::inventory($supplier);
-                if (in_array($availability, ['available', 'legacy'], true)) {
-                    $binding = DomainBinding::lookup($supplier, $target, null)['binding'];
-                    Native::require(($binding['task'] ?? $task) === $task, 'Binding belongs to another TASK');
-                }
-            }
+            $installation = getenv('FIGHT_PROJECT_INSTALLATION') ?: Native::registrations($source)[0]['path'];
+            $supplier = getenv('FIGHT_INGRESS_SUPPLIER') ?: $installation;
+            $root = self::root($installation, $slug);
+            $target = $task === null ? self::main($root) : self::task($root, $task, $action);
+            $result += ['checkout' => $target->checkout, 'compose_project' => $target->project];
             if ($action === 'worktree') {
                 $completed[] = 'checkout_ready';
-            } elseif ($action === 'down' && $task !== null) {
+
+                return 0;
+            }
+            if ($action === 'down' && $task !== null) {
                 $caller = getenv('FIGHT_PROJECT_CALLER') ?: getcwd();
                 Native::require(
                     is_string($caller) && !Native::beneath($caller, $target->checkout),
                     'Run down from outside the selected worktree'
                 );
-                $compose->down();
-                $completed[] = 'runtime_absent';
-                ProjectRetirement::finish($supplier, $target, $task, $completed);
-            } else {
-                $result += $compose->act($supplier, $task, $action, $completed);
+            }
+            $selection = null;
+            if ($task !== null && in_array($action, ['stop', 'down'], true) && $target->hasRegisteredSource()) {
+                $selection = ProjectRetirement::lookup($supplier, $target, $task);
+            }
+            $result += (new ProjectCompose($target))->run($supplier, $task, $action, $completed);
+            if ($action === 'down' && $task !== null) {
+                ProjectRetirement::finish($supplier, $target, $task, $selection, $completed);
             }
         } finally {
             echo Native::json($result + ['completed' => $completed])."\n";
@@ -111,9 +102,9 @@ final class ProjectEnvironment
     /**
      * Uses the project's declared primary Compose identity, never the selection slug
      */
-    private static function main(string $root, bool $firstParty): Installation
+    private static function main(string $root): Installation
     {
-        if ($firstParty || Native::exists($root.'/etc/local-tooling.json')) {
+        if (is_file($root.'/etc/local-tooling.json') || is_file($root.'/var/runtime/secrets/tooling.json')) {
             return IngressClient::target($root);
         }
         $name = basename($root);
@@ -138,7 +129,9 @@ final class ProjectEnvironment
             $entry['path'] === $slot || basename($entry['path']) === $name
             || self::taskBranch($entry['branch'], $name)));
         if ($action === 'down') {
-            foreach (Installation::located($root) as $entry) {
+            $locators = Installation::located($root, [$slot], static fn (string $path, string $ref): bool =>
+                self::taskBranch($ref, $name));
+            foreach ($locators as $entry) {
                 if (
                     self::taskBranch($entry['branch'], $name)
                     && !in_array($entry['path'], array_column($entries, 'path'), true)
@@ -161,7 +154,6 @@ final class ProjectEnvironment
 
             return $target;
         }
-        self::record($root, $task);
         WorktreeLayout::requireSourceAbsent($slot);
         $refs = Native::lines(Native::text([
             'git', 'for-each-ref', '--format=%(refname:lstrip=2)', 'refs/heads'
@@ -171,6 +163,8 @@ final class ProjectEnvironment
             'A matching local ref has no selected checkout or teardown locator; original assignment retained'
         );
         if ($action === 'down') {
+            self::record($root, $task);
+
             return Installation::resolve($root, $slot, teardown: true);
         }
         Native::require(in_array($action, ['up', 'worktree'], true), 'No registered '.$task.' checkout in '.$root);
@@ -194,7 +188,6 @@ final class ProjectEnvironment
             && Native::text(['git', 'rev-parse', 'HEAD'], $slot) === $oid,
             'Unexpected Worktrunk allocation: '.$slot
         );
-        self::record($slot, $task);
 
         return $target;
     }

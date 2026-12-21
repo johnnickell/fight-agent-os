@@ -25,7 +25,19 @@ final class WorktreeRemoval
         string $pullRequestUrl,
         bool $runtimeAlreadyDown = false
     ): int {
-        return self::remove($root, $installation, $oid, static function (
+        $check = self::delivery($outcome, $oid, $pullRequestUrl);
+
+        return self::remove($root, $installation, $oid, $check, runtimeAlreadyDown: $runtimeAlreadyDown);
+    }
+
+    /**
+     * Qualifies the same delivered revision before retiring a binding or source
+     *
+     * @return callable(string,string,?string):void
+     */
+    public static function delivery(string $outcome, string $oid, string $pullRequestUrl): callable
+    {
+        return static function (
             string $main,
             string $checkout,
             ?string $ref
@@ -41,7 +53,7 @@ final class WorktreeRemoval
             );
             Native::require($ref !== null, 'Delivered branch removal requires an exact published ref');
             self::publication($main, $oid, $ref, $pullRequestUrl);
-        }, runtimeAlreadyDown: $runtimeAlreadyDown);
+        };
     }
 
     /**
@@ -251,6 +263,7 @@ final class WorktreeRemoval
             $refOid,
             $teardown,
             $runtimeFreeFixture,
+            $runtimeAlreadyDown,
             $verifyIdentity,
             $verifyFinishProof,
             $branch,
@@ -272,6 +285,10 @@ final class WorktreeRemoval
                 );
             };
             $postconditions();
+            Native::require(
+                !$runtimeAlreadyDown || $result !== 'retained_unmerged',
+                'Source removed; Worktrunk retained the unmerged ref and the original retirement locator'
+            );
             if ($runtimeFreeFixture) {
                 $teardown();
             } else {

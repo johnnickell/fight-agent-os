@@ -544,18 +544,21 @@ final class Installation
     /**
      * Verifies the original Docker engine for a directly managed Compose allocation
      */
-    public function verifyComposeDaemon(bool $required = false): void
+    public function verifyComposeDaemon(): bool
     {
-        $data = [];
-        if ($this->isolated && $this->hasLocator()) {
-            $data = json_decode(self::locatorBytes($this->state().'/locator.json'), true, flags: JSON_THROW_ON_ERROR);
-        }
+        $data = $this->isolated && $this->hasLocator() ? json_decode(
+            self::locatorBytes($this->state().'/locator.json'),
+            true,
+            flags: JSON_THROW_ON_ERROR
+        ) : [];
         $daemon = $data['compose_daemon'] ?? null;
         Native::require(
-            (!$required && $daemon === null) || (is_string($daemon) && $daemon !== ''
+            $daemon === null || (is_string($daemon) && $daemon !== ''
                 && $daemon === Native::text(['docker', 'info', '--format', '{{.ID}}'], $this->main)),
             'Original Docker engine does not match the checkout locator: '.$this->checkout
         );
+
+        return $daemon !== null;
     }
 
     /**
@@ -621,7 +624,7 @@ final class Installation
      *
      * @return array{
      *     path:string,branch:string,project?:mixed,main?:mixed,runtime?:mixed,identity?:mixed,
-     *     enrolled?:mixed,recovery?:mixed
+     *     enrolled?:mixed,recovery?:mixed,compose_daemon?:mixed
      * }
      */
     private static function locatorEntry(mixed $data, string $path): array
@@ -804,7 +807,7 @@ final class Installation
                 'Replaced or moved runtime state: '.$this->runtime
             );
         }
-        if (!array_key_exists('recovery', $data)) {
+        if (!isset($data['compose_daemon']) && !array_key_exists('recovery', $data)) {
             $legacyPin = count($data) !== 3 || !$legacy;
         }
 
