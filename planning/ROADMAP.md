@@ -74,16 +74,18 @@ The operator approved this sequence. Continue the [first hosted delivery](#paral
 in parallel. It does not depend on migrating every workstation. Use the [Board](tasks/BOARD.md) for
 selection and the original Build for work already underway.
 
-1. Complete only outstanding [pilot evidence](tasks/00772-TASK.md). Symfony can move CI to the shared
-   action separately from lifecycle work. Verify the actual workflow and immutable kit together.
-   Changing a kit cannot supply files absent from both releases. Keep stable promotion separate.
-2. After [shared host reader detection](tasks/00820-TASK.md) reaches `develop`, deliver
-   [one project command](tasks/00821-TASK.md) and [one selection across Pi roles](tasks/00822-TASK.md).
-   The provider owns operations, each repository declares its application needs and Pi preserves
-   assignment and independent verdicts. Measure repeated actions, manual prompts and live peer continuity.
-3. Keep [the five adoptions](tasks/00773-TASK.md) on hold until the combined tooling and installed
-   workflow qualify. Reconcile current consumer plans first. Start with Slim and Fight Common before
-   expanding to CodeIgniter, Yii and Fight AccessControl. Reuse pilot evidence for unchanged behavior.
+1. Start [TASK-00821](tasks/00821-TASK.md) now that [host reader detection](tasks/00820-TASK.md)
+   is complete. Deliver one project command on shared OrbStack. It can proceed independently of
+   the remaining Symfony pilot observations.
+2. After the command qualifies, resume [TASK-00772](tasks/00772-TASK.md) in its original Build and
+   run [TASK-00822](tasks/00822-TASK.md) in parallel. Preserve accepted Laravel, installer and CI
+   evidence. Symfony still owes enrolled QA retirement with repeat and peer continuity (SP-E01)
+   and settings recovery on the original saved pair with separate storage outcomes (SP-E02).
+   Never substitute a new operation for recovery evidence. Keep stable promotion separate.
+   Pi adopts the installed command and one runbook, deleting duplicate cleanup decisions.
+3. Start [TASK-00773](tasks/00773-TASK.md) only after both closeout and installed workflow qualify.
+   Update the five existing adoption TASKs first. Start with Slim and Fight Common, then apply their
+   findings to CodeIgniter, Yii and Fight AccessControl. Reuse evidence for unchanged behavior.
 
 Consider [repair counts](tasks/00805-TASK.md) and [chargeable intent](tasks/00807-TASK.md) together
 at stage admission. Preserve the [separate operator decision](tasks/00806-TASK.md) about limit changes.
@@ -92,30 +94,29 @@ workflow before doing more instruction cleanup. Preserve open decisions and reti
 
 ### Shared worktree cleanup
 
-Standardize the five starters on one versioned PHP toolchain. Keep the existing local commands for runtime
-selection, startup, shutdown, execution, ingress, build orchestration, planning checks and archival. Each
-starter supplies its own framework settings and gates. Verify clean installation and CI without Python before
-removing superseded tooling. Include Fight Common and Fight AccessControl in Docker resource lifecycle management,
-from checkout selection and startup through verified teardown and recovery. Preserve each library's data
-and consumer protections. The other PHP command migrations apply to starters.
+Deliver `bin/project <project-slug> <action> <TASK-ID>` in Agent OS and install that same implementation
+as `fight-project` for use anywhere. Projects declare their Compose services, readiness, storage and
+endpoints. Retain local delegates only for existing callers. Keep the [managed PHP tooling](../docs/engineering/LOCAL_TOOLING.md#shared-php-tooling-api-1)
+and verify starter commands without Python. Libraries retain their own data policies.
 
-Agent OS uses the [versioned PHP provider](../docs/engineering/LOCAL_TOOLING.md#shared-php-tooling-api-1)
-for its local tools and verified worktree cleanup. Verify selected Docker teardown before removing source.
-If the [configured mount checks](../docs/engineering/RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task)
-hold removal, keep the checkout, Git registration and recovery state while completing safe shutdown. On resume,
-recheck native ownership using the [interrupted cleanup procedure](../docs/engineering/LOCAL_TOOLING.md#resume-interrupted-agent-os-cleanup).
+Resolve slugs to canonical checkouts in ignored `var/projects.json`. Let the existing
+[ingress registry](../docs/engineering/LOCAL_DOMAINS.md) own hostnames and checkout bindings.
+Support a website and catalog together, separate repositories sharing a zone, and libraries without
+ingress. Git and Compose supply current state. Never infer project identity from a hostname.
 
-Follow the [simplification sequence](#simplify-before-expanding). Keep thin local commands and
-project-owned storage policy, review and rollout. Support several services in one repository, different
-repositories sharing a zone and libraries without ingress. No planning-only delivery needs an app stack.
+Use `worktree` for source alone, `up` for application services and verified URLs, `status` and `logs`
+for inspection, and `stop` to pause. One task `down` retires owned routes and disposable Docker
+resources before Worktrunk removes eligible source and refs. Protect unique work, active consumers
+and durable data. On failure, report the failed step and resume with the same command. Main requires
+explicit `--main` and keeps its source and data. Planning-only delivery needs no application stack.
 
 Keep host binds as the default. The [mount pilot](research/00774-mount-pilot.md) isolated one cleanup
 benefit for generated assets but left other binds in place, hid assets from ordinary host tools and did
 not establish a repeatable speed advantage.
 
-Keep local operation independent of hosted Planning. Future MCP coordination can request work and report
-outcomes while the local provider verifies actual resources. Existing run history stays with its
-[separate cleanup effort](tasks/00751-TASK.md).
+Keep local operation independent of hosted Planning. A future database can supply Project identity
+while the workstation resolves its own paths. MCP can call the same command and return its result.
+Existing run history stays with its [separate cleanup effort](tasks/00751-TASK.md).
 
 ### Carry operator decisions through Build
 
