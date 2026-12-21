@@ -6,6 +6,7 @@
 // Current one-shot admission recovery: use --admission-continuation with a copied candidate package.
 // Work and QA refusal orders using historical Review: use --work-refusal.
 // Direct repair input: use --repair-accounting --direct-add, --direct-total, or --direct-continue.
+// Approved candidate recovery: use --repair-accounting --adopt-candidate.
 import { exerciseSync } from './sync-stages.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -24,6 +25,7 @@ delete process.env.PI_CODING_AGENT_SESSION_DIR;
 process.env.FIGHT_WORKFLOW_PHASE = 'build'; process.env.FIGHT_WORKFLOW_TASK = 'TASK-00561'; process.env.FIGHT_WORKFLOW_CHECKOUT = root;
 const load = path => import(pathToFileURL(path));
 const accountingOnly = process.argv[5] === '--repair-accounting';
+const adoptCandidate = accountingOnly && process.argv[6] === '--adopt-candidate';
 const syncOnly = process.argv[5] === '--sync-only';
 const admissionContinuation = process.argv[5] === '--admission-continuation';
 const workRefusal = process.argv[5] === '--work-refusal';
@@ -46,7 +48,7 @@ if (accountingOnly) {
 }
 git('add', '.'); git('-c', 'user.name=Harness fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'Controlled fixture');
 const settingsData = { packages: [harness], skills: [fileURLToPath(new URL('../../../../.pi/skills', import.meta.url))], sessionDir: join(agentDir, 'sessions'),
-  compaction: { enabled: false }, retry: { enabled: false } };
+  compaction: { enabled: false }, retry: { enabled: adoptCandidate, maxRetries: 1, baseDelayMs: 1 } };
 writeFileSync(join(agentDir, 'settings.json'), JSON.stringify(settingsData)); process.chdir(root);
 const roles = ['engineer', 'reviewer', 'qa', 'land'];
 const faux = ai.fauxProvider({ provider: 'faux', tokensPerSecond: 1000,
@@ -68,10 +70,10 @@ const fresh = (name, role = 'engineer', repairsUsed = 0, repair = false, timeout
     record: buildRecord, head: git('rev-parse', 'HEAD'), attempt,
     provider: 'faux', model: role, thinking: 'high', timeout, repair, repairsUsed, repairLimit: 5 };
 };
-async function loadSession({ sessionManager, sessionStartEvent }) {
+async function loadSession({ sessionManager, sessionStartEvent }, extensionFactories) {
   const settings = sdk.SettingsManager.create(root, agentDir, { projectTrusted: true }), events = sdk.createEventBus();
   const loader = new sdk.DefaultResourceLoader({ cwd: root, agentDir, settingsManager: settings, eventBus: events,
-    noThemes: true, noPromptTemplates: true });
+    noThemes: true, noPromptTemplates: true, extensionFactories });
   await loader.reload(); assert.deepEqual(loader.getExtensions().errors, []);
   const { session } = await sdk.createAgentSession({ cwd: root, agentDir, modelRuntime: runtime,
     model: faux.getModel('coordinator'), thinkingLevel: 'medium', settingsManager: settings, resourceLoader: loader,
@@ -81,8 +83,8 @@ async function loadSession({ sessionManager, sessionStartEvent }) {
   assert.equal(loader.getExtensions().extensions.filter(extension => extension.path.endsWith('/src/subagents-extension.ts')).length, 1);
   return { session, services: { cwd: root, agentDir, modelRuntime: runtime }, diagnostics: [] };
 }
-async function create(sessionManager = sdk.SessionManager.create(root, settingsData.sessionDir), { mode, notify } = {}) {
-  const loaded = await loadSession({ sessionManager }), { session } = loaded;
+async function create(sessionManager = sdk.SessionManager.create(root, settingsData.sessionDir), { mode, notify, extensionFactories } = {}) {
+  const loaded = await loadSession({ sessionManager }, extensionFactories), { session } = loaded;
   await session.bindExtensions({ onError: error => errors.push(error.message), mode,
     ...(notify && { uiContext: { ...session.extensionRunner.getUIContext(), notify } }) });
   return loaded;
@@ -270,8 +272,15 @@ if (admissionContinuation) {
 if (accountingOnly) {
   writeFileSync(join(root, '.git/info/exclude'), '/.runs/\n');
   const direct = /^--direct-(add|total|continue)$/.exec(process.argv[6] ?? '')?.[1];
-  const notices = [];
-  let { session: owner } = await create(undefined, direct ? { mode: 'tui', notify: message => notices.push(message) } : undefined);
+  let continueOnce = false;
+  const notices = [], tui = { mode: 'tui', notify: message => notices.push(message),
+    ...(adoptCandidate && { extensionFactories: [pi => pi.on('agent_before_settle', event => {
+      if (!continueOnce) return;
+      continueOnce = false;
+      return { continue: true, entries: [...event.entries, { type: 'custom_message', customType: 'fixture-follow-up',
+        content: 'Controlled extension continuation, not operator input.', display: false }] };
+    })] }) };
+  let { session: owner } = await create(undefined, direct || adoptCandidate ? tui : undefined);
   const file = owner.sessionManager.getSessionFile();
   const status = async (used, limit = 5) => assert.deepEqual(
     JSON.parse(text(await call(owner, 'fight_workflow_status', { task: 'TASK-00561' }))).recordedBuild.repairs, { used, limit });
@@ -327,6 +336,179 @@ if (accountingOnly) {
     git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--allow-empty', '-m', 'Controlled implementation');
     return ai.fauxAssistantMessage('Controlled commit settled.');
   };
+  if (adoptCandidate) {
+    const task = 'TASK-00561', named = '- Repair findings: reviewer:SP-01, reviewer:SP-02';
+    const paths = ['README.md', 'owner-walkthrough.md', 'planning/tasks/00561-TASK.md'];
+    const input = (text, source = 'interactive') => owner.prompt(text, { source });
+    const shutdown = async () => { await owner.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); owner.dispose(); };
+    const rows = () => owner.sessionManager.getEntries().filter(entry => entry.customType?.startsWith('fight-build-'));
+    const decisions = () => rows().filter(entry => entry.customType === 'fight-build-candidate-adoption-v1');
+    const success = ai.fauxAssistantMessage('Controlled response.');
+    const use = (args, name = 'fight_build_adopt_candidate') =>
+      () => ai.fauxAssistantMessage([ai.fauxToolCall(name, args)], { stopReason: 'toolUse' });
+    const result = name => owner.messages.findLast(message => message.role === 'toolResult' && message.toolName === name);
+    try {
+      faux.setResponses([success]);
+      await input('Controlled saved Build.');
+      await dispatch(fresh('initial'));
+      for (let i = 0; i < 4; i++) {
+        await assess(`review-${i}`, i, { finding: true });
+        await dispatch(assignment(fresh(`repair-${i + 1}`, 'engineer', i + 1, true), named));
+      }
+      const from = git('rev-parse', 'HEAD'), ledger = join(dirname(context), 'ledger.md');
+      const exclusion = { task, branch: git('branch', '--show-current'), head: from,
+        decision: 'Leave local PHP checks unrun.', passes: ['php'], untested: 'Local PHP behavior.' };
+      const ledgerBytes = readFileSync(ledger, 'utf8') + `- Local verification decision: ${JSON.stringify(exclusion)}\n`;
+      writeFileSync(ledger, ledgerBytes);
+      const priorReview = await assess('paused-review', 4, { finding: true });
+      const prior = readFileSync(priorReview.reportObservation.path);
+      for (const path of paths) {
+        const target = join(root, path);
+        writeFileSync(target, (existsSync(target) ? readFileSync(target, 'utf8') : '') + '\nOwner confirmed the existing behavior.\n');
+      }
+      git('add', ...paths);
+      commit();
+      const head = git('rev-parse', 'HEAD'), before = rows(), started = starts;
+      const request = { ...fresh('refused-before-approval', 'reviewer', 4), reviewBase };
+      await refused(owner, request, /The Build candidate changed/, 'external three-file commit before approval');
+      assert.deepEqual(rows(), before);
+      const approval = `I approve the owner confirmations at ${head}. Continue Review.`;
+      const args = { task, head, paths, reason: 'The three files record owner confirmations for the existing behavior.' };
+      const deny = async (candidate, expected, source) => {
+        faux.setResponses([use(candidate), success]);
+        await input(approval, source);
+        const refusal = result('fight_build_adopt_candidate');
+        assert.equal(refusal.isError, true);
+        assert.match(text({ result: refusal }), expected);
+        assert.deepEqual(rows(), before);
+        assert.equal(starts, started);
+      };
+      faux.setResponses([success]);
+      await input('What changed in this commit?');
+      assert.deepEqual(rows(), before);
+      const noApproval = (isError, refusal) => {
+        assert.equal(isError, true, 'a later turn cannot borrow unused approval');
+        assert.match(text({ result: refusal }), /No current interactive operator request/);
+      };
+      const noIdleApproval = async () => {
+        const refusal = await call(owner, 'fight_build_adopt_candidate', args);
+        noApproval(refusal.isError, refusal.result);
+      };
+      continueOnce = true;
+      faux.setResponses([success, use(args), success]);
+      await input(approval);
+      assert.equal(continueOnce, false);
+      const continuation = result('fight_build_adopt_candidate');
+      noApproval(continuation?.isError, continuation);
+      await noIdleApproval();
+      let abort, aborted;
+      const stop = owner.subscribe(event => {
+        if (event.type === 'agent_start') abort = owner.abort();
+        if (event.type === 'agent_settled') aborted = event.aborted;
+      });
+      try {
+        faux.setResponses([success]);
+        await input(approval);
+        await abort;
+      } finally { stop(); }
+      assert.equal(aborted, true, 'Pi must settle the aborted approval turn');
+      await noIdleApproval();
+      await deny(args, /No current interactive operator request/, 'extension');
+      await deny(args, /No current interactive operator request/, 'rpc');
+      await deny({ ...args, paths: paths.slice(1) }, /unapproved.*README\.md/);
+      git('switch', '-c', 'topic/wrong-adoption-branch');
+      await deny(args, /checkout branch.*differs/);
+      git('switch', exclusion.branch);
+      writeFileSync(join(root, 'pending.txt'), 'Preserve pending work.');
+      await deny(args, /pending edits/);
+      assert.equal(readFileSync(join(root, 'pending.txt'), 'utf8'), 'Preserve pending work.');
+      unlinkSync(join(root, 'pending.txt'));
+      git('switch', '-c', 'topic/unapproved-successor');
+      commit();
+      const drift = git('rev-parse', 'HEAD');
+      git('branch', '-f', exclusion.branch, drift);
+      git('switch', exclusion.branch);
+      await deny(args, /differs from current HEAD/);
+      await deny({ ...args, head: drift }, /not a direct child/);
+      git('switch', 'topic/unapproved-successor');
+      git('branch', '-f', exclusion.branch, head);
+      git('switch', exclusion.branch);
+      let retry;
+      const unsubscribe = owner.subscribe(event => { if (event.type === 'auto_retry_start') retry = event.attempt; });
+      try {
+        faux.setResponses([
+          ai.fauxAssistantMessage([], { stopReason: 'error', errorMessage: '503 Service Unavailable' }),
+          ({ messages }) => {
+            assert.equal(messages.at(-1).content[0].text, approval);
+            return use(args)();
+          },
+          success,
+        ]);
+        await input(approval);
+      } finally { unsubscribe(); }
+      assert.equal(retry, 1, 'Pi must retry the same operator prompt');
+      assert.equal(result('fight_build_adopt_candidate').isError, false, result('fight_build_adopt_candidate').content[0].text);
+      assert.equal(decisions().length, 1, 'the approved three-file direct child should become the Build candidate');
+      assert.equal(decisions()[0].data.decision, approval);
+      assert.equal(starts, started, 'approval is not a worker dispatch');
+      assert.deepEqual(rows().slice(0, -1), before);
+      await shutdown();
+      ({ session: owner } = await create(sdk.SessionManager.open(file, settingsData.sessionDir), tui));
+      await noIdleApproval();
+      faux.setResponses([use(args), success]);
+      await input(approval);
+      assert.equal(decisions().length, 1);
+      assert.equal(result('fight_build_adopt_candidate').isError, false);
+      faux.setResponses([({ messages }) => {
+        const continuation = JSON.stringify(messages.findLast(message => message.role === 'user'));
+        assert.match(continuation, new RegExp(`approved ${head} after ${from}`));
+        assert.match(continuation, /4 used, 5 approved/);
+        return success;
+      }]);
+      await input(`/skill:build ${task}`);
+      await refused(owner, fresh('qa-before-current-review', 'qa', 4), /fresh independent Review/, 'old Review does not cover the adopted candidate');
+      const review = await assess('adopted-review', 4);
+      assert.equal(review.reviewPair.verdict, 'accept');
+      assert.equal(review.head, head);
+      assert.equal(review.verification, undefined, 'an A-only exclusion must not bind to adopted B');
+      assert.equal(readFileSync(ledger, 'utf8'), ledgerBytes);
+      assert.deepEqual(review.priorReport.candidate, from);
+      assert.deepEqual(readFileSync(review.priorReport.path), prior);
+      assert.deepEqual(Object.values(review.reviewPair.workers).map(worker => [worker.head, worker.admitted]), [[head, true], [head, true]]);
+      assert.equal(starts, started + 2);
+      await status(4);
+
+      // The coordinator re-records applicability using the original approval, not a new operator request.
+      const applicable = { ...exclusion, head };
+      const applicableLedger = ledgerBytes + `- Local verification decision: ${JSON.stringify(applicable)}\n`;
+      writeFileSync(ledger, applicableLedger);
+      const scopedReview = await assess('adopted-review-with-applicability', 4);
+      assert.equal(scopedReview.reviewPair.verdict, 'accept');
+      assert.equal(scopedReview.head, head);
+      assert.deepEqual(scopedReview.verification, applicable);
+      assert.deepEqual(Object.values(scopedReview.reviewPair.workers).map(worker => [worker.head, worker.admitted]), [[head, true], [head, true]]);
+      assert.equal(readFileSync(ledger, 'utf8'), applicableLedger);
+      assert.equal(starts, started + 4);
+      assert.equal(decisions().length, 1);
+      await status(4);
+
+      git('switch', 'topic/unapproved-successor');
+      git('branch', '-f', exclusion.branch, drift);
+      git('switch', exclusion.branch);
+      const after = rows();
+      await refused(owner, { ...fresh('drifted-review', 'reviewer', 4), reviewBase }, /candidate changed/i, 'an unapproved successor must not dispatch');
+      assert.deepEqual(rows(), after);
+      assert.equal(starts, started + 4);
+      assert.deepEqual(errors, []);
+      writeFileSync(join(evidence, 'candidate-adoption.json'), JSON.stringify({ from, head, drift, repairCount: [4, 5],
+        nativeRetry: retry, reviewStarts: starts - started, decisions: decisions().length, verification: [
+          { attempt: 'adopted-review', head: review.head, passes: review.verification?.passes ?? [], reviewStarts: 2 },
+          { attempt: 'adopted-review-with-applicability', head: scopedReview.head, passes: scopedReview.verification.passes, reviewStarts: 2 },
+        ], boundary: 'Disposable saved Pi session; scripted model/operator and assessments; no hosted effects.' }, null, 2) + '\n');
+      console.log(`PASS: Pi ${sdk.VERSION} candidate adoption, restart, exact-head verification decisions and drift refusal`);
+    } finally { await shutdown(); }
+    process.exit(0);
+  }
   if (direct) {
     const ordinary = 'fight-build-sdk-attempt-v1', approval = 'fight-build-repair-allowance-v1', task = 'TASK-00561';
     const used = direct === 'continue' ? 5 : 4;
@@ -380,6 +562,7 @@ if (accountingOnly) {
           assert.deepEqual(approvals().map(({ data }) => [data.repairsUsed, data.limit]), [[4, 7], [4, 8]]);
         }
         assert.equal(starts, started);
+        assert.deepEqual(readFileSync(canonical), findings);
       } else {
         const text = 'Give it three more repairs and continue';
         const inspect = ({ messages }) => {
@@ -402,6 +585,7 @@ if (accountingOnly) {
         host = await sdk.createAgentSessionRuntime(loadSession, { cwd: root, agentDir, sessionManager: incoming });
         let switching;
         const bind = session => session.bindExtensions({ mode: 'tui', onError: error => errors.push(error.message),
+          uiContext: { ...session.extensionRunner.getUIContext(), notify: message => notices.push(message) },
           commandContextActions: { switchSession: (path, options) => {
             assert.equal(path, file);
             return switching = host.switchSession(path, options);
@@ -431,12 +615,61 @@ if (accountingOnly) {
         await input(text);
         assert.deepEqual(rows(), after);
         assert.equal(starts, started + 1);
-        await input('Set the total to nine');
-        assert.deepEqual(approvals().map(({ data }) => [data.repairsUsed, data.limit]), [[5, 8], [6, 9]]);
-        await status(6, 9);
-        assert.equal(starts, started + 1);
+        assert.doesNotMatch(notices.at(-1), /\/fight-repair-limit/);
+        assert.deepEqual(readFileSync(canonical), findings);
+        for (const used of [6, 7, 8]) {
+          await assess(`exhaustion-review-${used}`, used, { finding: true,
+            request: { ...fresh(`exhaustion-review-${used}`, 'reviewer', used), reviewBase, repairLimit: 8 } });
+          if (used < 8) await dispatch(assignment({ ...fresh(`exhaustion-repair-${used + 1}`, 'engineer', used + 1, true), repairLimit: 8 }, named));
+        }
+        await status(8, 8);
+        const exhausted = rows(), beforeReplay = starts;
+        const limitCommand = `/fight-repair-limit ${task} 9`, resumeCommand = `/skill:build ${task}`;
+        await input(text);
+        const replayNotice = notices.at(-1);
+        assert.deepEqual(rows(), exhausted);
+        assert.equal(starts, beforeReplay);
+        console.log(`Exhausted replay (no new approval or stage): ${replayNotice}`);
+        assert.match(replayNotice, /nothing changed.*8 used, 8 approved, 0 available/i);
+        assert.ok(replayNotice.includes(limitCommand) && replayNotice.indexOf(resumeCommand) > replayNotice.indexOf(limitCommand));
+
+        faux.setResponses([({ messages }) => {
+          const prompt = JSON.stringify(messages.findLast(message => message.role === 'user'));
+          assert.ok(prompt.includes(limitCommand) && prompt.includes(resumeCommand));
+          return ai.fauxAssistantMessage('Controlled exhausted Build, waiting for the operator.');
+        }]);
+        await input(resumeCommand);
+        assert.equal(owner.messages.at(-1).stopReason, 'stop');
+        assert.deepEqual(rows(), exhausted);
+        assert.equal(starts, beforeReplay);
+
+        faux.setResponses([unexpectedTurn]);
+        await input(limitCommand);
+        const approvalNotice = notices.at(-1);
+        assert.match(approvalNotice, /8 repairs used.*Approved total 9; 1 available.*No repair started/);
+        await status(8, 9);
+        assert.deepEqual(rows().slice(0, -1), exhausted);
+        assert.equal(starts, beforeReplay);
+        await input(limitCommand); // Repeating the same total cannot add a second credit.
+        assert.deepEqual(approvals().map(({ data }) => [data.repairsUsed, data.limit]), [[5, 8], [8, 9]]);
+
+        const next = assignment({ ...fresh('resume-after-exhaustion', 'engineer', 9, true), repairLimit: 9 }, named);
+        faux.setResponses([({ messages }) => {
+          assert.match(JSON.stringify(messages.findLast(message => message.role === 'user')), /8 used, 9 approved, 1 available/);
+          return ai.fauxAssistantMessage([ai.fauxToolCall('fight_build_stage', next)], { stopReason: 'toolUse' });
+        }, ai.fauxAssistantMessage('Controlled Engineer repair.'), ai.fauxAssistantMessage('Await independent assessment.')]);
+        await input(resumeCommand);
+        await status(9, 9);
+        const resumed = JSON.parse(readFileSync(join(next.attempt, 'sdk-outcome.json'), 'utf8'));
+        assert.deepEqual([resumed.parent, resumed.admitted, resumed.executionSettled, resumed.repairsUsed, resumed.repairLimit], [parent, true, true, 9, 9]);
+        assert.equal(starts, beforeReplay + 1);
+        console.log(`Approval: ${approvalNotice} Resume admitted one repair in the original Build (9 used, 9 approved, 0 available).`);
+        faux.setResponses([unexpectedTurn]);
+        await input('Set the total to eleven');
+        await status(9, 11);
+        assert.deepEqual(approvals().map(({ data }) => [data.repairsUsed, data.limit]), [[5, 8], [8, 9], [9, 11]]);
+        assert.equal(starts, beforeReplay + 1);
       }
-      assert.deepEqual(readFileSync(canonical), findings);
       assert.equal(unexpectedTurns, 0);
       assert.deepEqual(errors, []);
       writeFileSync(join(evidence, `direct-repair-${direct}.json`), JSON.stringify({ sdk: sdk.VERSION, fixtureOnly: true,

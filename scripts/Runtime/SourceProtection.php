@@ -23,13 +23,13 @@ final class SourceProtection
     private const int BATCH_SIZE = 64;
 
     /**
-     * Qualifies live consumers and filesystem protections before retirement
+     * Qualifies checkout filesystem protections before retirement
      *
      * @return array<string,MountTarget>
      */
     public static function check(Installation $installation, bool $retireMounts): array
     {
-        self::checkConsumers($installation);
+        DependencyRetirement::checkMounts($installation->checkout);
         $main = $installation->main;
         $targets = [];
         $parent = stat(dirname($installation->checkout));
@@ -88,58 +88,37 @@ final class SourceProtection
     /**
      * Qualifies Docker and host consumers of the exact checkout
      */
-    public static function checkConsumers(Installation $installation, ?callable $verify = null): void
+    public static function checkConsumers(Installation $installation): void
     {
-        $roots = [$installation->checkout];
+        $roots = ['source' => $installation->checkout];
         if (WorktreeLayout::directoryIdentity($installation->state(), 'Runtime configuration') !== null) {
-            $roots[] = $installation->state();
+            $roots['generated settings'] = $installation->state();
         }
-        self::checkRoots($installation->main, $roots, $verify);
+        self::checkRoots($installation->main, 'check-consumers', $roots);
     }
 
     /**
-     * Qualifies consumers before rechecking the selected Docker resources
+     * Qualifies only the selected removal targets before rechecking Docker resources
      *
-     * @phpstan-param non-empty-list<string> $roots
+     * @phpstan-param non-empty-array<string,string> $roots
      * @phpstan-param (callable(): void)|null $verify
      */
-    public static function checkRoots(string $main, array $roots, ?callable $verify = null): void
+    public static function checkRoots(string $main, string $operation, array $roots, ?callable $verify = null): void
     {
-        Provider::require(1, ['consumer-recheck', 'configured-mounts']);
-        MountGuard::check($main, $roots, checkHost: static function () use ($main, $roots): void {
-            foreach ($roots as $root) {
-                self::checkHostConsumers($main, $root);
+        Provider::require(1, ['consumer-recheck', 'configured-mounts', 'host-readers']);
+        MountGuard::check(
+            $main,
+            array_values($roots),
+            checkHost: static function () use ($main, $operation, $roots): void {
+                foreach ($roots as $class => $root) {
+                    DependencyRetirement::checkMounts($root);
+                    MountGuard::requireIdleHost($main, $root, $operation, $class);
+                }
             }
-        });
+        );
         // Empty networks, unattached volumes, builders and tags are not covered by MountGuard.
         if ($verify !== null) {
             $verify();
-        }
-    }
-
-    /**
-     * Checks for unqualified native host references before directory removal
-     */
-    public static function checkHostConsumers(string $main, string $directory): void
-    {
-        DependencyRetirement::checkMounts($directory);
-        [
-            $status,
-            $output,
-            $error
-        ] = Native::process([
-            'lsof',
-            '-nP',
-            '-Fpuaftn',
-            '+D',
-            $directory
-        ], $main, capture: true, timeout: 60);
-        Native::require(in_array($status, [
-            0,
-            1
-        ], true) && trim($error) === '', 'Source consumer visibility unavailable');
-        if (trim($output) !== '') {
-            self::checkReaders($main, $output);
         }
     }
 
@@ -169,84 +148,6 @@ final class SourceProtection
                 $path
             ) === [], 'Runtime mount target ACL retirement incomplete: '.$path);
             echo 'Released owner delete rule on retired runtime mount target: '.$path."\n";
-        }
-    }
-
-    /**
-     * Qualifies only positively identified Docker file-sharing read handles
-     */
-    private static function checkReaders(string $main, string $output): void
-    {
-        Native::require(
-            PHP_OS_FAMILY === 'Darwin',
-            'Source has an active/unknown reader, writer or cwd; retain source'
-        );
-        $records = $users = [];
-        $pid = null;
-        $index = null;
-        foreach (Native::lines(trim($output)) as $line) {
-            $value = substr($line, 1);
-            switch ($line[0] ?? '') {
-                case 'p':
-                    $pid = $value;
-                    $index = null;
-                    break;
-                case 'u':
-                    $users[$pid] = $value;
-                    break;
-                case 'f':
-                    $index = count($records);
-                    $records[] = ['pid' => $pid, 'fd' => $value];
-                    break;
-                case 'a':
-                case 't':
-                    if ($index !== null) {
-                        $records[$index][$line[0]] = $value;
-                    }
-                    break;
-            }
-        }
-        Native::require($records !== [], 'Source consumer visibility unavailable');
-        $qualified = [];
-        foreach ($records as $record) {
-            $pid = $record['pid'];
-            Native::require(is_string($pid) && ctype_digit($pid) && ($users[$pid] ?? null) === (string) posix_getuid()
-                && ($record['a'] ?? null) === 'r' && in_array($record['t'] ?? null, ['REG', 'DIR'], true)
-                && preg_match(
-                    '/^\*?[0-9]+$/D',
-                    $record['fd']
-                ) === 1, 'Source has active/unknown cwd, writer or reader; retain source');
-            if (isset($qualified[$pid])) {
-                continue;
-            }
-            Native::require(
-                Native::text([
-                    'ps',
-                    '-p',
-                    $pid,
-                    '-o',
-                    'comm='
-                ], $main) === implode('/', [
-                    '/System/Library/Frameworks/Virtualization.framework/Versions/A',
-                    'XPCServices/com.apple.Virtualization.VirtualMachine.xpc/Contents/MacOS',
-                    'com.apple.Virtualization.VirtualMachine'
-                ]),
-                'Source reader is not qualified Docker file sharing'
-            );
-            $account = posix_getpwuid(posix_getuid());
-            Native::require(is_array($account), 'Native account visibility unavailable');
-            $disk = $account['dir'].'/Library/Containers/com.docker.docker/Data/vms/0/data/Docker.raw';
-            Native::require(
-                is_file($disk) && in_array('n'.$disk, Native::lines(Native::text([
-                    'lsof',
-                    '-nP',
-                    '-p',
-                    $pid,
-                    '-Fn'
-                ], $main)), true),
-                'Virtualization reader lacks actual Docker runtime backing evidence'
-            );
-            $qualified[$pid] = true;
         }
     }
 

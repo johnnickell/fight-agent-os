@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Fight\Runtime;
 
+use Fight\Tooling\MountGuard;
+use Fight\Tooling\Provider;
 use JsonException;
 use RuntimeException;
 
@@ -230,13 +232,16 @@ final class Recovery
         $entered = false;
         $cleanup = static function (self $store, ?array $record) use ($effect, $needsSlot, &$entered): ?array {
             $entered = true;
+            $output = $store->installation->state().'/output';
             if ($record === null) {
                 if (!$needsSlot($store)) {
                     return null;
                 }
+                if (WorktreeLayout::directoryIdentity($output, 'Recovery output') === null) {
+                    return $effect([], static fn (): array => [], null);
+                }
                 $record = $store->initial();
             }
-            $output = $store->installation->state().'/output';
             $resources = $store->reconcile($record);
             if ($record['phase'] !== 'cleanup') {
                 $record['resources'] = $resources;
@@ -245,7 +250,6 @@ final class Recovery
                 } catch (RuntimeException) {
                     $record['output'] = false;
                 }
-                $store->clearChange($record);
                 $record['phase'] = 'cleanup';
                 $store->save($record);
             } else {
@@ -272,6 +276,14 @@ final class Recovery
                     WorktreeLayout::directoryIdentity($output, 'Recovery output') === null,
                     'Recovery record retained: output is still present'
                 );
+                $pending = $store->composeProof($record);
+                if ($pending !== null && self::info($pending) !== null) {
+                    $store->checkRecord();
+                    self::privateEntry($pending, 0100000, 0600);
+                    $store->guardCleanupFile($pending, 'pending Compose settings');
+                    $store->clearChange($record);
+                }
+                $store->guardCleanupFile($store->file(), 'recovery record');
                 $store->checkRecord();
                 Native::require(@unlink($store->file()), 'Docker cleanup verified; cannot close recovery record');
             }
@@ -804,6 +816,16 @@ final class Recovery
         } finally {
             fclose($stream);
         }
+    }
+
+    /**
+     * Checks exact saved files for host readers after Docker teardown
+     */
+    private function guardCleanupFile(string $path, string $targetClass): void
+    {
+        Provider::require(1, ['host-readers']);
+        $main = $this->installation->main;
+        MountGuard::requireIdleHost($main, $path, 'down', $targetClass);
     }
 
     /**

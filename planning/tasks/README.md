@@ -323,7 +323,7 @@
 | [TASK-00318](00318-TASK.md) | Safely reconcile the enrolled local checkout | ready-for-agent | [TICKET-00083](../tickets/00083-TICKET.md) |
 | [TASK-00319](00319-TASK.md) | Inspect review-to-merge history in the Dashboard | needs-info | [TICKET-00083](../tickets/00083-TICKET.md) |
 | [TASK-00320](00320-TASK.md) | Forecast remaining work through PR handoff | ready-for-agent | [TICKET-00083](../tickets/00083-TICKET.md) |
-| [TASK-00321](00321-TASK.md) | Install and maintain exact Harness releases | ready-for-agent | [TICKET-00085](../tickets/00085-TICKET.md) |
+| [TASK-00321](00321-TASK.md) | Install and maintain exact Harness releases | done | [TICKET-00085](../tickets/00085-TICKET.md) |
 | [TASK-00322](00322-TASK.md) | Configure trusted machine-local connections | ready-for-agent | [TICKET-00085](../tickets/00085-TICKET.md) |
 | [TASK-00323](00323-TASK.md) | Manage revisioned user Harness profiles | ready-for-agent | [TICKET-00085](../tickets/00085-TICKET.md) |
 | [TASK-00324](00324-TASK.md) | Connect through qualified protected credential storage | ready-for-agent | [TICKET-00085](../tickets/00085-TICKET.md) |
@@ -500,7 +500,7 @@
 | [TASK-00495](00495-TASK.md) | Standardize Pi extension and integration naming | done | — |
 | [TASK-00496](00496-TASK.md) | Manage versioned standing execution policy | needs-info | [TICKET-00032](../tickets/00032-TICKET.md) |
 | [TASK-00497](00497-TASK.md) | Restore optional-Jev workspace startup and child QA instruction reads | done | — |
-| [TASK-00498](00498-TASK.md) | Grant and revoke Project access for Users and Agents | ready-for-agent | [TICKET-00024](../tickets/00024-TICKET.md) |
+| [TASK-00498](00498-TASK.md) | Grant and revoke Project access for Users | ready-for-agent | [TICKET-00024](../tickets/00024-TICKET.md) |
 | [TASK-00499](00499-TASK.md) | Remove harness denials from native file reads | done | — |
 | [TASK-00500](00500-TASK.md) | Restore native file tools and use Terra for Land | done | — |
 | [TASK-00501](00501-TASK.md) | Restore local PHP diagnostics and bound development processes | done | — |
@@ -799,4 +799,32 @@
 | [TASK-00794](00794-TASK.md) | Adopt atomic Super Admin bootstrap in Fight Agent OS | needs-info | — |
 | [TASK-00795](00795-TASK.md) | Recover independent Review after an interrupted Engineer advances HEAD | done | — |
 | [TASK-00796](00796-TASK.md) | Accept multiline Build scope decisions and explain invalid records | done | — |
+| [TASK-00797](00797-TASK.md) | Adopt an operator-approved commit during an active Build | done | — |
+| [TASK-00798](00798-TASK.md) | Restore bin/install-harness and --check for local checkout updates | done | — |
+| [TASK-00799](00799-TASK.md) | Prompt for the exact repair limit command when Build runs out | done | — |
+| [TASK-00800](00800-TASK.md) | Allow hard links confined to one disposable dependency directory | done | — |
+| [TASK-00801](00801-TASK.md) | Retire the PHP stage renderer and obsolete Sync guidance | done | — |
+| [TASK-00802](00802-TASK.md) | Reuse one verification handoff across independent delivery roles | done | — |
+| [TASK-00803](00803-TASK.md) | Shorten the ordinary Build Work Land and Sync paths | done | — |
+| [TASK-00804](00804-TASK.md) | Shorten read-only routing comparison and writing skills | needs-info | — |
+| [TASK-00805](00805-TASK.md) | Derive repair accounting inside Pi stage admission | ready-for-agent | — |
+| [TASK-00806](00806-TASK.md) | Use only the explicit command for Build repair increases | needs-info | — |
+| [TASK-00807](00807-TASK.md) | Bind Build repair intent without parsing new assignment prose | ready-for-agent | — |
+| [TASK-00808](00808-TASK.md) | Bind Simplify limits without interpreting exact English phrases | needs-info | — |
+| [TASK-00809](00809-TASK.md) | Stop repeating verified project context in worker prompts | needs-info | — |
+| [TASK-00810](00810-TASK.md) | Replace blanket project orientation with applicable guidance | needs-info | — |
+| [TASK-00811](00811-TASK.md) | Retire historical skill comparison and qualification from active guidance | needs-info | — |
+| [TASK-00812](00812-TASK.md) | Retire the historical foundation inventory from live navigation | needs-info | — |
+| [TASK-00813](00813-TASK.md) | Keep future TASK completion notes concise and durable | needs-info | — |
+| [TASK-00814](00814-TASK.md) | Require maintained diagrams only for lasting architecture evidence | needs-info | — |
+| [TASK-00815](00815-TASK.md) | Clarify shared workflow and released contract references for starter projects | needs-info | — |
+| [TASK-00816](00816-TASK.md) | Require QA screenshots only for visual acceptance criteria | done | — |
+| [TASK-00817](00817-TASK.md) | Allow cleanup when an unrelated Docker container restarts | done | — |
+| [TASK-00818](00818-TASK.md) | Make adversarial testing opt-in for routine delivery | done | — |
+| [TASK-00819](00819-TASK.md) | Simplify Build recovery and eliminate duplicated coordinator decisions | wontfix | — |
+| [TASK-00820](00820-TASK.md) | Share host reader checks at the point of removal | done | — |
+| [TASK-00821](00821-TASK.md) | Provide one checkout-aware project command for local environments | ready-for-agent | — |
+| [TASK-00822](00822-TASK.md) | Use one project selection through Build and cleanup | ready-for-agent | — |
+| [TASK-00823](00823-TASK.md) | Find repeatable work in successful runs and measure what software takes over | done | — |
+| [TASK-00824](00824-TASK.md) | Qualify Common 2 and AccessControl together in Fight Agent OS | ready-for-agent | — |
 <!-- /planning:records -->

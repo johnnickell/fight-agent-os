@@ -41,17 +41,15 @@ for consistency and usable handoffs, and walk through any changed procedures; do
 runs for the rewrite. For executable instructions, exercise concrete workflow decisions and observe relevant
 results. Retain any explicit live criterion that applies to the current TASK.
 
-Choose the smallest useful set of scenarios for the changed contract and likely regressions. Review identifies
-affected behavior and may suggest probes. QA independently selects and runs checks; a suggested method alone
-cannot require another check or hold delivery. Pure spelling, formatting or
-historical-record changes with no behavioral consequence can have criterion-specific N/A reasons recorded in the
+Select scenarios under the [scope rule below](#scenario-scope). Pure spelling, formatting or historical-record
+changes with no behavioral consequence can have criterion-specific N/A reasons recorded in the
 technical handoff or canonical QA report. Consider runnable commands and workflow/skill decisions before calling
 documentation N/A. Missing applicability assessment routes to `qa` to assess it; absence of UI, small diff size,
 passing unit tests or missing tools are not N/A reasons. Landing verifies the stated reasons against the scope.
 
-Once a required or requested scenario is selected, do not silently drop it to obtain PASS. A narrowed diagnostic
-run cannot establish complete TASK QA unless remaining scenarios have applicable prior evidence or authorized
-exclusions. Distinguish visual-evidence N/A from overall behavioral-QA N/A: an API can pass QA without screenshots.
+Do not silently drop a required scenario to obtain PASS. A narrowed diagnostic run cannot establish complete TASK
+QA unless remaining required scenarios have applicable prior evidence or authorized exclusions. Distinguish
+visual-evidence N/A from overall behavioral-QA N/A: an API can pass QA without screenshots.
 
 ## Recover missing evidence
 
@@ -114,28 +112,38 @@ trust/supplier/setup remains a named prerequisite; do not substitute restart or 
 Recheck the source/runtime and PR head at completion. If it moved, retain historical results but require new QA
 or a documented behavior-preserving bridge before describing the current target as passed.
 
-## Adversarial scenarios
+## Scenario scope
 
-Start from accepted requirements, public contracts and the reviewer’s risk notes. For each selected scenario,
-name the plausible failure, input/action, expected observable result and its independent source before execution.
-Do not derive expected values by copying the implementation's current output or repeating its algorithm.
-Exercise the intended path and the most consequential ways it might fail; prioritize changed behavior and nearby
-regression risks rather than running every category below for every TASK.
+Default to focused verification of the changed contract and nearby regression risks. Check intended use,
+ordinary invalid input, applicable permission denials and realistic failure or recovery paths tied to the
+change. Keep required project checks and existing regression coverage. Use the smallest set of scenarios
+that proves the outcomes; the examples below are not a checklist.
 
-Useful challenges include empty/malformed/oversized or boundary inputs; the wrong actor or resource owner;
-duplicate submission, retry or reordered operations; cancellation, dependency failure and partial writes;
-state transitions, persistence and restart; and relevant concurrency, accessibility or responsive behavior.
-Assert rejection and absence of forbidden effects as well as successful output. Test authorization with isolated
-test identities. Any fault simulation belongs at an existing, controlled test-environment boundary; record it
-and its limits. Do not edit the implementation or seed a defect merely to demonstrate QA FAIL.
+Adversarial testing beyond that scope, such as exploratory security exercises, hypothetical races or exhaustive
+input combinations, is opt-in. The approved TASK or an explicit operator amendment must request it and name
+its objective and bounds. Do not add it by default in planning. “Be thorough,” a risk note or a suggested
+scenario does not opt in. Carry the approved scope through assignment, handoff, repair and resume. Explicit
+scope does not expand authorization, provider safeguards or fixture limits, and does not replace the separate
+[security review process](../../.pi/skills/security-audit/SKILL.md).
+
+Review identifies changed behavior; QA independently chooses the checks. Suggestions are advisory. Omitting
+out-of-scope work or being unable to run an optional check does not require a waiver or extra prompt, hold
+delivery or trigger a repair. Report missing required evidence as INCOMPLETE and continue independent work.
+Report a demonstrated, reachable defect even if it was unexpected, under the normal
+[proof rule](REVIEW.md#findings-and-verdict).
+
+For each check, name the expected observable result and its basis in the requirements or public contract,
+not the implementation's current output. Assert rejection and absence of forbidden effects as well as success.
+Use isolated test identities for permission checks. Simulate failures only at an existing controlled test
+boundary and record its limits. Do not edit the implementation or seed a defect merely to show QA FAIL.
 
 | Surface | Useful exercise and evidence |
 |---|---|
 | Browser UI | Perform actual navigation, input and submission; inspect relevant loading, empty, success, error and permission states. Try keyboard/focus and narrow viewports where affected; inspect associated network/state effects. |
-| API | Send real requests to the identified isolated service with valid and adversarial inputs/identities. Check status, headers and response contract plus state, emitted effects and forbidden writes where relevant. Keep sanitized requests/responses and state evidence. |
+| API | Send real requests to the identified isolated service with relevant valid and invalid inputs and permitted or denied identities. Check status, headers and response contract plus state, emitted effects and forbidden writes where relevant. Keep sanitized requests/responses and state evidence. |
 | CLI / TUI | Invoke real commands; assert output, exit status and effects. Use an actual PTY for interactive input, resizing, cancellation and exit. A redirected transcript does not prove terminal layout. |
 | Library / Domain / worker | Use an existing entrypoint or a disposable driver through the real public contract and owned dependency setup. Check returned values, errors, state, retries and effects; no invented HTTP endpoint or production wrapper solely for QA. |
-| Tooling / executable documentation | Run the affected owning tool or documented command safely in isolation. For skill/workflow decisions, trace concrete normal and adversarial requests through actual entrypoints and references, recording route, stop boundary and evidence. Label instruction walkthroughs explicitly; they do not prove live agent/tool execution. |
+| Tooling / executable documentation | Run the affected owning tool or documented command safely in isolation. For skill/workflow decisions, trace concrete requests for the applicable scope through actual entrypoints and references, recording route, stop boundary and evidence. Label instruction walkthroughs explicitly; they do not prove live agent/tool execution. |
 
 Apply the shared [planning-reference checks for Review and QA](REVIEW.md#planning-reference-checks-for-review-and-qa)
 to the effective change. Independently exercise the checks that apply: verify changed citations and evidence
@@ -159,10 +167,26 @@ product suite during QA. A confirmed defect goes to `work` for its durable regre
 
 Bound time, request volume/concurrency and data effects before executing probes. Prefer a few well-chosen cases;
 no unbounded fuzzing, load or destructive testing is implied. Use owned disposable data/resources, record cleanup
-or retention, and stop on unexpected external effects. Missing authority or prerequisites leave the relevant
+or retention, and stop on unexpected external effects. Missing authority or prerequisites leave a required
 scenario INCOMPLETE with a specific recovery action; they do not authorize modifying shared or production systems.
 
 ## Visual evidence
+
+Before preparing capture, identify the accepted criterion and the observable result that would prove it.
+Require screenshots only for criteria that judge visible presentation, such as layout, clipping, legibility or
+responsive rendering. A UI or TUI change, a wording change, a suggested probe or a report or PR template
+cannot make a screenshot required. Review and Land check evidence against the accepted criteria; they do not
+add screenshot requirements.
+
+For behavior, use the real interface and check outputs and effects. For example, the repair-limit notice in
+[TASK-00799](../../planning/tasks/00799-TASK.md) can be checked with a sanitized transcript from a real
+interactive terminal, repair counts and observed command effects. In a browser, perform the interaction and
+assert the relevant page or application state. Neither case needs a screenshot waiver or PR image table.
+Do not request screen access for a nonvisual check.
+
+For mixed work, collect images only for visual criteria. If required visual proof is unavailable, mark the
+affected check INCOMPLETE, name the missing prerequisite and retain the other results. A transcript can still
+prove terminal behavior, not layout. Images alone cannot prove behavior.
 
 ### Terminal capture authority
 
@@ -180,10 +204,13 @@ repeatedly requesting screenshot consent already supplied by the QA invocation.
 
 ### Capture quality
 
-For affected UI/TUI behavior, capture Before from the recorded baseline and After from the reviewed implementation.
-Use comparable scenario, data, viewport/terminal dimensions, theme and zoom; note intentional differences. Wait
-for the intended render state (including assets/fonts where relevant) and capture loading/error states separately
-when they are part of the contract. Do not hide a genuine transient defect to make a cleaner screenshot.
+For browser visual criteria, prefer Playwright when available. Otherwise use an existing supported alternative.
+Capture and inspect the relevant state at the required viewport. For terminal visual criteria, use the terminal
+capture procedure above where supported. When the criterion requires comparison, capture Before from the recorded
+baseline and After from the reviewed implementation. Match scenario, data, viewport/terminal dimensions, theme
+and zoom; note intentional differences. Wait for the intended render state (including assets/fonts where relevant)
+and capture loading/error states separately when they are part of the contract. Do not hide a genuine transient
+defect to make a cleaner screenshot.
 
 Choose readable, well-framed captures: enough page/screen context to orient the reviewer, with a detail capture
 when a full-page image makes the change illegible. Keep comparable framing and include the relevant success,
@@ -191,16 +218,12 @@ failure or responsive state rather than only a polished initial screen. Inspect 
 before citing it for correctness, clipping, legibility and accidental secrets/personal data. Retain captions that
 explain the action and visible result; do not alter application content to manufacture visual proof.
 
-For a new screen, capture the real prior state or state "Not present before"; never invent a Before image.
-Unavailable baseline or capture tooling is a limitation, not evidence of absence. Missing required visual proof
-is INCOMPLETE. If TUI image capture is unavailable, retain a sanitized real transcript/recording and explain which
-criteria it can and cannot prove. It cannot substitute for required visual layout evidence.
+For a new screen that requires comparison, capture the real prior state or state "Not present before" when
+verified; never invent a Before image. Unavailable baseline or capture tooling is not evidence of absence.
 
-Screenshots support behavioral assertions; they do not replace interaction evidence. Record capture time,
-scenario, commit identities, dimensions, artifact references and SHA-256 digests of the final sanitized artifacts.
-Keep real failure captures and reproducible steps. Preserve relevant console/network/process diagnostics without
-dumping credentials, personal data or unrestricted logs. Non-visual scenarios use request/output/state artifacts;
-do not manufacture screenshots of code or logs simply to populate a Before/After table.
+Record capture time, scenario, commit identities, dimensions, artifact references and SHA-256 digests of the
+final sanitized artifacts. Keep real failure captures and reproducible steps. Preserve relevant
+console/network/process diagnostics without dumping credentials, personal data or unrestricted logs.
 
 ## Dispositions and repair routing
 
@@ -242,7 +265,7 @@ the completed run report and atomically replace the canonical report with it. Re
 an incomplete handoff even if local scenarios passed. Never select an older history file as the latest verdict.
 
 Use the [QA report template](QA_REPORT_TEMPLATE.md). Include scenario totals and individual results, with explicit
-N/A and omissions; implementation and environment identity; independence; findings; captures/digests; prior-evidence
+N/A and omissions within scope; implementation and environment identity; independence; findings; captures/digests; prior-evidence
 reuse; publication readiness; and the next authorized action. Chat is a pointer to this durable report.
 
 ## Publication, freshness and cleanup
@@ -253,14 +276,14 @@ claiming delivery complete, verify that required evidence is accessible to the i
 paths and private or expired links are not usable public GitHub evidence. No supported upload path means pending
 publication with an exact human action, not fabricated URLs or committing screenshots to product source.
 
-Use the PR template's simple **Before | After** table with scenario captions and links to appropriate evidence.
-Remove it or explain visual N/A for non-visual work, while retaining the behavioral scenarios/results and relevant
-request, output or state evidence in the PR verification summary. Publish only sanitized artifacts within the approved audience; an
-existing PR or QA invocation alone does not authorize posting comments or uploading private captures.
+Follow [Land's visual-evidence guidance](LANDING.md#visual-evidence) for the PR format. Keep behavioral results
+and relevant request, output or state evidence in the verification summary. Publish only sanitized artifacts
+within the approved audience; an existing PR or QA invocation alone does not authorize posting comments or
+uploading private captures.
 
 Apply [gate evidence reuse](EXECUTION.md#gate-evidence-reuse) to the complete suite; QA adds independent
-adversarial probes, not an automatic full build. Record fresh scenario execution separately from reused gate
-results and preserve the actual tested subject. Mechanical documentation/Board reconciliation can reuse evidence
+checks within the [scenario scope](#scenario-scope), not an automatic full build. Record fresh scenario execution
+separately from reused gate results and preserve the actual tested subject. Mechanical documentation/Board reconciliation can reuse evidence
 when effective behavior/runtime and dependencies
 are unchanged and the provenance bridge proves this. Material changes rerun affected scenarios; explain why
 unaffected evidence remains applicable. Broad reruns need interaction risk or uncertainty, not just a changed OID.

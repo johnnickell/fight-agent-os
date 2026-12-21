@@ -108,7 +108,7 @@ cleanup, preserve requested deliverables at a verified surviving location under 
 [scratch lifecycle](../../../docs/engineering/SCRATCH.md), with digest/path handoff rather than a permanent archive.
 ## Offer and handle selections
 
-Before offering selections or preparing a draft, read the [shared selectable findings format](../audit-code/references/selectable-findings.md).
+Before offering selections or preparing a draft, read the [shared selectable findings format](../../../harness/pi/src/selectable-findings.md).
 Use its findings fields, report name/version, stable IDs and default-unselected rule in the report. Keep HTML
 and requested PDF as the deliverables; use Markdown in chat for the selection and draft. If the shared format
 is unavailable, deliver the analysis without selectable proposals and name the missing reference.

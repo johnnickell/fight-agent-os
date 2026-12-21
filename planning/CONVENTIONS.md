@@ -63,6 +63,7 @@ remain in `adr/` with `NNNN-description.md` names; focused agent instructions re
 
 Grill writes the EPIC only. Decompose it into TICKETs, then TASKs before implementation. Record use cases,
 commands, queries, events, expected side effects, validation, permissions, and observable acceptance evidence.
+Use the [QA scenario scope](../docs/engineering/QA.md#scenario-scope) when writing verification requirements.
 Explain concerns that are not applicable rather than silently omitting them.
 
 A TASK normally delivers a complete use case. Layer-based SUBTASKs coordinate Domain, migrations, Application,
@@ -230,8 +231,10 @@ Generated sections use `<!-- planning:NAME -->` and `<!-- /planning:NAME -->`. A
 ```
 
 The first command validates records and links, closes eligible parents, then refreshes marked sections. The second is read-only and fails
-on stale views, invalid identifiers/parents, missing links, and dependency cycles. `./bin/build` already runs
-the read-only check and must not rewrite planning as a side effect. Verify documentation and tooling directly;
+on stale views, invalid identifiers/parents, missing links, and dependency cycles. When the final gate includes
+Planning validation on the same tree, it replaces the standalone read-only invocation; follow the
+[verification decision](../docs/engineering/EXECUTION.md#verification-and-evidence). The gate does not refresh
+planning. Verify documentation and tooling directly;
 do not add tests of Markdown, wrappers, configuration text, or planning tooling to the product suite.
 
 ## Wayfinder

@@ -14,7 +14,8 @@ final class Provider
     public const int API = 1;
     public const array CAPABILITIES = [
         'runtime', 'retirement', 'ingress', 'build', 'planning', 'archive',
-        'runtime-workflow', 'consumer-recheck', 'ingress-workflow', 'build-workflow', 'configured-mounts'
+        'runtime-workflow', 'consumer-recheck', 'ingress-workflow', 'build-workflow', 'configured-mounts',
+        'dependency-hard-links', 'host-readers'
     ];
 
     /**
@@ -35,11 +36,50 @@ final class Provider
         if (
             array_intersect($capabilities, [
                 'runtime', 'retirement', 'ingress', 'runtime-workflow', 'consumer-recheck', 'ingress-workflow',
-                'configured-mounts'
+                'configured-mounts', 'host-readers'
             ]) !== []
             && (!extension_loaded('posix') || !extension_loaded('ctype'))
         ) {
             throw new RuntimeException('Runtime, retirement and ingress need PHP POSIX and ctype.');
+        }
+    }
+
+    /**
+     * Requires every hard link to be accounted for by regular-file entries in one install root
+     *
+     * @phpstan-param iterable<string, array{dev?: int, ino?: int, nlink?: int}> $files
+     */
+    public static function requireConfinedHardLinks(iterable $files): void
+    {
+        $singleLinks = [];
+        $groups = [];
+        foreach ($files as $path => $stat) {
+            $count = $stat['nlink'] ?? null;
+            if (!is_int($count) || $count < 1 || !is_int($stat['dev'] ?? null) || !is_int($stat['ino'] ?? null)) {
+                throw new RuntimeException('Cannot account for dependency file links: '.$path);
+            }
+            $key = $stat['dev'].':'.$stat['ino'];
+            $expected = $groups[$key]['expected'] ?? $count;
+            if (isset($singleLinks[$key]) || $expected !== $count || isset($groups[$key]['paths'][$path])) {
+                throw new RuntimeException('Dependency link inventory changed or repeated an entry: '.$path);
+            }
+            if ($count === 1) {
+                $singleLinks[$key] = true;
+            } else {
+                $groups[$key] ??= ['expected' => $count, 'paths' => []];
+                $groups[$key]['paths'][$path] = true;
+            }
+        }
+        foreach ($groups as ['expected' => $expected, 'paths' => $paths]) {
+            $found = count($paths);
+            if ($expected !== $found) {
+                throw new RuntimeException(sprintf(
+                    'Dependency links not confined to one install root (found %d of %d): %s',
+                    $found,
+                    $expected,
+                    array_key_first($paths)
+                ));
+            }
         }
     }
 

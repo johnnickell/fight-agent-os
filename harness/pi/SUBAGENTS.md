@@ -168,7 +168,9 @@ operations or widen its delivery scope.
 Build prepares and reads back a fresh canonical `.runs/build/<TASK-ID>/<run>/<attempt>/request.md` under its
 [owning request rules](../../.pi/skills/build/SKILL.md). Every request names absolute target/skill/context/evidence
 paths, exact candidate, permitted effects, pinned model and existing runtime. Each call executes one logical
-stage. A fresh Review runs separate Standards and Spec workers concurrently; the other roles use one worker.
+stage. Use the canonical roles below and owning skills `work`, `review`, `qa` and `land`, respectively.
+A fresh Review runs separate Standards and Spec workers concurrently; the other roles use one worker.
+Keep earlier assessor reasoning out of the ordinary shared request; use the exact comparison subject and evidence.
 The coordinator chooses the next action from the settled result. A prerequisite assignment reuses its owning
 role without a repair debit or replacement acceptance. Review and QA never inherit Engineer conversation.
 Land receives current independent acceptance and the original invocation's exact publication or cleanup-only
@@ -191,11 +193,15 @@ Call `fight_build_stage` with:
   none was set. It must be a positive safe integer (1 through 9,007,199,254,740,991); do not round or
   substitute an invalid total. Only an Engineer repair sets `repair: true`. Its first dispatch reserves one
   repair; a verified no-start can retry the exact assignment on the same candidate without another debit.
-  Current bound reports must still confirm the named findings, but they need not be the original reports.
-  See the [Build rules](../../.pi/skills/build/SKILL.md#pin-models-then-launch-fresh-roles). Other stages carry unchanged
+  For a repair, include `- Repair findings: reviewer:SP-01, qa:QA-02` with the actual IDs from the current
+  bound reports' opening confirmed defects lists, not IDs inferred from report prose. An older report with
+  prose-only markers needs independent reconfirmation, not a rewrite or free fix. Other stages carry unchanged
   usage and `repair: false`. If a current report has confirmed defects, the entire free `request.md` must be
   one `- Independent work: …` line. Do not include instructions to fix those defects; keep shared context in
   the existing `context.md`.
+
+Copy the original `request.md` unchanged when retrying a proven Engineer repair no-start. The coordinator
+never enters an operator repair-limit command on their behalf.
 
 Once the worker has settled, the operator can type “Add three repairs,” “Set the total to seven,” or
 “Give it three more repairs and continue” in Pi. Additive requests raise the approved total, not the used count.
@@ -203,16 +209,24 @@ If the current session does not identify one Build, include its TASK ID: “Add 
 Pi can reopen the owning session from the same repository without starting a new Build. Questions, quoted or
 model-generated suggestions, and “continue” alone do not authorize an increase.
 
-`/fight-repair-limit TASK-NNNNN TOTAL` still sets the total in the owning session without continuing. Both paths
-require a larger whole-number total that Pi can store exactly. They check the registered checkout and the latest
-settled attempt before saving approval; the commit and any recorded branch must match. With older entries that
-record only the commit, the approval pins the current branch. Pi shows the used, approved and available counts.
+If a confirmed defect still needs a repair at exhaustion, use the exact commands Pi recommends. For example,
+if a Build for TASK-12345 has 8 used and 8 approved:
 
-An increase alone starts no worker. Adding “and continue” goes through normal Build admission using the saved
-counts. A replay does not add the same amount again or repeat a dispatch; to request more after a prior increase,
-give a new amount or a higher total. The approval stays in the original saved Build session, not another run or a
-fork. Do not use stale Markdown to infer it. If the count is unknown, do not charge a repair; continue independent
-actions that do not need it. A rejected preflight launches no worker.
+1. In its owning Pi session, enter `/fight-repair-limit TASK-12345 9`. This sets the **total**, not the amount
+   to add, and starts no worker. Use a higher valid total instead if you want more than one repair.
+2. Confirm 8 used, 9 approved and 1 available. Then enter `/skill:build TASK-12345` to resume the original
+   Build. Only normal admission can spend a repair.
+
+Both input paths require a larger whole-number total that Pi can store exactly. They check the registered
+checkout and latest settled attempt before saving approval; the commit and any recorded branch must match.
+With older entries that record only the commit, the approval pins the current branch. Adding “and continue”
+to a direct request goes through normal Build admission using the saved counts.
+
+A replay does not add the same amount again or repeat a dispatch. If the replay leaves zero available, use the
+exact total command and separate resume step above instead of rewording the request. If capacity remains,
+resume without another approval. Approval stays in the original saved Build, not a replacement or a fork.
+Do not infer counts from stale Markdown. If the count is unknown, do not suggest a total or charge a repair.
+Evidence work, Review, QA and Land can still proceed when otherwise eligible. A rejected preflight starts no worker.
 
 If an older Engineer attempt did not record its output commit and the checkout no longer matches its input,
 Pi defers approval. If the original terminal is closed, reopen the same Build by TASK ID; Pi admits
@@ -297,7 +311,7 @@ A prepared run without SDK outcomes needs its saved intake, context and the orig
 in `ledger.md`. Pi checks those facts against Git on recovery and against the first stage request before
 launching a worker. For a run with outcomes, Pi checks that the receipts and session history agree and the
 recorded candidate matches the registered checkout, except for a verified retained Land closeout, an adopted TASK
-scope commit or the legacy Review-only path above. Pi shows used, approved and available repairs independently
+scope commit, an [approved in-scope commit](#adopt-a-commit-in-the-original-build), or the legacy Review-only path above. Pi shows used, approved and available repairs independently
 of whether publication can be verified. Recovery spends none and preserves the original history, findings,
 role pins and approvals. Read the original ledger and current reports before choosing the next step. A TASK
 without Build evidence starts normally; a known run missing preparation facts does not.
@@ -332,6 +346,28 @@ For first Land, these checks stay in place across successive proven non-starts, 
 Pi checks the earlier Land history and outcome files as well as the latest prerequisite. A later Engineer candidate
 must still descend from the adopted scope commit and have fresh independent acceptance. If a prior Land start
 cannot be ruled out, reconcile publication and cleanup instead of using the scope retry.
+
+#### Adopt a commit in the original Build
+
+Use this path for a clean direct child of a known, settled Engineer output before Land, when the current
+interactive operator request approves the entire change without amending TASK scope. Follow the
+[Build decision procedure](../../.pi/skills/build/references/exceptions.md#adopt-an-approved-commit-without-changing-task-scope)
+and call `fight_build_adopt_candidate` in the original saved session. Pi records both commits, the operator’s
+words and the reason once in native session history. The tool does not write Git, change the ledger, open a
+worker, change repairs or grant delivery authority.
+
+If you restart before dispatch, use `/skill:build TASK-NNNNN` to recover the recorded commit. Repeating the
+request does not create another adoption or redo a settled stage. Fresh Review binds both workers to the
+adopted commit and retains the earlier report before replacing it. Keep the original Engineer output, role
+pins, findings, limits and accounting. Keep earlier [local verification decisions](#local-verification-decisions)
+as history. Before dispatch, check their applicability to the adopted commit. Use normal selection unless
+an applicable decision has been recorded for that exact HEAD. Read current verdicts and obtain applicable QA
+before Land.
+
+On a refusal, preserve the checkout and history. Compare the named paths with the complete approved diff;
+for a branch, ancestry or HEAD mismatch, inspect the actual revisions without resetting them. Preserve
+pending edits and let an unsettled worker or admission hold reach its own verified outcome. Do not use
+adoption to clear a hold, retry a different subject or finish a prior Land attempt.
 
 Native Build can reserve the shared task `active` directory at intake. Direct dispatch verifies the requested run
 before claiming it. Check for a conflicting writer to that TASK, not the conversation’s last selection. After a
@@ -461,8 +497,8 @@ switching, `/skill:build TASK-NNNNN --revise <request>` claims the verified run 
 another session if needed and delivers the request there after rechecking the evidence. An actual competing
 writer holds the revision, not status or unrelated work.
 For an ordinary request, the coordinator interprets the intent and selects `fight_build_revise` only for a
-clear edit to the exact PR. See “Revise an open PR” in the supplying checkout’s `.pi/skills/build/SKILL.md` or the
-[published reference](https://github.com/johnnickell/fight-agent-os/blob/02a580b1ee7ddbf0d2ea14e0e898112b8250cb55/.pi/skills/build/SKILL.md#revise-an-open-pr)
+clear edit to the exact PR. See [open-PR revision](https://github.com/johnnickell/fight-agent-os/blob/257085d269bb23b654524b4b2c23bc6c174ed18c/.pi/skills/build/references/exceptions.md#revise-an-open-pr),
+preferably in `.pi/skills/build/references/exceptions.md` in the checkout that supplied the package,
 for read-only requests, existing limits and the local checkout decision. Pi does not infer authority from
 words in the edit. If the original checkout is retired,
 Build compares the live PR with the exact `origin` branch and restores that branch at the published head in

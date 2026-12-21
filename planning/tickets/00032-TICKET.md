@@ -7,6 +7,8 @@ status: ready-for-agent
 
 # Start and recover TASK execution in an isolated local workspace
 
+[TASK-00139](../tasks/00139-TASK.md) extends the User-only Project access supplied by TASK-00498 to signed Agents after TASK-00242. Keep this extension out of the first hosted Planning delivery.
+
 ## Problem statement
 
 John needs useful autonomous delegation and code editing without giving the Engineer general host execution
@@ -83,7 +85,7 @@ writer/transaction/audit composition belongs to the existing implementation owne
 enable no runtime. Other dependencies and terminal-first scope are unchanged; TASK-00495 remains the naming chore.
 
 John subsequently approved [TASK-00498](../tasks/00498-TASK.md), under TICKET-00024, as the Project access
-supplier and added it to TASK-00139's prerequisites. It owns explicit human/Agent access grant/revoke, not Start,
+supplier and added it to TASK-00139's prerequisites. The Project owner handles grants and revocations independently of Start,
 configuration or installation policy. Start consumes current access independently of its operation Permission and
 admits current Project access at the entry, then commits coherent policy/grant/claim/reservation/dispatch state.
 Explicit policy revocation and execution-ownership fences still govern each new protected effect; ordinary access

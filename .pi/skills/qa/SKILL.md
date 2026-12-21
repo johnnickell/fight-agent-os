@@ -1,6 +1,6 @@
 ---
 name: qa
-description: Challenge a reviewed TASK, PR or release candidate with adversarial behavioral probes and applicable visual evidence; report defects without repairing source.
+description: Independently verify changed behavior in a reviewed TASK, PR or release candidate, collect applicable visual evidence and report defects without repairing source.
 ---
 
 # QA
@@ -29,9 +29,11 @@ Include required release scenarios and return to that coordinator; TASK routing 
    exclusion and unchanged subject against the prior report. Preserve that report before replacing it, qualify
    applicable prior results, and assess the remaining scope without running the excluded scenario.
 2. **Select proportionate scenarios.** [Match verification to the current deliverable](../../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable).
-   Separate procedure walkthroughs from any required live observation. Apply standards' applicability/adversarial guidance: intended use plus
-   likely/high-impact failures and forbidden effects, with independently derived expectations. No UI does not mean
-   no QA. Reuse Work's one Compose project/native state (no Docker worker-registration/receipt gate) under the shared [resource procedure](../../../docs/engineering/RESOURCE_LIFECYCLE.md).
+   Apply the [QA scenario scope](../../../docs/engineering/QA.md#scenario-scope) and verify any approved opt-in
+   against the TASK or operator amendment. Separate procedure walkthroughs from required live observations.
+   No UI does not mean no QA. Use the [visual-evidence rules](../../../docs/engineering/QA.md#visual-evidence) to identify which
+   acceptance criteria need screenshots before preparing capture. Reuse Work's one Compose project/native state
+   (no Docker worker-registration/receipt gate) under the shared [resource procedure](../../../docs/engineering/RESOURCE_LIFECYCLE.md).
    Use [private verification](../../../docs/engineering/RESOURCE_LIFECYCLE.md#prepare-an-isolated-task-for-private-verification)
    for ordinary isolated checks. If the scenario needs real shared routing, exercise the explicit preview
    and report that route separately; a private smoke receipt cannot satisfy it.
@@ -39,19 +41,17 @@ Include required release scenarios and return to that coordinator; TASK routing 
    disposable settings/credentials/terminals need no repeated permission. No global installation or shared stop.
 3. **Exercise the scoped change.** For changed behavior use the real browser/API/CLI/PTY/library/worker interface
    or exercise executable guidance through its entrypoints. Do not use source-only claims or replayed logs as live proof.
-   For stale or missing evidence, run fresh focused checks yourself or use an Engineering fixture you can verify. [Qualify gate reuse](../../../docs/engineering/EXECUTION.md#gate-evidence-reuse) while still
-   running independent focused probes. Use the target's
-   [verification command](../../../docs/engineering/EXECUTION.md#verification-and-evidence) and distinguish
-   fresh, reused, unaffected, failed and excluded checks. For an [operator-directed local pass exclusion](../../../docs/engineering/EXECUTION.md#operator-directed-local-verification-exclusions),
+   Own the applicable independent probes. For stale or missing scenario evidence, run a fresh focused probe or
+   use an Engineering fixture you can verify. Apply [Execution's verification decision](../../../docs/engineering/EXECUTION.md#gate-evidence-reuse)
+   to the Work handoff separately; a gate result does not establish a QA scenario. For an
+   [operator-directed local pass exclusion](../../../docs/engineering/EXECUTION.md#operator-directed-local-verification-exclusions),
    do not prepare or rerun that pass; report what it left untested. This does not exclude a QA scenario. Exercise
    the remaining independently required behavior, and name any conflict rather than claiming a pass. Disposable probes, aliases,
    endpoints and sessions have finite `finally`
-   teardown; keep necessary evidence outside disposable source only while roles need it. For visual work follow
-   the standards and [terminal capture procedure](../../../docs/engineering/TERMINAL_CAPTURE.md), preflight the
-   bridge and inspect every comparable Before/After image. Missing required images remain a limitation/prerequisite,
-   never fabricated evidence or a request for the user to manually take every screenshot. Logs stay human-only
-   unless separately supplied for this authorized investigation. QA owns verification, including interactive
-   probes in a disposable terminal. Report missing capabilities as INCOMPLETE rather than handing tests to the operator.
+   teardown; keep necessary evidence outside disposable source only while roles need it. Follow the QA guide's
+   capture and inspection steps for the selected visual criteria. Logs stay human-only unless separately supplied
+   for this authorized investigation. QA owns verification, including interactive probes in a disposable terminal.
+   Report missing required evidence as INCOMPLETE rather than fabricating evidence or handing tests to the operator.
    When the target requires hosted results, use `gh` to identify and watch the required run for the exact
    candidate. Verify the workflow, event, tested checkout (including any synthetic merge revision), relevant
    jobs and result under target policy. A prior green run or the PR's aggregate status is not proof. If the
@@ -66,8 +66,8 @@ Include required release scenarios and return to that coordinator; TASK routing 
    a current PASS. Missing technical acceptance leaves readiness INCOMPLETE, even if diagnostic probes pass.
 5. **Publish and stop.** Use the [report template](../../../docs/engineering/QA_REPORT_TEMPLATE.md), preserve needed
    run evidence and atomically replace/read back the canonical report. Default to local-only evidence: prepare
-   inspected sanitized captures, scenario captions and exact paths/provenance for authorized Land to upload using
-   the shared [GitHub-native attachment method](../land/SKILL.md#github-native-artifact-attachments), preferably
+   applicable captures, inspected and sanitized, with scenario captions and exact paths/provenance. Authorized
+   Land uploads them using the shared [GitHub-native attachment method](../../../docs/engineering/LANDING.md#github-native-artifact-attachments), preferably
    `gh pr edit --attach` for PR-body evidence. A QA invocation or existing PR grants no publication authority.
    Only a separately explicit evidence-publication authorization permits QA to upload/update its authorized
    destination using that same method and its partial-upload/access checks; otherwise report publication pending.

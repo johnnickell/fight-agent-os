@@ -28,8 +28,10 @@ Omit the TASK repair list for a release. Keep the disposition, candidate identit
 
 ## Runtime and scope
 
-- Requested scope; affected TASK criteria; required scenarios and justified exclusions:
-- Selected modes and risk rationale; overall QA applicability and visual-evidence applicability separately:
+- Affected TASK criteria, required scenarios and authorized exclusions:
+- [Scenario scope](QA.md#scenario-scope), including the source and bounds of any approved adversarial testing; overall QA applicability:
+- Visual evidence: list applicable acceptance criteria and required captures under the
+  [QA visual-evidence rules](QA.md#visual-evidence), or state that no criterion requires a screenshot:
 - Checkout/build/process or image provenance proving the served revision:
 - Owned services/ports and disposable test data; startup commands and outcomes (no secrets):
 - Browser/terminal tools, dimensions, dependency/build context and capture limitations:
@@ -43,9 +45,11 @@ Omit the TASK repair list for a release. Keep the disposition, candidate identit
 |---|---|---|---|---|---|
 | Replace with actual scenarios | | | | | |
 
-Totals: passed / failed / incomplete / not applicable / skipped by direction. Explain every omission and N/A.
+Totals: passed / failed / incomplete / not applicable / skipped by direction. Explain checks not run within
+scope and each N/A. There is no need to list unrequested checks.
 For each [operator-directed exclusion](QA.md#operator-directed-scenario-exclusions), record the decision,
-retained prior report and untested behavior.
+retained prior report and untested behavior. For an incomplete check, name the missing required evidence
+and recovery action; keep the results of other checks.
 
 ## Findings and repair handoff
 
@@ -61,9 +65,10 @@ each ID in the opening confirmed defects list here.
 | Replace with actual artifact references | | | | | | |
 
 Include retained probe scripts/invocations, inputs/fixture sources, randomized seeds, output/exit status and state
-evidence where used. For images, record comparable scenario/data, dimensions/theme/zoom and baseline/result
-captions, with final visual inspection. Record "Not present before" or transcript-only limitations where applicable. Keep local links valid from both
-the canonical and retained run report (absolute paths are acceptable locally); never publish private local paths.
+evidence where used. For visual evidence, identify the criterion, captured state, dimensions/theme/zoom and
+final visual inspection. For comparisons, record comparable scenario/data, baseline/result captions and
+"Not present before" when applicable. Keep local links valid from both the canonical and retained run report
+(absolute paths are acceptable locally); never publish private local paths.
 
 ## Reuse and limitations
 

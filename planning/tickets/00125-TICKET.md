@@ -141,7 +141,7 @@ Planning acceptance is not implementation or production acceptance.
 | Slice | Accepted TASK | Blockers | Delivered outcome |
 |---|---|---|---|
 | A | [TASK-00532 — Stage and recover an exact release candidate](../tasks/00532-TASK.md) | TASK-00529 | Executable exact-artifact staging/reconciliation/compatible application rollback, independent health and outage-accessible guidance without a production or finished-browser prerequisite |
-| B | [TASK-00533 — Promote the approved release and deliver browser Wayfinder](../tasks/00533-TASK.md) | TASK-00532, TASK-00530, TASK-00362, TASK-00365, TASK-00367 | Re-stage the final qualified candidate, obtain exact approval, promote identical bytes and observe real production Wayfinder/model/reconnect/usage plus safe production interruption/rollback |
+| B | [TASK-00533 — Promote the approved release and deliver browser Wayfinder](../tasks/00533-TASK.md) | TASK-00532, TASK-00530, TASK-00362, TASK-00365, TASK-00367, TASK-00346, TASK-00487, TASK-00233 | Re-stage the final qualified candidate, obtain exact approval, promote identical bytes and observe real production Wayfinder/model/reconnect/usage plus safe production interruption/rollback |
 
 A is an unranked `chore`, B an unranked `feature`; both are `ready-for-agent` when dependencies permit, with blank
 PR fields. Each owns its actual delivery outcome, direct operational checks, applicable application/integration

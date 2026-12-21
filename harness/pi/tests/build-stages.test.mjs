@@ -82,17 +82,63 @@ test('local verification decisions are bound to the exact run subject and both R
   writeFileSync(ledger, intake + row({ ...decision, task: 'TASK-99999' }) + row({ ...decision, head: '0'.repeat(40) }));
   assert.deepEqual(ready().pair.subject, original);
   writeFileSync(ledger, intake + row(decision));
-  assert.match(ready().prompt, /Skip PHP, Frontend and HTTPS browser smoke for this change/);
-  assert.match(ready().prompt, /Backend, client and browser journeys/);
-  assert.notDeepEqual(ready().pair.subject, original);
-  const inputs = ready().pair.subject.inputs;
-  writeFileSync(ledger, intake + row(decision) + row({ ...decision, decision: 'Restore normal verification.', passes: [], untested: '' }));
-  assert.match(ready().prompt, /Restore normal verification/);
-  assert.notEqual(ready().pair.subject.inputs, inputs);
+  const excluded = ready();
+  assert.deepEqual(excluded.verification, decision);
+  assert.deepEqual(excluded.prompt.match(/--exclude=\w+/g), decision.passes.map(pass => `--exclude=${pass}`));
+  assert.ok(excluded.prompt.includes(decision.untested), 'Review assignment must carry the operator-recorded untested behavior');
+  assert.notDeepEqual(excluded.pair.subject, original);
+  const restored = { ...decision, decision: 'Restore normal verification.', passes: [], untested: '' };
+  writeFileSync(ledger, intake + row(decision) + row(restored));
+  const normal = ready();
+  assert.deepEqual(normal.verification, restored);
+  assert.doesNotMatch(normal.prompt, /--exclude=/);
+  assert.notEqual(normal.pair.subject.inputs, excluded.pair.subject.inputs);
   for (const invalid of [row({ ...decision, passes: ['unknown'] }), row({ ...decision, head: [head] }), '- Local verification decision: \n']) {
     writeFileSync(ledger, intake + invalid);
     assert.throws(ready, /stage-local-verification-decision-invalid/);
   }
+});
+
+test('Review prompt and input fingerprint use the same admitted documents', t => {
+  const { ctx, request, options } = fixture(t, 'reviewer');
+  const { context, record } = request;
+  const original = prepareStage(ctx, request, options);
+  const getSystemPrompt = () => {
+    writeFileSync(context, 'Replacement project context');
+    writeFileSync(record, `# ${request.task}\nReplacement requirements\n`);
+    return ctx.getSystemPrompt();
+  };
+  const prepared = prepareStage({ ...ctx, getSystemPrompt }, request, options);
+  assert.equal(prepared.prompt, original.prompt);
+  assert.equal(prepared.pair.subject.inputs, original.pair.subject.inputs);
+  assert.notEqual(prepareStage(ctx, request, options).pair.subject.inputs, original.pair.subject.inputs);
+});
+
+test('Review refuses context drift at worker admission without replacing the report', async t => {
+  const { ctx, request, options, registry } = fixture(t, 'reviewer');
+  const report = join(request.base, '.runs/reviews', request.task, 'review.md');
+  mkdirSync(dirname(report), { recursive: true });
+  writeFileSync(report, 'Prior independent report bytes.');
+  const records = new Map(), refused = [];
+  registry.getRecord = id => records.get(id);
+  registry.spawn = (_pi, _ctx, _profile, _prompt, { beforeSessionStart, signal }) => {
+    const id = randomUUID(), record = { rootSessionId: ctx.sessionManager.getSessionId(), status: 'running', startedAt: 1,
+      abortController: new AbortController() };
+    records.set(id, record);
+    record.promise = Promise.resolve().then(() => {
+      try { beforeSessionStart({}, signal); }
+      catch (error) { refused.push(error.message); }
+      finally { record.status = 'error'; }
+    });
+    return id;
+  };
+  const result = await runStage({ events: { on: () => () => {}, emit() {} } }, ctx, request, {
+    ...options, dispatched: () => writeFileSync(request.context, 'Changed context after preflight.'),
+  });
+  assert.deepEqual(refused, ['stage-review-subject-changed', 'stage-review-subject-changed']);
+  assert.equal(result.admitted, false);
+  assert.deepEqual(result.reviewPair.passes, {});
+  assert.equal(readFileSync(report, 'utf8'), 'Prior independent report bytes.');
 });
 
 test('native first dispatch uses the prepared allowance, not another valid starting total', t => {

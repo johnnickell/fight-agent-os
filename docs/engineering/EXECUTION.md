@@ -59,7 +59,8 @@ own repaired behavior independently passed. Mechanical changes may reuse evidenc
 
 At authoring and intake, identify what the TASK changes and which observations the current acceptance criteria
 require. Check each part of a mixed change, including behavior changed by executable Markdown instructions.
-Carry the distinction and evidence into Review, QA and Land.
+Apply the [QA scenario scope](QA.md#scenario-scope) when defining checks. Carry the distinction, any approved
+adversarial scope and the evidence into Review, QA and Land.
 
 | Deliverable | What the team verifies |
 |---|---|
@@ -81,13 +82,18 @@ next agent-owned action. Continue checks and work that do not depend on that gap
 
 ### Run and report the checks
 
-Use focused owning checks while iterating. On the finished implementation and in later local roles, use the
-target's verification command. For Agent OS TASKs, run `./bin/verify --base refs/heads/develop` (or use the
-actual approved base ref); use `./bin/verify --full` when all passes are required. The runner validates reuse
-and accepts `--force` for fresh execution. Apply [gate evidence reuse](#gate-evidence-reuse) when reporting
-results or assessing administrative-only changes. Hosted CI is optional unless explicitly required by the target's accepted
-repository/TASK policy; follow the [verification policy](REVIEW.md#local-gate-and-optional-hosted-checks).
-Do not create a publication prerequisite from a workflow file or repository visibility alone. Also inspect the final diff and status and run `git diff --check`. Refresh generated planning views before their read-only checks when the TASK authorizes planning edits.
+Use focused owning checks while iterating. Work runs one final target gate on the finished implementation.
+For Agent OS TASKs, run `./bin/verify --base refs/heads/develop` (or use the actual approved base ref);
+use `./bin/verify --full` when all passes are required. The runner validates reuse and accepts `--force`
+for deliberate fresh execution. Inspect the final diff and status and run `git diff --check`. Refresh generated
+planning views before the final gate when the TASK authorizes planning edits. Use standalone read-only Planning
+validation only if Planning is required and the selected gate does not already cover the same tree.
+
+Review, QA and Land start with the Work handoff and apply [gate evidence reuse](#gate-evidence-reuse),
+not a fresh gate per role. Hosted checks are a separate obligation. For Agent OS, the
+[required hosted checks](BUILD.md#required-hosted-checks) block merge, not readiness, unless a separate accepted
+policy or TASK requires them before readiness. Do not infer that requirement from a workflow file or repository
+visibility alone.
 
 Evidence names the approved scope, changed files, commands, fresh exit results, and test counts. Report all warnings, notices, deprecations, skips, unavailable checks, failures, and uncertainty. Historical or inherited receipts remain labeled as context. Keep secrets and credentials out of commands, logs, fixtures, evidence, and commits.
 
@@ -108,9 +114,20 @@ untested behavior through Work, Review, QA, Land and applicable integration.
 ### Gate evidence reuse
 
 [Selected verification](BUILD.md#run-the-local-verification-passes) owns local pass evidence for Agent OS TASKs.
-Record which selected passes ran or reused verified evidence and their original logs, and which were not
-affected. An unaffected pass did not pass or fail. Review, QA and Land still perform their own checks and make
-their own decisions. For other targets, follow their owning gate.
+Work records the actual tested subject (including any precommit tree), selection, which checks ran or reused
+original results, and links to the runner output, original logs and required reports. Later roles qualify that
+handoff against the current diff, inputs, runtime and required evidence. If applicability or artifact integrity
+is uncertain, use the target runner's normal receipt validation, not a hand-picked green run or a homegrown
+fingerprint. Coordinate a single invocation if several roles need the same result; do not run the gate in
+parallel against shared output. Missing or invalid evidence needs the owning check or a named prerequisite,
+not an inferred pass. An unaffected or excluded check did not pass or fail. For other targets, follow their
+owning gate and evidence rules.
+
+| Current change | Local verification decision |
+|---|---|
+| Unchanged candidate and qualifying evidence | Use the original result; do not repeat its command merely because the role or commit bookkeeping changed. |
+| Changed inputs or missing, stale or failed evidence | Run the missing owning check or the applicable selected gate when needed to qualify the required results. Record any unmet prerequisite. New behavior needs independent assessment. |
+| Administrative-only closeout | Verify the exact accepted-to-closeout diff and provenance. Validate changed Planning and whitespace once. If the selected gate covers current Planning, do not also run standalone validation. Reuse qualified implementation evidence at its original subject; do not report it as a run on the closeout commit. Keep applicable live delivery checks. |
 
 For consumers of the legacy Agent OS build, run `./bin/build` normally. It owns automatic reuse; agents do not
 calculate hashes, select an old green run, or manually compare installed tool versions. Planning validation runs freshly every time. Ordinary planning
@@ -125,17 +142,15 @@ caching and is reported. Relevant inputs changing during a qualified run fail it
 edit source or reset the test database underneath a running gate. Independent Review and behavioral QA still
 own their judgments and focused scenarios. A build cache hit does not supply those verdicts.
 
-- Administrative-only changes are truthful completion/review/PR/status metadata and their generated planning
-  views, not requirements, executable instructions, code, dependencies or tool configuration. Inspect the exact
-  diff and provenance, run planning validation and `git diff --check`, and perform applicable targeted live
-  delivery checks. These changes alone do not trigger a full gate or new independent acceptance. Keep the
-  original gate subject accurate, including when that subject was a dirty precommit snapshot.
-- Report hosted results against the actual tested revision. Local evidence does not waive branch protection.
+Administrative-only changes are truthful completion/review/PR/status metadata and their generated planning
+views, not requirements, executable instructions, code, dependencies or tool configuration. They alone do not
+trigger a full gate or new independent acceptance. Report hosted results against the actual tested revision;
+local evidence does not waive branch protection.
 
-Each role records what it checked freshly, what it reused, why it remains applicable and what is unverified.
-Review owns its independent verdict; QA must still exercise the changed behavior with appropriate adversarial
-probes. Neither role repeats the complete suite merely to establish independence. The command reports whether phases ran or a receipt was reused; retain its original subject, warnings and
-evidence location. Missing prerequisites require explicit setup, not an inferred pass.
+Each role records fresh, reused, unaffected, excluded, failed and unverified results separately, with original
+warnings and evidence locations. Review owns its independent verdict; QA runs independent checks within
+its [scenario scope](QA.md#scenario-scope). Neither repeats the complete suite merely to establish
+independence. Live identity and pre-effect checks still run at their required decision points.
 
 ## Handoff
 
