@@ -1,0 +1,13 @@
+#!/usr/bin/env sh
+set -eu
+# The standalone installation is a symlink to this launcher, not a copy of the workflow.
+launcher=$0
+if [ -L "$launcher" ]; then
+    launcher=$(readlink "$launcher")
+    case "$launcher" in /*) ;; *) printf '%s\n' 'Install fight-project with an absolute symlink' >&2; exit 2 ;; esac
+fi
+root=$(CDPATH= cd -P -- "$(dirname "$launcher")/.." && pwd)
+FIGHT_PROJECT_CALLER=$(pwd -P)
+export FIGHT_PROJECT_CALLER
+cd "$root"
+exec sh scripts/runtime-php scripts/project.php "$@"

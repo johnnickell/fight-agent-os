@@ -13,7 +13,7 @@ import { taskEvidenceDir } from '../src/build/target.mjs';
 import { publishWorkflow, stageBinding } from '../src/build/authority.mjs';
 import { revisionSnapshot } from '../src/build/revision-edits.mjs';
 import { fileURLToPath } from 'node:url';
-import { capturePublication, initialPublication, landOutputHead, publicationDiff, recoverPublication, reopenedTask } from '../src/build/publication.mjs';
+import { capturePublication, initialPublication, landOutputHead, publicationDiff, recordLocalLand, recoverPublication, reopenedTask } from '../src/build/publication.mjs';
 
 const readiness = (attempt, { pr, baseBranch, head }) => ({ attempt, pr, baseBranch, head,
   action: 'mark-ready-attempted', hosted: { status: 'passed', runs: [{ url: 'https://github.com/fixture/target/actions/runs/1', head }] } });
@@ -242,6 +242,9 @@ test('reconciles a legacy unpublished Land closeout without losing three of five
   const after = await resolve();
   assert.deepEqual([after.closeout.state, after.closeout.isDraft, after.repairsUsed, after.limit, pushes, creates],
     ['open', false, 3, 5, 1, 1]);
+  assert.match(after.closeout.issue, /appears ready without a matching Land outcome/);
+  assert.throws(() => checkPublicationStage(ctx, request, entries), /appears ready without a matching Land outcome/);
+  checkPublicationStage(ctx, review, entries).check();
   assert.deepEqual(retained.map(path => readFileSync(path, 'utf8')), original);
   const pinnedEntries = saveOutcome({ ...row, publicationPR: pr.url }, prior);
   for (const isDraft of [false, true]) {
@@ -283,15 +286,17 @@ test('reconciles a legacy unpublished Land closeout without losing three of five
     history = [{ ...pr, headRefOid: descendant, isDraft }];
     const match = await resolve();
     assert.deepEqual([match.closeout.pr, match.closeout.localHead, match.closeout.isDraft], [pr.url, linked, isDraft]);
-    const prepared = checkPublicationStage(ctx, continuation, entries);
-    prepared.check();
+    const prepare = () => checkPublicationStage(ctx, continuation, entries);
+    const prepared = isDraft ? prepare() : undefined;
+    if (isDraft) prepared.check();
+    else assert.throws(prepare, /appears ready without a matching Land outcome/);
     history[0].url = 'https://github.com/fixture/target/pull/94';
     const conflict = await resolve();
     assert.deepEqual([conflict.closeout.state, conflict.closeout.localHead, conflict.repairsUsed, conflict.limit],
       ['uncertain', linked, 3, 5]);
     assert.match(conflict.closeout.issue, /recorded PR.*\/93/);
     assert.throws(() => checkPublicationStage(ctx, continuation, entries), /recorded PR.*\/93/);
-    assert.throws(prepared.check, /recorded PR.*\/93/);
+    if (prepared) assert.throws(prepared.check, /recorded PR.*\/93/);
     checkPublicationStage(ctx, { ...review, head: descendant }, entries).check();
     const recorded = { ...row, head: descendant, closeoutLocal: { head: linked, repo: 'fixture/target' },
       publication: { pr: history[0].url, head: descendant, branch: row.branch, baseBranch: 'develop' } };
@@ -301,6 +306,30 @@ test('reconciles a legacy unpublished Land closeout without losing three of five
   const missing = await resolve();
   assert.deepEqual([missing.closeout.state, missing.repairsUsed, missing.limit], ['uncertain', 3, 5]);
   assert.match(missing.closeout.issue, /exact local closeout commit/);
+
+  // If Land pushed before making its first local closeout commit, its settled input can still be the retained output.
+  const localLand = recordLocalLand({ ...row, head: descendant }, 'fixture/target');
+  assert.deepEqual(localLand, { repo: 'fixture/target', head: descendant });
+  saveOutcome({ ...row, head: descendant, localLand }, prior);
+  history = [];
+  assert.equal((await resolve()).closeout.state, 'branch-only');
+
+  writeFileSync(record, note(task, 'Accepted subject', 'done').replace('pr:\n', `pr: ${pr.url}\n`));
+  const final = commit(work, 'Record the PR on the final closeout');
+  publishBranch();
+  history = [{ ...pr, headRefOid: final, isDraft: false }];
+  const publication = { pr: pr.url, baseBranch: 'develop', branch: row.branch, head: final };
+  const modern = { ...row, localLand: { repo: 'fixture/target', head: final } };
+  const modernEntries = saveOutcome(modern, prior);
+  const finalRequest = { ...request, head: final };
+  assert.throws(() => checkPublicationStage(ctx, finalRequest, modernEntries), /matching Land outcome|reconcile the original readiness/);
+  writeFileSync(land, `Readiness: ${JSON.stringify(readiness(row.attempt, publication))}\n`);
+  assert.deepEqual((await resolve()).closeout.publication, publication);
+  assert.throws(() => checkPublicationStage(ctx, finalRequest, modernEntries), /already verified.*only eligible cleanup/);
+  work('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--allow-empty', '-m', 'Unique unpublished work');
+  const unique = work('rev-parse', 'HEAD');
+  assert.deepEqual((await resolve()).closeout.publication, publication, 'source-only hold does not erase delivery proof');
+  assert.equal(work('rev-parse', 'HEAD'), unique);
 });
 
 test('holds an uncertain dispatch, a conflicting receipt, and a drifted checkout', async t => {
@@ -767,14 +796,16 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   git('init', '--bare', 'remote.git');
   const remote = join(row.base, 'remote.git'), ref = `refs/heads/${row.branch}`;
   const setRemoteHead = head => git(`--git-dir=${remote}`, 'update-ref', ...(head ? [ref, head] : ['-d', ref]));
-  let rows, remoteUnavailable = false, draftRemote;
+  let rows, remoteUnavailable = false, draftRemote, publicationReads;
   const execute = execFileSync;
   const mock = t.mock.method(childProcess, 'execFileSync', (command, args, ...options) => {
     if (command === 'git' && args[2] === 'ls-remote') {
+      publicationReads?.push('ref');
       return execute(command, args.map(arg => arg === 'origin' ? draftRemote ?? (remoteUnavailable ? `${remote}.unavailable` : remote) : arg), ...options);
     }
     if (command !== 'gh') return execute(command, args, ...options);
     assert.ok(['open', 'all'].includes(args[3]));
+    publicationReads?.push(args[3]);
     assert.deepEqual(args.slice(0, 10), ['pr', 'list', '--state', args[3], '--head', row.branch,
       '--limit', '2', '--repo', 'github.com/fixture/target']);
     return JSON.stringify(rows);
@@ -787,6 +818,20 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
     headRefName: row.branch, headRefOid: b, baseRefName: 'develop', isDraft: false };
   const setPR = changes => { rows = [{ ...live, ...changes }]; };
   setPR();
+  const context = readFileSync(row.context);
+  try {
+    appendFileSync(row.context, '\norigin: git@github.com:fixture/target.git\n');
+    writeHistory({ ...row, publicationBase: 'develop' });
+    publicationReads = [];
+    const legacy = await resolve();
+    assert.equal(legacy.publication.head, b);
+    assert.equal(legacy.legacyInput, a);
+    assert.deepEqual(publicationReads, ['all', 'ref']);
+  } finally {
+    publicationReads = undefined;
+    writeFileSync(row.context, context);
+    writeHistory();
+  }
   for (const path of paths) appendFileSync(join(checkout, path), 'Pending edit\n');
   const edits = () => paths.map(path => readFileSync(join(checkout, path), 'utf8'));
   const original = [readFileSync(file, 'utf8'), readFileSync(receipt, 'utf8'), edits()];
@@ -1307,7 +1352,8 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
             push(repaired);
             const receiptPath = join(lost.attempt, 'sdk-outcome.json');
             writeFileSync(receiptPath, JSON.stringify({ ...lost, executionSettled: false }));
-            await assert.rejects(() => fromRoot(checkout), /cannot locate Pi session/);
+            // The earlier settled Land locates the linked session but cannot verify the latest attempt.
+            await assert.rejects(() => fromRoot(checkout), /cannot verify.*land.*settled/i);
             writeFileSync(file, canonicalHistory);
             await assert.rejects(() => fromRoot(row.base), /cannot verify.*land.*settled/i);
             writeFileSync(receiptPath, JSON.stringify(lost));
@@ -1561,7 +1607,10 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   const resumedReady = await resolve();
   assert.deepEqual([resumedReady.closeout.pr, resumedReady.closeout.remoteHead, resumedReady.closeout.isDraft, resumedReady.repairsUsed],
     [pr, b, false, 1]);
-  checkPublicationStage(ctx, { ...readyRequest, attempt: join(recovered.run, '27-land') }, [entry, extra]).check();
+  assert.equal(resumedReady.closeout.publication, undefined);
+  assert.match(resumedReady.closeout.issue, /reconcile the original readiness action/);
+  assert.throws(() => checkPublicationStage(ctx, { ...readyRequest, attempt: join(recovered.run, '27-land') }, [entry, extra]),
+    /reconcile the original readiness action/);
   writeFileSync(file, savedReady);
   rmSync(interrupted.attempt, { recursive: true });
   assert.equal((await resolve()).publication.head, b);
@@ -1632,7 +1681,7 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
   const a = commit('ready-for-agent', '# Original requirement');
   commit('done', '# Original requirement'); // Older Land recorded status and then the PR link.
   const b = commit('done', '# Original requirement', pr);
-  const c = commit('ready-for-agent', '# Revised requirement');
+  const c = commit('ready-for-agent', '# Revised requirement', pr);
   const later = commit('in-progress', '# Work already underway on the original branch');
   const merge = git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit-tree',
     `${c}^{tree}`, '-p', row.head, '-p', c, '-m', 'Merge the later PR head');
@@ -1656,9 +1705,21 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
   let state = 'MERGED', remote = merge, oldBranchOpen = false, oldRemote, remoteUnavailable = false;
   let replacementRemote, replacementPR, replacementUnavailable = false, mergedUnavailable = false, malformedLookup;
   const replacementRef = `refs/heads/feature/${row.task.toLowerCase()}-after-pr-49`;
+  let reads, dropDuplicate;
+  const oneObservation = async (decide, state) => {
+    reads = [];
+    dropDuplicate = true;
+    try {
+      const result = await decide();
+      assert.deepEqual(reads.filter(read => read.startsWith('forge:')), [`forge:${state}`]);
+      assert.equal(reads.filter(read => read === 'git:replacement').length, 1);
+      return result;
+    } finally { reads = undefined; dropDuplicate = false; }
+  };
   const mock = t.mock.method(childProcess, 'execFileSync', (command, args, ...options) => {
     if (command === 'git' && args[2] === 'fetch') return execute('git', ['-C', row.base, 'update-ref', 'refs/remotes/origin/develop', remote], ...options);
     if (command === 'git' && args[2] === 'ls-remote') {
+      if (args.includes(replacementRef)) reads?.push('git:replacement');
       if (remoteUnavailable) throw Error('fixture remote unavailable');
       if (args.at(-1) === replacementRef && args.at(-2) === 'origin') return replacementRemote?.() ?? '';
       return `${remote}\trefs/heads/develop\n` + (args.includes(ref) && oldRemote ? `${oldRemote}\t${ref}\n` : '') +
@@ -1677,7 +1738,10 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
       }
       if (args.includes('merged')) return JSON.stringify(state === 'MERGED' ? [publication] : []);
     } else {
-      if (replacementUnavailable) throw Error('fixture replacement lookup unavailable');
+      reads?.push(`forge:${args[args.indexOf('--state') + 1]}`);
+      if (replacementUnavailable || dropDuplicate && reads.filter(read => read.startsWith('forge:')).length > 1) {
+        throw Error('fixture replacement lookup unavailable');
+      }
       if (malformedLookup === 'replacement') return '{';
       return JSON.stringify(replacementPR ? [replacementPR] : []);
     }
@@ -2091,6 +2155,31 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
       const recovered = await resolve();
       assert.deepEqual([recovered.previous.attempt, recovered.repairsUsed], [push.at(-1).data.attempt, 1]);
       checkPublicationStage(ctx, { ...review, role: 'engineer' }, afterPush).check();
+      await t.test('a retained first Land push does not pin the merged predecessor as the replacement PR', async () => {
+        const savedHistory = readFileSync(file, 'utf8');
+        const land = { ...review, role: 'land', publicationBase: 'develop' };
+        const resume = { ...land, attempt: join(resumed.run, 'resume-replacement-land') };
+        const savedCount = saved.length;
+        assert.equal(initialPublication(land, 'develop', path, pr).pr, undefined);
+        const localLand = recordLocalLand(land, 'fixture/target');
+        assert.equal(localLand.head, candidate);
+        try {
+          const interrupted = settle('replacement-land-push', { ...land, ...effectsError,
+            state: 'aborted', upstreamStatus: 'aborted', localLand });
+          const admission = await oneObservation(() => checkPublicationStage(ctx, resume, [...afterPush, ...interrupted]), 'all');
+          assert.deepEqual([admission.closeout.state, admission.closeout.pr, admission.closeout.remoteHead], ['branch-only', undefined, candidate]);
+          await oneObservation(admission.check, 'all');
+          const recovered = await oneObservation(resolve, 'all');
+          assert.deepEqual(recovered.closeout, admission.closeout);
+          assert.equal(recovered.repairsUsed, 1);
+          const pinned = settle('replacement-land-push-with-pin', { ...land, ...effectsError,
+            state: 'aborted', upstreamStatus: 'aborted', localLand, publicationPR: openPR });
+          assert.throws(() => checkPublicationStage(ctx, resume, [...afterPush, ...pinned]), /PR history is missing the recorded PR.*\/50/);
+        } finally {
+          writeFileSync(file, savedHistory);
+          while (saved.length > savedCount) rmSync(saved.pop(), { recursive: true });
+        }
+      });
       const untracked = join(data.checkout, 'unexplained.txt');
       writeFileSync(untracked, 'not verified\n');
       try {
@@ -2113,9 +2202,12 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
         isDraft: true, baseRefName: 'develop', headRefName: data.branch, headRefOid: candidate };
       const draft = settle('replacement-draft', { ...effectsError, replacementPublication: { head: candidate } });
       assert.equal((await resolve()).previous.attempt, draft.at(-1).data.attempt);
-      const binding = checkPublicationStage(ctx, qa, [...afterPush, ...draft]);
-      binding.check();
-      checkPublicationStage(ctx, { ...review, role: 'land' }, [...afterPush, ...draft]).check();
+      const binding = await oneObservation(() => checkPublicationStage(ctx, qa, [...afterPush, ...draft]), 'open');
+      await oneObservation(binding.check, 'open');
+      const firstLand = { ...review, role: 'land', publicationBase: 'develop' };
+      const landBinding = await oneObservation(() => checkPublicationStage(ctx, firstLand, [...afterPush, ...draft]), 'open');
+      assert.equal(landBinding.initial.pr, openPR);
+      await oneObservation(landBinding.check, 'open');
       await t.test('a verified dirty Work no-start does not block independent QA on the clean replacement draft', async () => {
         const savedHistory = readFileSync(file, 'utf8');
         const work = { ...review, role: 'engineer', repair: false };
@@ -2272,7 +2364,7 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
         // Only the missing closeout changes the draft's head; the prior reports/usage are not replaced.
         const record = join(data.checkout, path);
         const original = readFileSync(record, 'utf8');
-        writeFileSync(record, original.replace(/^status: .+$/m, 'status: done').replace(/^pr: *$/m, `pr: ${openPR}`));
+        writeFileSync(record, original.replace(/^status: .+$/m, 'status: done').replace(/^pr:.*$/m, `pr: ${openPR}`));
         git('-C', data.checkout, 'add', path);
         git('-C', data.checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'Close exact draft');
         const closed = git('-C', data.checkout, 'rev-parse', 'HEAD');
@@ -2441,11 +2533,19 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
             const ready = settledReady.at(-1).data.publication;
             try {
               const start = () => checkPublicationStage(ctx, atCloseout, [...history, ...settledReady]);
-              assert.equal((await resolve()).publication.head, closed);
-              const binding = start();
+              const resumed = await oneObservation(resolve, 'open');
+              assert.equal(resumed.publication.head, closed);
+              assert.equal(resumed.retirement.state, 'pending');
+              assert.equal(resumed.repairsUsed, 1);
+              const binding = await oneObservation(start, 'open');
               assert.equal(binding.cleanupOnly, true);
               assert.deepEqual(binding.publication, ready);
-              binding.check();
+              await oneObservation(binding.check, 'open');
+              replacementUnavailable = true;
+              try {
+                await assert.rejects(resolve, /could not be read/i);
+                assert.throws(binding.check, /could not be read/i);
+              } finally { replacementUnavailable = false; }
               const revisionAttempt = join(recovered.run, 'revise-ready-replacement');
               mkdirSync(revisionAttempt); saved.push(revisionAttempt);
               writeFileSync(join(revisionAttempt, 'request.md'), 'Revise this exact ready PR locally. No push.');
@@ -2625,7 +2725,10 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
               const dirty = join(data.checkout, 'cleanup-untracked');
               writeFileSync(dirty, 'Preserve untracked work');
               try {
-                await assert.rejects(resolve, /checkout is not clean/i);
+                const { retirement } = await resolve();
+                assert.deepEqual([retirement.state, retirement.publication, retirement.removed], ['pending', ready, false]);
+                assert.match(retirement.localIssue, /uncommitted changes/i);
+                assert.equal(readFileSync(dirty, 'utf8'), 'Preserve untracked work');
                 assert.throws(retry.check, /checkout is not clean/i);
               } finally { rmSync(dirty); }
               state = 'CLOSED';

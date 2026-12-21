@@ -7,10 +7,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { DefaultResourceLoader } from '../vendor/pi-subagents/node_modules/@earendil-works/pi-coding-agent/dist/index.js';
 import { agentOsBase, selectTaskCheckout } from '../src/workflow/task-checkout.mjs';
-
-const extensionPath = fileURLToPath(new URL('../src/workflow-extension.ts', import.meta.url));
+import { adapter } from './helpers/workflow-adapter.mjs';
 const git = (path, ...args) => execFileSync('git', ['-C', path, '-c', 'core.hooksPath=/dev/null',
   '-c', 'commit.gpgSign=false', ...args], { encoding: 'utf8' }).trim();
 const task = 'TASK-79111', branch = 'feature/task-79111-test';
@@ -49,54 +47,6 @@ test('New isolated intake uses sibling placement without relocating a registered
   assert.deepEqual(selectTaskCheckout(base, task), target);
   assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), registrations);
 });
-
-// Call the adapter in isolation; no native terminal, provider, or stage authority is created.
-async function adapter(cwd, entries = [], sessionId = randomUUID()) {
-  const loader = new DefaultResourceLoader({ cwd, agentDir: cwd, noExtensions: true, noSkills: true,
-    noPromptTemplates: true, noThemes: true, noContextFiles: true, additionalExtensionPaths: [extensionPath] });
-  await loader.reload();
-  const { extensions, runtime, errors } = loader.getExtensions();
-  assert.deepEqual(errors, []);
-  const [extension] = extensions;
-  const notices = [];
-  const directory = join(cwd, '.runs', 'sessions');
-  mkdirSync(directory, { recursive: true });
-  const file = join(directory, sessionId + '.jsonl');
-  const manager = { getSessionId: () => sessionId, getEntries: () => entries, getBranch: () => entries, getLeafId: () => null, getHeader: () => ({}),
-    getSessionDir: () => directory, getSessionFile: () => file };
-  const ctx = { cwd, mode: 'tui', isIdle: () => true, getContextUsage: () => undefined, sessionManager: manager,
-    ui: { notify: message => notices.push(message), setStatus() {}, setFooter() {} } };
-  runtime.getCommands = () => ['ask', 'what', 'work', 'build', 'writing-for-agents', 'land', 'audit-simplify', 'simplify'].map(skill => ({ source: 'skill', name: `skill:${skill}` }));
-  runtime.appendEntry = (customType, data) => {
-    entries.push({ type: 'custom', customType, data, id: randomUUID(), timestamp: new Date().toISOString() });
-    const header = { type: 'session', version: 3, id: sessionId, cwd, timestamp: new Date().toISOString() };
-    writeFileSync(file, [header, ...entries].map(row => JSON.stringify(row)).join('\n') + '\n');
-  };
-  const invoke = async (name, event) => {
-    for (const handler of extension.handlers.get(name)) {
-      const result = await handler(event, ctx);
-      if (result) return result;
-    }
-  };
-  await invoke('session_start', { reason: 'startup' });
-  const call = name => extension.tools.get(name).definition.execute('test', {}, undefined, undefined, ctx);
-  const status = async () => (await call('fight_workflow_status')).details;
-  let commandResult;
-  runtime.sendUserMessage = (text, { expandPromptTemplates }) => {
-    assert.equal(expandPromptTemplates, true);
-    commandResult = extension.commands.get(text.slice(1)).handler('', ctx);
-  };
-  const settleTurn = async (aborted = false) => {
-    await invoke('agent_settled', { aborted });
-    await commandResult;
-  };
-  const revise = async request => {
-    const tool = extension.tools.get('fight_build_revise');
-    assert.ok(tool, 'Pi exposes a revision operation to the coordinator');
-    return (await tool.definition.execute('test', request, undefined, undefined, ctx)).content[0].text;
-  };
-  return { invoke, call, status, revise, settleTurn, input: text => invoke('input', { source: 'interactive', text }), entries, notices, sessionId, ctx, ui: ctx.ui, append: runtime.appendEntry, close: () => invoke('session_shutdown', { reason: 'quit' }) };
-}
 
 const state = path => [git(path, 'rev-parse', 'HEAD'), git(path, 'branch', '--show-current'), git(path, '--no-optional-locks', 'status', '--porcelain')];
 
@@ -527,6 +477,11 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
   let advertised = head, prState = 'OPEN';
   const exec = execFileSync;
   const mock = t.mock.method(childProcess, 'execFileSync', (name, args, ...rest) => {
+    if (name === join(cwd, 'bin/runtime')) {
+      assert.deepEqual(args, ['inspect', '--worktree', checkout]);
+      return JSON.stringify({ checkout, project: 'fight-wt-123456789abc', runtime: join(cwd, '.runs/runtime-absent'),
+        recovery: null, resources: { containers: [], networks: [], volumes: [] } });
+    }
     if (name === 'gh') {
       if (advertised === undefined) throw Error('Controlled forge outage');
       const row = { url: pr, title: task, state: prState, isCrossRepository: false,
@@ -545,6 +500,10 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
   const { run } = pi.entries.at(-1).data;
   const attempt = join(run, 'land'), context = join(run, 'context.md');
   mkdirSync(attempt);
+  mkdirSync(join(cwd, 'harness/pi'), { recursive: true });
+  writeFileSync(join(cwd, 'harness/pi/package.json'), '{"name":"@fight/agent-os-pi"}\n');
+  git(cwd, 'add', 'harness/pi/package.json');
+  git(cwd, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'Identify fixture runtime owner');
   const facts = { checkout, branch, head, repairsUsed: 0, repairLimit: 5 };
   writeFileSync(context, 'Original context');
   writeFileSync(join(run, 'ledger.md'), ordinaryBuildLedger(facts) + '- Land handoff: land.md\n');
@@ -574,7 +533,7 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
     return;
   }
   assert.deepEqual(await pi.input(command), { action: 'handled' });
-  assert.match(pi.notices.at(-1), /Land removed/);
+  assert.match(pi.notices.at(-1), /Retirement verified/);
   assert.equal((await pi.status()).workflow.taskId, 'TASK-79112');
   assert.deepEqual(pi.entries, before);
   assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), registrations);

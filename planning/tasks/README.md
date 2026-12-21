@@ -779,7 +779,7 @@
 | [TASK-00774](00774-TASK.md) | Evaluate fewer host bind mounts for isolated development | done | — |
 | [TASK-00775](00775-TASK.md) | Route a named local app in the zone owner's checkout | done | — |
 | [TASK-00776](00776-TASK.md) | Let the Build coordinator choose work from verified facts | done | — |
-| [TASK-00777](00777-TASK.md) | Resume only unfinished publication and cleanup work | ready-for-agent | — |
+| [TASK-00777](00777-TASK.md) | Resume only unfinished publication and cleanup work | done | — |
 | [TASK-00778](00778-TASK.md) | Patch Agent OS PHP images and native tooling to 8.5.14 | done | — |
 | [TASK-00779](00779-TASK.md) | Finish a worktree on OrbStack while unrelated bind-mounted projects keep running | done | — |
 | [TASK-00780](00780-TASK.md) | Rename the assessment to audit-simplify and let simplify deliver cleanup after Build or Land | done | — |
@@ -823,8 +823,8 @@
 | [TASK-00818](00818-TASK.md) | Make adversarial testing opt-in for routine delivery | done | — |
 | [TASK-00819](00819-TASK.md) | Simplify Build recovery and eliminate duplicated coordinator decisions | wontfix | — |
 | [TASK-00820](00820-TASK.md) | Share host reader checks at the point of removal | done | — |
-| [TASK-00821](00821-TASK.md) | Provide one checkout-aware project command for local environments | ready-for-agent | — |
-| [TASK-00822](00822-TASK.md) | Use one project selection through Build and cleanup | ready-for-agent | — |
+| [TASK-00821](00821-TASK.md) | Manage task environments by project slug and TASK with Compose and Worktrunk | done | — |
+| [TASK-00822](00822-TASK.md) | Use the installed project command and one runbook across Pi roles | ready-for-agent | — |
 | [TASK-00823](00823-TASK.md) | Find repeatable work in successful runs and measure what software takes over | done | — |
-| [TASK-00824](00824-TASK.md) | Qualify Common 2 and AccessControl together in Fight Agent OS | ready-for-agent | — |
+| [TASK-00824](00824-TASK.md) | Qualify Common 2 and AccessControl together in Fight Agent OS | done | — |
 <!-- /planning:records -->

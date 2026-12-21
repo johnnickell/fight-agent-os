@@ -9,7 +9,7 @@ import { activeScope, admissionPrerequisite, admissionRefusal, attemptEntry, bui
 import { checkBuildOwner, checkPreparedStage, checkPublicationStage, checkScopeStage, checkSyncRepairAccounting, claimBuild, initialLandPublication, ownsBuild, recordedSimplifyLimits, reopeningEntry, releaseBuilds, revisionEdits } from './repair-owner.mjs';
 import { checkSimplifyStage } from './simplify.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
-import { capturePublication, landOutputHead, observeCloseout, readinessObservation, recordLocalLand, verifyOriginHead, verifyReadyCleanup } from './publication.mjs';
+import { capturePublication, landOutputHead, readinessObservation, recordLocalLand, verifyReadyCleanup } from './publication.mjs';
 import { assessment, passInstructions, publishReview, reviewPasses, reviewPassPath, reviewSubject } from './review-pair.mjs';
 import { canonical, git, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, taskEvidenceDir } from './target.mjs';
 import { stageRole } from '../stage-roles.mjs';
@@ -167,15 +167,14 @@ export function prepareStage(ctx, request, { registry }, recovery) {
   checkReview?.(entries, admissions);
   if (reopening && role === 'land' && !original && request.publicationBase !== reopening.merged.baseBranch) fail('stage-reopened-publication-base-changed');
   const closeout = publication?.closeout;
-  const initial = workflow === 'build' && role === 'land' && !original && !closeout ?
-    () => initialLandPublication(request, ctx.sessionManager.getEntries(), relative(request.checkout, request.record),
-      reopening?.merged.pr, replacementPublication?.pr) : null;
-  const expectedPublication = original ?? (role === 'land' && closeout ? closeout : undefined) ?? initial?.();
+  const initial = workflow === 'build' && role === 'land' && !original && !closeout && !reopening ?
+    () => initialLandPublication(request, ctx.sessionManager.getEntries(), relative(request.checkout, request.record)) : null;
+  const expectedPublication = original ?? (role === 'land' && closeout ? closeout : undefined) ?? publication?.initial ?? initial?.();
   const retainReport = !!(original || reopening || scope || adoption || closeout || refusal || pair || simplification || verification ||
     entries.some(entry => attemptEntry(entry) && entry.data.context === request.context && entry.data.verification));
   const reportEvidence = retainReport && report ? priorReportEvidence(entries, request, ctx.sessionManager.getSessionId(), report)?.reportObservation : undefined;
   const publicationScope = publicationIssue ?
-    `\nLocal evidence only at ${request.head}: ${publicationIssue}. Do not treat saved publication details as current. Report required hosted evidence as pending; do not change source or publication.` : readinessHold ?
+    `\nLocal evidence only at ${request.head}: ${publicationIssue}. Do not treat saved publication details as current. Report required hosted evidence as pending; do not change source, publish or perform delivery cleanup.` : readinessHold ?
     `\nEvidence only on the verified candidate at ${request.head}: ${readinessHold}. Follow the normal independent assessment and report rules. Do not infer or certify delivery, change source, push, change the PR, close out the TASK or perform delivery cleanup.` : cleanupOnly ?
     `\nCleanup only: ${original.pr} into ${original.baseBranch} is ready at ${original.head}. Recheck that exact publication. Finish only eligible cleanup already authorized by the operator. Do not edit or close out the TASK, commit, push, change the PR, mark it ready again, or change independent reports. If cleanup is held, report the exact obstacle and remaining effects.` : delivery ?
     `\nUnfinished delivery: ${delivery.pr} into ${delivery.baseBranch}; observed PR head ${original.head}. Keep the same PR. ${closeoutHead ? `Verified closeout ${closeoutHead}; do not repeat closeout. If already ready, do not mark it ready again.` : 'No verified closeout. Once acceptance and applicable prerequisites are verified, authorized Land may complete the missing closeout on this draft.'} ${request.head !== delivery.head ? 'The candidate differs from the original draft checkpoint. Do not carry over acceptance. If explicitly assigned and authorized, Work may supply the reviewed candidate on this same draft for hosted QA without changing source or marking ready.' : closeoutHead ? 'Verify the exact administrative delta before using the original implementation’s acceptance for delivery.' : 'Keep the independent reports for the unchanged implementation.'} A pending check or evidence gap does not authorize a repair. Land requires current independent acceptance, applicable QA and required hosted proof at the final head before readiness. Perform only the assigned, authorized effects.` : original ? `\nOriginal publication: ${original.pr} into ${original.baseBranch} at ${original.head}. Keep this PR, checkout, prior reports and uncommitted edits. ${publication.restoration ? 'Use the restored target above, not the retired path in the saved project context. ' : ''}${publication.continueEdits ? 'Continue from the pending changes confirmed by the operator. ' : ''}${role === 'land' ? 'Update only this PR after verifying new independent acceptance and the current PR head; never republish the original commit.' : 'The original acceptance does not cover a substantive revision.'}` : reopening ?
@@ -586,7 +585,7 @@ async function runPreparedStage(pi, ctx, request, options, prepared, parent, adm
     ...(prepared.publication?.replacementPublication && { replacementPublication: prepared.publication.replacementPublication }),
     ...(build && prepared.role === 'land' && { landRecord: relative(request.checkout, request.record) }),
     ...(prepared.publication?.cleanupOnly && { cleanupOnly: true }),
-    ...((prepared.initial || prepared.publication?.cleanupOnly) && prepared.expectedPublication && { landAdmission: prepared.expectedPublication }),
+    ...((prepared.initial || prepared.publication?.initial || prepared.publication?.cleanupOnly) && prepared.expectedPublication && { landAdmission: prepared.expectedPublication }),
 
     ...(prepared.publication?.closeout && { closeoutFrom: prepared.publication.closeout.attempt,
       closeoutLocal: { repo: prepared.publication.closeout.repo, head: prepared.publication.closeout.localHead },
@@ -763,22 +762,17 @@ async function runWorker(pi, ctx, request, options, prepared, assignment, identi
       const settledCloseout = prepared.publication?.closeoutHead;
       const exactHead = closeout?.readinessOnly ? request.head : request.head === settledCloseout ? settledCloseout : undefined;
       const draft = identity.landAdmission ?? identity.deliveryPublication;
+      if (!identity.cleanupOnly) {
+        const proof = readinessObservation(prepared.evidenceDir);
+        if (proof?.attempt === identity.attempt) landReadiness = proof;
+      }
       if (!reason && record?.status === 'completed') {
         try {
-          if (!identity.cleanupOnly && draft?.draft) landReadiness = readinessObservation(prepared.evidenceDir);
-          const captured = identity.cleanupOnly ? verifyReadyCleanup(identity, prepared.expectedPublication) :
-            capturePublication({ ...identity, landReadiness }, prepared.expectedPublication, exactHead);
-          observedPR = captured?.pr;
+          const captured = identity.cleanupOnly ? verifyReadyCleanup(identity, prepared.expectedPublication).publication :
+            capturePublication({ ...identity, landReadiness }, prepared.expectedPublication, exactHead, closeout,
+              closeout?.historicalPR ?? prepared.publication?.reopening?.merged.pr, pr => { observedPR = pr; });
           if (prepared.publication?.reopening && !captured) fail('The replacement Land did not verify a new open PR');
-          if (closeout) {
-            if (!captured) fail('Land did not verify the outstanding PR');
-            const live = observeCloseout({ ...identity, head: closeout.input ?? identity.head }, closeout.repo, captured.head,
-              { settled: true, continuedPR: captured.pr });
-            if (live.state !== 'open' || live.pr !== captured.pr || live.prHead !== captured.head || live.isDraft !== !!captured.draft) {
-              fail('Land did not verify the exact PR and origin head');
-            }
-            if (closeout.readinessOnly && captured.draft) fail('Land has an exact draft PR that is not ready');
-          } else if (captured && !identity.cleanupOnly && !draft?.draft) verifyOriginHead(identity, captured);
+          if (closeout?.readinessOnly && captured.draft) fail('Land has an exact draft PR that is not ready');
           publication = captured;
         } catch (error) {
           publicationError = error.message;
@@ -787,9 +781,9 @@ async function runWorker(pi, ctx, request, options, prepared, assignment, identi
           }
         }
       }
-      if (!publication && !prepared.publication?.reopening && !identity.revisionPublication &&
-          !identity.cleanupOnly && !draft?.draft) {
-        try { localLand = recordLocalLand(identity, prepared.expectedPublication?.repo, observedPR); }
+      if (!publication && !identity.revisionPublication && !identity.cleanupOnly && !identity.deliveryPublication &&
+          (!draft?.draft || reason === 'abort' || reason === 'timeout')) {
+        try { localLand = recordLocalLand(identity, prepared.expectedPublication?.repo); }
         catch (error) { publicationError ??= error.message; }
       }
     }

@@ -254,6 +254,9 @@ teardown work without ingress. Do not claim browser-ready from Compose health al
 
 ### Project worktree previews
 
+For projects using the [project command](PROJECT_ENVIRONMENTS.md), use its `up` and report the verified URLs
+it returns. The steps below are for existing callers that still start and preview through their native wrappers.
+
 Projects with compatible worktree tooling and an `https_preview` profile can use the shared ingress supplier.
 The CodeIgniter, Laravel, Slim, Symfony and Yii starter repositories include the profile. Projects cloned
 from a starter inherit it and can update its service, network and port for their own Compose setup.
@@ -295,8 +298,11 @@ project worktree is still registered.
 
 ## Retire runtime, then finish the task
 
-Application roles and Worktrunk use the SAME `bin/down --worktree SELECTOR`. Only explicitly owned
-[runtime-free qualification fixtures](#runtime-free-qualification-fixtures) use native absence checks instead.
+For an assignment using the [project command](PROJECT_ENVIRONMENTS.md), use its task `down` with the original
+retirement evidence. It coordinates shutdown, binding retirement and guarded removal; do not run those steps
+again by hand. The procedure below is for existing native callers and saved operations. Agent OS's
+Worktrunk hook still uses scoped `bin/down --worktree SELECTOR`, not the project command. Only explicitly
+owned [runtime-free qualification fixtures](#runtime-free-qualification-fixtures) use native absence checks instead.
 For a [registered recovery allocation](LOCAL_TOOLING.md#resume-interrupted-agent-os-cleanup), task down saves intent
 outside generated configuration, then stops and removes the exact observed containers and removes their eligible
 project volumes, networks and image tags. A new or changed object from a pending operation needs

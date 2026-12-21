@@ -1625,6 +1625,23 @@ const recoverInterruptedBuild = async (between) => {
   } finally { await stop(); }
   console.log('PASS: model-visible Work and Build intake, B delivery, model-visible A resume, original checkout and 11/15 repairs; later stages reachable only');
 };
+// The SDK journey models an empty runtime after its disposable Git retirement; it does not run Docker.
+function fixtureRuntime() {
+  const manifest = join(root, 'harness/pi/package.json');
+  if (existsSync(manifest)) return;
+  mkdirSync(dirname(manifest), { recursive: true });
+  writeFileSync(manifest, '{"name":"@fight/agent-os-pi"}\n');
+  mkdirSync(join(root, 'bin'), { recursive: true });
+  writeFileSync(join(root, 'bin/runtime'), `#!${process.execPath}
+const [command, flag, checkout] = process.argv.slice(2);
+if (command !== 'inspect' || flag !== '--worktree' || require('node:fs').existsSync(checkout)) process.exit(1);
+console.log(JSON.stringify({ checkout, project: 'fight-wt-123456789abc', runtime: ${JSON.stringify(join(root, '.runs/runtime-absent'))},
+  recovery: null, resources: { containers: [], networks: [], volumes: [] } }));
+`, { mode: 0o700 });
+  git('add', 'harness/pi/package.json', 'bin/runtime');
+  git('-c', 'user.name=Harness fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'Model runtime inspection for retired Git fixtures');
+}
+
 // Land records the PR while settling the actual SDK worker, even if its checkout is gone.
 const verifyPublishedLand = async (retained = false, coordinator, loseRetiredCapture = false, firstLand = false, simplifyJourney) => {
   const retainNoOp = simplifyJourney === 'retained';
@@ -1645,6 +1662,7 @@ const verifyPublishedLand = async (retained = false, coordinator, loseRetiredCap
   const pr = 'https://github.com/fight-fixtures/publication/pull/48';
   const linked = 'TASK-00717', linkedBranch = 'feature/task-00717-cleanup', linkedPR = 'https://github.com/fight-fixtures/publication/pull/49';
   const mergeFile = join(bin, 'merged'), createdPR = join(bin, 'follow-up-pr');
+  fixtureRuntime();
   let a = git('rev-parse', 'HEAD');
   if (mergedJourney) git('branch', baseBranch, a);
   git('worktree', 'add', '-b', branch, checkout);
@@ -3498,6 +3516,7 @@ console.log(JSON.stringify(view ? row : mode === 'all' || row.state === 'OPEN' ?
       await revisionHost.session.prompt(command);
       assert.match(notices.at(-1), /Active Build owner/);
       const statusCommand = `/skill:build ${task}`, statusNotices = [];
+      const inspectCheckout = `${statusCommand} --checkout "${checkout}"`;
       const viewerManager = sdk.SessionManager.create(root, settingsData.sessionDir), viewerId = viewerManager.getSessionId();
       viewerManager.appendMessage({ role: 'user', content: 'Status viewer in a separate conversation.', timestamp: Date.now() });
       viewerManager.appendMessage(ai.fauxAssistantMessage('Start the status fixture.'));
@@ -3511,7 +3530,7 @@ console.log(JSON.stringify(view ? row : mode === 'all' || row.state === 'OPEN' ?
       const savedBuild = readFileSync(originFile), savedViewer = readFileSync(viewerManager.getSessionFile());
       const existingLock = identity(ownerFile), existingOwner = readFileSync(ownerFile);
       const hasStatus = notices => notices.some(message => [pr, head, ledger, '1 used, 5 approved, 4 available'].every(fact => message.includes(fact)));
-      await statusHost.session.prompt(statusCommand);
+      await statusHost.session.prompt(inspectCheckout);
       const observedWhileOwned = hasStatus(statusNotices);
       assert.deepEqual(readFileSync(ownerFile), existingOwner);
       assert.deepEqual(identity(ownerFile), existingLock);
@@ -3523,12 +3542,11 @@ console.log(JSON.stringify(view ? row : mode === 'all' || row.state === 'OPEN' ?
       const savedIndex = readIndex(), savedLedger = readFileSync(ledger);
       const missingStatus = [];
       for (const input of [
-        `${statusCommand} --checkout "${checkout}"`,
+        inspectCheckout,
         `${statusCommand} --checkout ${checkout}/`,
         `${statusCommand} --checkout  ${checkout}`,
         `${statusCommand} --checkout "${checkout}/path with spaces/.."`,
         `/skill:build  ${task}\t--checkout\t'${checkout}/.'  `,
-        `/skill:build  ${task}  `,
       ]) {
         statusNotices.length = 0;
         await statusHost.session.prompt(input);
@@ -3572,7 +3590,7 @@ console.log(JSON.stringify(view ? row : mode === 'all' || row.state === 'OPEN' ?
       const originalNotices = [];
       ({ session: originalViewer } = await create(sdk.SessionManager.open(originFile, settingsData.sessionDir),
         { mode: 'tui', notify: message => originalNotices.push(message) }));
-      await originalViewer.prompt(statusCommand);
+      await originalViewer.prompt(inspectCheckout);
       assert.equal(existsSync(ownerFile), false, 'same-session status must not reserve the Build');
       assert.ok(hasStatus(originalNotices));
       assert.deepEqual(readFileSync(originFile), savedBuild);

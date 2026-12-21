@@ -42,6 +42,22 @@ final class WorktreeLayout
     }
 
     /**
+     * Lists the current and former native slots for one QA-purpose ref
+     *
+     * @return list<string>
+     */
+    public static function qaSlots(string $main, string $task, string $oid): array
+    {
+        $slug = 'qa-'.$task.'-'.$oid;
+
+        return [
+            $main.'/.runs/worktrees/'.$slug,
+            dirname($main).'/.worktrees/'.$slug,
+            self::external($main).'/source/'.$slug
+        ];
+    }
+
+    /**
      * Checks for a single source slot, not an arbitrary descendant of a shared prefix
      */
     public static function slot(string $checkout, string $root): bool

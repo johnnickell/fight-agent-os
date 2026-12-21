@@ -14,9 +14,11 @@ their local `docs/engineering/LOCAL_TOOLING.md`; their actual service sets and g
 Agent OS ships the provider under [`scripts/Tooling`](../../scripts/Tooling). The provider runs in CLI PHP
 8.4 or 8.5 with JSON, hash and `proc_open`; native runtime commands additionally need POSIX and ctype.
 Agent OS's stock wrappers keep their [checkout-local bootstrap](RESOURCE_LIFECYCLE.md#host-php-bootstrap).
-The managed installation below is the pilot procedure for Symfony and Laravel, not proof of completed
-adoption. Use the native host entry for checkout
-selection, ownership, reader and mount checks, and retirement. Do not run that entry in an application container.
+The managed installation below supplies the private PHP CLI and provider for the Symfony and Laravel pilots.
+It does not install `fight-project`. For assignments using the [project command](PROJECT_ENVIRONMENTS.md),
+follow its runbook instead of assembling checkout, Compose and retirement steps. Existing pilot callers and
+saved operations use their original native host entry for ownership, reader and mount checks, and retirement.
+Do not run that entry in an application container.
 Keep container-safe application work on the project's approved PHP paths. Git, Docker, Worktrunk and `lsof`
 are required only where the operation uses them. Planning uses Git and works offline after setup without
 application dependencies, Docker, system PHP or Python. Missing requirements stop the affected command.
