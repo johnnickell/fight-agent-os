@@ -29,7 +29,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 |---|---|---|---|---|---|---|
 | 2 | [TASK-00777](00777-TASK.md) | Resume only unfinished publication and cleanup work | — (standalone chore) | ready-for-agent | — | — |
 | 3 | [TASK-00772](00772-TASK.md) | Pilot the shared PHP toolchain with Symfony and Laravel | — (standalone chore) | ready-for-agent | — | — |
-| 4 | [TASK-00820](00820-TASK.md) | Share host reader checks at the point of removal | — (standalone chore) | ready-for-agent | — | — |
 | 8 | [TASK-00086](00086-TASK.md) | Complete Wayfinder decisions and handoff readiness | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
 | 9 | [TASK-00088](00088-TASK.md) | Create and revise EPIC and TICKET artifacts | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
 | 9 | [TASK-00824](00824-TASK.md) | Qualify Common 2 and AccessControl together in Fight Agent OS | — (standalone chore) | ready-for-agent | — | — |
@@ -55,7 +54,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 5 | [TASK-00821](00821-TASK.md) | Provide one checkout-aware project command for local environments | — (standalone chore) | ready-for-agent | [TASK-00820](00820-TASK.md), [TASK-00772](00772-TASK.md) | — |
+| 5 | [TASK-00821](00821-TASK.md) | Provide one checkout-aware project command for local environments | — (standalone chore) | ready-for-agent | [TASK-00772](00772-TASK.md) | — |
 | 6 | [TASK-00822](00822-TASK.md) | Use one project selection through Build and cleanup | — (standalone chore) | ready-for-agent | [TASK-00777](00777-TASK.md), [TASK-00821](00821-TASK.md) | — |
 | 7 | [TASK-00773](00773-TASK.md) | Roll out shared cleanup and align the remaining starters on PHP | — (standalone chore) | ready-for-agent | [TASK-00772](00772-TASK.md), [TASK-00822](00822-TASK.md) | — |
 | 15 | [TASK-00089](00089-TASK.md) | Create and revise implementation TASK artifacts | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | [TASK-00088](00088-TASK.md) | — |
@@ -564,6 +563,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 4 | [TASK-00797](00797-TASK.md) | Adopt an operator-approved commit during an active Build | — (standalone bug) | done | — | [PR #600](https://github.com/johnnickell/fight-agent-os/pull/600) |
 | 4 | [TASK-00799](00799-TASK.md) | Prompt for the exact repair limit command when Build runs out | — (standalone bug) | done | — | [PR #605](https://github.com/johnnickell/fight-agent-os/pull/605) |
 | 4 | [TASK-00817](00817-TASK.md) | Allow cleanup when an unrelated Docker container restarts | — (standalone bug) | done | — | [PR #611](https://github.com/johnnickell/fight-agent-os/pull/611) |
+| 4 | [TASK-00820](00820-TASK.md) | Share host reader checks at the point of removal | — (standalone chore) | done | — | [PR #621](https://github.com/johnnickell/fight-agent-os/pull/621) |
 | 5 | [TASK-00005](00005-TASK.md) | Establish and prove disposable product-design exploration | [TICKET-00005 — Establish disposable product-design exploration](../tickets/00005-TICKET.md) | done | — | [PR #7](https://github.com/johnnickell/fight-agent-os/pull/7) |
 | 5 | [TASK-00133](00133-TASK.md) | Design the CQRS and DDD architecture skill | — (standalone chore) | done | — | — |
 | 5 | [TASK-00568](00568-TASK.md) | Reconcile managed Agent, Team and template plans | [TICKET-00132 — Reconcile every unfinished product plan](../tickets/00132-TICKET.md) | done | — | [PR #227](https://github.com/johnnickell/fight-agent-os/pull/227) |

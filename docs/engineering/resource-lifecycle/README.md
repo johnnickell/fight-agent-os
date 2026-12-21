@@ -71,7 +71,26 @@ preparation, and legacy and interrupted cleanup details.
 This source trace covers registered down, not legacy Compose cleanup, source/ref removal, or qualification of
 live backing mounts whose configured paths have changed.
 
-## Shared tooling at the removal boundary
+## Host readers at the removal boundary
+
+![Exact-directory and exact-file calls into the shared host reader check](host-reader-removal.png)
+
+**Existing implementation at `015e40baa89ca1df0cb088734b96d7e64eaa9f3f`.**
+[Editable Python](host-reader-removal.py) · [Discovery and rollback](../LOCAL_TOOLING.md#check-host-readers-immediately-before-removal).
+
+| Call | Source trace at that revision |
+|---|---|
+| D1 | [`SourceProtection::checkRoots`](../../../scripts/Runtime/SourceProtection.php) selects exact directories. It requires `host-readers` and passes those roots to [`MountGuard::check`](../../../scripts/Tooling/MountGuard.php). |
+| D2 | `MountGuard::check` checks configured Docker mounts, calls the supplied function, then checks the mounts again. The function applies Agent OS mount policy and calls `MountGuard::requireIdleHost` for each root. Agent OS checks selected Docker absence separately where required and rechecks removal proof. |
+| F1 | [`Recovery::cleanup` / `guardCleanupFile`](../../../scripts/Runtime/Recovery.php) require Docker absence and retired output, then check the exact pending Compose input if present and the recovery record separately through `requireIdleHost` before deletion. This is not another directory scan. |
+
+`MountGuard::hostReaders` interprets the native observation and returns idle, open or unknown. Only idle
+lets the caller continue. A filesystem warning needs both exact-target visibility and proof it concerns a
+separate mount. Agent OS owns deletion and recovery; completed effects remain complete when a later path
+is held. This source trace omits detailed alias, permission, Git and Worktrunk checks and platform-specific
+warning details. It is not proof of a live scan or of which filesystem warned in the Symfony runs.
+
+## Shared tooling at the removal boundary (historical image)
 
 ![Agent OS recovery and Git authority, shared Docker retirement and final consumer checks](shared-tooling-removal.png)
 
@@ -82,11 +101,13 @@ live backing mounts whose configured paths have changed.
 |---|---|
 | 1 | [`WorktreeRemoval::remove` and `Teardown::down`](../../../scripts/Runtime/WorktreeRemoval.php) select the exact Agent OS allocation and retain recovery intent through [`Recovery::cleanup`](../../../scripts/Runtime/Recovery.php). [`Teardown::registered`](../../../scripts/Runtime/Teardown.php) calls [`DockerRetirement::remove`](../../../scripts/Tooling/DockerRetirement.php) with admitted object identities. Docker cleanup does not require source removal to be eligible. |
 | 2 | Agent OS checks actual absence, handles output holds in `Teardown::registered`, and retains the distinct publication and QA checks in `WorktreeRemoval`. |
-| 3 | [`SourceProtection::checkRoots`](../../../scripts/Runtime/SourceProtection.php) supplies the exact paths and host checks to [`MountGuard::check`](../../../scripts/Tooling/MountGuard.php). Host checks run between the native Docker mount snapshots. After both snapshots qualify, Agent OS checks selected Docker absence separately, including unused networks and volumes, reserved builders and task image tags. A returned resource holds removal; the check does not remove it. Both running and stopped configured paths are checked by physical ancestry. An unresolved running path, unknown volume storage, overlap or unqualified parent mount holds deletion. |
+| 3 | [`SourceProtection::checkRoots`](../../../scripts/Runtime/SourceProtection.php) supplies the exact paths and the project’s mount policy. [`MountGuard::check` and `requireIdleHost`](../../../scripts/Tooling/MountGuard.php) share host observation and interpretation between native Docker mount snapshots. The scan must see a read on that exact target; unknown visibility holds it. After both snapshots qualify, Agent OS checks selected Docker absence separately, including unused networks and volumes, reserved builders and task image tags. A returned resource holds removal; the check does not remove it. Both running and stopped configured paths are checked by physical ancestry. An unresolved running path, unknown volume storage, overlap or unqualified parent mount holds deletion. |
 | 4 | Before removing a human QA cache or invoking Worktrunk, `WorktreeRemoval` checks consumers, then rechecks the source, ref, pinned locator and exact finish proof. Before deleting the saved directory, it checks consumers and directory identity, then rechecks source absence, Git outcomes, the locator and the finish proof. A hold preserves the remaining state; it does not undo earlier effects. |
 
 Both output paths recheck directory identity and the locator after the consumer and absence checks. Registered
-output also requires the saved Docker inventory to reconcile. For each install directory, dependency retirement
+output also requires the saved Docker inventory to reconcile. [`Recovery::cleanup`](../../../scripts/Runtime/Recovery.php)
+checks each pending Compose input or recovery record at its own deletion boundary after Docker teardown. A
+repeat with no record or output to remove does not run a host-reader scan. For each install directory, dependency retirement
 rechecks consumers, selected Docker absence and source authority, then compares the current root and its entries
 against the original inventory and checks native protections. It rechecks the locator before calling native
 removal. Publication and hook inspection still precede the final consumer checks. These checks do not lock
