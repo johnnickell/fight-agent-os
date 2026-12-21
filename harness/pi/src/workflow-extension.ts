@@ -157,7 +157,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
       const { publication, removed, localIssue } = run.retirement;
       const cleanup = removed ? 'Source and registration are already absent; inspect only remaining saved runtime and ref effects.' :
         'Verify task Docker state first; a source hold does not block eligible teardown.';
-      return `${start} Pi verified Land readiness at ${publication.head} on ${publication.pr} into ${publication.baseBranch}. Do not dispatch Land or repeat publication. From the safe checkout, follow automatic cleanup continuation for the exact original path ${run.previous.checkout}. ${cleanup}${localIssue ? ` Source hold: ${localIssue}.` : ''} Keep ${counts(run)} unchanged.`;
+      return `${start} Pi verified Land readiness at ${publication.head} on ${publication.pr} into ${publication.baseBranch}. Do not replay publication. Follow automatic cleanup continuation. From the safe checkout, target the exact original path ${run.previous.checkout}. ${cleanup}${localIssue ? ` Source hold: ${localIssue}.` : ''} Keep ${counts(run)} unchanged.`;
     }
     if (run.closeout) {
       const { localHead, head, attempt, issue, localIssue, state, remoteHead, pr, isDraft, readinessOnly, removed } = run.closeout;

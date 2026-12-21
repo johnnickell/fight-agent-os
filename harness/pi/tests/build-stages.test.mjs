@@ -1028,8 +1028,8 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
       const expectContinuation = async () => {
         const next = await owner.input(input);
         assert.equal(next.action, 'transform', owner.notices.at(-1));
-        assert.match(next.text, /Do not dispatch Land or repeat publication/);
-        assert.ok(next.text.includes(`follow automatic cleanup continuation for the exact original path ${request.checkout}`));
+        assert.ok(next.text.includes('Do not replay publication. Follow automatic cleanup continuation.'));
+        assert.ok(next.text.includes(`From the safe checkout, target the exact original path ${request.checkout}.`));
       };
       const expectComplete = async (kept = false) => {
         const completed = [...entries];
