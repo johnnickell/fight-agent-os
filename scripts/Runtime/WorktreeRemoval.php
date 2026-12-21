@@ -268,7 +268,8 @@ final class WorktreeRemoval
                 $verifyFinishProof();
                 SourceProtection::checkRoots(
                     $installation->main,
-                    [$state],
+                    'finish',
+                    ['generated settings' => $state],
                     static fn () => Teardown::requireAbsent($installation)
                 );
                 Native::require(
@@ -380,7 +381,12 @@ final class WorktreeRemoval
             $cache = $installation->cache();
             if (Native::exists($cache)) {
                 $identity = WorktreeLayout::directoryIdentity($cache, 'QA cache');
-                SourceProtection::checkRoots($main, [$cache], static fn () => Teardown::requireAbsent($installation));
+                SourceProtection::checkRoots(
+                    $main,
+                    'finish',
+                    ['QA cache' => $cache],
+                    static fn () => Teardown::requireAbsent($installation)
+                );
                 $sourceState();
                 Native::require(
                     $identity !== null && WorktreeLayout::directoryIdentity($cache, 'QA cache') === $identity,
@@ -405,7 +411,6 @@ final class WorktreeRemoval
         }
         if ($retireDependencies && $present) {
             self::hooks($main, $checkout, false);
-            SourceProtection::checkConsumers($installation);
             $sourceState();
             DependencyRetirement::retire($installation, static fn () => $sourceState());
             $sourceState();
@@ -419,9 +424,6 @@ final class WorktreeRemoval
         $sourceState();
         $target = $present ? $checkout : $branch;
         Native::require($target !== '', 'No exact native removal target');
-        if ($present) {
-            SourceProtection::checkConsumers($installation);
-        }
         if ($runtimeFreeFixture) {
             $teardown();
         } else {
@@ -435,14 +437,23 @@ final class WorktreeRemoval
                 'oid'     => $oid,
                 'branch'  => $branch
             ])."\n";
-            Native::writePrivate($installation->state().'/finish.json', $proof);
+            $savedProof = self::finishProof($installation);
+            if ($savedProof === null) {
+                Native::writePrivate($installation->state().'/finish.json', $proof, exclusive: true);
+            } else {
+                Native::require($savedProof === $proof, 'Exact finish proof changed; retain source and saved settings');
+            }
             $finishDigest = hash('sha256', $proof);
             $verifyIdentity();
         }
-        SourceProtection::release($installation, $targets);
         $verifyAbsent = $runtimeFreeFixture ? null : static fn () => Teardown::requireAbsent($installation);
+        if ($targets !== []) {
+            SourceProtection::checkRoots($main, 'finish', ['source' => $checkout], $verifyAbsent);
+            $sourceState();
+            SourceProtection::release($installation, $targets);
+        }
         if ($present) {
-            SourceProtection::checkConsumers($installation, $verifyAbsent);
+            SourceProtection::checkRoots($main, 'finish', ['source' => $checkout], $verifyAbsent);
         } elseif ($verifyAbsent !== null) {
             $verifyAbsent();
         }

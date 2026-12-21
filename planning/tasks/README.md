@@ -822,7 +822,9 @@
 | [TASK-00817](00817-TASK.md) | Allow cleanup when an unrelated Docker container restarts | done | — |
 | [TASK-00818](00818-TASK.md) | Make adversarial testing opt-in for routine delivery | done | — |
 | [TASK-00819](00819-TASK.md) | Simplify Build recovery and eliminate duplicated coordinator decisions | wontfix | — |
-| [TASK-00820](00820-TASK.md) | Share host reader checks at the point of removal | ready-for-agent | — |
+| [TASK-00820](00820-TASK.md) | Share host reader checks at the point of removal | done | — |
 | [TASK-00821](00821-TASK.md) | Provide one checkout-aware project command for local environments | ready-for-agent | — |
 | [TASK-00822](00822-TASK.md) | Use one project selection through Build and cleanup | ready-for-agent | — |
+| [TASK-00823](00823-TASK.md) | Find repeatable work in successful runs and measure what software takes over | done | — |
+| [TASK-00824](00824-TASK.md) | Qualify Common 2 and AccessControl together in Fight Agent OS | ready-for-agent | — |
 <!-- /planning:records -->

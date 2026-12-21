@@ -63,6 +63,249 @@ final class MountGuard
     }
 
     /**
+     * Checks readers of one canonical regular file or directory without changing it
+     *
+     * @return array{state: 'open'|'idle'|'unknown', reason: string}
+     */
+    public static function hostReaders(string $root, string $target): array
+    {
+        Provider::require(1, ['host-readers']);
+        clearstatcache(true);
+        $entry = @lstat($target);
+        if ($entry === false) {
+            return ['state' => 'unknown', 'reason' => 'cannot inspect the target'];
+        }
+        $type = $entry['mode'] & 0170000;
+        $directory = $type === 0040000;
+        if (
+            (!$directory && $type !== 0100000) || realpath($target) !== $target
+            || !posix_access($target, $directory ? POSIX_R_OK | POSIX_X_OK : POSIX_R_OK)
+        ) {
+            return ['state' => 'unknown', 'reason' => 'target is not a visible canonical file or directory'];
+        }
+        $probe = @fopen($target, 'rb');
+        if (!is_resource($probe)) {
+            return ['state' => 'unknown', 'reason' => 'cannot open the target for a visibility check'];
+        }
+        try {
+            $identity = static fn (array|false $stat): array => array_intersect_key($stat ?: [], array_flip([
+                'dev', 'ino', 'mode'
+            ]));
+            $mounts = PHP_OS_FAMILY === 'Linux' ? @file_get_contents('/proc/self/mountinfo') : false;
+            [$exit, $output, $error] = Native::process([
+                'env', 'LC_ALL=C', 'lsof', '-nP', '-F0puaftni', ...($directory ? ['+D'] : ['--']), $target
+            ], $root, capture: true, timeout: 60);
+            clearstatcache(true);
+            if (
+                realpath($target) !== $target || $identity($entry) !== $identity(fstat($probe))
+                || $identity($entry) !== $identity(@lstat($target))
+            ) {
+                return ['state' => 'unknown', 'reason' => 'target identity changed during the scan'];
+            }
+            $readers = self::readerFields($output);
+            $probeName = self::readerName($target);
+            $seen = null;
+            $sharing = [];
+            foreach ($readers as [$pid, $uid, $file]) {
+                $descriptor = preg_match('/^\*?[0-9]+$/D', $file['f']) === 1;
+                if (
+                    $seen === null && $pid === (string) getmypid() && $uid === (string) posix_getuid()
+                    && $descriptor && ($file['a'] ?? null) === 'r'
+                    && ($file['t'] ?? null) === ($directory ? 'DIR' : 'REG')
+                    && ($file['i'] ?? null) === (string) $entry['ino']
+                ) {
+                    // Defer at most one possible self read. Any additional handle still blocks.
+                    $seen = $probeName !== null && ($file['n'] ?? null) === $probeName;
+                    continue;
+                }
+                if (
+                    PHP_OS_FAMILY === 'Darwin' && $uid === (string) posix_getuid() && $descriptor
+                    && ($file['a'] ?? null) === 'r' && in_array($file['t'] ?? null, ['REG', 'DIR'], true)
+                    && ($sharing[$pid] ??= self::dockerDesktopReader($root, $pid))
+                ) {
+                    continue;
+                }
+
+                return [
+                    'state'  => 'open',
+                    'reason' => 'native scan found an active reader, writer or working directory'
+                ];
+            }
+            if ($seen === false) {
+                return ['state' => 'unknown', 'reason' => 'native scan could not confirm the exact target name'];
+            }
+            if ($seen === null || !in_array($exit, [0, 1], true)) {
+                return ['state' => 'unknown', 'reason' => 'scan did not establish target visibility (exit '.$exit.')'];
+            }
+            if ($error === '') {
+                return ['state' => 'idle', 'reason' => 'native scan saw the target and no active readers'];
+            }
+            if (
+                $mounts !== false && $mounts === @file_get_contents('/proc/self/mountinfo')
+                && self::disjointWarnings($error, $mounts, $target, $entry['dev'])
+            ) {
+                return ['state' => 'idle', 'reason' => 'native scan saw the target; filesystem warnings are disjoint'];
+            }
+
+            return ['state' => 'unknown', 'reason' => 'native diagnostics could affect target visibility'];
+        } catch (RuntimeException $error) {
+            return ['state' => 'unknown', 'reason' => $error->getMessage()];
+        } finally {
+            fclose($probe);
+        }
+    }
+
+    /**
+     * Requires known idle host readers for the exact deletion target
+     */
+    public static function requireIdleHost(string $root, string $target, string $operation, string $targetClass): void
+    {
+        $observation = self::hostReaders($root, $target);
+        $message = '%s retained %s %s (host readers: %s; %s). ';
+        $message .= $observation['state'] === 'open' ? 'Clear the reader' : 'Restore target visibility';
+        $message .= ' and retry the same operation.';
+        Native::require($observation['state'] === 'idle', sprintf(
+            $message,
+            $operation,
+            $targetClass,
+            '"'.addcslashes($target, "\0..\37\177..\377\"\\").'"',
+            $observation['state'],
+            $observation['reason']
+        ));
+    }
+
+    /**
+     * Formats an exact pathname as lsof does in the C locale, unless the result is ambiguous
+     */
+    private static function readerName(string $path): ?string
+    {
+        // NUL framing does not disable lsof's C, caret or hexadecimal escapes.
+        $name = preg_replace_callback('/[^\x20-\x7e]|\x5c/', static function (array $byte): string {
+            $code = ord($byte[0]);
+
+            return match ($code) {
+                8       => '\b',
+                9       => '\t',
+                10      => '\n',
+                12      => '\f',
+                13      => '\r',
+                92      => '\\\\',
+                255     => '^?',
+                default => $code < 32 ? '^'.chr($code + 64) : sprintf('\x%02x', $code)
+            };
+        }, $path);
+        // Caret escapes are not quoted. Reject a caret spelling if it can consume a control byte.
+        $caret = '/\^(?:[A-GKN-Z?\x5b\x5d-\x5f]';
+        // For ^\ the remaining backslashes must still form pairs or an escape.
+        $caret .= '|\x5c(?:\x5c\x5c)*(?:[^\x5c]|$|\x5c[bfrnt]|\x5cx[0-9a-f]{2}))/';
+
+        return $name !== null && preg_match($caret, $name) === 0 ? $name : null;
+    }
+
+    /**
+     * Reads the process and descriptor sets in native NUL-framed field output
+     *
+     * @return list<array{string,string,array{f:string,a?:string,t?:string,i?:string,n?:string,...<array-key,string>}}>
+     */
+    private static function readerFields(string $output): array
+    {
+        $readers = [];
+        $pid = $uid = null;
+        if ($output === '') {
+            return [];
+        }
+        Native::require(str_ends_with($output, "\0\n"), 'Incomplete native reader records');
+        foreach (explode("\0\n", substr($output, 0, -2)) as $set) {
+            $fields = [];
+            foreach (explode("\0", $set) as $field) {
+                Native::require($field !== '' && !isset($fields[$field[0]]), 'Invalid native reader field');
+                $fields[$field[0]] = substr($field, 1);
+            }
+            if (isset($fields['p'])) {
+                $pid = $fields['p'];
+                $uid = $fields['u'] ?? '';
+                Native::require(ctype_digit($pid) && ctype_digit($uid), 'Invalid native reader process');
+            } else {
+                Native::require($pid !== null && isset($fields['f']), 'Invalid native reader record');
+                $readers[] = [$pid, $uid, $fields];
+            }
+        }
+
+        return $readers;
+    }
+
+    /**
+     * Qualifies the existing read-only Docker Desktop file-sharing exception
+     */
+    private static function dockerDesktopReader(string $root, string $pid): bool
+    {
+        try {
+            $executable = Native::text(['ps', '-p', $pid, '-o', 'comm='], $root);
+            $account = posix_getpwuid(posix_getuid());
+            $sharingExecutable = '/System/Library/Frameworks/Virtualization.framework/Versions/A/';
+            $sharingExecutable .= 'XPCServices/com.apple.Virtualization.VirtualMachine.xpc/';
+            $sharingExecutable .= 'Contents/MacOS/com.apple.Virtualization.VirtualMachine';
+            if (!is_array($account) || $executable !== $sharingExecutable) {
+                return false;
+            }
+            $disk = $account['dir'].'/Library/Containers/com.docker.docker/Data/vms/0/data/Docker.raw';
+            [$exit, $output, $error] = Native::process(['lsof', '-nP', '-p', $pid, '-Fn'], $root, capture: true);
+
+            return $exit === 0 && $error === '' && is_file($disk)
+                && in_array('n'.$disk, Native::lines($output), true);
+        } catch (RuntimeException) {
+            return false;
+        }
+    }
+
+    /**
+     * Checks that each recognized Linux filesystem warning concerns a separate mount
+     */
+    private static function disjointWarnings(string $error, string $inventory, string $target, int $device): bool
+    {
+        if (!str_ends_with($inventory, "\n") || !str_ends_with($error, "\n")) {
+            return false;
+        }
+        // Linux dev_t packs a device's major and minor numbers into separate bit ranges.
+        $major = (($device >> 8) & 0xfff) | (($device >> 32) & ~0xfff);
+        $minor = ($device & 0xff) | (($device >> 12) & ~0xff);
+        $targetDevice = $major.':'.$minor;
+        $mounts = [];
+        foreach (Native::lines(substr($inventory, 0, -1)) as $line) {
+            if (preg_match('~^\d+ \d+ (\d+:\d+) /\S* (/\S*) \S+ (?:\S+ )*- (\S+) \S+ \S+$~D', $line, $row) !== 1) {
+                return false;
+            }
+            $point = (string) preg_replace_callback('/\\\\([0-7]{3})/', static fn (array $byte): string => chr(
+                (int) octdec($byte[1]) & 0xff
+            ), $row[2]);
+            if (str_starts_with($point, $target.'/')) {
+                return false;
+            }
+            $mounts[$point][] = [$row[1], $row[3]];
+        }
+        $lines = Native::lines(substr($error, 0, -1));
+        $statWarning = "~^lsof: WARNING: can't stat\\(\\) ([a-zA-Z0-9_.-]+) file system (/[^\\x00-\\x1f\\\\\\\\]+)$~D";
+        foreach (array_chunk($lines, 2) as $warning) {
+            if (
+                ($warning[1] ?? '') !== '      Output information may be incomplete.'
+                || preg_match($statWarning, $warning[0], $parts) !== 1
+            ) {
+                return false;
+            }
+            [, $type, $point] = $parts;
+            $matches = $mounts[$point] ?? [];
+            if (
+                count($matches) !== 1 || $matches[0][0] === $targetDevice || $matches[0][1] !== $type
+                || $point === '/' || $point === $target || str_starts_with($target, $point.'/')
+            ) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * Checks configured host paths and returns the qualified inventory and physical identities
      *
      * @phpstan-param Inventory $inventory

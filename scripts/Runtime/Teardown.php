@@ -181,7 +181,12 @@ final class Teardown
             try {
                 $identity = WorktreeLayout::directoryIdentity($output, 'Runtime output');
                 $installation->verifyTeardownIdentity();
-                SourceProtection::checkRoots($main, [$output], static fn () => self::requireAbsent($installation));
+                SourceProtection::checkRoots(
+                    $main,
+                    'down',
+                    ['runtime output' => $output],
+                    static fn () => self::requireAbsent($installation)
+                );
                 Native::require(
                     $identity !== null && WorktreeLayout::directoryIdentity($output, 'Runtime output') === $identity,
                     'Runtime output changed before removal'
@@ -332,10 +337,15 @@ final class Teardown
                     'Output identity not established or changed; retain it and recover the original output'
                 );
                 $installation->verifyTeardownIdentity();
-                SourceProtection::checkRoots($main, [$output], static function () use ($installation, $verify): void {
-                    Native::require($verify() === [], 'Docker resources reappeared before output retirement');
-                    self::requireAbsent($installation);
-                });
+                SourceProtection::checkRoots(
+                    $main,
+                    'down',
+                    ['runtime output' => $output],
+                    static function () use ($installation, $verify): void {
+                        Native::require($verify() === [], 'Docker resources reappeared before output retirement');
+                        self::requireAbsent($installation);
+                    }
+                );
                 Native::require(
                     is_writable(dirname($output)),
                     'Runtime output parent is read-only; restore access and retry'

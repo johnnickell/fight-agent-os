@@ -81,7 +81,7 @@ selection and the original Build for work already underway.
 2. Complete only outstanding [pilot evidence](tasks/00772-TASK.md). Symfony can move CI to the shared
    action separately from lifecycle work. Verify the actual workflow and immutable kit together.
    Changing a kit cannot supply files absent from both releases. Keep stable promotion separate.
-3. Share [host reader detection](tasks/00820-TASK.md) at deletion time. Then deliver
+3. After [shared host reader detection](tasks/00820-TASK.md) reaches `develop`, deliver
    [one project command](tasks/00821-TASK.md) and [one selection across Pi roles](tasks/00822-TASK.md).
    The provider owns operations, each repository declares its application needs and Pi preserves
    assignment and independent verdicts. Measure repeated actions, manual prompts and live peer continuity.

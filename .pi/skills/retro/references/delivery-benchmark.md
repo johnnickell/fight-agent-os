@@ -62,10 +62,11 @@ change. Call out recurrence or regressions even when the rate improved. Name the
 supported by evidence, a proposed experiment, its owner, expected benefit and the next measurement (window,
 metric and checks). If evidence cannot rank constraints, say so and name the missing decision or evidence.
 
-For recurring decisions, record which now work without model calls and which still need judgment, including
-exceptions. Apply Retro's decision replay guidance. Include the operating and correction costs of the
-replacement. Credit only observed outcomes; count a shared benefit once across projects, not again as an
-extra saving on top of the observed rate.
+If a selected improvement moves routine work into software, use
+[Retro's before-and-after comparison](../SKILL.md#if-a-selected-improvement-moves-work-into-software).
+Use the same comparable cases and existing records for the effort and quality measures. Keep this comparison
+alongside the benchmark rate, not as an extra saving added to it. Count a shared benefit once across projects.
+Do not collect new telemetry or treat fewer calls as a gain when outcomes get worse.
 
 Return the report in chat and follow Retro's existing selection-only Planning handoff. Keep only approved
 aggregates, definitions and shareable references in the existing reporting location. Do not write a new
