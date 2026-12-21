@@ -26,12 +26,9 @@ report and publication procedure.
    cwd/origin/base/head/branch/status and full effective diff, including any reconciliation bridge. Disclose
    implementation/evidence contributions: a contributor cannot independently accept. Review is read-only over
    source/planning. A bound pass writes only to its assigned private evidence directory and assessment file.
-2. **Reuse, don't multiply.** Follow the one shared [resource procedure](../../../docs/engineering/RESOURCE_LIFECYCLE.md).
-   Validate/reuse Work's Compose project/native state; no Docker worker-registration or receipt gate.
-   Use [private verification](../../../docs/engineering/RESOURCE_LIFECYCLE.md#prepare-an-isolated-task-for-private-verification)
-   for ordinary focused reruns, if needed. Verify the route identity in smoke evidence; private localhost
-   is not shared routing evidence. Missing required source/readiness identity is Unverified, not another
-   setup stack. Own probes have finite `finally` teardown. Keep evidence while roles need it, not permanent source/fixture archives.
+2. **Reuse, don't multiply.** Follow the [installed project runbook](../../../docs/engineering/PROJECT_ENVIRONMENTS.md#use-from-pi)
+   and reuse Work's assigned runtime. Missing identity or readiness is Unverified, not another setup stack.
+   Retire only your own disposable probes and retain required evidence outside their source.
 3. **Challenge your assigned pass.** [Match verification to the deliverable](../../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable),
    separating the current change from future work. Spec maps every TASK criterion to evidence and
    [challenges criteria that do not reasonably express the intended outcome](../../../docs/engineering/REVIEW.md#challenge-acceptance-criteria).

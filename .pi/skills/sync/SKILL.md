@@ -44,8 +44,8 @@ shared host change or nested dispatch; missing support holds delegation, not ind
    scope and the live base/ref/PR, completes outstanding authorized effects and verifies publication and cleanup.
    No second approval for an admitted effect and no routine new Review/QA. A changed base/ref/PR holds an
    affected push, not authority to substitute another candidate.
-4. Inspect publication and cleanup postconditions. When needed, follow [automatic cleanup continuation](../../../docs/engineering/LANDING.md#automatic-cleanup-continuation)
-   after worker exit. Report actual PR, old/new commits, original verdicts, gate provenance/warnings and separate
+4. Verify publication and use the cleanup result from the [installed project runbook](../../../docs/engineering/PROJECT_ENVIRONMENTS.md#use-from-pi).
+   Report actual PR, old/new commits, original verdicts, gate provenance/warnings and separate
    resource outcomes. Use [readable handoffs](../../../docs/engineering/HANDOFFS.md#readable-handoff-text) and
    end `Next:` with the human PR URL or precise remaining owner/action. Release only your own settled lock.
 

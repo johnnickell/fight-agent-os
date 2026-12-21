@@ -2535,7 +2535,7 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
               const start = () => checkPublicationStage(ctx, atCloseout, [...history, ...settledReady]);
               const resumed = await oneObservation(resolve, 'open');
               assert.equal(resumed.publication.head, closed);
-              assert.equal(resumed.retirement.state, 'pending');
+              assert.equal(resumed.retirement, undefined); // Legacy acks are not command results.
               assert.equal(resumed.repairsUsed, 1);
               const binding = await oneObservation(start, 'open');
               assert.equal(binding.cleanupOnly, true);
@@ -2725,9 +2725,11 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
               const dirty = join(data.checkout, 'cleanup-untracked');
               writeFileSync(dirty, 'Preserve untracked work');
               try {
-                const { retirement } = await resolve();
-                assert.deepEqual([retirement.state, retirement.publication, retirement.removed], ['pending', ready, false]);
-                assert.match(retirement.localIssue, /uncommitted changes/i);
+                const resumed = await resolve();
+                assert.equal(resumed.retirement, undefined);
+                const { removed, ...publication } = resumed.publication;
+                assert.equal(removed, false);
+                assert.deepEqual(publication, ready);
                 assert.equal(readFileSync(dirty, 'utf8'), 'Preserve untracked work');
                 assert.throws(retry.check, /checkout is not clean/i);
               } finally { rmSync(dirty); }

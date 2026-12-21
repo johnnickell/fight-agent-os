@@ -9,9 +9,10 @@ import { allowanceType, attemptEntry, buildRepairCount, historyCandidate, outsta
 import { directRepairIncrease, repairApprovalError, saveRepairAllowance } from './build/repair-approval.ts';
 import { activeSimplify, simplifyAttempt, simplifyType } from './build/simplify.mjs';
 import { originRepo, publicationDiff, simplifyPR } from './build/publication.mjs';
-import { requireRegisteredCheckout, worktreeRoots } from './build/target.mjs';
+import { readCandidate, requireRegisteredCheckout, worktreeRoots } from './build/target.mjs';
 import { WorkflowAccess, skillEffects } from './workflow/access.mjs';
 import { agentOsBase, requireCanonicalRunRoot, selectTaskCheckout } from './workflow/task-checkout.mjs';
+import { deliveryInputs, projectRunbook, registeredProject, runProject } from './workflow/project-command.mjs';
 import { inChildSessionContext } from '../vendor/pi-subagents/src/child-context.ts';
 import { closeWorkflow, stageIdentity, isSdkSession, publishWorkflow, rememberSdkSession, sessionWorkflow, stageBinding } from './build/authority.mjs';
 import { installStatusFooter } from './status-footer.ts';
@@ -48,6 +49,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
   const childFactory = inChildSessionContext();
   let workflow = new WorkflowAccess();
   let sessionId = '', failure: string | undefined, question: string | undefined;
+  let cleanupResume: { task: string; attempt: string } | undefined;
   const status = (ctx: ExtensionContext, task?: string) => {
     const binding = stageBinding(ctx.sessionManager);
     const buildTask = task ?? workflow.taskId;
@@ -59,10 +61,10 @@ export default function installWorkflow(pi: ExtensionAPI) {
       ...(buildTask ? { recordedBuild: { task: buildTask, repairs, unsettledAttempt: pending?.attempt ?? null } } : {}),
       workflow: { skill: workflow.skill, effect: question ? 'inspect' : skillEffects[workflow.skill], taskId: workflow.taskId,
         ...(question ? { question } : {}),
-        checkout: workflow.checkout, launcherRole: workflow.launcher },
+        checkout: workflow.checkout, ...(workflow.project && { project: workflow.project.slug }), launcherRole: workflow.launcher },
       ...(binding ? { stage: { role: binding.role, skill: binding.skill, task: binding.task, attempt: binding.attempt,
         parent: binding.parent, candidate: binding.head, evidenceBase: binding.base, evidenceDir: binding.evidenceDir, canonicalReport: binding.report,
-        coordinator: binding.workflow, sync: binding.sync, reviewPass: binding.reviewPass, effects: binding.effects, live: binding.live } } : {}) };
+        coordinator: binding.workflow, project: binding.project?.slug, sync: binding.sync, reviewPass: binding.reviewPass, effects: binding.effects, live: binding.live } } : {}) };
   };
   installAuditTeam(pi, ctx => !childFactory && !isSdkSession(ctx.sessionManager) &&
     pi.getFlag('fight-tool-policy') === undefined);
@@ -79,12 +81,70 @@ export default function installWorkflow(pi: ExtensionAPI) {
       const value = status(ctx, task);
       return { content: [{ type: 'text', text: JSON.stringify(value) }], details: value };
     } });
+  pi.registerTool({ name: 'fight_project', label: 'Run the installed project command',
+    description: 'Run fight-project for the original project, TASK and checkout. Use the installed project runbook. Retirement is limited to bound Land or the exact disposable QA checkout.',
+    parameters: Type.Object({ action: Type.Union([Type.Literal('up'), Type.Literal('status'), Type.Literal('logs'), Type.Literal('stop'), Type.Literal('down')]),
+      qaCheckout: Type.Optional(Type.String()) }, { additionalProperties: false }),
+    async execute(_id, { action, qaCheckout }, _signal, _update, ctx) {
+      const binding = stageBinding(ctx.sessionManager);
+      if (!binding && cleanupResume && action === 'down' && qaCheckout === undefined && workflow.taskId === cleanupResume.task) {
+        const approved = cleanupResume;
+        cleanupResume = undefined;
+        const run = await locateBuild(ctx, approved.task);
+        const previous = run.previous;
+        if (run.parent !== ctx.sessionManager.getSessionId() || previous?.attempt !== approved.attempt ||
+            !previous.project || !run.evidenceDir || run.retirement?.state !== 'pending' || !ownsBuild(run.taskDir, run.parent, run.run)) {
+          throw Error('The verified cleanup continuation changed; resume the original Build');
+        }
+        const publication = run.retirement.publication;
+        let inputs, hold;
+        try { inputs = deliveryInputs(publication, run.evidenceDir, previous.checkout); }
+        catch (error) { hold = error instanceof Error ? error.message : 'Delivery outcome is unavailable'; }
+        const result = await runProject(previous.project, previous, 'down', inputs);
+        const { diagnostic: _diagnostic, ...record } = result;
+        return { content: [{ type: 'text', text: JSON.stringify({ ...result, ...(hold && { hold }) }) }],
+          details: { continuation: { attempt: previous.attempt, checkout: previous.checkout, publication }, result: record } };
+      }
+      if (!binding && workflow.skill === 'work' && workflow.project && workflow.checkout && workflow.taskId &&
+          qaCheckout === undefined && ['up', 'status', 'logs'].includes(action)) {
+        const base = worktreeRoots(ctx.cwd)[0], checkout = workflow.checkout, task = workflow.taskId;
+        if (!ownsBuild(buildTaskDir(base, task), ctx.sessionManager.getSessionId())) throw Error('No active Work assignment');
+        requireRegisteredCheckout(base, { base, checkout });
+        const result = await runProject(workflow.project, { base, checkout, task, branch: readCandidate(checkout).branch }, action);
+        return { content: [{ type: 'text', text: JSON.stringify(result) }], details: {} };
+      }
+      if (!binding?.live || !binding.admitted || !binding.project) throw Error('No active adopted project assignment');
+      if (binding.cleanupOnly && action !== 'down') throw Error('This assignment is cleanup only');
+      const qa = binding.role === 'qa' && action === 'down';
+      if (qa !== (qaCheckout !== undefined)) throw Error('Disposable QA retirement needs its exact existing checkout');
+      if (['stop', 'down'].includes(action) && !qa && !binding.effects.includes('owned-cleanup')) throw Error('Retirement is not in this assignment');
+      if (action === 'up' && binding.checkout === binding.base && !binding.effects.includes('source')) throw Error('This assignment does not authorize main startup');
+      const subject = qa ? { ...binding, checkout: qaCheckout, branch: `qa/${binding.task.toLowerCase()}/${binding.head}` } : binding;
+      if (qa && (qaCheckout === binding.base || !qaCheckout?.startsWith('/') || resolve(qaCheckout) !== qaCheckout)) throw Error('Select the exact disposable QA checkout');
+      let evidence, hold;
+      if (qa) evidence = { oid: binding.head };
+      else if (action === 'down' && subject.checkout !== subject.base) {
+        if (binding.retirementStarted) throw Error('This assignment already ran or is running retirement');
+        binding.retirementStarted = true;
+        try {
+          const publication = binding.retirementPublication();
+          evidence = deliveryInputs(publication, binding.evidenceDir, binding.checkout);
+        } catch (error) { hold = error instanceof Error ? error.message : 'Publication evidence is unavailable'; }
+      }
+      const result = await runProject(binding.project, subject, action, evidence);
+      if (action === 'down' && !qa) {
+        const { diagnostic: _diagnostic, ...record } = result;
+        binding.projectRetirement = record;
+      }
+      return { content: [{ type: 'text', text: JSON.stringify({ ...result, ...(hold && { hold }) }) }], details: result };
+    } });
   const hasSkill = (name: string) => pi.getCommands().some(command =>
     command.source === 'skill' && command.name === `skill:${name}`);
   const selectedCheckout = (task: string, { checkout, branch, head }: { checkout: string; branch: string; head: string }) =>
     `Native Pi selected ${checkout} on ${branch} at ${head} for ${task}. Pi’s working directory has not changed.`;
   pi.on('session_start', async (event, ctx) => {
     candidateInput = undefined;
+    cleanupResume = undefined;
     sessionId = ctx.sessionManager.getSessionId(); failure = undefined; question = undefined;
     try {
       const handoff = buildResumeHandoffs.get(sessionId);
@@ -162,10 +222,9 @@ export default function installWorkflow(pi: ExtensionAPI) {
     }
     if (run.readinessHold) return `${start} ${run.readinessHold} The exact retained candidate is ${run.deliveryHead} in ${run.previous.checkout}. Continue authorized independent evidence work on it under the normal report rules. No source changes, PR writes, closeout or cleanup; do not infer delivery. Keep ${counts(run)} unchanged.`;
     if (!revision && run.retirement?.state === 'pending') {
-      const { publication, removed, localIssue } = run.retirement;
-      const cleanup = removed ? 'Source and registration are already absent; inspect only remaining saved runtime and ref effects.' :
-        'Verify task Docker state first; a source hold does not block eligible teardown.';
-      return `${start} Pi verified Land readiness at ${publication.head} on ${publication.pr} into ${publication.baseBranch}. Do not replay publication. Follow automatic cleanup continuation. From the safe checkout, target the exact original path ${run.previous.checkout}. ${cleanup}${localIssue ? ` Source hold: ${localIssue}.` : ''} Keep ${counts(run)} unchanged.`;
+      const { publication } = run.retirement;
+      cleanupResume = { task: run.task, attempt: run.previous.attempt };
+      return `${start} Pi verified Land readiness at ${publication.head} on ${publication.pr}. Read the installed runbook and call fight_project with action down once for the original assignment. Report its result; do not replay publication, setup or any stage. Keep ${counts(run)} unchanged.`;
     }
     if (run.closeout) {
       const { localHead, head, attempt, issue, localIssue, state, remoteHead, pr, isDraft, readinessOnly, removed } = run.closeout;
@@ -215,7 +274,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
       }
     }
     const proceed = workflow.resumeBuild({ entries, sessionId, checkpoint: run.reopening?.afterEntry && run.merged ? run.reopening.afterEntry : run.checkpoint,
-      task: run.task, target: run.checkout ?? run.previous?.checkout,
+      task: run.task, project: run.previous?.project, target: run.checkout ?? run.previous?.checkout,
       reserved: run.reserved, checkReserved: (checkout: string) => requireRegisteredCheckout(ctx.cwd, { checkout, base: run.base }),
       initialCheckout: run.initialCheckout,
       ...(restore ? { prepare: () => {
@@ -557,19 +616,20 @@ export default function installWorkflow(pi: ExtensionAPI) {
         const { taskId: task } = requested;
         if (/^TASK-\d{5}$/.test(task ?? '')) {
           try {
-            const base = agentOsBase(ctx.cwd);
-            if (base) {
-              const saved = workflow.savedWork({ entries: ctx.sessionManager.getEntries(), sessionId, task,
-                checkout: requested.checkout });
+            const legacyBase = agentOsBase(ctx.cwd), base = legacyBase ?? worktreeRoots(ctx.cwd)[0];
+            const saved = workflow.savedWork({ entries: ctx.sessionManager.getEntries(), sessionId, task,
+              checkout: requested.checkout });
+            const project = saved ? saved.project : registeredProject(base);
+            if (legacyBase || project) {
               requireCanonicalRunRoot(base);
               const taskDir = buildTaskDir(base, task!), owner = workOwner(taskDir), owned = ownsBuild(taskDir, sessionId);
               if (!owned) claimBuild(taskDir, sessionId, owner);
               try {
-                const target = selectTaskCheckout(base, task!, saved?.checkout ?? requested.checkout, !!saved);
-                workflow.input(event.text, event.source, hasSkill, persistRole, { checkout: target.checkout,
+                const target = selectTaskCheckout(base, task!, saved?.checkout ?? requested.checkout, !!saved, project ?? null);
+                workflow.input(event.text, event.source, hasSkill, persistRole, { checkout: target.checkout, project: target.project,
                   kind: saved?.kind ?? (requested.checkout ? 'explicit' : 'default') });
                 publishWorkflow(ctx.sessionManager, workflow);
-                return { action: 'transform' as const, text: `${event.text}\n\n${selectedCheckout(task!, target)}` };
+                return { action: 'transform' as const, text: `${event.text}\n\n${selectedCheckout(task!, target)}${target.project ? ` Read the installed runbook at ${projectRunbook(target.project)} for ${target.project.slug}.` : ''}` };
               } catch (error) { if (!owned) releaseBuilds(sessionId, taskDir); throw error; }
             }
           } catch (error) {
@@ -664,8 +724,8 @@ export default function installWorkflow(pi: ExtensionAPI) {
             if ((simplify || run.simplification && !run.cleanNoOp) && run.limits?.reviewOnly) {
               return { action: 'transform' as const, text: `/skill:audit-simplify ${task}\n\nThe recorded review-only limit permits findings, not checkout changes, cleanup stages or publication. Leave the current assignment and files alone.` };
             }
-            const retirementHold = run.retirementHold ?? ((run.limits?.unresolved || run.limits?.reviewOnly || run.limits?.noCheckout)
-              ? 'The recorded operator authority does not allow checkout changes' : undefined);
+            const retirementHold = run.limits?.unresolved || run.limits?.reviewOnly || run.limits?.noCheckout
+              ? 'The recorded operator authority does not allow checkout changes' : undefined;
             const retirement = run.cleanNoOp && run.retirementPending
               ? `No cleanup commit for ${task}. ${retirementHold
                 ? `Retirement held for ${run.previous.checkout}: ${retirementHold}. Leave that checkout and its branch untouched.`
@@ -723,9 +783,9 @@ export default function installWorkflow(pi: ExtensionAPI) {
                 return { action: 'handled' as const };
               }
               if (!revision && !cleanup && run.retirement?.state === 'complete') {
-                const { publication, retained } = run.retirement;
+                const { publication } = run.retirement;
                 inspectedPublication = { task, pr: publication.pr };
-                ctx.ui.notify(`${task}: verified ${publication.pr} at ${publication.head}; ${counts(run)}. Retirement verified for ${run.previous.checkout}.${retained ? ` Local branch ${publication.branch} intentionally retained.` : ''} No checkout was selected.\nLedger: ${run.ledger}\n${taskEvidenceDetails(run)}`, 'info');
+                ctx.ui.notify(`${task}: verified ${publication.pr} at ${publication.head}; ${counts(run)}. Retirement verified for ${run.previous.checkout}. No checkout was selected.\nLedger: ${run.ledger}\n${taskEvidenceDetails(run)}`, 'info');
                 return { action: 'handled' as const };
               }
               const restoring = restorationPath(run);
@@ -759,14 +819,17 @@ export default function installWorkflow(pi: ExtensionAPI) {
             let target;
             try {
               if ((await locate()).file) throw new Error(`Build evidence appeared for ${task}. Enter /skill:build ${task} again to recover it.`);
-              if (base) target = selectTaskCheckout(base, task, requested.checkout);
+              const root = base ?? worktreeRoots(ctx.cwd)[0];
+              const project = registeredProject(root);
+              if (base || project) target = selectTaskCheckout(root, task, requested.checkout, false, project ?? null);
               workflow.input(event.text, event.source, hasSkill, persistRole, target ? { checkout: target.checkout,
-                kind: requested.checkout ? 'explicit' : 'default' } : undefined);
+                project: target.project, kind: requested.checkout ? 'explicit' : 'default' } : undefined);
               mkdirSync(preparedRun, { mode: 0o700 });
-              pi.appendEntry(intakeType, { task, run: preparedRun, publicationRepo: originRepo(worktreeRoots(ctx.cwd)[0]) ?? null });
+              pi.appendEntry(intakeType, { task, run: preparedRun, publicationRepo: originRepo(root) ?? null,
+                ...(target?.project && { project: target.project }) });
               publishWorkflow(manager, workflow);
             } catch (error) { releaseBuilds(sessionId, run.taskDir); throw error; }
-            return { action: 'transform' as const, text: `${event.text}\n\n${target ? `${selectedCheckout(task, target)}\n` : ''}Native Pi reserved this Build's run at ${preparedRun}. Use that exact directory for the ledger, context and attempts.` };
+            return { action: 'transform' as const, text: `${event.text}\n\n${target ? `${selectedCheckout(task, target)}${target.project ? ` Read the installed runbook at ${projectRunbook(target.project)} for ${target.project.slug}.` : ''}\n` : ''}Native Pi reserved this Build's run at ${preparedRun}. Use that exact directory for the ledger, context and attempts.` };
           } catch (error) {
             ctx.ui.notify(error instanceof Error ? error.message : 'Build recovery unavailable.', 'warning');
             return { action: 'handled' as const };

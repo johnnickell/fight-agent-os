@@ -736,7 +736,8 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
   const conflictingPR = scenario === 'conflicting committed PR';
   const f = fixture(t, 'land', true, firstDraft || retiredReady), { root, request, entries, ctx } = f;
   if (firstDraft || retiredReady) entries.push({ type: 'custom', customType: 'fight-build-intake-v1', id: randomUUID(),
-    data: { task: request.task, run: dirname(request.context), publicationRepo: 'fixture/target' } });
+    data: { task: request.task, run: dirname(request.context), publicationRepo: 'fixture/target',
+      project: { slug: 'fixture', installation: root, command: join(root, 'bin/fight-project'), supplier: null } } });
   const execute = execFileSync;
   const git = (cwd, ...args) => execute('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   const commit = (message) => git(request.checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
@@ -770,11 +771,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
   const project = 'fight-wt-' + createHash('sha256').update(`${root}\0${request.checkout}`).digest('hex').slice(0, 12);
   const runtime = join(root, 'var/worktrees', project), cache = join(root, '.runs/compose', project);
   const mock = t.mock.method(childProcess, 'execFileSync', (command, args, ...options) => {
-    if (command === join(root, 'bin/runtime')) {
-      assert.deepEqual(args, ['inspect', '--worktree', request.checkout]);
-      return JSON.stringify({ checkout: request.checkout, project, runtime, recovery: null,
-        resources: { containers: [], volumes: [], networks: [] } });
-    }
+    assert.notEqual(command, join(root, 'bin/runtime'), 'Build uses the command result without an inventory probe');
     if (command === 'gh') {
       forgeReads++;
       if (forgeUnavailable) throw Error('Controlled forge lookup outage');
@@ -1074,15 +1071,14 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
       const expectContinuation = async () => {
         const next = await owner.input(input);
         assert.equal(next.action, 'transform', owner.notices.at(-1));
-        assert.ok(next.text.includes('Do not replay publication. Follow automatic cleanup continuation.'));
-        assert.ok(next.text.includes(`From the safe checkout, target the exact original path ${request.checkout}.`));
+        assert.match(next.text, /call fight_project with action down once/);
+        assert.match(next.text, /do not replay publication/);
       };
-      const expectComplete = async (kept = false) => {
+      const expectComplete = async () => {
         const completed = [...entries];
         for (let i = 0; i < 2; i++) {
           assert.deepEqual(await owner.input(input), { action: 'handled' });
           assert.match(owner.notices.at(-1), /Retirement verified.*No checkout was selected/);
-          assert.equal(owner.notices.at(-1).includes('intentionally retained'), kept);
         }
         assert.deepEqual(entries, completed);
       };
@@ -1104,7 +1100,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
         writeFileSync(handoff, `${saved}\n${JSON.stringify({ ...result, retained_oid: request.head })}\n`);
         await expectContinuation();
         writeFileSync(handoff, `${saved}\n${JSON.stringify(result)}\n`);
-        await expectComplete(true);
+        await expectContinuation(); // Handwritten legacy JSON cannot establish retirement in an adopted run.
         assert.equal(git(root, 'rev-parse', ref), head);
         writeFileSync(handoff, saved);
       }
@@ -1115,6 +1111,13 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
         await expectContinuation();
         rmSync(path, { recursive: true });
       }
+      await expectContinuation(); // Git absence is not a successful project command result.
+      const previous = attempts().at(-1).data;
+      entries.push({ type: 'message', message: { role: 'toolResult', toolName: 'fight_project', details: {
+        continuation: { attempt: previous.attempt, checkout: request.checkout, publication: { pr, head, branch: request.branch, baseBranch: 'develop' } },
+        result: { slug: 'fixture', task: request.task, action: 'down', ok: true, checkout: request.checkout, completed: ['source_retired'] },
+      } } });
+      owner.save();
       await expectComplete();
       assert.deepEqual(attempts(), before);
       assert.equal(existsSync(request.checkout), false);

@@ -477,11 +477,7 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
   let advertised = head, prState = 'OPEN';
   const exec = execFileSync;
   const mock = t.mock.method(childProcess, 'execFileSync', (name, args, ...rest) => {
-    if (name === join(cwd, 'bin/runtime')) {
-      assert.deepEqual(args, ['inspect', '--worktree', checkout]);
-      return JSON.stringify({ checkout, project: 'fight-wt-123456789abc', runtime: join(cwd, '.runs/runtime-absent'),
-        recovery: null, resources: { containers: [], networks: [], volumes: [] } });
-    }
+    assert.notEqual(name, join(cwd, 'bin/runtime'), 'Do not infer retirement from Docker inventory');
     if (name === 'gh') {
       if (advertised === undefined) throw Error('Controlled forge outage');
       const row = { url: pr, title: task, state: prState, isCrossRepository: false,
@@ -509,7 +505,9 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
   writeFileSync(join(run, 'ledger.md'), ordinaryBuildLedger(facts) + '- Land handoff: land.md\n');
   const land = { ...facts, task, workflow: 'build', role: 'land', base: cwd, context, attempt, parent: pi.sessionId,
     state: 'completed', executionSettled: true, admitted: true, session: randomUUID(), upstreamStatus: 'completed',
-    acceptance: false, reason: null, publication };
+    acceptance: false, reason: null, publication,
+    project: { slug: 'fixture', installation: cwd, command: join(cwd, 'bin/fight-project'), supplier: null },
+    projectRetirement: { slug: 'fixture', task, action: 'down', checkout, ok: true, completed: ['source_retired'] } };
   writeFileSync(join(attempt, 'sdk-outcome.json'), JSON.stringify(land));
   pi.append('fight-build-sdk-attempt-v1', land);
   await pi.input('/skill:land TASK-79112');

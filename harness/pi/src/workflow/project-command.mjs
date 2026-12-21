@@ -1,0 +1,67 @@
+import { execFile, spawnSync } from 'node:child_process';
+import { lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { delimiter, dirname, isAbsolute, join } from 'node:path';
+import { worktreeRoots } from '../build/target.mjs';
+
+export const projectRunbook = project => join(project.source ?? project.installation, 'docs/engineering/PROJECT_ENVIRONMENTS.md');
+
+// Registration is opt-in. Persist this selection in the existing workflow record, not in a new registry.
+export function registeredProject(root) {
+  const command = process.env.PATH?.split(delimiter).filter(isAbsolute).map(path => join(path, 'fight-project')).find(path => {
+    try { return realpathSync(path).endsWith('/bin/project'); } catch { return false; }
+  });
+  const source = command && dirname(dirname(realpathSync(command)));
+  const installation = process.env.FIGHT_PROJECT_INSTALLATION ?? (source && worktreeRoots(source)[0]);
+  if (!installation) return;
+  let map;
+  try { map = JSON.parse(readFileSync(join(installation, 'var/projects.json'), 'utf8')); }
+  catch (error) { if (error.code === 'ENOENT') return; throw error; }
+  const slugs = Object.keys(map).filter(slug => map[slug] === root);
+  if (!slugs.length) return;
+  if (!command || slugs.length !== 1 || !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(slugs[0])) throw Error('Verify the installed fight-project and its project registration');
+  return { slug: slugs[0], installation: realpathSync(installation), command, source,
+    supplier: process.env.FIGHT_INGRESS_SUPPLIER ? realpathSync(process.env.FIGHT_INGRESS_SUPPLIER) : null };
+}
+
+export function deliveryInputs(publication, evidenceDir, checkout) {
+  const outcome = join(evidenceDir, 'land.md');
+  if (!isAbsolute(outcome) || outcome.startsWith(`${checkout}/`) || !lstatSync(outcome, { throwIfNoEntry: false })?.isFile() ||
+      realpathSync(outcome) !== outcome) throw Error('The original delivery outcome is missing or not outside the retiring checkout');
+  return { oid: publication.head, pr: publication.pr, outcome };
+}
+
+export function runProject(project, { base, checkout, task, branch }, action, { oid, pr, outcome, onto } = {}) {
+  if (project.source && realpathSync(project.command) !== join(project.source, 'bin/project')) throw Error('The original installed project command changed');
+  const selector = checkout === base ? '--main' : task;
+  if (selector === '--main' && project.main !== true) throw Error('Main was not explicitly selected for this assignment');
+  const env = { ...process.env };
+  for (const key of Object.keys(env)) if (key.startsWith('FIGHT_PROJECT_') || key === 'FIGHT_INGRESS_SUPPLIER') delete env[key];
+  Object.assign(env, { FIGHT_PROJECT_INSTALLATION: project.installation, FIGHT_PROJECT_ROOT: base,
+    ...(project.supplier && { FIGHT_INGRESS_SUPPLIER: project.supplier }),
+    ...(checkout && { FIGHT_PROJECT_CHECKOUT: checkout }), ...(branch && { FIGHT_PROJECT_BRANCH: branch }),
+    ...(action === 'worktree' && onto && { FIGHT_PROJECT_BASE_OID: onto }),
+    ...(action === 'down' && selector !== '--main' && oid && { FIGHT_PROJECT_RETIRE_OID: oid,
+      ...(pr && outcome && { FIGHT_PROJECT_RETIRE_PR: pr, FIGHT_PROJECT_RETIRE_OUTCOME: outcome }) }) });
+  const args = [project.slug, action, selector], options = { cwd: base, env, encoding: 'utf8', maxBuffer: 2 ** 20 };
+  if (action === 'worktree') {
+    const child = spawnSync(project.command, args, options);
+    if (child.error) throw child.error;
+    return report(child.stdout, child.stderr, child.status);
+  }
+  return new Promise((resolve, reject) => {
+    execFile(project.command, args, options, (error, stdout, stderr) => {
+      if (error && typeof error.code !== 'number') return reject(error);
+      try { resolve(report(stdout, stderr, error?.code ?? 0)); } catch (cause) { reject(cause); }
+    });
+  });
+  function report(stdout, stderr, status) {
+    let result;
+    try { result = JSON.parse(stdout.trimEnd().split('\n').at(-1)); } catch { /* Report missing command result below. */ }
+    if (result?.slug !== project.slug || result.task !== (selector === '--main' ? null : task) || result.action !== action ||
+        !Array.isArray(result.completed) || checkout && result.checkout != null && result.checkout !== checkout) {
+      throw Error(`fight-project did not report the bound assignment${stderr ? `: ${stderr.trim()}` : ''}`);
+    }
+    const logs = action === 'logs' && stdout.trimEnd().split('\n').slice(0, -1).join('\n');
+    return { ...result, ok: status === 0, ...(logs && { logs }), ...(stderr.trim() && { diagnostic: stderr.trim() }) };
+  }
+}

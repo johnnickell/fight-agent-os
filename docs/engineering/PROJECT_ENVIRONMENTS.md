@@ -32,12 +32,33 @@ include the native error or hold. Don't probe for another checkout, guess a host
 Use explicit `--main` for main; its `down` keeps persistent data and source. Repeat interrupted work on the same
 assignment, installation, supplier and Docker engine.
 
-Run task `down` from outside its checkout. Pass the delivered full OID, exact ready or merged PR and surviving
-outcome file as `FIGHT_PROJECT_RETIRE_OID`, `FIGHT_PROJECT_RETIRE_PR` and `FIGHT_PROJECT_RETIRE_OUTCOME`.
-For disposable QA, pass only the OID of the existing `qa/task-nnnnn/FULL_OID` ref. A source hold can leave
-services safely down. Keep the original evidence and repeat `down` when the hold clears; don't bypass it.
-If only the unchanged QA ref remains, the same `down` reports `already_absent` after native checks. It leaves
-that ref intact and reports no checkout or Compose project because it did not select a replacement.
+Run task `down` from outside its checkout. A program calling the command without Pi supplies the delivered
+full OID, exact ready or merged PR and surviving outcome via `FIGHT_PROJECT_RETIRE_OID`,
+`FIGHT_PROJECT_RETIRE_PR` and `FIGHT_PROJECT_RETIRE_OUTCOME`. For disposable QA it supplies only the OID of the
+existing `qa/task-nnnnn/FULL_OID` ref. A source hold can leave services safely down. Keep the original evidence
+and repeat `down` when the hold clears; don't bypass it. If only the unchanged QA ref remains, the same `down`
+reports `already_absent` and keeps the ref intact.
+
+## Use from Pi
+
+For a fresh Build in a registered project, Pi selects source only and carries the binding through the original
+run and its workers. Use `fight_project` with the necessary action in a bound worker. The tool invokes the
+same installed command without assembling shell commands. Use the `urls` returned by `up` for browser work;
+a missing URL is a hold for that browser scenario, not permission to construct one. Planning-only verification
+uses [Planning](BUILD.md#run-the-local-verification-passes) without application setup, Docker or ingress.
+Agent OS's [private verification](RESOURCE_LIFECYCLE.md#prepare-an-isolated-task-for-private-verification)
+still owns its tool dependencies and local smoke fixture; those results do not establish shared routing.
+
+Land records the verified delivery outcome in the original handoff outside source, then calls `down` once.
+For a bound disposable QA checkout, QA calls `down` with its exact existing `qaCheckout`. Pi supplies any
+retirement inputs; do not set them by hand. Report the command result and any held step. On explicit Build
+resume, use the original assignment and finish only the outstanding action. Do not probe or use a second finish
+command. Keep evidence for unfinished work in the original handoff. Do not repeat a verified publication.
+
+Adopt at a [safe boundary](../../harness/pi/WORKFLOW.md#safe-boundary-adoption). Existing runs and projects
+without a slug retain their [target setup and legacy cleanup route](LANDING.md#automatic-cleanup-continuation).
+To roll back, finish active runs with their original installation and switch the profile and registration only
+before starting new work. Do not rewrite run history or move a registered checkout.
 
 Projects supply Compose services and health checks, use external storage and networks for shared or persistent
 worktree data, and declare enrolled endpoints in `etc/local-tooling.json`. Native Compose preserves user overrides.
