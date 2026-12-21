@@ -148,7 +148,7 @@ final class ProjectEnvironment
         $name = strtolower($task);
         $expected = getenv('FIGHT_PROJECT_BRANCH');
         $base = in_array($action, ['worktree', 'up'], true) ? getenv('FIGHT_PROJECT_BASE_OID') : false;
-        Native::require($base === false || preg_match('/^[a-f0-9]{40}$/D', $base) === 1, 'Invalid allocation base OID');
+        Native::require($base === false || preg_match('/^[a-f0-9]{40}$/D', $base) === 1, 'Invalid base OID');
         $restore = $action === 'worktree' && $expected !== false && $base !== false;
         $branch = $restore ? $expected : 'feature/'.$name;
         Native::require(self::taskBranch($branch, $name) && str_starts_with($branch, 'feature/'), 'Invalid Work branch');
@@ -189,7 +189,10 @@ final class ProjectEnvironment
 
             return $target;
         }
-        Native::require($bound === false || $action === 'down' || ($restore && $bound === $slot), 'Original checkout is not registered');
+        Native::require(
+            $bound === false || $action === 'down' || ($restore && $bound === $slot),
+            'Original checkout is not registered'
+        );
         $slot = $bound ?: $slot;
         WorktreeLayout::requireSourceAbsent($slot);
         $refs = Native::lines(Native::text([
@@ -222,14 +225,15 @@ final class ProjectEnvironment
         $oid = Native::text(['git', 'rev-parse', '--verify', ($base ?: 'HEAD').'^{commit}'], $root);
         $record = Native::text(['git', 'show', $oid.':planning/tasks/'.substr($task, 5).'-TASK.md'], $root);
         Native::require(self::recordId($record, $task), 'Committed allocation base has no matching TASK record');
-        if ($restore) {
-            Native::require(!in_array($branch, array_column($entries, 'branch'), true), 'Restoration branch already has a checkout');
-            if ($matches !== []) {
-                Native::require(
-                    Native::text(['git', 'rev-parse', '--verify', 'refs/heads/'.$branch], $root) === $oid,
-                    'Retained branch differs from the verified publication'
-                );
-            }
+        Native::require(
+            !$restore || !in_array($branch, array_column($entries, 'branch'), true),
+            'Restoration branch already has a checkout'
+        );
+        if ($matches !== []) {
+            Native::require(
+                Native::text(['git', 'rev-parse', '--verify', 'refs/heads/'.$branch], $root) === $oid,
+                'Retained branch differs from the verified publication'
+            );
         }
         [$exit] = Native::process([
             'wt', 'switch', ...($matches === [] ? ['--create', $branch, '--base', $oid] : [$branch]),
