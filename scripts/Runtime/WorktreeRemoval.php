@@ -263,7 +263,6 @@ final class WorktreeRemoval
             $refOid,
             $teardown,
             $runtimeFreeFixture,
-            $runtimeAlreadyDown,
             $verifyIdentity,
             $verifyFinishProof,
             $branch,
@@ -285,10 +284,6 @@ final class WorktreeRemoval
                 );
             };
             $postconditions();
-            Native::require(
-                !$runtimeAlreadyDown || $result !== 'retained_unmerged',
-                'Source removed; Worktrunk retained the unmerged ref and the original retirement locator'
-            );
             if ($runtimeFreeFixture) {
                 $teardown();
             } else {
