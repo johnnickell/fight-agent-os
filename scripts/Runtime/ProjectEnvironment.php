@@ -34,7 +34,13 @@ final class ProjectEnvironment
             $installation = getenv('FIGHT_PROJECT_INSTALLATION') ?: Native::registrations($source)[0]['path'];
             $supplier = getenv('FIGHT_INGRESS_SUPPLIER') ?: $installation;
             $root = self::root($installation, $slug);
-            $target = $task === null ? self::main($root) : self::task($root, $task, $action);
+            $target = $task === null ? self::main($root) : self::task($root, $task, $action, $supplier);
+            if ($target === null) {
+                $result += ['checkout' => null, 'compose_project' => null];
+                $completed = ['runtime_absent', 'already_absent'];
+
+                return 0;
+            }
             $result += ['checkout' => $target->checkout, 'compose_project' => $target->project];
             if ($action === 'worktree') {
                 $completed[] = 'checkout_ready';
@@ -119,7 +125,7 @@ final class ProjectEnvironment
     /**
      * Resolves a native assignment or creates the one vacant source slot for authorized work
      */
-    private static function task(string $root, string $task, string $action): Installation
+    private static function task(string $root, string $task, string $action, string $supplier): ?Installation
     {
         $name = strtolower($task);
         $branch = 'feature/'.$name;
@@ -158,10 +164,17 @@ final class ProjectEnvironment
         $refs = Native::lines(Native::text([
             'git', 'for-each-ref', '--format=%(refname:lstrip=2)', 'refs/heads'
         ], $root));
-        Native::require(
-            !array_any($refs, static fn (string $ref): bool => self::taskBranch($ref, $name)),
-            'A matching local ref has no selected checkout or teardown locator; original assignment retained'
-        );
+        $matches = array_values(array_filter($refs, static fn (string $ref): bool => self::taskBranch($ref, $name)));
+        if ($matches !== []) {
+            Native::require(
+                $action === 'down' && count($matches) === 1,
+                'A matching local ref has no selected checkout or teardown locator; original assignment retained'
+            );
+            self::record($root, $task);
+            ProjectRetirement::requireRetainedQaOnly($root, $supplier, $task, $matches[0], $slot);
+
+            return null;
+        }
         if ($action === 'down') {
             self::record($root, $task);
 

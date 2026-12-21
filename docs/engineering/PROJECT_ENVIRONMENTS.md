@@ -36,6 +36,8 @@ Run task `down` from outside its checkout. Pass the delivered full OID, exact re
 outcome file as `FIGHT_PROJECT_RETIRE_OID`, `FIGHT_PROJECT_RETIRE_PR` and `FIGHT_PROJECT_RETIRE_OUTCOME`.
 For disposable QA, pass only the OID of the existing `qa/task-nnnnn/FULL_OID` ref. A source hold can leave
 services safely down. Keep the original evidence and repeat `down` when the hold clears; don't bypass it.
+If only the unchanged QA ref remains, the same `down` reports `already_absent` after native checks. It leaves
+that ref intact and reports no checkout or Compose project because it did not select a replacement.
 
 Projects supply Compose services and health checks, use external storage and networks for shared or persistent
 worktree data, and declare enrolled endpoints in `etc/local-tooling.json`. Native Compose preserves user overrides.

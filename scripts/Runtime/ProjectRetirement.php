@@ -26,6 +26,44 @@ final class ProjectRetirement
     }
 
     /**
+     * Verifies an unchanged QA ref is all that remains without selecting a checkout for teardown
+     */
+    public static function requireRetainedQaOnly(
+        string $root,
+        string $supplier,
+        string $task,
+        string $branch,
+        string $slot
+    ): void {
+        $oid = getenv('FIGHT_PROJECT_RETIRE_OID') ?: '';
+        Native::require(
+            preg_match('/^[a-f0-9]{40}$/D', $oid) === 1 && $branch === 'qa/'.strtolower($task).'/'.$oid
+                && getenv('FIGHT_PROJECT_RETIRE_PR') === false && getenv('FIGHT_PROJECT_RETIRE_OUTCOME') === false
+                && Native::text(['git', 'rev-parse', '--verify', 'refs/heads/'.$branch], $root) === $oid,
+            'A matching local ref has no selected checkout or teardown locator; original assignment retained'
+        );
+        $slots = [$slot, ...WorktreeLayout::qaSlots($root, strtolower($task), $oid)];
+        foreach (Native::registrations($root) as $entry) {
+            Native::require(
+                $entry['branch'] !== $branch && !in_array($entry['path'], $slots, true),
+                'QA slot or ref has a registered owner: '.$entry['path']
+            );
+        }
+        $registry = DomainBinding::inventory($supplier, required: getenv('FIGHT_INGRESS_SUPPLIER') !== false);
+        $bindings = $registry['projects'][$root]['bindings'] ?? [];
+        Native::require(!in_array($task, array_column($bindings, 'task'), true), 'Original TASK binding remains');
+        foreach ($slots as $checkout) {
+            WorktreeLayout::requireSourceAbsent($checkout);
+            $target = new Installation($root, $checkout, Installation::project($root, $checkout), null, true);
+            Native::require(
+                !Native::exists($target->state()) && !Native::exists($target->cache()),
+                'Unowned QA runtime settings retained: '.$checkout
+            );
+            Teardown::requireAbsent($target);
+        }
+    }
+
+    /**
      * Removes only the exact binding and delivered or disposable QA source
      *
      * @phpstan-param list<string> $completed

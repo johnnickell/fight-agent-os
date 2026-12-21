@@ -749,13 +749,7 @@ final class Command
      */
     private function slots(string $task, string $oid): array
     {
-        $slug = 'qa-'.$task.'-'.$oid;
-
-        return [
-            $this->main.'/.runs/worktrees/'.$slug,
-            dirname($this->main).'/.worktrees/'.$slug,
-            WorktreeLayout::external($this->main).'/source/'.$slug
-        ];
+        return WorktreeLayout::qaSlots($this->main, $task, $oid);
     }
 
     /**
