@@ -25,6 +25,24 @@ final class IngressPreview
     public static function up(string $supplier, string $root, ?string $selector, ?string $expectedBinding): void
     {
         $target = IngressClient::target($root, $selector, preview: true);
+        foreach (self::start($supplier, $target, $expectedBinding) as $url) {
+            echo 'Project preview ready: '.$url."\n";
+        }
+    }
+
+    /**
+     * Starts the preview against the selected Compose command and reports verified URLs
+     *
+     * @phpstan-param list<string>|null $command
+     * @return list<string>
+     */
+    public static function start(
+        string $supplier,
+        Installation $target,
+        ?string $expectedBinding,
+        ?array $command = null
+    ): array {
+        $urls = [];
         $project = $target->project;
         $profile = IngressClient::profile($target->checkout);
         $website = self::backend($profile['https_preview'] ?? null);
@@ -66,12 +84,15 @@ final class IngressPreview
                     $name,
                     $binding['id'] ?? '',
                     $leaf,
-                    $suffix
+                    $suffix,
+                    $command
                 ),
                 static fn () => Ingress::live($supplier, $name, preview: true)
             );
-            echo 'Project preview ready: https://'.$name."\n";
+            $urls[] = 'https://'.$name;
         }
+
+        return $urls;
     }
 
     /**
@@ -79,7 +100,7 @@ final class IngressPreview
      *
      * @return array{string,string,int}
      */
-    private static function backend(mixed $profile): array
+    public static function backend(mixed $profile): array
     {
         Native::require(is_array($profile), 'Missing project preview profile');
         $service = $profile['service'] ?? null;
@@ -94,6 +115,8 @@ final class IngressPreview
 
     /**
      * Applies the project's approved preview gateway and isolated backend relay
+     *
+     * @phpstan-param list<string>|null $command
      */
     private static function deploy(
         Installation $target,
@@ -103,13 +126,21 @@ final class IngressPreview
         string $host,
         string $bindingId,
         string $certificateDirectory,
-        string $suffix
+        string $suffix,
+        ?array $command
     ): void {
         $checkout = $target->checkout;
         $project = $target->project;
         $runtime = $checkout.'/bin/runtime';
-        Native::require(is_file($runtime) && !is_link($runtime), 'Selected checkout has no regular runtime wrapper');
-        $command = [$runtime, 'docker', ...($target->isolated ? ['--worktree', $checkout] : []), 'compose'];
+        $docker = ['docker'];
+        if ($command === null) {
+            Native::require(
+                is_file($runtime) && !is_link($runtime),
+                'Selected checkout has no regular runtime wrapper'
+            );
+            $docker = [$runtime, 'docker'];
+            $command = [...$docker, ...($target->isolated ? ['--worktree', $checkout] : []), 'compose'];
+        }
         // Include inactive services: Compose can merge their keys before applying profiles.
         $model = Native::query([...$command, '--profile', '*', 'config', '--format=json'], $checkout);
         $services = $model['services'] ?? [];
@@ -128,13 +159,14 @@ final class IngressPreview
             && ($model['networks'][$network]['name'] ?? null) === $privateNetwork
             && strlen($privateNetwork) <= 63
             && !($model['networks'][$network]['external'] ?? false)
-            && in_array($port, array_column($backend['ports'] ?? [], 'target'), true),
+            && (in_array($port, array_column($backend['ports'] ?? [], 'target'), true)
+                || in_array((string) $port, $backend['expose'] ?? [], true)),
             'Preview profile must select the checkout-owned HTTP service, private network and port'
         );
         $ids = Native::lines(Native::text([...$command, 'ps', '--status', 'running', '--quiet', $service], $checkout));
-        Native::require($ids !== [], 'Start the selected checkout with its repository bin/up before preview');
+        Native::require($ids !== [], 'Start the selected checkout before preview');
         Native::require(count($ids) === 1, 'Preview requires exactly one running container for the selected service');
-        [$container] = Native::query([$runtime, 'docker', 'inspect', '--type', 'container', $ids[0]], $checkout);
+        [$container] = Native::query([...$docker, 'inspect', '--type', 'container', $ids[0]], $checkout);
         $labels = $container['Config']['Labels'] ?? [];
         $endpoint = $container['NetworkSettings']['Networks'][$privateNetwork] ?? [];
         $id = $container['Id'] ?? '';
@@ -143,7 +175,7 @@ final class IngressPreview
             'Invalid preview backend identity'
         );
         $backendName = substr($id, 0, 12);
-        [$bridge] = Native::query([$runtime, 'docker', 'network', 'inspect', $privateNetwork], $checkout);
+        [$bridge] = Native::query([...$docker, 'network', 'inspect', $privateNetwork], $checkout);
         Native::require(
             ($container['State']['Running'] ?? false) === true
             && ($labels['io.fight.checkout'] ?? null) === $checkout

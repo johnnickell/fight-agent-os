@@ -527,7 +527,7 @@ final class Installation
     /**
      * Records the minimal locator needed after source has disappeared
      */
-    public function writeLocator(bool $recovery = false): void
+    public function writeLocator(bool $recovery = false, ?string $composeDaemon = null): void
     {
         Native::require($this->registration !== null, 'Runtime locator requires an exact registered checkout');
         if ($this->locator() !== null) {
@@ -536,8 +536,25 @@ final class Installation
         Native::mkdir($this->state());
         Native::writePrivate(
             $this->state().'/locator.json',
-            $this->locatorContent($this->registration['branch'], $this->stateIdentity(), $recovery),
+            $this->locatorContent($this->registration['branch'], $this->stateIdentity(), $recovery, $composeDaemon),
             exclusive: true
+        );
+    }
+
+    /**
+     * Verifies the original Docker engine for a directly managed Compose allocation
+     */
+    public function verifyComposeDaemon(bool $required = false): void
+    {
+        $data = [];
+        if ($this->isolated && $this->hasLocator()) {
+            $data = json_decode(self::locatorBytes($this->state().'/locator.json'), true, flags: JSON_THROW_ON_ERROR);
+        }
+        $daemon = $data['compose_daemon'] ?? null;
+        Native::require(
+            (!$required && $daemon === null) || (is_string($daemon) && $daemon !== ''
+                && $daemon === Native::text(['docker', 'info', '--format', '{{.ID}}'], $this->main)),
+            'Original Docker engine does not match the checkout locator: '.$this->checkout
         );
     }
 
@@ -724,16 +741,28 @@ final class Installation
      *
      * @phpstan-param array{int,int} $identity
      */
-    private function locatorContent(string $branch, array $identity, bool $recovery = false): string
-    {
-        return Native::json([
+    private function locatorContent(
+        string $branch,
+        array $identity,
+        bool $recovery = false,
+        ?string $composeDaemon = null
+    ): string {
+        $data = [
             'path'     => $this->checkout,
             'branch'   => $branch,
             'project'  => $this->project,
             'main'     => $this->main,
             'runtime'  => $this->runtime,
             'identity' => $identity
-        ] + ($recovery ? ['recovery' => true] : []), JSON_PRETTY_PRINT)."\n";
+        ];
+        if ($recovery) {
+            $data['recovery'] = true;
+        }
+        if ($composeDaemon !== null) {
+            $data['compose_daemon'] = $composeDaemon;
+        }
+
+        return Native::json($data, JSON_PRETTY_PRINT)."\n";
     }
 
     /**

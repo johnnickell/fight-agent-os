@@ -22,7 +22,8 @@ final class WorktreeRemoval
         Installation $installation,
         string $outcome,
         string $oid,
-        string $pullRequestUrl
+        string $pullRequestUrl,
+        bool $runtimeAlreadyDown = false
     ): int {
         return self::remove($root, $installation, $oid, static function (
             string $main,
@@ -40,7 +41,7 @@ final class WorktreeRemoval
             );
             Native::require($ref !== null, 'Delivered branch removal requires an exact published ref');
             self::publication($main, $oid, $ref, $pullRequestUrl);
-        });
+        }, runtimeAlreadyDown: $runtimeAlreadyDown);
     }
 
     /**
@@ -55,10 +56,19 @@ final class WorktreeRemoval
         string $oid,
         ?callable $delivery = null,
         ?callable $prepareQaSource = null,
-        bool $runtimeFreeFixture = false
+        bool $runtimeFreeFixture = false,
+        bool $runtimeAlreadyDown = false
     ): int {
         try {
-            return self::removeSelected($root, $installation, $oid, $delivery, $prepareQaSource, $runtimeFreeFixture);
+            return self::removeSelected(
+                $root,
+                $installation,
+                $oid,
+                $delivery,
+                $prepareQaSource,
+                $runtimeFreeFixture,
+                $runtimeAlreadyDown
+            );
         } catch (Throwable $error) {
             if ($installation->isolated && $root === $installation->main) {
                 $status = RetirementStatus::observe([
@@ -109,7 +119,8 @@ final class WorktreeRemoval
         string $oid,
         ?callable $delivery,
         ?callable $prepareQaSource,
-        bool $runtimeFreeFixture
+        bool $runtimeFreeFixture,
+        bool $runtimeAlreadyDown
     ): int {
         $qaRevision = $prepareQaSource !== null;
         $main = $installation->main;
@@ -121,9 +132,12 @@ final class WorktreeRemoval
             !$runtimeFreeFixture || ($delivery === null && !$qaRevision),
             'Runtime-free fixture mode cannot replace delivery or QA runtime teardown'
         );
-        $teardown = static function () use ($installation, $runtimeFreeFixture): void {
+        $teardown = static function () use ($installation, $runtimeFreeFixture, $runtimeAlreadyDown): void {
             if ($runtimeFreeFixture) {
                 self::proveRuntimeFree($installation);
+            } elseif ($runtimeAlreadyDown) {
+                $installation->verifyTeardownIdentity();
+                Teardown::requireAbsent($installation);
             } else {
                 Native::require(Teardown::down($installation) === 0, 'Docker teardown incomplete; source retained');
             }
