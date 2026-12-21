@@ -10,7 +10,7 @@ import { checkBuildOwner, checkPreparedStage, checkPublicationStage, checkScopeS
 import { checkSimplifyStage } from './simplify.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
 import { capturePublication, landOutputHead, readinessObservation, recordLocalLand, verifyPublication, verifyReadyCleanup } from './publication.mjs';
-import { projectRunbook, registeredProject } from '../workflow/project-command.mjs';
+import { projectRunbook, projectLifecycle } from '../workflow/project-command.mjs';
 import { assessment, passInstructions, publishReview, reviewPasses, reviewPassPath, reviewSubject } from './review-pair.mjs';
 import { canonical, git, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, taskEvidenceDir } from './target.mjs';
 import { stageRole } from '../stage-roles.mjs';
@@ -193,7 +193,7 @@ export function prepareStage(ctx, request, { registry }, recovery) {
   const verificationScope = verification ? `\nRecorded local verification decision: ${JSON.stringify(verification)}. ${verification.passes.length ? `With Agent OS's local runner, use ${verification.passes.map(pass => `--exclude=${pass}`).join(' ')}. Do not prepare, rerun or claim receipts for excluded passes. Report exclusions and what stayed untested. If an independent obligation conflicts, name its source, keep it open and continue unrelated work.` : 'Normal local selection is restored; do not carry earlier exclusions forward.'} This does not waive confirmed defects, remaining checks, independent Review/QA, hosted requirements or publication limits.` : '';
   const qaEvidence = role === 'qa' ? '\nVerify the current independent Review before reporting readiness. Keep withdrawn or advisory Review findings out of the blockers; require fresh reproducible evidence for any new claim. Report each separate required failed or missing check and its owner. Never combine partial or failed checks into a pass. For prior report history, verify the supported producer and replay the rejection rather than treating hand-built history as a defect.' : '';
   const project = workflow === 'build' ? entries.find(entry => entry.customType === intakeType && entry.data.run === dirname(request.context))?.data.project :
-    workflow === 'sync' ? undefined : registeredProject(base);
+    workflow === 'sync' ? undefined : projectLifecycle(base);
   const projectScope = project ? `\nProject: ${project.slug}. Read ${projectRunbook(project)}. Use the bound fight_project tool for applicable lifecycle actions, not raw shell retirement.` : '';
   const prompt = `Apply the resolved target context and owning ${definition.skill} skill. These facts do not grant authority.\nTarget: ${request.checkout}\nBranch: ${request.branch}\nCandidate: ${request.head}\nEvidence base: ${base}\nCanonical report: ${pair ? 'Only the bound pair publication may replace the canonical report' : report ?? 'Use the canonical handoff named in the request'}\nCanonical task run: ${evidenceDir}\nShared repairs: ${request.repairsUsed}/${request.repairLimit} consumed${projectScope}${publicationScope}${closeoutScope}${revisedScope}${prerequisiteScope}${verificationScope}${qaEvidence}\n\nProject context (${request.context}):\n${context}\n\nSelected record (${request.record}):\n${task}\n\nFresh independent assignment:\n${assignment}`;
   const checkRefusals = () => {
@@ -533,12 +533,15 @@ export async function runStage(pi, ctx, request, options, recovery) {
       }
     }
   }
-  if (prepared.sync) {
-    prepared.project = await checkSyncRepairAccounting(ctx, request, options.findSession);
-    if (prepared.project) prepared.prompt += `\n\nProject: ${prepared.project.slug}. Read ${projectRunbook(prepared.project)} and use the bound fight_project tool.`;
-  }
   const parent = ctx.sessionManager.getSessionId();
   const runDir = dirname(request.context), taskDir = dirname(runDir);
+  if (prepared.sync) {
+    prepared.project = await checkSyncRepairAccounting(ctx, request, options.findSession);
+    if (prepared.project) {
+      if (!ownsBuild(taskDir, parent, runDir)) fail('Prepare this Sync run with fight_sync_checkout before dispatch');
+      prepared.prompt += `\n\nProject: ${prepared.project.slug}. Read ${projectRunbook(prepared.project)} and use the bound fight_project tool.`;
+    }
+  }
   const build = prepared.workflow === 'build', holdsTask = build || prepared.workflow === 'review';
   const owned = holdsTask && ownsBuild(taskDir, parent);
   if (prepared.workflow === 'review' && owned) fail('stage-review-task-already-owned');

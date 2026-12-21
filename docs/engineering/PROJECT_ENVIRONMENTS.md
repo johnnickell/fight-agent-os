@@ -41,13 +41,18 @@ reports `already_absent` and keeps the ref intact.
 
 ## Use from Pi
 
-For a fresh Build in a registered project, Pi selects source only and carries the binding through the original
-run and its workers. Use `fight_project` with the necessary action in a bound worker. The tool invokes the
+Registration is discovery only. To adopt for new Pi assignments, commit `"project_lifecycle": "fight-project"`
+in the canonical project's `etc/local-tooling.json` alongside its `project` name. Pi reads the committed
+profile, not pending edits, and requires a corresponding slug and installed command. For an adopted Build,
+Pi selects source only and carries the binding through the original run and its workers. Use `fight_project` with the necessary action in a bound worker. The tool invokes the
 same installed command without assembling shell commands. Use the `urls` returned by `up` for browser work;
 a missing URL is a hold for that browser scenario, not permission to construct one. Planning-only verification
 uses [Planning](BUILD.md#run-the-local-verification-passes) without application setup, Docker or ingress.
 Agent OS's [private verification](RESOURCE_LIFECYCLE.md#prepare-an-isolated-task-for-private-verification)
 still owns its tool dependencies and local smoke fixture; those results do not establish shared routing.
+
+For same-PR Sync, verify the original acceptance and use `fight_sync_checkout` before dispatch. Pi keeps
+the original Build's lifecycle and verifies the live PR and branch before the command restores source.
 
 Land records the verified delivery outcome in the original handoff outside source, then calls `down` once.
 For a bound disposable QA checkout, QA calls `down` with its exact existing `qaCheckout`. Pi supplies any
@@ -55,10 +60,11 @@ retirement inputs; do not set them by hand. Report the command result and any he
 resume, use the original assignment and finish only the outstanding action. Do not probe or use a second finish
 command. Keep evidence for unfinished work in the original handoff. Do not repeat a verified publication.
 
-Adopt at a [safe boundary](../../harness/pi/WORKFLOW.md#safe-boundary-adoption). Existing runs and projects
-without a slug retain their [target setup and legacy cleanup route](LANDING.md#automatic-cleanup-continuation).
-To roll back, finish active runs with their original installation and switch the profile and registration only
-before starting new work. Do not rewrite run history or move a registered checkout.
+Adopt at a [safe boundary](../../harness/pi/WORKFLOW.md#safe-boundary-adoption). Projects awaiting adoption
+retain their [target setup and legacy cleanup route](LANDING.md#automatic-cleanup-continuation), even when registered.
+To roll back for new assignments, remove the declaration. Keep the installation and registration available to
+existing runs until they finish on their original path. Never retry a failed selected command through the legacy
+path. Do not rewrite run history or move a registered checkout.
 
 Projects supply Compose services and health checks, use external storage and networks for shared or persistent
 worktree data, and declare enrolled endpoints in `etc/local-tooling.json`. Native Compose preserves user overrides.

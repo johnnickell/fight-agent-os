@@ -12,7 +12,7 @@ import { originRepo, publicationDiff, simplifyPR } from './build/publication.mjs
 import { readCandidate, requireRegisteredCheckout, worktreeRoots } from './build/target.mjs';
 import { WorkflowAccess, skillEffects } from './workflow/access.mjs';
 import { agentOsBase, requireCanonicalRunRoot, selectTaskCheckout } from './workflow/task-checkout.mjs';
-import { deliveryInputs, projectRunbook, registeredProject, runProject } from './workflow/project-command.mjs';
+import { deliveryInputs, projectRunbook, projectLifecycle, runProject } from './workflow/project-command.mjs';
 import { inChildSessionContext } from '../vendor/pi-subagents/src/child-context.ts';
 import { closeWorkflow, stageIdentity, isSdkSession, publishWorkflow, rememberSdkSession, sessionWorkflow, stageBinding } from './build/authority.mjs';
 import { installStatusFooter } from './status-footer.ts';
@@ -273,8 +273,16 @@ export default function installWorkflow(pi: ExtensionAPI) {
         throw Error('The original Build evidence changed. Recheck its session and run before continuing.');
       }
     }
+    const project = run.previous?.project ?? run.project;
+    let target = run.checkout ?? run.previous?.checkout;
+    if (run.reserved && project) {
+      if (run.initialCheckout && run.initialCheckout !== run.requestedCheckout) throw Error('Resume the original project assignment without a different checkout');
+      target = entries.findLast(entry => entry.type === 'custom' && entry.customType === 'fight-workflow-role-v3' &&
+        entry.data?.boundBuild === run.checkpoint && entry.data?.taskId === run.task)?.data.checkout;
+      if (!target) target = selectTaskCheckout(run.base, run.task, run.requestedCheckout, false, project).checkout;
+    }
     const proceed = workflow.resumeBuild({ entries, sessionId, checkpoint: run.reopening?.afterEntry && run.merged ? run.reopening.afterEntry : run.checkpoint,
-      task: run.task, project: run.previous?.project, target: run.checkout ?? run.previous?.checkout,
+      task: run.task, project, target,
       reserved: run.reserved, checkReserved: (checkout: string) => requireRegisteredCheckout(ctx.cwd, { checkout, base: run.base }),
       initialCheckout: run.initialCheckout,
       ...(restore ? { prepare: () => {
@@ -286,7 +294,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
         prepare: (authorize: (checkout: string) => void) => {
           run.reopening = prepareReopening(run, (type: string, data: unknown) => pi.appendEntry(type, data), entries, authorize);
           return run.reopening?.checkout;
-        } } : {}) }, hasSkill, (role: string) => persistRole(role, run.initialCheckout ? run.checkpoint : undefined));
+        } } : {}) }, hasSkill, (role: string) => persistRole(role, run.initialCheckout || run.reserved && project ? run.checkpoint : undefined));
     if (!proceed) {
       ctx.ui.notify(`${run.task}: ${run.merged.pr} is merged, and this TASK is still done on origin/develop. ${counts(run)}. No replacement checkout or stage.`, 'info');
       return false;
@@ -619,15 +627,16 @@ export default function installWorkflow(pi: ExtensionAPI) {
             const legacyBase = agentOsBase(ctx.cwd), base = legacyBase ?? worktreeRoots(ctx.cwd)[0];
             const saved = workflow.savedWork({ entries: ctx.sessionManager.getEntries(), sessionId, task,
               checkout: requested.checkout });
-            const project = saved ? saved.project : registeredProject(base);
+            const project = saved ? saved.project : projectLifecycle(base);
             if (legacyBase || project) {
               requireCanonicalRunRoot(base);
               const taskDir = buildTaskDir(base, task!), owner = workOwner(taskDir), owned = ownsBuild(taskDir, sessionId);
               if (!owned) claimBuild(taskDir, sessionId, owner);
               try {
-                const target = selectTaskCheckout(base, task!, saved?.checkout ?? requested.checkout, !!saved, project ?? null);
-                workflow.input(event.text, event.source, hasSkill, persistRole, { checkout: target.checkout, project: target.project,
-                  kind: saved?.kind ?? (requested.checkout ? 'explicit' : 'default') });
+                const kind = saved?.kind ?? (requested.checkout ? 'explicit' : 'default');
+                if (!saved && project && kind === 'default') workflow.input(event.text, event.source, hasSkill, persistRole, { project, kind });
+                const target = selectTaskCheckout(base, task!, saved?.checkout ?? requested.checkout, !!saved?.checkout, project ?? null);
+                workflow.input(event.text, event.source, hasSkill, persistRole, { checkout: target.checkout, project: target.project, kind });
                 publishWorkflow(ctx.sessionManager, workflow);
                 return { action: 'transform' as const, text: `${event.text}\n\n${selectedCheckout(task!, target)}${target.project ? ` Read the installed runbook at ${projectRunbook(target.project)} for ${target.project.slug}.` : ''}` };
               } catch (error) { if (!owned) releaseBuilds(sessionId, taskDir); throw error; }
@@ -654,7 +663,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
       const text = event.text.trim();
       // Only these unambiguous forms enter native Build recovery. Pi expands other explicit
       // selectors and qualified requests for conversational intake without a native write.
-      const simplifyInput = /^\/skill:simplify(?: (TASK-\d{5}|feature\/task-\d{5}-[\w.-]+|https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/[1-9]\d*))?( --no-push)?$/.exec(text) ??
+      const simplifyInput = /^\/skill:simplify(?: (TASK-\d{5}|feature\/task-\d{5}(?:-[\w.-]+)?|https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/[1-9]\d*))?( --no-push)?$/.exec(text) ??
         /^(?:please )?simplify (?:what we just shipped|the PR we just opened|this merged PR)(?: \((TASK-\d{5})\))?(?:[.;,] ((?:no push|do not push|don't push)))?\.?$/i.exec(text);
       const simplify = simplifyInput && hasSkill('simplify') ? { text, noPush: !!simplifyInput[2] } : undefined;
       if (ctx.mode === 'tui' && event.source === 'interactive' && (/^\/skill:build( |$)/.test(event.text) || simplify)) {
@@ -820,13 +829,19 @@ export default function installWorkflow(pi: ExtensionAPI) {
             try {
               if ((await locate()).file) throw new Error(`Build evidence appeared for ${task}. Enter /skill:build ${task} again to recover it.`);
               const root = base ?? worktreeRoots(ctx.cwd)[0];
-              const project = registeredProject(root);
+              const selected = projectLifecycle(root);
+              const project = selected && { ...selected, main: requested.checkout === root };
+              const reserve = () => {
+                mkdirSync(preparedRun, { mode: 0o700 });
+                pi.appendEntry(intakeType, { task, run: preparedRun, publicationRepo: originRepo(root) ?? null,
+                  ...(project && { project, requestedCheckout: requested.checkout ?? null }) });
+              };
+              if (project) reserve();
               if (base || project) target = selectTaskCheckout(root, task, requested.checkout, false, project ?? null);
-              workflow.input(event.text, event.source, hasSkill, persistRole, target ? { checkout: target.checkout,
+              const checkpoint = project ? manager.getEntries().at(-1)?.id : undefined;
+              workflow.input(event.text, event.source, hasSkill, role => persistRole(role, checkpoint), target ? { checkout: target.checkout,
                 project: target.project, kind: requested.checkout ? 'explicit' : 'default' } : undefined);
-              mkdirSync(preparedRun, { mode: 0o700 });
-              pi.appendEntry(intakeType, { task, run: preparedRun, publicationRepo: originRepo(root) ?? null,
-                ...(target?.project && { project: target.project }) });
+              if (!project) reserve();
               publishWorkflow(manager, workflow);
             } catch (error) { releaseBuilds(sessionId, run.taskDir); throw error; }
             return { action: 'transform' as const, text: `${event.text}\n\n${target ? `${selectedCheckout(task, target)}${target.project ? ` Read the installed runbook at ${projectRunbook(target.project)} for ${target.project.slug}.` : ''}\n` : ''}Native Pi reserved this Build's run at ${preparedRun}. Use that exact directory for the ledger, context and attempts.` };

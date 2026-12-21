@@ -1,7 +1,7 @@
 import { lstatSync, mkdirSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { allocationRoot, field, git, gitOutput, legacyWorktreeRoot, readCandidate, record, requireCanonicalDirectories, requireRegisteredCheckout } from '../build/target.mjs';
-import { registeredProject, runProject } from './project-command.mjs';
+import { runProject } from './project-command.mjs';
 
 const registrationRows = cwd => git(cwd, 'worktree', 'list', '--porcelain', '-z').split('\0\0').filter(Boolean).map(row => row.split('\0'));
 const present = path => {
@@ -45,7 +45,7 @@ function approvedTask(base, head, task) {
   return taskRecord;
 }
 
-export function selectTaskCheckout(base, task, selected = null, continuing = false, project = registeredProject(base)) {
+export function selectTaskCheckout(base, task, selected = null, continuing = false, project = null) {
   const prefix = `task-${task.slice(5)}`;
   const ownsBranch = branch => branch === `feature/${prefix}` || branch.startsWith(`feature/${prefix}-`);
   let onto;

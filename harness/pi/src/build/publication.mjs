@@ -31,8 +31,9 @@ export function simplifyPR(base, url) {
   if (!repo || prUrl.exec(url)?.[1] !== repo) throw Error('Select a PR in the verified origin repository');
   const pr = gh(base, 'pr', 'view', url, '--repo', `github.com/${repo}`, '--json', fields);
   const tasks = pr.title?.match(/\bTASK-\d{5}\b/g);
+  const branch = `feature/${tasks?.[0]?.toLowerCase()}`;
   if (pr.url !== url || pr.isCrossRepository !== false || !oid.test(pr.headRefOid) || tasks?.length !== 1 ||
-      !pr.headRefName?.startsWith(`feature/${tasks[0].toLowerCase()}-`)) throw Error('The PR does not identify one owned Build TASK and head');
+      !(pr.headRefName === branch || pr.headRefName?.startsWith(`${branch}-`))) throw Error('The PR does not identify one owned Build TASK and head');
   if (!['OPEN', 'MERGED'].includes(pr.state)) throw Error('The PR is closed without a verified merge; no work started');
   return { task: tasks[0], branch: pr.headRefName, head: pr.headRefOid, baseBranch: pr.baseRefName };
 }

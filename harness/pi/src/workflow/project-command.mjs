@@ -1,23 +1,23 @@
 import { execFile, spawnSync } from 'node:child_process';
 import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { delimiter, dirname, isAbsolute, join } from 'node:path';
-import { worktreeRoots } from '../build/target.mjs';
+import { git, worktreeRoots } from '../build/target.mjs';
 
 export const projectRunbook = project => join(project.source ?? project.installation, 'docs/engineering/PROJECT_ENVIRONMENTS.md');
 
-// Registration is opt-in. Persist this selection in the existing workflow record, not in a new registry.
-export function registeredProject(root) {
+// The committed profile selects the lifecycle; the machine map only resolves its slug.
+export function projectLifecycle(root) {
+  const profile = 'etc/local-tooling.json';
+  if (!/^100(?:644|755) blob /.test(git(root, 'ls-tree', 'HEAD', '--', profile))) return;
+  if (JSON.parse(git(root, 'show', `HEAD:${profile}`)).project_lifecycle !== 'fight-project') return;
   const command = process.env.PATH?.split(delimiter).filter(isAbsolute).map(path => join(path, 'fight-project')).find(path => {
     try { return realpathSync(path).endsWith('/bin/project'); } catch { return false; }
   });
   const source = command && dirname(dirname(realpathSync(command)));
   const installation = process.env.FIGHT_PROJECT_INSTALLATION ?? (source && worktreeRoots(source)[0]);
-  if (!installation) return;
-  let map;
-  try { map = JSON.parse(readFileSync(join(installation, 'var/projects.json'), 'utf8')); }
-  catch (error) { if (error.code === 'ENOENT') return; throw error; }
+  if (!installation) throw Error('Verify the installed fight-project and its project registration');
+  const map = JSON.parse(readFileSync(join(installation, 'var/projects.json'), 'utf8'));
   const slugs = Object.keys(map).filter(slug => map[slug] === root);
-  if (!slugs.length) return;
   if (!command || slugs.length !== 1 || !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(slugs[0])) throw Error('Verify the installed fight-project and its project registration');
   return { slug: slugs[0], installation: realpathSync(installation), command, source,
     supplier: process.env.FIGHT_INGRESS_SUPPLIER ? realpathSync(process.env.FIGHT_INGRESS_SUPPLIER) : null };

@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import childProcess, { execFileSync } from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { projectLifecycle } from '../src/workflow/project-command.mjs';
 import { agentOsBase, selectTaskCheckout } from '../src/workflow/task-checkout.mjs';
 import { adapter } from './helpers/workflow-adapter.mjs';
 const git = (path, ...args) => execFileSync('git', ['-C', path, '-c', 'core.hooksPath=/dev/null',
@@ -46,6 +47,88 @@ test('New isolated intake uses sibling placement without relocating a registered
   rmSync(declaration);
   assert.deepEqual(selectTaskCheckout(base, task), target);
   assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), registrations);
+});
+
+test('Registration is discovery; Work and Build pin the installed path before allocation', async t => {
+  const cwd = gitFixture(t), installation = dirname(cwd), profile = join(cwd, 'etc/local-tooling.json');
+  mkdirSync(join(installation, 'var'));
+  writeFileSync(join(installation, 'var/projects.json'), JSON.stringify({ target: cwd }));
+  const env = { ...process.env }, bin = join(installation, 'profile-bin');
+  const launcher = join(installation, 'fixture-install/bin/project');
+  mkdirSync(bin);
+  mkdirSync(dirname(launcher), { recursive: true });
+  writeFileSync(launcher, 'fixture');
+  const command = join(bin, 'fight-project');
+  symlinkSync(launcher, command);
+  const spawn = childProcess.spawnSync;
+  let calls = 0;
+  const mock = t.mock.method(childProcess, 'spawnSync', (file, args, options) => {
+    if (file !== command) return spawn(file, args, options);
+    calls++;
+    assert.deepEqual(args, ['target', 'worktree', task]);
+    assert.equal(options.env.FIGHT_PROJECT_ROOT, cwd);
+    const hold = calls <= 2;
+    return { status: hold ? 1 : 0, stderr: hold ? 'Selected fixture command failed' : '',
+      stdout: JSON.stringify({ slug: 'target', action: 'worktree', task, completed: hold ? [] : ['checkout_ready'], ...(!hold && { checkout: target }) }) };
+  });
+  syncBuiltinESMExports();
+  t.after(() => { mock.mock.restore(); syncBuiltinESMExports(); });
+  process.env.PATH = `${bin}:${env.PATH}`;
+  process.env.FIGHT_PROJECT_INSTALLATION = installation;
+  t.after(() => {
+    process.env.PATH = env.PATH;
+    if (env.FIGHT_PROJECT_INSTALLATION === undefined) delete process.env.FIGHT_PROJECT_INSTALLATION;
+    else process.env.FIGHT_PROJECT_INSTALLATION = env.FIGHT_PROJECT_INSTALLATION;
+  });
+  const legacy = await adapter(cwd);
+  assert.equal((await legacy.input(work)).action, 'transform');
+  const target = legacy.entries.at(-1).data.checkout;
+  assert.equal(legacy.entries.at(-1).data.project, undefined);
+  await legacy.close();
+  mkdirSync(dirname(profile));
+  writeFileSync(profile, '{"project":"target","project_lifecycle":"fight-project"}');
+  assert.equal(projectLifecycle(cwd), undefined, 'Uncommitted config does not opt in');
+  git(cwd, 'add', profile);
+  git(cwd, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'Adopt');
+  assert.equal(projectLifecycle(cwd)?.slug, 'target');
+  const oldRun = await adapter(cwd, legacy.entries, legacy.sessionId);
+  assert.equal((await oldRun.input(work)).action, 'transform');
+  assert.equal(oldRun.entries.at(-1).data.project, undefined);
+  await oldRun.close();
+
+  // The selected command fails after intake. Pi must not replay through Git.
+  assert.equal(calls, 0);
+  const adopted = await adapter(cwd);
+  assert.equal((await adopted.input(work)).action, 'handled');
+  assert.match(adopted.notices.at(-1), /Selected fixture command failed/);
+  assert.equal(adopted.entries.at(-1).data.project.slug, 'target');
+  assert.equal(adopted.entries.at(-1).data.checkout, null);
+  await adopted.close();
+  const build = `/skill:build ${task}`;
+  const initialBuild = await adapter(cwd);
+  assert.equal((await initialBuild.input(build)).action, 'handled');
+  assert.match(initialBuild.notices.at(-1), /Selected fixture command failed/);
+  const intake = initialBuild.entries.at(-1);
+  assert.equal(intake.customType, 'fight-build-intake-v1');
+  assert.equal(intake.data.project.slug, 'target');
+  await initialBuild.close();
+
+  git(cwd, 'rm', profile);
+  git(cwd, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'Roll back');
+  assert.equal(projectLifecycle(cwd), undefined);
+  const resume = await adapter(cwd, adopted.entries, adopted.sessionId);
+  assert.equal((await resume.input(work)).action, 'transform', resume.notices.at(-1));
+  assert.equal(resume.entries.at(-1).data.checkout, target);
+  assert.equal(resume.entries.at(-1).data.project.slug, 'target');
+  await resume.close();
+  const resumedBuild = await adapter(cwd, initialBuild.entries, initialBuild.sessionId);
+  assert.equal((await resumedBuild.input(build)).action, 'transform', resumedBuild.notices.at(-1));
+  assert.equal(resumedBuild.entries.at(-1).data.boundBuild, intake.id);
+  assert.equal(resumedBuild.entries.at(-1).data.checkout, target);
+  assert.equal((await resumedBuild.input(build)).action, 'transform');
+  assert.equal(calls, 4, 'A selected failure never falls back and a settled allocation is not replayed');
+  assert.equal(resumedBuild.entries.filter(entry => entry.customType === 'fight-build-intake-v1').length, 1);
+  await resumedBuild.close();
 });
 
 const state = path => [git(path, 'rev-parse', 'HEAD'), git(path, 'branch', '--show-current'), git(path, '--no-optional-locks', 'status', '--porcelain')];

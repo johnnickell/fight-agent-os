@@ -2,10 +2,10 @@ import { dirname } from 'node:path';
 import { SessionManager, type ExtensionAPI, type ExtensionContext, type AgentToolUpdateCallback } from '@earendil-works/pi-coding-agent';
 import { Type } from 'typebox';
 import { continueStage, runStage, type StageOptions, type StageOutcome, type StageRequest } from './build/stages.mjs';
-import { isSdkSession } from './build/authority.mjs';
+import { isSdkSession, sessionWorkflow } from './build/authority.mjs';
 import { correctionType, repairCorrection } from './build/history.mjs';
 import { repairApprovalError, saveRepairAllowance } from './build/repair-approval.ts';
-import { buildTaskDir, claimBuild } from './build/repair-owner.mjs';
+import { buildTaskDir, claimBuild, prepareSyncCheckout } from './build/repair-owner.mjs';
 import { stageRole } from './stage-roles.mjs';
 import { inChildSessionContext } from '../vendor/pi-subagents/src/child-context.ts';
 
@@ -84,6 +84,27 @@ export default function installBuildStages(pi: ExtensionAPI) {
       return executeStage(refused.task, true, signal, update, ctx, options => continueStage(pi, ctx, refused, options));
     },
   });
+  const syncSubject = Type.Object({ pr: Type.String(), baseBranch: Type.String(), baseHead: Type.String(),
+    publishedHead: Type.String() }, { additionalProperties: false });
+  pi.registerTool({ name: 'fight_sync_checkout', label: 'Prepare the accepted Sync checkout', defaultActive: !inChildSessionContext(),
+    description: 'After verifying original acceptance, select or restore source for the explicit Sync TASK and original open PR. Returns legacy only when the original Build did not select fight-project.',
+    parameters: Type.Object({ branch: Type.String(), context: Type.String(), sync: syncSubject }, { additionalProperties: false }),
+    executionMode: 'sequential',
+    async execute(_id, request, _signal, _update, ctx) {
+      const manager = ctx.sessionManager, selection = sessionWorkflow(manager);
+      if (running || isSdkSession(manager) || selection?.launcher !== null || selection.skill !== 'sync' || !selection.taskId) {
+        throw Error('Select the Sync TASK with the interactive Sync skill first');
+      }
+      running = true;
+      try {
+        const directory = manager.getSessionDir();
+        const result = await prepareSyncCheckout({ ...request, cwd: ctx.cwd, task: selection.taskId,
+          checkout: selection.checkout ?? undefined, parent: manager.getSessionId(),
+          find: (cwd: string, id: string) => SessionManager.findById(cwd, id, directory) ?? SessionManager.findById(cwd, id) });
+        return { content: [{ type: 'text', text: JSON.stringify(result) }], details: result };
+      } finally { running = false; }
+    },
+  });
   pi.registerTool({ name: 'fight_build_stage', label: 'Build or Sync stage (SDK)', defaultActive: !inChildSessionContext(),
     description: 'Run one Work, Review, QA or Land stage on a verified TASK. Reviewer dispatch runs independent Standards and Spec workers concurrently; supply reviewBase (exact comparison commit). For standalone TASK Review set standaloneReview. Retry an incomplete pair on the same subject to reuse its intact pass; use reviewRetry only to challenge named findings in one pass. Include sync only for accepted integration or updating the same PR. SDK workers cannot dispatch nested stages. Read canonical reports; execution does not establish acceptance.',
     prepareArguments(args) {
@@ -100,8 +121,7 @@ export default function installBuildStages(pi: ExtensionAPI) {
       standaloneReview: Type.Optional(Type.Boolean()),
       reviewRetry: Type.Optional(Type.Object({ pass: Type.Union([Type.Literal('standards'), Type.Literal('spec')]),
         findings: Type.String({ minLength: 1, maxLength: 8192 }) }, { additionalProperties: false })),
-      sync: Type.Optional(Type.Object({ pr: Type.String(), baseBranch: Type.String(), baseHead: Type.String(),
-        publishedHead: Type.String() }, { additionalProperties: false })),
+      sync: Type.Optional(syncSubject),
       repair: Type.Boolean(), repairsUsed: Type.Integer({ minimum: 0 }), repairLimit: Type.Integer({ minimum: 1 }),
     }, { additionalProperties: false }),
     executionMode: 'sequential',

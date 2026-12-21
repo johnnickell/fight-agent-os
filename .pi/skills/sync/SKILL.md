@@ -21,12 +21,12 @@ limits. No replacement PR, new behavior, rebase, force-push, approval, merge or 
    PR, TASK/title, repository, base/head and live remote OID. Fetch a missing head without changing feature refs;
    verify its OID. Under advancing-base policy qualify original independent Review/applicable QA and intervening
    bridges, not an older pass over a newer failure. Preserve the reports and their actual subjects.
-3. Check the shared TASK lock and active consumers before preparing source. Validate the explicit checkout, or reuse
-   the recorded Sync or eligible isolated Build checkout. If retired, use the target's
-   [isolated layout](../../../docs/engineering/LOCAL_TOOLING.md#worktree-layout-support) on the same PR branch
-   (create a missing branch at the verified published OID). Verify registration, clean status, matching branch
-   and published ancestry. Hold unexplained commits, divergence, main-owned branch or occupied destination.
-   Never reset an existing ref or switch main to recover a checkout.
+3. Check active consumers. Create the private Sync run and call `fight_sync_checkout` with its context,
+   branch and exact `sync` subject below. It uses the original Build's lifecycle; use the checkout it returns.
+   Only a `legacy` result calls for the target's [isolated layout](../../../docs/engineering/LOCAL_TOOLING.md#worktree-layout-support)
+   on the same PR branch. Never use that route after a command fails. Verify registration, clean status,
+   matching branch and published ancestry. Hold unexplained commits, divergence, main-owned branch or an
+   occupied destination. Never reset an existing ref or switch main to recover a checkout.
 
 ## Delegate integration, then delivery
 

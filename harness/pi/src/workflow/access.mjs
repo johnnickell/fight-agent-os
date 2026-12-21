@@ -76,7 +76,8 @@ export class WorkflowAccess {
     const entry = entries.findLast(entry => entry.customType === 'fight-workflow-role-v3' &&
       entry.data?.sessionId === sessionId && entry.data.skill === 'work' && entry.data.taskId === task &&
       ['default', 'explicit'].includes(entry.data.nativeCheckout));
-    if (entry && typeof entry.data.checkout === 'string' && isAbsolute(entry.data.checkout)) {
+    if (entry && (typeof entry.data.checkout === 'string' && isAbsolute(entry.data.checkout) ||
+        entry.data.checkout === null && entry.data.project)) {
       return { checkout: entry.data.checkout, kind: entry.data.nativeCheckout, project: entry.data.project ?? null };
     }
   }
