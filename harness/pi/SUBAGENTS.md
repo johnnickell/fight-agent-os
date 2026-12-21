@@ -469,9 +469,12 @@ fresh independent acceptance and required hosted proof on the final head.
 On restart, the matching Pi history and SDK outcome carry the verified head. Build rechecks
 local commit ancestry and the exact open PR; it does not need the deleted branch or the tracking ref to
 survive. A retained local branch must still match and must not be registered to another worktree.
-If the original checkout is gone and the PR is still open, Build reports the verified publication without
-selecting a checkout or starting a stage. Partially removed source, a reattached branch or conflicting proof
-holds. Reconcile competing evidence before writes. A status request never recreates source or replays Land.
+Verified readiness does not prove retirement, even if the original checkout is gone. Resume the original
+Build by TASK ID. If retirement is pending, continue only the remaining eligible work from the safe checkout.
+Follow [Automatic cleanup continuation](https://github.com/johnnickell/fight-agent-os/blob/develop/docs/engineering/LANDING.md#automatic-cleanup-continuation),
+preferably in `docs/engineering/LANDING.md` in the checkout that supplied the installed package.
+If retirement is verified complete, Build reports status without selecting a checkout or starting a stage.
+Neither route recreates retired source or repeats publication. Reconcile conflicting evidence before writes.
 
 When a bound Land attempt settled on a retained checkout without verified publication, resume the original Build
 by TASK ID. Its local output is separate from publishing or accepting it. Pi checks matched receipts and Git
@@ -480,21 +483,22 @@ canonical `land.md` and the repository in the original context. Do not amend SDK
 old handoff is unclear, trace its evidence and native Git history before recording the verified OID in that same
 handoff. Do not substitute the current HEAD or an open-PR lookup for that proof.
 
-Pi checks the exact origin refs and branch PR history, not just the current open list. An unavailable or conflicting
-observation holds publication, not edits or independent assessment that do not depend on it. Recheck any new local
-commits against the operator’s request and the original independent reports. Follow [Build’s retained closeout
-procedure](../../.pi/skills/build/SKILL.md#continue-a-retained-land-closeout) and pass only the outstanding effects
-to Land with the same checkout, branch, base and repair counts. Land preflight and worker admission recheck the
-candidate and publication; if they changed, reconcile the specific effect before dispatching again.
+Pi checks the exact origin refs and branch PR history, not just the current open list. A forge outage holds
+publication and delivery cleanup. Independent local Review remains available when settled history, the exact
+clean retained checkout and the live Git ref still match. Saved publication is not proof of current PR state.
+For unfinished publication, follow [Continue a retained Land closeout](https://github.com/johnnickell/fight-agent-os/blob/develop/.pi/skills/build/SKILL.md#continue-a-retained-land-closeout),
+preferably in `.pi/skills/build/SKILL.md` in the checkout that supplied the package. Pass only outstanding effects
+to Land. If evidence changed, reconcile the specific effect before dispatching again.
 
 To revise an open PR, locate the original run and verify the PR URL, branch, published head and pending edits.
-The TASK-only Build command displays verified status in the current session without reserving the Build or
-writing to its history. An open status viewer does not hold a revision. In a Pi terminal that supports session
+For read-only status, ask for status rather than resuming Build. An open status viewer does not hold a revision.
+In a Pi terminal that supports session
 switching, `/skill:build TASK-NNNNN --revise <request>` claims the verified run for writing, reopens it from
 another session if needed and delivers the request there after rechecking the evidence. An actual competing
 writer holds the revision, not status or unrelated work.
 For an ordinary request, the coordinator interprets the intent and selects `fight_build_revise` only for a
-clear edit to the exact PR. See [open-PR revision](../../.pi/skills/build/references/exceptions.md#revise-an-open-pr)
+clear edit to the exact PR. See [open-PR revision](https://github.com/johnnickell/fight-agent-os/blob/257085d269bb23b654524b4b2c23bc6c174ed18c/.pi/skills/build/references/exceptions.md#revise-an-open-pr),
+preferably in `.pi/skills/build/references/exceptions.md` in the checkout that supplied the package,
 for read-only requests, existing limits and the local checkout decision. Pi does not infer authority from
 words in the edit. If the original checkout is retired,
 Build compares the live PR with the exact `origin` branch and restores that branch at the published head in

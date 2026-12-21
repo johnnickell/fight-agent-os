@@ -74,18 +74,14 @@ The operator approved this sequence. Continue the [first hosted delivery](#paral
 in parallel. It does not depend on migrating every workstation. Use the [Board](tasks/BOARD.md) for
 selection and the original Build for work already underway.
 
-1. Keep final interrupted delivery instructions with [the original recovery Build](tasks/00777-TASK.md).
-   Before further repairs,
-   consolidate session lookup, publication proof and eligibility for each remaining effect there.
-   [TASK-00819](tasks/00819-TASK.md) records the scope transfer. Preserve the existing allowance.
-2. Complete only outstanding [pilot evidence](tasks/00772-TASK.md). Symfony can move CI to the shared
+1. Complete only outstanding [pilot evidence](tasks/00772-TASK.md). Symfony can move CI to the shared
    action separately from lifecycle work. Verify the actual workflow and immutable kit together.
    Changing a kit cannot supply files absent from both releases. Keep stable promotion separate.
-3. After [shared host reader detection](tasks/00820-TASK.md) reaches `develop`, deliver
+2. After [shared host reader detection](tasks/00820-TASK.md) reaches `develop`, deliver
    [one project command](tasks/00821-TASK.md) and [one selection across Pi roles](tasks/00822-TASK.md).
    The provider owns operations, each repository declares its application needs and Pi preserves
    assignment and independent verdicts. Measure repeated actions, manual prompts and live peer continuity.
-4. Keep [the five adoptions](tasks/00773-TASK.md) on hold until the combined tooling and installed
+3. Keep [the five adoptions](tasks/00773-TASK.md) on hold until the combined tooling and installed
    workflow qualify. Reconcile current consumer plans first. Start with Slim and Fight Common before
    expanding to CodeIgniter, Yii and Fight AccessControl. Reuse pilot evidence for unchanged behavior.
 
@@ -136,11 +132,8 @@ proof or granting a waiver.
 The default starting total stays five. [Choosing a total at startup](tasks/00758-TASK.md) is separate from raising it mid-run.
 Use the [Board](tasks/BOARD.md) to select the remaining work.
 
-[One recovery change](tasks/00777-TASK.md) owns ordinary and interrupted delivery, including
-takeover of an existing draft. Resolve the original session before deciding what remains.
-A temporary failure should delay only the actions that depend on it. Preserve independent verification,
-protection of unique work and automatic retirement of eligible resources. The [Board](tasks/BOARD.md) tracks
-these dependencies.
+For interrupted delivery, [resume the original Build](../.pi/skills/build/SKILL.md#continue-a-retained-land-closeout)
+before deciding what remains. An unavailable check should delay only the actions that depend on it.
 
 ### Parallel foundation work
 

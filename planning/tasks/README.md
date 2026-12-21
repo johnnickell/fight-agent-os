@@ -779,7 +779,7 @@
 | [TASK-00774](00774-TASK.md) | Evaluate fewer host bind mounts for isolated development | done | — |
 | [TASK-00775](00775-TASK.md) | Route a named local app in the zone owner's checkout | done | — |
 | [TASK-00776](00776-TASK.md) | Let the Build coordinator choose work from verified facts | done | — |
-| [TASK-00777](00777-TASK.md) | Resume only unfinished publication and cleanup work | ready-for-agent | — |
+| [TASK-00777](00777-TASK.md) | Resume only unfinished publication and cleanup work | done | — |
 | [TASK-00778](00778-TASK.md) | Patch Agent OS PHP images and native tooling to 8.5.14 | done | — |
 | [TASK-00779](00779-TASK.md) | Finish a worktree on OrbStack while unrelated bind-mounted projects keep running | done | — |
 | [TASK-00780](00780-TASK.md) | Rename the assessment to audit-simplify and let simplify deliver cleanup after Build or Land | done | — |

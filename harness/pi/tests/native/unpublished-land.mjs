@@ -7,7 +7,10 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readd
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const [modules, evidence, harness, source] = process.argv.slice(2).map(path => realpathSync(resolve(path)));
+const [modules, evidence, harness, source] = process.argv.slice(2, 6).map(path => realpathSync(resolve(path)));
+const mode = process.argv[6] ?? 'uninterrupted';
+assert.ok(['uninterrupted', 'after-push', 'after-draft'].includes(mode));
+const started = performance.now();
 const scratch = mkdtempSync(join(evidence, 'unpublished-')), base = join(scratch, 'target'), bin = join(scratch, 'bin');
 const checkout = join(scratch, '.worktrees/target/source/task-00763'), remote = join(scratch, 'remote.git');
 const home = join(scratch, 'home'), agentDir = join(scratch, 'agent');
@@ -31,7 +34,7 @@ const record = join(checkout, pathFor(task));
 const decision = 'Keep the upstream task and renumber our unpublished follow-up to the next available ID, then continue';
 const state = join(scratch, 'forge.json'), effects = join(scratch, 'effects');
 const cleanups = [];
-let owner;
+let owner, sourceHold;
 try {
   git(source, 'clone', '--local', '--no-hardlinks', '--single-branch', source, base);
   git(base, 'switch', '-C', 'develop');
@@ -61,7 +64,9 @@ try {
   const collision = pathFor(next(base));
   const template = (taskId, title) => `---\nid: ${taskId}\nticket:\nkind: chore\ntitle: ${title}\nstatus: needs-triage\norder:\nblocked_by:\npr:\n---\n\n# ${title}\n`;
   const local = template(next(base), 'Fixture follow-up'), upstream = template(next(base), 'Fixture upstream task');
+  writeFileSync(record, read(record).replace(/^status: .+$/m, 'status: ready-for-agent').replace(/^pr:.*$/m, 'pr:'));
   writeFileSync(join(checkout, collision), local);
+  planning('--write');
   const accepted = commit(checkout, 'Fixture independently accepted input');
   writeFileSync(join(base, collision), upstream);
   const onto = commit(base, 'Upstream allocates the same ID');
@@ -83,8 +88,9 @@ try {
   ({ session: owner } = await sdk.createAgentSession({ cwd: base, agentDir, modelRuntime: runtime, model: faux.getModel('coordinator'),
     thinkingLevel: 'medium', settingsManager: settings, resourceLoader: loader, sessionManager: manager }));
   const notifications = [];
+  let approvalPrompts = 0;
   await owner.bindExtensions({ mode: 'tui', onError: error => { throw Error(error.message); }, uiContext: {
-    ...owner.extensionRunner.getUIContext(), notify: text => notifications.push(text), confirm: () => { throw Error('Unexpected additional approval'); },
+    ...owner.extensionRunner.getUIContext(), notify: text => notifications.push(text), confirm: () => { approvalPrompts++; throw Error('Unexpected additional approval'); },
   } });
   const parent = manager.getSessionId(), runName = 'legacy-land', run = join(base, '.runs/build', task, runName);
   const context = join(run, 'context.md'), landAttempt = join(run, '03-land'), handoff = join(base, '.runs/tasks', task, 'runs', runName, 'land.md');
@@ -122,15 +128,19 @@ try {
     git(checkout, 'push', remote, `HEAD:refs/heads/${branch}`);
     appendFileSync(effects, 'push\n');
   };
+  if (mode !== 'uninterrupted') push();
+  if (mode === 'after-draft') assert.equal(execute(checkout, 'gh', 'pr', 'create', '--draft'), pr);
+  const beforeWrites = read(effects).trim().split('\n').filter(Boolean);
+  if (beforeWrites.length) await owner.reload();
   faux.setResponses([({ messages }) => {
     const input = userText(messages);
-    for (const fact of [closed, checkout, '3 used, 5 approved', 'PR: absent']) assert.ok(input.includes(fact), input);
+    for (const fact of [closed, checkout, '3 used, 5 approved', mode === 'after-draft' ? `${pr} (draft)` : 'PR: absent']) assert.ok(input.includes(fact), input);
     guidance('build', 'Continue a retained Land closeout');
     resumed = true;
     return ai.fauxAssistantMessage('Controlled recovery intake; await the explicit collision decision.');
   }]);
   await owner.prompt(`/skill:build ${task}`, { source: 'interactive' });
-  assert.equal(resumed, true, notifications.join('\n'));
+  assert.equal(resumed, true, [...notifications, owner.messages.at(-1)?.errorMessage].filter(Boolean).join('\n'));
   faux.setResponses([({ messages }) => {
     assert.ok(userText(messages).includes(decision));
     const replacement = next(checkout), replacementPath = pathFor(replacement);
@@ -153,16 +163,22 @@ try {
     const attempt = join(run, '04-land'); mkdirSync(attempt);
     writeFileSync(join(attempt, 'request.md'), `Continue only outstanding authorized effects. Decision: ${decision}. Verified planning-only bridge ${accepted} to ${reconciled}.`);
     return ai.fauxAssistantMessage([ai.fauxToolCall('fight_build_stage', { ...scope, attempt, head: reconciled, role: 'land', timeout: 90 })], { stopReason: 'toolUse' });
-  }, () => {
-    push();
-    assert.equal(execute(checkout, 'gh', 'pr', 'create', '--draft'), pr);
+  }, ({ messages }) => {
+    const observation = userText(messages);
+    if (mode === 'uninterrupted') push();
+    else assert.ok(observation.includes(closed));
+    if (mode !== 'after-draft') assert.equal(execute(checkout, 'gh', 'pr', 'create', '--draft'), pr);
+    else assert.ok(observation.includes(pr));
     writeFileSync(record, read(record).replace(/^pr:$/m, `pr: ${pr}`));
     planning('--write'); planning();
     final = commit(checkout, 'Record exact PR in the completed TASK and views');
     push();
     git(base, 'fetch', remote, `refs/heads/${branch}:refs/remotes/origin/${branch}`);
     execute(checkout, 'gh', 'pr', 'ready', pr);
-    writeFileSync(handoff, `${read(handoff)}- Accepted input: ${accepted}\n- Final head: ${final}\n- Exact ready PR: ${pr}\n- Cleanup remains for the coordinator from its safe checkout.\n`);
+    const attempt = join(run, '04-land');
+    const readiness = { attempt, pr, baseBranch: 'develop', head: final, action: 'mark-ready-attempted',
+      hosted: { status: 'passed', runs: [{ url: 'https://github.com/fixture/target/actions/runs/1', head: final }] } };
+    writeFileSync(handoff, `${read(handoff)}Readiness: ${JSON.stringify(readiness)}\n- Accepted input: ${accepted}\n- Final head: ${final}\n- Exact ready PR: ${pr}\n- Cleanup remains for the coordinator from its safe checkout.\n`);
     return ai.fauxAssistantMessage('Controlled Land stopped after ready publication.');
   }, () => ai.fauxAssistantMessage('Controlled coordinator received the Land outcome.')]);
   await owner.prompt(decision, { source: 'interactive' });
@@ -173,31 +189,70 @@ try {
   const inspection = () => JSON.parse(execute(base, './bin/runtime', 'inspect', '--worktree', checkout));
   const finish = () => execute(base, './bin/runtime', 'finish', '--worktree', checkout, '--outcome', handoff, '--published-oid', final, '--pr', pr);
   const before = inspection();
-  cleanups.push(finish());
-  assert.equal(existsSync(checkout), false);
-  assert.equal(existsSync(before.runtime), false);
-  assert.ok(!git(base, 'worktree', 'list', '--porcelain').includes(checkout));
-  assert.equal(git(base, 'branch', '--list', branch), '');
+  const protectedPath = join(scratch, 'durable.txt');
+  writeFileSync(protectedPath, 'leave durable data alone');
+  if (mode === 'after-draft') {
+    const image = `${before.project}-pi-harness:latest`;
+    execute(checkout, './bin/harness-check', 'setup');
+    const imageId = execute(base, 'docker', 'image', 'inspect', '--format', '{{.Id}}', image);
+    const peer = join(scratch, '.worktrees/target/source/peer');
+    git(base, 'worktree', 'add', '-b', 'fixture-peer', peer, 'develop');
+    const peerHead = git(peer, 'rev-parse', 'HEAD');
+    const unique = join(checkout, 'held-source.txt');
+    writeFileSync(unique, 'unpublished work');
+    const down = execute(base, './bin/down', '--worktree', checkout);
+    assert.throws(() => execute(base, 'docker', 'image', 'inspect', image), /No such image|No such object/i);
+    assert.deepEqual(inspection().resources, { containers: [], volumes: [], networks: [] });
+    assert.throws(finish, /Dirty\/unique source retained/);
+    assert.equal(read(unique), 'unpublished work');
+    assert.equal(git(peer, 'rev-parse', 'HEAD'), peerHead);
+    assert.ok(git(base, 'worktree', 'list', '--porcelain').includes(peer));
+    assert.equal(read(protectedPath), 'leave durable data alone');
+    cleanups.push({ down, removedImage: { image, imageId }, peer, peerHead, heldSource: true, after: inspection() });
+    rmSync(unique);
+    git(base, 'worktree', 'remove', peer);
+  }
+  try { cleanups.push(finish()); }
+  catch (error) {
+    const lines = error.stdout?.trim().split('\n');
+    if (!/Parent Docker mount visibility unavailable/.test(error.stderr ?? '') || !lines?.length) throw error;
+    sourceHold = { reason: error.stderr.trim(), outcome: JSON.parse(lines.at(-1)), checkout };
+    assert.equal(sourceHold.outcome.docker, 'verified_absent');
+    assert.equal(sourceHold.outcome.source, 'present');
+    assert.equal(sourceHold.outcome.git, 'registered');
+  }
+  assert.equal(existsSync(checkout), !!sourceHold);
+  assert.equal(existsSync(before.runtime), !!sourceHold);
+  assert.equal(git(base, 'worktree', 'list', '--porcelain').includes(checkout), !!sourceHold);
+  assert.equal(git(base, 'for-each-ref', '--format=%(objectname)', `refs/heads/${branch}`), sourceHold ? final : '');
   const ready = json(state);
   assert.deepEqual([ready.url, ready.headRefOid, ready.isDraft, ready.baseRefName], [pr, final, false, 'develop']);
   assert.equal(git(base, 'ls-remote', remote, `refs/heads/${branch}`), `${final}\trefs/heads/${branch}`);
   const checkpoints = manager.getEntries().filter(entry => entry.customType === 'fight-build-sdk-attempt-v1');
   faux.setResponses([]);
   await owner.prompt(`/skill:build ${task}`, { source: 'interactive' });
-  assert.ok(notifications.some(text => text.includes(pr) && text.includes('3 used, 5 approved') && text.includes('No checkout was selected')), notifications.join('\n'));
+  if (!sourceHold) assert.ok(notifications.some(text => text.includes(pr) && text.includes('3 used, 5 approved') && text.includes('No checkout was selected')), notifications.join('\n'));
+  else {
+    const { resolveBuild } = await load(join(harness, 'src/build/repair-owner.mjs'));
+    const recovered = await resolveBuild({ cwd: base, task, find: () => manager.getSessionFile() });
+    assert.deepEqual([recovered.publication.pr, recovered.publication.head, recovered.publication.removed, recovered.repairsUsed],
+      [pr, final, false, 3]);
+  }
   assert.deepEqual(manager.getEntries().filter(entry => entry.customType === 'fight-build-sdk-attempt-v1'), checkpoints);
   assert.deepEqual(json(state), ready);
   assert.equal(read(effects), 'push\ncreate\npush\nready\n');
-  assert.equal(cleanups.length, 1);
+  assert.equal(approvalPrompts, 0, 'resume needs no second approval');
+  assert.equal(read(protectedPath), 'leave durable data alone');
   assert.equal(read(join(landAttempt, 'sdk-outcome.json')), originalReceipt);
   for (const { report, bytes } of reports) assert.equal(read(report), bytes);
   writeFileSync(join(evidence, 'unpublished-land.json'), JSON.stringify({ accepted, closed, reconciled, final, pr, repairsUsed: 3, repairLimit: 5,
-    oneCreate: true, oneReady: true, cleanups, independentAcceptance: false, provider: 'scripted', forge: 'local simulation' }, null, 2));
-  console.log('PASS: scripted Build input, administrative bridge, ready PR and guarded cleanup; 3 of 5 repairs unchanged');
+    mode, beforeWrites, afterWrites: read(effects).trim().split('\n'), approvalPrompts, elapsedMs: Math.round(performance.now() - started),
+    oneCreate: true, oneReady: true, cleanups, sourceHold, independentAcceptance: false, provider: 'scripted', forge: 'local simulation' }, null, 2));
+  console.log(`${mode}: verified scripted delivery and Docker absence; ${sourceHold ? sourceHold.reason : 'source retired'}; 3 of 5 repairs unchanged`);
 } catch (error) {
   console.error(`Fixture retained for failure inspection: ${scratch}`);
   throw error;
 } finally {
   if (owner) { await owner.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); owner.dispose(); }
 }
-rmSync(scratch, { recursive: true });
+if (!sourceHold) rmSync(scratch, { recursive: true });
