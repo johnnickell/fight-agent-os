@@ -151,7 +151,7 @@ final class ProjectEnvironment
         Native::require($base === false || preg_match('/^[a-f0-9]{40}$/D', $base) === 1, 'Invalid base OID');
         $restore = $action === 'worktree' && $expected !== false && $base !== false;
         $branch = $restore ? $expected : 'feature/'.$name;
-        Native::require(self::taskBranch($branch, $name) && str_starts_with($branch, 'feature/'), 'Invalid Work branch');
+        Native::require(self::taskBranch($branch, $name) && str_starts_with($branch, 'feature/'), 'Invalid branch');
         $slot = WorktreeLayout::allocationRoot($root, $root).'/'.$name.($restore ? '-pr-'.substr($base, 0, 12) : '');
         $entries = Native::registrations($root);
         $byTask = array_values(array_filter($entries, static function (array $entry) use ($bound, $slot, $name): bool {
