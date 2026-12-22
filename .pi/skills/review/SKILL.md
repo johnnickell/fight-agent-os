@@ -33,7 +33,8 @@ report and publication procedure.
    is not shared routing evidence. Missing required source/readiness identity is Unverified, not another
    setup stack. Own probes have finite `finally` teardown. Keep evidence while roles need it, not permanent source/fixture archives.
 3. **Challenge your assigned pass.** [Match verification to the deliverable](../../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable),
-   separating the current change from future work. Spec maps every TASK criterion to evidence and
+   separating the current change from future work. For compatibility findings, identify the continuing
+   consumer or binding contract and show the impact. Spec maps every TASK criterion to evidence and
    [challenges criteria that do not reasonably express the intended outcome](../../../docs/engineering/REVIEW.md#challenge-acceptance-criteria).
    Keep the exact clause, problem, outcome, actual risk, evidence and proposed wording in the assessment. Refer
    needed clarification to the coordinator or operator; do not waive requirements, route a repair or add a
