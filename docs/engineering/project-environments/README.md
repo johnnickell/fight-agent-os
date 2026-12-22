@@ -1,5 +1,31 @@
 # Project TASK startup and retirement
 
+## Pi assignment, retirement and restoration
+
+![Pi binds a TASK action, runs the installed project command and checks the result](pi-assignment-flow.png)
+
+**Existing implementation at `9d5b7b9ca7f89a3a2cb81accf0b01c7bdd7ded6e`.**
+[Editable Python](pi-assignment-flow.py) · [Shared runbook](../PROJECT_ENVIRONMENTS.md#use-from-pi).
+Retrieve the exact sources below with `git show 9d5b7b9ca7f89a3a2cb81accf0b01c7bdd7ded6e:<path>`.
+The advancing-base merge and Land closeout did not change these executable sources.
+
+| Arrow | Source and effect |
+|---|---|
+| 1 → A/B/C | [`workflow-extension.ts`](../../../harness/pi/src/workflow-extension.ts) binds the selected TASK and role. [`projectLifecycle`](../../../harness/pi/src/workflow/project-command.mjs) distinguishes committed opt-in from registration. [`repair-owner.mjs`](../../../harness/pi/src/build/repair-owner.mjs) carries the original run and validates current continuation evidence. |
+| 2A | [`selectTaskCheckout`](../../../harness/pi/src/workflow/task-checkout.mjs) uses the selected lifecycle to request `worktree` for isolated allocation; Pi checks the returned path. |
+| 2B | `fight_project` in [`workflow-extension.ts`](../../../harness/pi/src/workflow-extension.ts) admits bound Land or a pending retirement in the original Build. `retireDelivery` and `deliveryInputs` in [`project-command.mjs`](../../../harness/pi/src/workflow/project-command.mjs) derive the OID, PR and original outside-checkout outcome from verified evidence. A missing proof can hold source removal independently of teardown. Resume uses the same path, not new Land dispatch or another push. |
+| 2C | `prepareRestoration` and `projectWorktree` in [`repair-owner.mjs`](../../../harness/pi/src/build/repair-owner.mjs) recheck the original Land evidence and exact open PR, then ask the original project command to restore the published head if source is absent. [`observeSync`](../../../harness/pi/src/build/sync.mjs) requires the same open PR and live ref before Sync proceeds. |
+| 3 | `runProject` in [`project-command.mjs`](../../../harness/pi/src/workflow/project-command.mjs) calls the installed command with the bound slug, action and TASK. [`ProjectEnvironment::run` and `task`](../../../scripts/Runtime/ProjectEnvironment.php) select the native action and checkout. The command owns Worktrunk placement and Docker-first guarded retirement; Pi does not duplicate those steps. |
+| 4 | `ProjectEnvironment::run` emits the result. `runProject` checks its subject, action, completion list and status. `retirementComplete` in [`repair-owner.mjs`](../../../harness/pi/src/build/repair-owner.mjs) requires a matched successful result; a hold is not completion. `prepareRestoration` requires the clean registered result at the exact published head before recording it. |
+
+This source trace omits explicit main, disposable QA retirement, unchanged service internals, and
+individual reviewer handoffs. It is not runtime proof. QA-10 (bound Pi `up` followed by live
+navigation to its returned URLs over enrolled HTTPS) was not run by operator direction. Controlled
+URL transfer and native HTTPS were observed separately; the combined check belongs to the Slim
+rollout in [TASK-00773](../../../planning/tasks/00773-TASK.md#coordination).
+
+## Native supplier view (historical)
+
 ![Ordered startup and retirement for one enrolled TASK checkout](task-lifecycle.png)
 
 **Existing implementation at `bb819046f11dc32f8cfef77e7013292a2f9c1af6`.**
