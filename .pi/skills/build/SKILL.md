@@ -54,11 +54,14 @@ Apply [gate evidence reuse](../../../docs/engineering/EXECUTION.md#gate-evidence
 
 - **Engineer:** committed Work and qualifying verification → fresh independent Standards and Spec Review.
 - **Review:** current ACCEPT with both assessments → applicable [independent QA](../../../docs/engineering/QA.md#applicability).
-  Incomplete pair or unsupported finding → [focused Review recovery](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery).
+  Incomplete pair → [focused Review recovery](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery).
 - **QA:** PASS or justified criterion-specific N/A → authorized Land. INCOMPLETE needs [evidence recovery](../../../docs/engineering/QA.md#recover-missing-evidence)
   or a recorded [scenario exclusion](../../../harness/pi/SUBAGENTS.md#local-verification-decisions), not a guessed pass.
-- **Defect:** verify the finding and use bounded Work repair with the current finding IDs and original
-  [repair accounting](../../../harness/pi/SUBAGENTS.md#dispatch-one-stage). Evidence gaps consume no repair.
+- **Review revise:** use the [finding standard](../../../docs/engineering/REVIEW.md#findings-and-verdict) before
+  assigning repair or requesting more repairs. Route unsupported blockers to focused `reviewRetry`, and required
+  evidence gaps to the evidence owner. On resume read the current dispositions, including what cleared prior claims.
+- **Demonstrated defect:** assign bounded Work with the current finding IDs and original
+  [repair accounting](../../../harness/pi/SUBAGENTS.md#dispatch-one-stage).
 - **Hosted prerequisite:** only if required and authorized, assign [non-repair Work](../work/SKILL.md#supply-a-publication-prerequisite)
   for the exact candidate/draft; return the live result to the evidence owner without repeating acceptance.
 - **Land:** give it the exact publication scope and current independent evidence. Keep a required pre-readiness
