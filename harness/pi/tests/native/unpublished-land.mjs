@@ -124,7 +124,8 @@ try {
     return { report, bytes };
   });
   save({ ...settled, role: 'land', attempt: landAttempt, session: randomUUID(), state: 'error',
-    reason: 'stage-publication-unverified', publicationError: 'No open PR was found for the Land output' });
+    reason: 'stage-publication-unverified', publicationError: 'No open PR was found for the Land output',
+    localLand: { repo: 'fixture/target', head: closed } });
   const originalReceipt = read(join(landAttempt, 'sdk-outcome.json'));
   writeFileSync(context, `Disposable origin: \`${origin}\`. PR base: develop.`);
   writeFileSync(join(run, 'ledger.md'), `Original fixture history: 3 of 5 used; no real authority or acceptance.\n`);

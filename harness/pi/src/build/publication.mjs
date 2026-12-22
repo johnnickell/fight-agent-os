@@ -109,9 +109,6 @@ export function originalPR(row, head, { input, continuedPR, checkpoints = [], hi
   return pins.values().next().value;
 }
 
-export const publicationDiff = (base, input, head) => git(base, '-c', 'core.quotePath=true', 'diff',
-  '--no-ext-diff', '--no-textconv', '--no-color', '--no-renames', '--stat=90,60,8', input, head, '--') || 'No file changes.';
-
 function observeExactPR(row, expected, allowMissing) {
   if (!expected.pr || !expected.baseBranch || expected.branch !== row.branch || !oid.test(expected.head)) {
     fail('Recorded publication is missing its exact PR, base, branch or head');
@@ -534,7 +531,7 @@ function publishedCandidate(row) {
   return candidate.head;
 }
 
-export function observeMerged(row, { exactCheckout } = {}) {
+export function observeMerged(row, { exactCheckout, noOpen = false } = {}) {
   const { base, branch, task } = row, recorded = row.publication;
   const repo = repoFor(base), priorPR = recorded?.pr, requireExact = exactCheckout !== undefined;
   if (!requireExact && recorded === null) return;
@@ -576,8 +573,10 @@ export function observeMerged(row, { exactCheckout } = {}) {
     catch { throw Error('The merged PR head does not retain the verified Land publication'); }
   }
   // A historical merge does not rule out another delivery on the same branch.
-  const open = observeOpen(row, { repo });
-  if (open) competingOpen(open.pr);
+  if (!noOpen) {
+    const open = observeOpen(row, { repo });
+    if (open) competingOpen(open.pr);
+  }
   return { pr: pr.url, branch, head: pr.headRefOid, merge: pr.mergeCommit.oid, baseBranch: pr.baseRefName };
 }
 
