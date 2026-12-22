@@ -623,8 +623,8 @@ export default function installWorkflow(pi: ExtensionAPI) {
             if (!owned) claimBuild(taskDir, sessionId, owner);
             try {
               const kind = saved?.kind ?? (requested.checkout ? 'explicit' : 'default');
-              if (!saved) workflow.input(event.text, event.source, hasSkill, persistRole, { project, kind });
-              const target = selectTaskCheckout(base, task!, saved?.checkout ?? requested.checkout, !!saved?.checkout, project);
+              if (!saved) workflow.input(event.text, event.source, hasSkill, persistRole, { project, kind, pending: true });
+              const target = selectTaskCheckout(base, task!, saved?.checkout ?? requested.checkout, saved?.admitted ?? false, project);
               workflow.input(event.text, event.source, hasSkill, persistRole, { checkout: target.checkout, project: target.project, kind });
               publishWorkflow(ctx.sessionManager, workflow);
               return { action: 'transform' as const, text: `${event.text}\n\n${selectedCheckout(task!, target)} Read the installed runbook at ${projectRunbook(target.project)} for ${target.project.slug}.` };

@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { lstatSync, readFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, normalize } from 'node:path';
-import { canonical, field, git, gitOutput, legacyWorktreeRoot, readCandidate, record, requireRegisteredCheckout, siblingWorktreeRoot, worktreeRoots } from './target.mjs';
+import { canonical, field, git, gitOutput, readCandidate, record, requireRegisteredCheckout, worktreeRoots } from './target.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
 
 const oid = /^[0-9a-f]{40}$/;
@@ -474,9 +474,6 @@ function branchCheckouts(base, ref) {
 
 const branchRegistered = (base, ref) => branchCheckouts(base, ref).length > 0;
 
-export const restorationSlot = (land, checkout) => [legacyWorktreeRoot(land.base), siblingWorktreeRoot(land.base)]
-  .some(root => checkout === join(root, `${land.task.toLowerCase()}-pr-${land.publication.head.slice(0, 12)}`));
-
 export function verifyRestoredPublication(land, replacement, onUnavailable, readRefs) {
   if (!checkoutRemoved(land)) fail('The original checkout is not retired');
   if (!land.publication || land.publicationBase !== undefined && land.publicationBase !== land.publication.baseBranch) {
@@ -518,7 +515,8 @@ function verifyPublicationCheckout(row, publication, checkout) {
 function verifyRetiredPublication(row, publication, recorded, restoring = false) {
   const { base, branch } = row, ref = `refs/heads/${branch}`;
   const holders = branchCheckouts(base, ref);
-  if (holders.length && !(restoring && row.project && holders.length === 1 && restorationSlot(row, holders[0]))) {
+  // Only the installed worktree command can reconcile an unbound holder from a lost allocation result.
+  if (holders.length && !(restoring && row.project && holders.length === 1)) {
     fail('The original publication branch is registered to another worktree');
   }
   const local = exactRef(base, ref);

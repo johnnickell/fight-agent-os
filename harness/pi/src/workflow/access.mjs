@@ -75,12 +75,14 @@ export class WorkflowAccess {
     const entry = entries.findLast(entry => entry.customType === 'fight-workflow-role-v3' &&
       entry.data?.sessionId === sessionId && entry.data.skill === 'work' && entry.data.taskId === task &&
       ['default', 'explicit'].includes(entry.data.nativeCheckout));
-    if (entry && checkout && entry.data.checkout !== checkout) {
-      throw Error(`${task} already has a recorded Work checkout: ${entry.data.checkout ?? 'original isolated assignment'}.`);
+    if (!entry) return;
+    const selected = entry.data.checkout ?? entry.data.requestedCheckout ?? null;
+    if (checkout && selected !== checkout) {
+      throw Error(`${task} already has a recorded Work checkout: ${selected ?? 'original isolated assignment'}.`);
     }
-    if (entry && (typeof entry.data.checkout === 'string' && isAbsolute(entry.data.checkout) ||
-        entry.data.checkout === null && entry.data.project)) {
-      return { checkout: entry.data.checkout, kind: entry.data.nativeCheckout, project: entry.data.project ?? null };
+    if (selected === null ? entry.data.checkout === null && entry.data.project : typeof selected === 'string' && isAbsolute(selected)) {
+      return { checkout: selected, admitted: entry.data.checkout === selected && selected !== null,
+        kind: entry.data.nativeCheckout, project: entry.data.project ?? null };
     }
   }
   /** Take the checkout from the run being resumed, not the most recent selection */
@@ -122,7 +124,8 @@ export class WorkflowAccess {
         { skill: current.role === role ? current.skill : 'review', taskId: current.taskId,
           checkout: current.checkout,
           ...(current.nativeCheckout && current.role === role ? { nativeCheckout: current.nativeCheckout, ...(current.project && { project: current.project }) } : {}),
-          ...(current.checkout === null ? { checkoutRoot: this.defaultCheckout } : {}) } : {}) };
+          ...(current.checkout === null ? { checkoutRoot: this.defaultCheckout,
+            ...(current.requestedCheckout && { requestedCheckout: current.requestedCheckout }) } : {}) } : {}) };
   }
   select(value, persist = () => {}) {
     const key = normalizeRole(value);
@@ -130,10 +133,10 @@ export class WorkflowAccess {
     if (!role) throw new Unavailable('unknown-workflow-role');
     const skill = Object.hasOwn(skillEffects, key) ? key : key === 'team-lead' ? 'build' : ({ engineer: 'work', reviewer: 'review', qa: 'qa', land: 'land' })[role];
     const next = { role, skill, taskId: this.taskId, checkout: this.checkout ?? this.defaultCheckout,
-      nativeCheckout: null, project: null, ...this.requested };
+      nativeCheckout: null, project: null, requestedCheckout: null, ...this.requested };
     this.pending = next;
     try { persist(role); } finally { this.pending = undefined; }
-    if (['role', 'skill', 'taskId', 'checkout', 'nativeCheckout', 'project'].some(key => next[key] !== this[key])) {
+    if (['role', 'skill', 'taskId', 'checkout', 'nativeCheckout', 'project', 'requestedCheckout'].some(key => next[key] !== this[key])) {
       Object.assign(this, next); this.revision++;
     }
   }
@@ -200,7 +203,8 @@ export class WorkflowAccess {
     const parsed = WorkflowAccess.parseInput(text, source, hasSkill);
     if (!parsed) return;
     const { skill, taskId, checkout } = parsed;
-    this.requested = { taskId, checkout: native?.checkout ?? checkout ?? (
+    this.requested = { taskId, requestedCheckout: native?.pending ? checkout : null,
+      checkout: native?.pending ? null : native?.checkout ?? checkout ?? (
       resolvesCheckout(skill, taskId) && taskId !== null ? null : this.defaultCheckout),
       project: native?.project ?? null, nativeCheckout: native?.kind ?? (taskCheckout(skill, taskId) && checkout ? 'explicit' : null) };
     try { this.select(skill, persist); } finally { this.requested = undefined; }

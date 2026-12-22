@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { isSdkSession } from './authority.mjs';
 import { canonical, readCandidate, requireRegisteredCheckout } from './target.mjs';
-import { completedLand, recoverableCloseout, recoverPublication, restorationSlot, settledLand } from './publication.mjs';
+import { completedLand, recoverableCloseout, recoverPublication, settledLand } from './publication.mjs';
 import { reportFindings } from './report-findings.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
 
@@ -25,7 +25,7 @@ export const restorationEntry = entry => entry.type === 'custom' && entry.custom
 export function validRestoration(land, data) {
   return completedLand(land) && land.publication && /^[0-9a-f]{40}$/.test(land.publication.head) &&
     land.task === data.task && land.context === data.context && land.checkout !== data.checkout &&
-    restorationSlot(land, data.checkout);
+    typeof data.checkout === 'string' && isAbsolute(data.checkout) && land.base !== data.checkout;
 }
 
 // A later retained Land ends active restoration, not the checkout transition in history.

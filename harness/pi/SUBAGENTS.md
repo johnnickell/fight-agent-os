@@ -449,17 +449,17 @@ local commit ancestry and the exact open PR; it does not need the deleted branch
 survive. A retained local branch must still match and must not be registered to another worktree.
 Verified readiness does not prove retirement, even if the original checkout is gone. Resume the original
 Build by TASK ID. If retirement is pending, continue only the remaining eligible work from the safe checkout.
-Follow [Automatic cleanup continuation](https://github.com/johnnickell/fight-agent-os/blob/develop/docs/engineering/LANDING.md#automatic-cleanup-continuation),
-preferably in `docs/engineering/LANDING.md` in the checkout that supplied the installed package.
-If retirement is verified complete, Build reports status without selecting a checkout or starting a stage.
-Neither route recreates retired source or repeats publication. Reconcile conflicting evidence before writes.
+Follow `docs/engineering/PROJECT_ENVIRONMENTS.md#use-from-pi` from the installation that supplied
+`fight-project` (see [Use from Pi](https://github.com/johnnickell/fight-agent-os/blob/develop/docs/engineering/PROJECT_ENVIRONMENTS.md#use-from-pi)).
+Pi supplies the original binding and verified evidence to `down`. Use its result; do not run a separate
+probe or cleanup command. If retirement is already verified, Build reports status without selecting a
+checkout or starting a stage. Neither route recreates retired source or repeats publication.
 
-When a bound Land attempt settled on a retained checkout without verified publication, resume the original Build
-by TASK ID. Its local output is separate from publishing or accepting it. Pi checks matched receipts and Git
-ancestry; for older `stage-publication-unverified` outcomes it uses the exact local closeout OID in the original
-canonical `land.md` and the repository in the original context. Do not amend SDK outcomes or reset the run. If an
-old handoff is unclear, trace its evidence and native Git history before recording the verified OID in that same
-handoff. Do not substitute the current HEAD or an open-PR lookup for that proof.
+When a bound Land attempt settled on retained source without verified publication, resume the original Build
+by TASK ID. Pi checks the original bound receipt, action evidence and Git ancestry. A current HEAD or an
+open-PR lookup is not proof of the local closeout. Do not reconstruct proof by editing handoffs or SDK
+outcomes. For pre-cutover runs, follow **Cut over at a safe boundary** in the same runbook and resume
+on the original installation.
 
 Pi checks the exact origin refs and branch PR history, not just the current open list. A forge outage holds
 publication and delivery cleanup. Independent local Review remains available when settled history, the exact
@@ -478,14 +478,14 @@ For an ordinary request, the coordinator interprets the intent and selects `figh
 clear edit to the exact PR. See [open-PR revision](https://github.com/johnnickell/fight-agent-os/blob/257085d269bb23b654524b4b2c23bc6c174ed18c/.pi/skills/build/references/exceptions.md#revise-an-open-pr),
 preferably in `.pi/skills/build/references/exceptions.md` in the checkout that supplied the package,
 for read-only requests, existing limits and the local checkout decision. Pi does not infer authority from
-words in the edit. If the original checkout is retired,
-Build compares the live PR with the exact `origin` branch and restores that branch at the published head in
-one isolated checkout. The original session records the replacement before Git allocation. A repeat revision
-request reuses it after checking registration, ownership and the exact candidate. On the verified clean
-published head, request fresh Engineer without a repair debit. If the last Engineer settled there without a commit,
-inspect the staged, unstaged, deleted and untracked files. Continue from them only when the operator confirms
-that they belong to the revision. Older outcomes lack file fingerprints; do not guess ownership. Pi checks the
-confirmed content again before dispatch and admission and never moves or discards files.
+words in the edit. If the original checkout is retired, Pi verifies the original run and the exact live PR
+and `origin` ref before calling the installed command. The command selects or reconciles one isolated
+checkout for that branch. Pi verifies registration, branch ownership and the clean published head before
+recording a new replacement path in the original session. A retry reuses that binding; if the result was
+lost before it was saved, the same command reconciles its allocation. On the verified clean published head,
+request fresh Engineer without a repair debit. If the last Engineer settled there without a commit, continue
+from pending edits only with the recorded fingerprint and operator confirmation that they belong to the
+revision. Pi checks the confirmed content again before dispatch and admission and never moves or discards files.
 
 Pi rechecks the matching run evidence before dispatch and before binding the worker. Initial restoration and
 hosted work need a live read of the exact ready PR. After revised Work has settled, Build may resume and admit
@@ -501,22 +501,13 @@ in `priorReport`. Where the old run observed a report digest, the bytes must mat
 or conflict with that observation, the coordinator must recover the original evidence before replacement. Copies
 are historical evidence, not verdicts for the revised commit.
 
-If the original Land receipt predates publication evidence, Pi verifies the settled attempt and matches the
-registered checkout and branch to a single open, same-repository PR for the TASK. Its exact head must descend
-from Land's input, and the base must match any recorded base. Pi cannot tell from the old receipt what Land
-published. Recovery can show the verified PR head and changes since Land's input. The coordinator can inspect
-the full diff if the summary is insufficient.
-This does not accept the changes or start a revision. Pending edits are not publication evidence. Resolve
-conflicting history, a changed PR or uncertain execution before repeating the affected operation. See the
-[publication and recovery flow](docs/pi-build-publication/README.md). Preserve the lock of any live writer.
+Pending edits are not publication evidence. Resolve conflicting history, a changed PR or uncertain execution
+before repeating the affected operation. Preserve the lock of any live writer.
 
 For a retired checkout and a **merged PR**, Build ties the hosted repository, base, PR head and merge commit
-back to the original Land receipt. With no saved publication, it checks the administrative commits in order
-from Land's input. The status and PR link may have been recorded separately. If that history is ambiguous,
-Build holds rather than treating the later merged head as Land's closeout. It fetches `origin/develop` under
-the task lock and verifies that the merge is included and that
-its revised, runnable TASK record is still current. Before saving a replacement, Build checks the original
-branch locally and at live `origin`. Either ref may be absent or at the proved Land closeout or exact merged
+back to the original Land receipt and its saved publication. It fetches `origin/develop` under the task lock
+and verifies that it includes the merge and still carries the revised, runnable TASK record. Before saving a
+replacement, Build checks the original branch locally and at live `origin`. Either ref may be absent or at the proved Land closeout or exact merged
 PR head. Build leaves both refs untouched. A local registration in another worktree, a different head, or an
 unverified remote stops recovery. Build names the remote ref or any competing open PR it finds; preserve
 that work and reconcile the original branch before retrying the same Build. A TASK still marked done stays
@@ -524,8 +515,9 @@ closed. If you use `--revise` for a verified merged PR, Pi gives the TASK-only c
 you to recover an open PR. An unrelated or unverified merge, a closed-unmerged PR, no approved revision,
 or conflicting targets do not start work.
 
-Pi keeps the owning session and writes one replacement checkpoint before creating the Git worktree. If Pi
-asks what to do with a missing working directory, choose **Continue** in the invoking repository; forking
+Pi asks the installed command for a read-only placement plan and saves the exact path in the owning session
+before asking the command to create the Git worktree. On retry it sends the saved path instead of planning
+another one. If Pi asks what to do with a missing working directory, choose **Continue** in the invoking repository; forking
 loses custody of the original intake. An old `--checkout` records where the original Build ran, not a limit on
 an approved replacement. If a path is named for the replacement, it must match the verified target. The
 checkpoint binds the revised TASK, current base and replacement branch. Re-entry checks the saved preparation
@@ -549,13 +541,8 @@ Keep the merged PR and its acceptance as history. Use unchanged repair accountin
 Engineer and independent Review, applicable QA, and one new PR to `develop` through Land. Follow the
 [Build skill](../../.pi/skills/build/SKILL.md#bound-one-delivery) for operator restrictions and delivery scope.
 
-If an older host recorded an uncertain Land attempt after verified cleanup, inspect the original worker and
-canonical ledger first. Confirm the exact PR and remote head, the completed cleanup and the absence of
-outstanding commands or task consumers. Once the original Pi process has exited, its in-process SDK worker
-cannot resume. Record the original attempt, host exit and verified effects in the existing ledger. Start a
-fresh native coordinator from the canonical checkout and select Sync for the same TASK and PR. Keep the
-original outcome, role pins, repair usage and independent reports. A fresh session by itself does not
-establish that the previous worker stopped. If ownership, exit or effects are uncertain, keep the hold.
+For an uncertain pre-cutover Land attempt, use the original installation. A fresh session does not establish
+that the previous worker stopped. If ownership, exit or effects are uncertain, keep the hold.
 
 Reader closure remains passive; upstream runtime shutdown/reload can abort/dispose workers.
 

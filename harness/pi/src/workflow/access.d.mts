@@ -10,7 +10,7 @@ export declare class WorkflowAccess {
   checkout: string | null;
   nativeCheckout: 'default' | 'explicit' | null;
   project: ProjectBinding | null;
-  savedWork(scope: object): { checkout: string | null; kind: 'default' | 'explicit'; project: ProjectBinding | null } | undefined;
+  savedWork(scope: object): { checkout: string | null; admitted: boolean; kind: 'default' | 'explicit'; project: ProjectBinding | null } | undefined;
   resumeBuild(scope: object, hasSkill: (name: string) => boolean, persist: (role: string) => void): boolean;
   readonly launcher: string | null;
   constructor(phase?: string, scope?: WorkflowScope);
@@ -24,5 +24,5 @@ export declare class WorkflowAccess {
   checkpoint(sessionId: string, role?: string): { sessionId: string; role: string; launcher: string | null; skill?: string; taskId?: string | null; checkout?: string | null };
   select(value: string, persist?: (role: string) => void): void;
   input(text: string, source: string, hasSkill: (name: string) => boolean, persist?: (role: string) => void,
-    native?: { checkout?: string; kind?: 'default' | 'explicit' | null; project?: ProjectBinding | null }): true | undefined;
+    native?: { checkout?: string; kind?: 'default' | 'explicit' | null; project?: ProjectBinding | null; pending?: boolean }): true | undefined;
 }

@@ -188,6 +188,45 @@ for (const situation of ['dirty', 'diverged']) {
   });
 }
 
+for (const main of [false, true]) {
+  test(`Explicit Work retries unadmitted ${main ? 'main' : 'isolated'} source on its original assignment`, async t => {
+    const cwd = gitFixture(t), target = main ? cwd : join(cwd, '.runs/worktrees/task-79111');
+    if (!main) git(cwd, 'worktree', 'add', '-b', branch, target);
+    const input = `${work} --checkout ${target}`;
+    const file = join(target, '.gitignore'), clean = readFileSync(file, 'utf8'), dirty = `${clean}/pending/\n`;
+    writeFileSync(file, dirty);
+    const pi = await adapter(cwd);
+    const before = state(target);
+    assert.equal((await pi.input(input)).action, 'handled');
+    assert.match(pi.notices.at(-1), /pending changes/);
+    const project = pi.entries.at(-1).data.project;
+    await pi.close();
+
+    // Roll back adoption on the fetched main base. The pending request must still use the pinned executor.
+    const profile = 'etc/local-tooling.json';
+    if (main) writeFileSync(file, clean);
+    git(cwd, 'rm', profile);
+    git(cwd, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'Roll back');
+    assert.equal(projectLifecycle(cwd), undefined);
+    git(cwd, 'update-ref', 'refs/remotes/origin/develop', 'HEAD');
+    if (!main) git(target, 'merge', '--ff-only', 'refs/remotes/origin/develop');
+    const resumed = await adapter(cwd, pi.entries, pi.sessionId);
+    assert.equal((await resumed.input(`${work} --checkout ${main ? `${cwd}/other` : cwd}`)).action, 'handled');
+    assert.match(resumed.notices.at(-1), /recorded Work checkout/);
+    if (!main) {
+      assert.equal((await resumed.input(input)).action, 'handled');
+      assert.match(resumed.notices.at(-1), /pending changes/);
+      assert.equal(readFileSync(file, 'utf8'), dirty);
+      assert.equal(state(target)[1], before[1]);
+      writeFileSync(file, clean);
+    }
+    assert.equal((await resumed.input(input)).action, 'transform', resumed.notices.at(-1));
+    assert.equal(resumed.entries.at(-1).data.checkout, target);
+    assert.deepEqual(resumed.entries.at(-1).data.project, main ? { ...project, main: true } : project);
+    await resumed.close();
+  });
+}
+
 for (const kind of ['explicit', 'default']) {
   test(`Work resumes its ${kind} checkout after a different TASK was selected`, async t => {
     const cwd = gitFixture(t);
@@ -579,6 +618,7 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
   const publication = { pr, branch, head, baseBranch: 'develop' };
   let advertised = head, prState = 'OPEN', loseAllocationResult = false;
   const commandPath = join(cwd, 'bin/fight-project'), spawn = childProcess.spawnSync;
+  const slot = join(dirname(cwd), '.worktrees/target/source/native-selected-restoration');
   const allocation = t.mock.method(childProcess, 'spawnSync', (file, args, options) => {
     if (file !== commandPath) return spawn(file, args, options);
     assert.deepEqual(args, ['fixture', 'worktree', task]);
@@ -588,15 +628,16 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
     assert.equal(env.FIGHT_PROJECT_BRANCH, branch);
     assert.equal(env.FIGHT_PROJECT_BASE_OID, head);
     assert.equal(env.FIGHT_PROJECT_RETIRE_OID, undefined);
-    const slot = join(dirname(cwd), `.worktrees/target/source/task-79111-pr-${head.slice(0, 12)}`);
     assert.equal(env.FIGHT_PROJECT_CHECKOUT, undefined); // The installed command selects the restoration path.
-    const registered = git(cwd, 'worktree', 'list', '--porcelain').includes(`worktree ${slot}\n`);
-    const occupied = existsSync(slot) && !registered;
-    if (!occupied && !registered) git(cwd, 'worktree', 'add', '-b', branch, slot, head);
+    const rows = git(cwd, 'worktree', 'list', '--porcelain').split('\n\n');
+    const holder = rows.find(row => row.includes(`branch refs/heads/${branch}`));
+    const registered = holder?.startsWith(`worktree ${slot}\n`);
+    const diagnostic = holder && !registered ? 'Selected slot has a different Git assignment' :
+      existsSync(slot) && !registered ? 'Unregistered original source path retained' : '';
+    if (!diagnostic && !registered) git(cwd, 'worktree', 'add', '-b', branch, slot, head);
     if (loseAllocationResult) throw Error('Lost installed allocation response');
-    return { status: occupied ? 1 : 0, stderr: occupied ? 'Unregistered original source path retained' : '',
-      stdout: JSON.stringify({ slug: 'fixture', action: 'worktree', task,
-        ...(occupied ? { completed: [] } : { checkout: slot, completed: ['checkout_ready'] }) }) };
+    return { status: diagnostic ? 1 : 0, stderr: diagnostic, stdout: JSON.stringify({ slug: 'fixture', action: 'worktree', task,
+      ...(diagnostic ? { completed: [] } : { checkout: slot, completed: ['checkout_ready'] }) }) };
   });
   const exec = execFileSync;
   const mock = t.mock.method(childProcess, 'execFileSync', (name, args, ...rest) => {
@@ -732,7 +773,7 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
   const revise = text => `${command} --revise ${text}`;
   const operation = (revision, options = {}) => ({ task, pr, revision, ...options });
   pi.ui.confirm = async () => true;
-  const occupied = join(dirname(cwd), '.worktrees/target/source', `${task.toLowerCase()}-pr-${head.slice(0, 12)}`);
+  const occupied = slot;
   mkdirSync(occupied, { recursive: true });
   writeFileSync(join(occupied, 'foreign'), 'preserve');
   assert.deepEqual(await pi.input(revise(fullRevision)), { action: 'handled' });
@@ -740,6 +781,14 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
   assert.equal(readFileSync(join(occupied, 'foreign'), 'utf8'), 'preserve');
   assert.deepEqual(pi.entries, before);
   rmSync(occupied, { recursive: true });
+  const competing = join(dirname(cwd), 'competing');
+  git(cwd, 'worktree', 'add', '-b', branch, competing, head);
+  assert.deepEqual(await pi.input(revise(fullRevision)), { action: 'handled' });
+  assert.match(pi.notices.at(-1), /different Git assignment/);
+  assert.deepEqual(state(competing), [head, branch, '']);
+  assert.deepEqual(pi.entries, before);
+  git(cwd, 'worktree', 'remove', competing);
+  git(cwd, 'branch', '-D', branch);
   const ref = `refs/heads/${branch}`;
   git(remote, 'update-ref', '-d', ref);
   assert.deepEqual(await pi.input(revise(fullRevision)), { action: 'handled' });

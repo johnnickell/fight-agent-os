@@ -44,7 +44,7 @@ export async function retireDelivery(subject, evidenceDir, verifyPublication) {
   return { result, hold };
 }
 
-export function runProject(project, { base, checkout, task, branch }, action, { oid, pr, outcome, onto } = {}) {
+export function runProject(project, { base, checkout, task, branch }, action, { oid, pr, outcome, onto, planReopening } = {}) {
   if (project.source && realpathSync(project.command) !== join(project.source, 'bin/project')) throw Error('The original installed project command changed');
   const selector = checkout === base ? '--main' : task;
   if (selector === '--main' && project.main !== true) throw Error('Main was not explicitly selected for this assignment');
@@ -54,6 +54,7 @@ export function runProject(project, { base, checkout, task, branch }, action, { 
     ...(project.supplier && { FIGHT_INGRESS_SUPPLIER: project.supplier }),
     ...(checkout && { FIGHT_PROJECT_CHECKOUT: checkout }), ...(branch && { FIGHT_PROJECT_BRANCH: branch }),
     ...(action === 'worktree' && onto && { FIGHT_PROJECT_BASE_OID: onto }),
+    ...(action === 'worktree' && planReopening && { FIGHT_PROJECT_PLAN_REOPENING: '1' }),
     ...(action === 'down' && selector !== '--main' && oid && { FIGHT_PROJECT_RETIRE_OID: oid,
       ...(pr && outcome && { FIGHT_PROJECT_RETIRE_PR: pr, FIGHT_PROJECT_RETIRE_OUTCOME: outcome }) }) });
   const args = [project.slug, action, selector], options = { cwd: base, env, encoding: 'utf8', maxBuffer: 2 ** 20 };

@@ -3,7 +3,7 @@ import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmdirSyn
 import { open, readdir, realpath } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { allocationRoot, git, gitOutput, legacyWorktreeRoot, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, siblingWorktreeRoot, taskEvidenceDir, worktreeRoots } from './target.mjs';
+import { git, gitOutput, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, taskEvidenceDir, worktreeRoots } from './target.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
 import { activeSimplify, simplifyLimits, simplifyType } from './simplify.mjs';
 import { boundLand, checkoutRemoved, cleanLandCheckout, completedLand, draftCloseoutHead, draftReadinessHold, ForgeUnavailable, githubOriginRepo, initialPublication, interruptedLand, landCheckout, observeCloseout, observeMerged, originalPR, publicationBinding, readOriginRefs, reconcileDraft, recoverDraftDelivery, recoverPublication, recoverRecordedPublication, recoverableCloseout, reopenedTask, requireReadyPublication, retainedReadinessEvidence, retainedSourceHold, settledLand, unverifiedLand, verifyOriginHead, verifyPublication, verifyRecordedLandOutput, verifyRestoredPublication, verifyRetainedCloseoutReady } from './publication.mjs';
@@ -1524,10 +1524,9 @@ function validReopening(row, data) {
     merged.branch === row.branch && merged.baseBranch === 'develop' &&
     (!row.publication || row.publication.pr === merged.pr) &&
     data.task === row.task && data.context === row.context && data.previousCheckout === row.checkout &&
+    typeof data.checkout === 'string' && isAbsolute(data.checkout) && data.checkout !== row.base &&
     data.checkout !== row.checkout && typeof data.prepared === 'boolean' &&
     data.branch === `feature/${replacementSlug(row, merged)}` &&
-    [legacyWorktreeRoot(row.base), siblingWorktreeRoot(row.base)]
-      .some(root => data.checkout === join(root, replacementSlug(row, merged))) &&
     ['onto', 'published', 'revision'].every(key => /^[\da-f]{40}$/.test(data[key])) &&
     data.record === `planning/tasks/${row.task.slice(5)}-TASK.md`;
 }
@@ -1678,30 +1677,27 @@ export function prepareReopening(run, append, entries = [], authorizeCheckout) {
   if (run.reopening && (proof.closed || proof.revision !== run.reopening.revision || proof.published !== run.reopening.published)) {
     throw Error('The reopened TASK revision changed since preparation; reconcile the original Build');
   }
-  const slug = replacementSlug(previous, merged);
-  const checkout = run.reopening?.checkout ?? join(allocationRoot(base), slug);
+  const branch = `feature/${replacementSlug(previous, merged)}`;
+  const subject = { base, task: run.task, branch };
+  let data = run.reopening;
+  if (!data) {
+    const plan = runProject(requireProjectLifecycle(previous.project), subject, 'worktree', { planReopening: true });
+    if (!plan.ok || !plan.completed.includes('checkout_planned')) throw Error(plan.diagnostic ?? 'Project checkout could not be planned');
+    data = { task: run.task, context: run.context, afterEntry: run.latest, prepared: !!run.prepared,
+      previousCheckout: previous.checkout, merged, ...proof, branch, checkout: plan.checkout };
+  }
+  if (!validReopening(previous, data)) throw Error('The reopened TASK does not match the recorded replacement target');
+  const { checkout } = data;
   authorizeCheckout?.(checkout);
-  const target = { checkout, branch: `feature/${slug}` };
-  const branchRef = `refs/heads/${target.branch}`;
-  const data = run.reopening ?? { task: run.task, context: run.context, afterEntry: run.latest,
-    prepared: !!run.prepared, previousCheckout: previous.checkout,
-    merged, ...proof, ...target };
-  const exists = path => {
-    try { lstatSync(path); return true; } catch (error) { if (missing(error)) return false; throw error; }
-  };
-  const local = git(base, 'for-each-ref', '--format=%(refname) %(objectname)', branchRef).split('\n')
-    .find(line => line.startsWith(`${branchRef} `))?.split(' ')[1];
-  if (!run.reopening && (exists(target.checkout) || local)) throw Error(`Replacement ${target.branch} or ${target.checkout} already exists without this Build's checkpoint`);
   const origin = replacementOrigin(data);
-  origin.read(base, [branchRef]);
+  origin.read(base, [`refs/heads/${branch}`]);
   verifyReplacementDraft(previous, data, origin.verify(proof.onto));
-  requireProjectLifecycle(previous.project);
-  if (!run.reopening) append(reopeningType, data); // Keep the exact admitted checkout if allocation is interrupted.
   git(base, 'merge-base', '--is-ancestor', data.onto, proof.onto);
-  if (!exists(target.checkout)) projectWorktree(previous.project, { base, task: run.task, ...target }, data.onto);
-  requireRegisteredCheckout(base, { base, checkout: target.checkout });
-  const candidate = readCandidate(target.checkout);
-  if (candidate.head !== data.onto || candidate.branch !== data.branch || revisionEdits(target.checkout)) {
+  if (!run.reopening) append(reopeningType, data); // Bind the command's plan before allocation can create a ref.
+  projectWorktree(previous.project, { ...subject, checkout }, data.onto);
+  publicationBinding({ ...previous, checkout, branch, head: data.onto }, 'develop', data.record, merged.pr);
+  const candidate = readCandidate(checkout);
+  if (candidate.head !== data.onto || candidate.branch !== data.branch || revisionEdits(checkout)) {
     throw Error('Replacement checkout differs from the saved clean preparation; preserve it and reconcile before dispatch');
   }
   return data;

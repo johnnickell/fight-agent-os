@@ -1687,17 +1687,31 @@ test('uses the installed command for an authorized TASK reopening after recorded
   const allocation = t.mock.method(childProcess, 'spawnSync', (command, args, options) => {
     if (command !== commandPath) return spawn(command, args, options);
     assert.deepEqual(args, ['fixture', 'worktree', row.task]);
-    const { FIGHT_PROJECT_CHECKOUT: bound, FIGHT_PROJECT_BRANCH: branch, FIGHT_PROJECT_BASE_OID: onto } = options.env;
+    const { FIGHT_PROJECT_CHECKOUT: bound, FIGHT_PROJECT_BRANCH: branch, FIGHT_PROJECT_BASE_OID: onto,
+      FIGHT_PROJECT_PLAN_REOPENING: plan } = options.env;
     assert.equal(options.cwd, row.base);
     assert.equal(branch, 'feature/task-00317-after-pr-49');
+    const placement = join(row.base, '.runs/native-selected-slot');
+    const report = (path, completed, stderr = '') => ({ status: stderr ? 1 : 0, stderr,
+      stdout: JSON.stringify({ slug: 'fixture', task: row.task, action: 'worktree', checkout: path, completed }) });
+    if (plan) {
+      assert.equal(bound, undefined);
+      assert.equal(onto, undefined);
+      const layout = join(row.base, '.config/fight-worktree-layout');
+      if (existsSync(layout)) return report(null, [], 'Invalid worktree layout declaration');
+      if (existsSync(placement) || git('branch', '--list', branch)) {
+        return report(null, [], 'Replacement branch or checkout already exists without a bound preparation');
+      }
+      return report(placement, ['checkout_planned']);
+    }
+    if (bound) assert.equal(bound, placement);
     const path = bound ?? join(row.base, '.runs/worktrees', `${row.task.toLowerCase()}-pr-${onto.slice(0, 12)}`);
     assert.equal(onto, bound ? merge : replacementPR.headRefOid);
     if (!existsSync(path)) {
       const retained = git('branch', '--list', branch);
       git('worktree', 'add', ...(retained ? [path, branch] : ['-b', branch, path, onto]));
     }
-    return { status: 0, stderr: '', stdout: JSON.stringify({ slug: 'fixture', task: row.task, action: 'worktree',
-      checkout: path, completed: ['checkout_ready'] }) };
+    return report(path, ['checkout_ready']);
   });
   t.after(() => { allocation.mock.restore(); syncBuiltinESMExports(); });
   const openPR = 'https://github.com/fixture/target/pull/50';
@@ -1867,6 +1881,20 @@ test('uses the installed command for an authorized TASK reopening after recorded
   oldBranchOpen = true;
   try { await assert.rejects(resolve, conflict); }
   finally { oldBranchOpen = false; }
+  const preparationEntries = [first, entry];
+  await t.test('a mismatched explicit path or a pre-existing replacement ref does not allocate', () => {
+    const before = git('worktree', 'list', '--porcelain');
+    assert.throws(() => prepareReopening(recordedRecovery, assert.fail, preparationEntries, path => {
+      assert.equal(path, join(row.base, '.runs/native-selected-slot'));
+      throw Error('Requested path does not match the native plan');
+    }), /Requested path does not match/);
+    const branch = replacementRef.slice('refs/heads/'.length);
+    git('branch', branch, merge);
+    try {
+      assert.throws(() => prepareReopening(recordedRecovery, assert.fail, preparationEntries), /already exists without a bound preparation/);
+      assert.equal(git('worktree', 'list', '--porcelain'), before);
+    } finally { git('branch', '-D', branch); }
+  });
   let transition;
   assert.throws(() => prepareReopening(recordedRecovery, (customType, data) => {
     transition = { type: 'custom', customType, data, id: randomUUID() };
