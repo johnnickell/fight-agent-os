@@ -17,7 +17,7 @@ Decisions requests. No screening-specific command, tool, flag, diagnostic relay 
 | Build dispatch | `fight_build_stage` is the sole SDK route for Work/independent Review/applicable QA/authorized Land. Each dispatch checks the requested run, registered checkout and engine capabilities without consulting the displayed selection. SDK workers cannot coordinate nested stages. No selector flag or process fallback |
 | Explicit Sync stages | Use `fight_build_stage` for fresh accepted-work Engineer and same-PR Land under the [Sync protocol](../../.pi/skills/sync/SKILL.md#sdk-request-and-recovery). |
 | Native session and worker display | Pi owns the coordinator session. The bundled subagent list and viewer show its live SDK workers; display confers no authority. |
-| Grouped TUI usage/status footer | `src/status-footer.ts`, now installed by the workflow extension; historical transcript tool usage remains counted |
+| Status messages and warnings | Fight uses Pi's native status and notification APIs; recorded workflow status stays available through `/fight-workflow` and `fight_workflow_status` |
 | Opt-in deterministic shell policy | `src/tool-policy-extension.ts` and `src/tool-policy/`; no enrollment supplier or workflow filesystem adapter; native read/write/edit stay native |
 | Shared OpenRouter provider settings | Pi owns them. Retirement neither reads nor mutates account/provider configuration |
 

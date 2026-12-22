@@ -293,10 +293,9 @@ work, independent acceptance or source repairs. See the [skill boundary and adop
 
 ## Fight terminal
 
-The optional [Pi package](harness/pi/README.md) adds Fight's terminal interface and workflow tools.
-Follow its prerequisites, installation and profile-migration instructions before enabling it.
-Start `pi` directly in your checkout. [Follow subagents in the same window](harness/pi/README.md#follow-a-subagent-in-pi)
-and [choose a saved Pi and agnoster palette](harness/pi/README.md#save-matching-pi-and-agnoster-themes).
+The optional [Pi package](harness/pi/README.md) adds Fight workflow tools and live subagent conversations
+without replacing Pi's terminal presentation. Follow its installation and profile-migration instructions,
+then start `pi` in your checkout to [follow subagents in the same window](harness/pi/README.md#follow-a-subagent-in-pi).
 
 ## Documentation
 
