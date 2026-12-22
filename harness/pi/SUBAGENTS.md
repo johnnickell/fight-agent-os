@@ -269,11 +269,12 @@ the original run.
 
 For an incomplete Review, read the logical attempt's `reviewPair` evidence. Retry via a fresh attempt on the
 same subject: Pi reuses the intact settled assessment, never the worker's conversation. If the reviewer needs
-focused reassessment of an unsupported blocker, set `reviewRetry: { pass, findings }` naming the pass and finding
-IDs with the missing proof; keep the common request free of either worker's reasoning. Pi gives only that pass
-its own prior assessment and the challenge. Keep `repair: false` and unchanged usage, including at the limit.
-Read the current canonical report and confirm the decision before QA or Land. Older canonical bytes are preserved
-but do not substitute for a missing current result. See the [proof rule](../../docs/engineering/REVIEW.md#findings-and-verdict).
+focused reassessment under the [finding standard](../../docs/engineering/REVIEW.md#findings-and-verdict), set
+`reviewRetry: { pass, findings }` with the originating pass, finding IDs and concrete objection. Keep the common
+request free of either worker's reasoning. Pi gives only that pass its own prior assessment and the challenge.
+Keep `repair: false` and unchanged usage, including at the limit. Read the current canonical report and its
+finding dispositions before repair, QA or Land. Older canonical bytes are preserved but do not substitute for
+a missing current result.
 
 If Pi reserved a single run and paused on a prerequisite before preparing it, use the same TASK-only
 command. Pi checks the original session, intake and untouched directory. Shell history alone does not

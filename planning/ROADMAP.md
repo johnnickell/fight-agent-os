@@ -95,10 +95,9 @@ workflow before doing more instruction cleanup. Preserve open decisions and reti
 
 Keep [the lifecycle cutover](tasks/00822-TASK.md) focused on the installed project command.
 The following high-priority work can ship independently of starter rollout and hosted Planning.
-Use the Board for selection. Start with the finding standard so it guides the remaining changes.
+Use the Board for selection and apply the [Review finding standard](../docs/engineering/REVIEW.md#findings-and-verdict)
+when deciding what needs repair.
 
-- [TASK-00825](tasks/00825-TASK.md) asks reviewers to try to disprove a potential blocker and
-  gives Build a clear way to challenge unsupported claims before assigning repairs.
 - [TASK-00826](tasks/00826-TASK.md) removes unsupported automation from the bundled worker engine.
   Keep independent SDK workers and the in-terminal stream.
 - After the cutover, [TASK-00827](tasks/00827-TASK.md) makes resume and dispatch use one

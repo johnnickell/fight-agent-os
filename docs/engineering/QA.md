@@ -239,8 +239,8 @@ N/A cannot hide unsupported tools or failed startup for behavior that needs QA. 
 acceptance may report FAIL or INCOMPLETE, but never independent PASS. Failed startup is not automatically a product
 defect: distinguish an unavailable environment from a demonstrated violation in the approved product scope.
 
-Every finding has a stable `QA-01`-style ID, severity/impact, TASK criterion, steps, expected and actual results,
-subject and evidence. Retain IDs across reruns of the same finding. `work` revalidates current applicability,
+Apply the [finding standard](REVIEW.md#findings-and-verdict) to QA defects and evidence gaps, including the
+countercheck and treatment of earlier withdrawals. Use stable `QA-01`-style IDs across reruns of the same finding. `work` revalidates current applicability,
 adds the required failing regression for a confirmed bug and repairs within the TASK's authority. New/out-of-scope
 work returns to a human. QA provides a handoff, not automatic dispatch or a separate unlimited repair loop.
 Technical and QA blocking repairs share any configured Workflow revision-cycle allowance.

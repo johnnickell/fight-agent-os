@@ -7,7 +7,8 @@
 **Existing implementation at `9d5b7b9ca7f89a3a2cb81accf0b01c7bdd7ded6e`.**
 [Editable Python](pi-assignment-flow.py) · [Shared runbook](../PROJECT_ENVIRONMENTS.md#use-from-pi).
 Retrieve the exact sources below with `git show 9d5b7b9ca7f89a3a2cb81accf0b01c7bdd7ded6e:<path>`.
-The advancing-base merge and Land closeout did not change these executable sources.
+The advancing-base merges and Land closeout preserve the traced lifecycle paths. The later
+TASK-00825 merge updates finding instructions, not the actions or checks shown here.
 
 | Arrow | Source and effect |
 |---|---|

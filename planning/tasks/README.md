@@ -827,7 +827,7 @@
 | [TASK-00822](00822-TASK.md) | Use the installed project command and one runbook across Pi roles | done | — |
 | [TASK-00823](00823-TASK.md) | Find repeatable work in successful runs and measure what software takes over | done | — |
 | [TASK-00824](00824-TASK.md) | Qualify Common 2 and AccessControl together in Fight Agent OS | done | — |
-| [TASK-00825](00825-TASK.md) | Challenge unsupported Review blockers before charging a repair | ready-for-agent | — |
+| [TASK-00825](00825-TASK.md) | Challenge unsupported Review blockers before charging a repair | done | — |
 | [TASK-00826](00826-TASK.md) | Remove unsupported automation from the bundled Pi worker engine | ready-for-agent | — |
 | [TASK-00827](00827-TASK.md) | Share one publication decision between Build resume and dispatch | ready-for-agent | — |
 | [TASK-00828](00828-TASK.md) | Delete retired file interception from the Pi tool policy | ready-for-agent | — |
