@@ -5,26 +5,14 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type * as AgentRunnerModule from "../src/agent-runner.js";
-import type * as WorktreeModule from "../src/worktree.js";
 
 vi.mock("../src/agent-runner.js", async () => {
   const actual = await vi.importActual<typeof AgentRunnerModule>("../src/agent-runner.js");
   return { ...actual, runAgent: vi.fn(), resumeAgent: vi.fn() };
 });
 
-vi.mock("../src/worktree.js", async () => {
-  const actual = await vi.importActual<typeof WorktreeModule>("../src/worktree.js");
-  return {
-    ...actual,
-    createWorktree: vi.fn(),
-    cleanupWorktree: vi.fn(async () => ({ hasChanges: false })),
-    isWorktreeIsolationEnabled: vi.fn(() => true),
-  };
-});
-
 import { resumeAgent, runAgent } from "../src/agent-runner.js";
 import subagentsExtension from "../src/index.js";
-import { createWorktree } from "../src/worktree.js";
 import { type BootedPi, ctx, type Hermetic, hermeticDir, makePi } from "./helpers/boot-extension.js";
 
 const MANAGER_KEY = Symbol.for("pi-subagents:manager");
@@ -40,13 +28,12 @@ afterEach(async () => {
   hermetic = undefined;
   vi.mocked(runAgent).mockReset();
   vi.mocked(resumeAgent).mockReset();
-  vi.mocked(createWorktree).mockReset();
   vi.useRealTimers();
 });
 
 /** Boot the extension with a parent whose run state the test controls. */
 async function boot(settings: Record<string, unknown> = {}) {
-  hermetic = hermeticDir({ settings: { outputTranscript: false, schedulingEnabled: false, ...settings } });
+  hermetic = hermeticDir({ settings: { outputTranscript: false, ...settings } });
   booted = makePi();
   subagentsExtension(booted.pi);
   const parent = { running: true };
@@ -251,37 +238,6 @@ describe("a completion pending while its agent is resumed", () => {
 });
 
 describe("`group` join mode — one notification per turn's batch", () => {
-  /** A worktree copy that takes `ms`, or fails after it. */
-  function worktreeAfter(ms: number, ok = true) {
-    vi.mocked(createWorktree).mockImplementationOnce(async () => {
-      await new Promise((r) => setTimeout(r, ms));
-      return ok ? { path: "/tmp/wt", branch: "b", baseSha: "s", workPath: "/tmp/wt" } as any : undefined;
-    });
-  }
-
-  it("groups a turn's worktree spawns whose copies finish far apart", async () => {
-    vi.useFakeTimers();
-    const runs = controllableRuns();
-    const b = await boot({ defaultJoinMode: "group" });
-    worktreeAfter(0);
-    worktreeAfter(500);
-
-    const calls = Promise.all([
-      spawn(b, b.parentCtx, "fast-copy", { isolation: "worktree" }),
-      spawn(b, b.parentCtx, "slow-copy", { isolation: "worktree" }),
-    ]);
-    await vi.advanceTimersByTimeAsync(500);
-    await calls;
-    turnEnd(b);
-
-    runs.settle("fast-copy");
-    runs.settle("slow-copy");
-    await vi.advanceTimersByTimeAsync(1_000);
-    turnEnd(b);
-
-    expect(sentContents(b)).toEqual([expect.stringContaining("Background agent group completed: 2 agent(s) finished")]);
-  });
-
   it("delivers a batch that finished before its turn ended, once, at that turn's end", async () => {
     vi.useFakeTimers();
     const runs = controllableRuns();
@@ -358,27 +314,5 @@ describe("`group` join mode — one notification per turn's batch", () => {
     await vi.advanceTimersByTimeAsync(1_000);
 
     expect(sentContents(b)).toEqual([expect.stringContaining("mentioned done")]);
-  });
-
-  it("does not hold a sibling for a spawn whose worktree failed late", async () => {
-    vi.useFakeTimers();
-    const runs = controllableRuns();
-    const b = await boot({ defaultJoinMode: "group" });
-    worktreeAfter(500, false);
-
-    const calls = Promise.allSettled([
-      spawn(b, b.parentCtx, "doomed", { isolation: "worktree" }),
-      spawn(b, b.parentCtx, "sibling"),
-    ]);
-    await vi.advanceTimersByTimeAsync(500);
-    const [doomed] = await calls;
-    expect(doomed.status).toBe("rejected");
-    turnEnd(b);
-
-    runs.settle("sibling");
-    await vi.advanceTimersByTimeAsync(1_000);
-    turnEnd(b);
-
-    expect(sentContents(b)).toEqual([expect.stringContaining("sibling done")]);
   });
 });

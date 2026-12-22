@@ -88,23 +88,10 @@ describe("settings persistence", () => {
       defaultMaxTurns: 30,
       graceTurns: 3,
       defaultJoinMode: "smart" as const,
-      schedulingEnabled: false,
       toolDescriptionMode: "compact" as const,
     };
     saveSettings(settings, projectDir);
     expect(loadSettings(projectDir)).toEqual(settings);
-  });
-
-  it("round-trips schedulingEnabled (true and false), and absence stays absent", () => {
-    saveSettings({ schedulingEnabled: false }, projectDir);
-    expect(loadSettings(projectDir)).toEqual({ schedulingEnabled: false });
-
-    saveSettings({ schedulingEnabled: true }, projectDir);
-    expect(loadSettings(projectDir)).toEqual({ schedulingEnabled: true });
-
-    // Absence — caller's "use default" signal — must not become a stored false.
-    saveSettings({}, projectDir);
-    expect(loadSettings(projectDir)).toEqual({});
   });
 
   it("round-trips fleetView (true and false); keeps boolean, drops non-boolean", () => {
@@ -192,17 +179,6 @@ describe("settings persistence", () => {
     expect(loadSettings(projectDir)).toEqual({});
   });
 
-  it("round-trips packageAgents and packageWorkflows in all three forms", () => {
-    saveSettings({ packageAgents: false, packageWorkflows: false }, projectDir);
-    expect(loadSettings(projectDir)).toEqual({ packageAgents: false, packageWorkflows: false });
-
-    saveSettings({ packageAgents: true, packageWorkflows: true }, projectDir);
-    expect(loadSettings(projectDir)).toEqual({ packageAgents: true, packageWorkflows: true });
-
-    saveSettings({ packageAgents: ["my-subagents", "@acme/tools"] }, projectDir);
-    expect(loadSettings(projectDir)).toEqual({ packageAgents: ["my-subagents", "@acme/tools"] });
-  });
-
   it("trims allowlist entries and drops the ones that are not strings", () => {
     writeProject({ packageAgents: ["  spaced  ", 7, "", null, "kept"] } as any);
     expect(loadSettings(projectDir)).toEqual({ packageAgents: ["spaced", "kept"] });
@@ -239,15 +215,6 @@ describe("settings persistence", () => {
     expect(loadSettings(projectDir)).toEqual({ packageAgents: ["only-this"] });
   });
 
-  it("round-trips worktreeIsolation; drops non-boolean", () => {
-    saveSettings({ worktreeIsolation: false }, projectDir);
-    expect(loadSettings(projectDir)).toEqual({ worktreeIsolation: false });
-    saveSettings({ worktreeIsolation: true }, projectDir);
-    expect(loadSettings(projectDir)).toEqual({ worktreeIsolation: true });
-    writeProject({ worktreeIsolation: "off" } as any);
-    expect(loadSettings(projectDir)).toEqual({}); // non-boolean dropped
-  });
-
   it("round-trips reportUsage and showCost; drops non-boolean", () => {
     saveSettings({ reportUsage: true, showCost: true }, projectDir);
     expect(loadSettings(projectDir)).toEqual({ reportUsage: true, showCost: true });
@@ -265,23 +232,6 @@ describe("settings persistence", () => {
     saveSettings({ showModel: false }, projectDir);
     expect(loadSettings(projectDir)).toEqual({ showModel: false });
     writeProject({ showModel: "on" } as any);
-    expect(loadSettings(projectDir)).toEqual({});
-  });
-
-  it("round-trips workflowsEnabled; drops non-boolean", () => {
-    saveSettings({ workflowsEnabled: true }, projectDir);
-    expect(loadSettings(projectDir)).toEqual({ workflowsEnabled: true });
-    saveSettings({ workflowsEnabled: false }, projectDir);
-    expect(loadSettings(projectDir)).toEqual({ workflowsEnabled: false });
-    writeProject({ workflowsEnabled: "on" } as any);
-    // Dropped, not coerced — a truthy string must not switch the feature on.
-    expect(loadSettings(projectDir)).toEqual({});
-  });
-
-  it("sanitize drops non-boolean schedulingEnabled silently", async () => {
-    writeProject({ schedulingEnabled: "yes" } as any);
-    expect(loadSettings(projectDir)).toEqual({});
-    writeProject({ schedulingEnabled: 1 } as any);
     expect(loadSettings(projectDir)).toEqual({});
   });
 
@@ -366,17 +316,6 @@ describe("settings persistence", () => {
 
     it("drops graceTurns < 1", () => {
       writeProject({ graceTurns: 0 });
-      expect(loadSettings(projectDir)).toEqual({});
-    });
-
-    it("keeps maxSubagentDepth 0 (nesting off) but drops negative, fractional, and over-ceiling values", () => {
-      writeProject({ maxSubagentDepth: 0 });
-      expect(loadSettings(projectDir)).toEqual({ maxSubagentDepth: 0 });
-      writeProject({ maxSubagentDepth: -1 });
-      expect(loadSettings(projectDir)).toEqual({});
-      writeProject({ maxSubagentDepth: 1.5 });
-      expect(loadSettings(projectDir)).toEqual({});
-      writeProject({ maxSubagentDepth: 17 });
       expect(loadSettings(projectDir)).toEqual({});
     });
 
@@ -585,7 +524,6 @@ describe("settings persistence", () => {
         setGraceTurns: vi.fn(),
         setDefaultJoinMode: vi.fn(),
         setBackgroundByDefault: vi.fn(),
-        setSchedulingEnabled: vi.fn(),
         setScopeModels: vi.fn(),
         setStrictAgentFiles: vi.fn(),
         setDisableDefaultAgents: vi.fn(),
@@ -596,14 +534,11 @@ describe("settings persistence", () => {
         setWidgetMode: vi.fn(),
         setViewerMarkdown: vi.fn(),
         setOutputTranscript: vi.fn(),
-        setWorktreeIsolation: vi.fn(),
-        setMaxSubagentDepth: vi.fn(),
         setFallbackSubagent: vi.fn(),
         setReportUsage: vi.fn(),
         setShowCost: vi.fn(),
         setShowModel: vi.fn(),
         setPackageAgents: vi.fn(),
-        setPackageWorkflows: vi.fn(),
       };
     });
 
@@ -618,22 +553,6 @@ describe("settings persistence", () => {
       vi.mocked(appliers.setMaxConcurrentForeground).mockClear();
       applySettings({}, appliers);
       expect(appliers.setMaxConcurrentForeground).not.toHaveBeenCalled();
-    });
-
-    it("applies packageAgents and packageWorkflows, including false and an empty list", () => {
-      applySettings({ packageAgents: ["a"], packageWorkflows: false }, appliers);
-      expect(appliers.setPackageAgents).toHaveBeenCalledWith(["a"]);
-      expect(appliers.setPackageWorkflows).toHaveBeenCalledWith(false);
-
-      // `false` and `[]` are real values, so a truthiness check would skip them.
-      applySettings({ packageAgents: false }, appliers);
-      expect(appliers.setPackageAgents).toHaveBeenCalledWith(false);
-      applySettings({ packageAgents: [] }, appliers);
-      expect(appliers.setPackageAgents).toHaveBeenCalledWith([]);
-
-      vi.mocked(appliers.setPackageAgents).mockClear();
-      applySettings({}, appliers);
-      expect(appliers.setPackageAgents).not.toHaveBeenCalled();
     });
 
     it("applies reportUsage and showCost", () => {
@@ -662,7 +581,6 @@ describe("settings persistence", () => {
       expect(appliers.setDefaultMaxTurns).not.toHaveBeenCalled();
       expect(appliers.setGraceTurns).not.toHaveBeenCalled();
       expect(appliers.setDefaultJoinMode).not.toHaveBeenCalled();
-      expect(appliers.setSchedulingEnabled).not.toHaveBeenCalled();
       expect(appliers.setScopeModels).not.toHaveBeenCalled();
       expect(appliers.setDisableDefaultAgents).not.toHaveBeenCalled();
       expect(appliers.setToolDescriptionMode).not.toHaveBeenCalled();
@@ -679,10 +597,8 @@ describe("settings persistence", () => {
       applySettings({ maxConcurrent: 4, graceTurns: 3, maxSubagentDepth: 1 }, appliers);
       expect(appliers.setMaxConcurrent).toHaveBeenCalledWith(4);
       expect(appliers.setGraceTurns).toHaveBeenCalledWith(3);
-      expect(appliers.setMaxSubagentDepth).toHaveBeenCalledWith(1);
       expect(appliers.setDefaultMaxTurns).not.toHaveBeenCalled();
       expect(appliers.setDefaultJoinMode).not.toHaveBeenCalled();
-      expect(appliers.setSchedulingEnabled).not.toHaveBeenCalled();
       expect(appliers.setScopeModels).not.toHaveBeenCalled();
     });
 
@@ -693,8 +609,7 @@ describe("settings persistence", () => {
           defaultMaxTurns: 50,
           graceTurns: 7,
           defaultJoinMode: "group",
-          schedulingEnabled: false,
-          scopeModels: true,
+              scopeModels: true,
           disableDefaultAgents: true,
           toolDescriptionMode: "compact",
           fleetView: false,
@@ -706,7 +621,6 @@ describe("settings persistence", () => {
       expect(appliers.setDefaultMaxTurns).toHaveBeenCalledWith(50);
       expect(appliers.setGraceTurns).toHaveBeenCalledWith(7);
       expect(appliers.setDefaultJoinMode).toHaveBeenCalledWith("group");
-      expect(appliers.setSchedulingEnabled).toHaveBeenCalledWith(false);
       expect(appliers.setScopeModels).toHaveBeenCalledWith(true);
       expect(appliers.setStrictAgentFiles).not.toHaveBeenCalled();  // absent from this snapshot
       expect(appliers.setDisableDefaultAgents).toHaveBeenCalledWith(true);
@@ -779,13 +693,6 @@ describe("settings persistence", () => {
       expect(appliers.setOutputTranscript).toHaveBeenCalledWith(true);
     });
 
-    it("applies worktreeIsolation (both true and false)", () => {
-      applySettings({ worktreeIsolation: false }, appliers);
-      expect(appliers.setWorktreeIsolation).toHaveBeenCalledWith(false);
-      applySettings({ worktreeIsolation: true }, appliers);
-      expect(appliers.setWorktreeIsolation).toHaveBeenCalledWith(true);
-    });
-
     it("applies defaultMaxTurns: 0 as the explicit unlimited marker", () => {
       applySettings({ defaultMaxTurns: 0 }, appliers);
       expect(appliers.setDefaultMaxTurns).toHaveBeenCalledWith(0);
@@ -803,27 +710,6 @@ describe("settings persistence", () => {
     it("does not call setBackgroundByDefault when the field is absent", () => {
       applySettings({ maxConcurrent: 4 }, appliers);
       expect(appliers.setBackgroundByDefault).not.toHaveBeenCalled();
-    });
-
-    // Wiring tests for the master switch — ensures the schedulingEnabled
-    // field flows from the parsed settings into the applier callback that
-    // sets the in-memory flag in index.ts.
-    it("calls setSchedulingEnabled(true) when schedulingEnabled is true", () => {
-      applySettings({ schedulingEnabled: true }, appliers);
-      expect(appliers.setSchedulingEnabled).toHaveBeenCalledWith(true);
-    });
-
-    it("calls setSchedulingEnabled(false) when schedulingEnabled is false", () => {
-      applySettings({ schedulingEnabled: false }, appliers);
-      expect(appliers.setSchedulingEnabled).toHaveBeenCalledWith(false);
-    });
-
-    // Absence preserves the in-memory default — the applier must NOT be
-    // called, otherwise loading a settings file without the field would
-    // overwrite the runtime default with `undefined`.
-    it("does not call setSchedulingEnabled when the field is absent", () => {
-      applySettings({ maxConcurrent: 4 }, appliers);
-      expect(appliers.setSchedulingEnabled).not.toHaveBeenCalled();
     });
   });
 
@@ -854,7 +740,6 @@ describe("settings persistence", () => {
         setGraceTurns: vi.fn(),
         setDefaultJoinMode: vi.fn(),
         setBackgroundByDefault: vi.fn(),
-        setSchedulingEnabled: vi.fn(),
         setScopeModels: vi.fn(),
         setStrictAgentFiles: vi.fn(),
         setDisableDefaultAgents: vi.fn(),
@@ -865,14 +750,11 @@ describe("settings persistence", () => {
         setWidgetMode: vi.fn(),
         setViewerMarkdown: vi.fn(),
         setOutputTranscript: vi.fn(),
-        setWorktreeIsolation: vi.fn(),
-        setMaxSubagentDepth: vi.fn(),
         setFallbackSubagent: vi.fn(),
         setReportUsage: vi.fn(),
         setShowCost: vi.fn(),
         setShowModel: vi.fn(),
         setPackageAgents: vi.fn(),
-        setPackageWorkflows: vi.fn(),
       };
     });
 

@@ -129,17 +129,6 @@ describe("the registry spawn strips internal capabilities", () => {
     return { entry, id, root, runOpts: () => vi.mocked(runAgent).mock.calls[0][3] as any };
   }
 
-  it("refuses a forged nesting, so the agent cannot hide under someone else's id", async () => {
-    // A nested record is filtered out of every top-level surface and inherits
-    // its parent's delegation budget.
-    const { entry, id, root } = await forge({ parentAgentId: "victim-agent-id", depth: 9, maxSubagentDepth: 99 });
-
-    expect(entry.getRecord(id)).toMatchObject({
-      parentAgentId: undefined, depth: 1, maxSubagentDepth: undefined,
-    });
-    await root.lifecycle.get("session_shutdown")?.();
-  });
-
   it("refuses a forged transcript directory and config root", async () => {
     // rootSessionId names a directory the transcript is written into, and
     // configCwd names where agent files and memory are resolved from.

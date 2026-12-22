@@ -40,21 +40,8 @@ export interface AgentRecordEntryData {
   /** Names to give back to the reopened agent, as the `@handle` path does. */
   handle?: string;
   alias?: string;
-  /** Set when the agent's work lived in a worktree that is now gone — see {@link worktreeLost}. */
+  /** Historical marker: refuse to reopen a conversation whose original checkout is gone. */
   worktreeLost?: boolean;
-}
-
-/**
- * Whether the agent ran in a worktree that held its work and has since been
- * removed. Settling always removes the worktree, committing any changes to a
- * branch first, so only a clean one (`hasChanges: false`) leaves nothing
- * behind; a run that failed before cleanup reported nothing and counts as lost.
- * Claude Code draws the same line: it resumes an isolated agent outside its
- * worktree only when the worktree was removed clean, and never builds a fresh
- * one on resume.
- */
-export function worktreeLost(record: Pick<AgentRecord, "worktree" | "worktreeResult">): boolean {
-  return record.worktree !== undefined && record.worktreeResult?.hasChanges !== false;
 }
 
 /** Snapshot a finished record for {@link AGENT_RECORD_ENTRY_TYPE}. */
@@ -71,7 +58,6 @@ export function agentRecordEntryData(record: AgentRecord): AgentRecordEntryData 
     sessionFile: record.sessionFile,
     handle: record.handle,
     alias: record.alias,
-    worktreeLost: worktreeLost(record) || undefined,
   };
 }
 
@@ -113,8 +99,7 @@ export function findAgentRecordEntry(ctx: ExtensionContext, id: string, matchHan
 
 /**
  * Whether an evicted agent's saved conversation can be reopened, and the
- * agent type to reopen it under. Shared by `@handle`, `Agent({ resume })` and
- * a workflow's `resume`, so all three refuse the same cases in the same words;
+ * agent type to reopen it under. Shared by `@handle` and `Agent({ resume })`, so both refuse the same cases in the same words;
  * `reason` completes "Could not resume X —" and "cannot be resumed —".
  *
  * The file is checked here rather than left to SessionManager.open: that runs
