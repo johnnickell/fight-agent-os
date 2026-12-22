@@ -873,7 +873,7 @@ describe("agent-runner structured output", () => {
     vi.mocked(getConfig).mockReturnValueOnce(makeConfig({ extensions }));
     vi.mocked(getAgentConfig).mockReturnValueOnce(makeAgentConfig({ extensions, disallowedTools }));
     if (extensions) withExtensions({ "/ext/ok.ts": ["ok_ext"] });
-    const { session } = createSession("");
+    const { session } = createSession("An answer in prose.");
     createAgentSession.mockResolvedValue({ session });
     return session;
   }
@@ -930,6 +930,18 @@ describe("agent-runner structured output", () => {
     expect(result.structuredJson).toBe('{"answer":"corrected"}');
     expect(result.structuredRetried).toBe(true);
     expect(result.failure).toBeUndefined();
+  });
+
+  it("fails without a payload when both prompts receive only prose", async () => {
+    const session = setup();
+
+    const result = await run();
+
+    expect(session.prompt).toHaveBeenCalledTimes(2);
+    expect(result.structuredRetried).toBe(true);
+    expect(result.responseText).toBe("An answer in prose.");
+    expect(result.structuredJson).toBeUndefined();
+    expect(result.failure).toBe("The agent did not report its answer through StructuredOutput.");
   });
 
   it("does not retry after the parent aborts the child", async () => {

@@ -260,7 +260,6 @@ describe("settings persistence", () => {
     writeProject({ maxConcurrent: 2, futureField: "ignored" });
     const loaded = loadSettings(projectDir);
     expect(loaded.maxConcurrent).toBe(2);
-    // Unknown fields are stripped by the sanitizer — old versions won't persist garbage
     expect((loaded as Record<string, unknown>).futureField).toBeUndefined();
   });
 
@@ -807,6 +806,22 @@ describe("settings persistence", () => {
       expect(toast).toEqual({ message: "Max concurrency set to 5", level: "info" });
       // File actually written
       expect(JSON.parse(readFileSync(projectFile(), "utf-8"))).toEqual(snapshot);
+    });
+
+    it("keeps unrecognized project data on disk without loading or emitting it", () => {
+      const unrelated = { workflowsEnabled: false, futureField: { values: [1, null] } };
+      writeProject({ ...unrelated, maxConcurrent: 3 });
+      writeGlobal({ workflowsEnabled: true });
+      const emit = vi.fn();
+      const snapshot = { maxConcurrent: 4 };
+
+      const toast = saveAndEmitChanged(snapshot, "Max concurrency set to 4", emit, projectDir);
+
+      expect(toast.level).toBe("info");
+      expect(JSON.parse(readFileSync(projectFile(), "utf-8"))).toEqual({ ...unrelated, ...snapshot });
+      expect(loadSettings(projectDir)).toEqual(snapshot);
+      expect(emit).toHaveBeenCalledWith("subagents:settings_changed", { settings: snapshot, persisted: true });
+      expect(JSON.parse(readFileSync(globalFile(), "utf-8"))).toEqual({ workflowsEnabled: true });
     });
 
     it("emits with persisted=false and returns warning toast on save failure", () => {

@@ -452,15 +452,20 @@ export function loadSettings(cwd: string = process.cwd(), defaultsPath?: string)
 }
 
 /**
- * Write project-local settings. Global is never touched from code.
- * Returns `true` on success, `false` if the write (or mkdir) failed so the
+ * Replace the supported project settings while preserving unrecognized data.
+ * Global is never touched from code. Returns `true` on success, `false` if
+ * the existing settings cannot be read or the update cannot be written so the
  * caller can surface a warning — persistence isn't fatal but isn't silent.
  */
 export function saveSettings(s: SubagentsSettings, cwd: string = process.cwd()): boolean {
   const path = projectPath(cwd);
   try {
+    const existing: unknown = existsSync(path) ? JSON.parse(readFileSync(path, "utf-8")) : {};
+    if (!existing || typeof existing !== "object" || Array.isArray(existing)) return false;
+    const unrelated = existing as Record<string, unknown>;
+    for (const key of Object.keys(sanitize(existing))) delete unrelated[key];
     mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, JSON.stringify(s, null, 2), "utf-8");
+    writeFileSync(path, JSON.stringify({ ...unrelated, ...s }, null, 2), "utf-8");
     return true;
   } catch {
     return false;
