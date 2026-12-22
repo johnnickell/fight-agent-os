@@ -26,20 +26,17 @@ report and publication procedure.
    cwd/origin/base/head/branch/status and full effective diff, including any reconciliation bridge. Disclose
    implementation/evidence contributions: a contributor cannot independently accept. Review is read-only over
    source/planning. A bound pass writes only to its assigned private evidence directory and assessment file.
-2. **Reuse, don't multiply.** Follow the one shared [resource procedure](../../../docs/engineering/RESOURCE_LIFECYCLE.md).
-   Check the [selection for the complete change](../../../docs/engineering/BUILD.md#select-affected-verification-passes).
-   A planning-only change has no application prerequisites. If a selected probe needs a runtime,
-   validate/reuse Work's Compose project/native state; no Docker worker-registration or receipt gate.
-   Use [isolated verification](../../../docs/engineering/RESOURCE_LIFECYCLE.md#prepare-an-isolated-task-for-private-verification)
-   for ordinary focused reruns, if needed. Verify the route identity in smoke evidence; private localhost
-   is not shared routing evidence. Missing required source/readiness identity is Unverified, not another
-   setup stack. Own probes have finite `finally` teardown. Keep evidence while roles need it, not permanent source/fixture archives.
+2. **Reuse, don't multiply.** Check the [selection for the complete change](../../../docs/engineering/BUILD.md#select-affected-verification-passes).
+   A planning-only change has no application prerequisites. When a selected probe needs a runtime, follow the
+   [installed project runbook](../../../docs/engineering/PROJECT_ENVIRONMENTS.md#use-from-pi) and reuse Work's
+   assigned runtime. Missing identity or readiness is Unverified, not another setup stack. Keep private
+   smoke and shared routing evidence separate. Retire only your own disposable probes and retain required
+   evidence outside their source.
 3. **Challenge your assigned pass.** [Match verification to the deliverable](../../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable),
-   separating the current change from future work. Spec maps every TASK criterion to evidence and
+   separating the current change from future work. For compatibility findings, identify the continuing
+   consumer or binding contract and show the impact. Spec maps every TASK criterion to evidence and
    [challenges criteria that do not reasonably express the intended outcome](../../../docs/engineering/REVIEW.md#challenge-acceptance-criteria).
-   Keep the exact clause, problem, outcome, actual risk, evidence and proposed wording in the assessment. Refer
-   needed clarification to the coordinator or operator; do not waive requirements, route a repair or add a
-   speculative check. Continue work that does not depend on the decision. Apply your
+   Apply your
    [pass's responsibilities](../../../docs/engineering/REVIEW.md#two-named-passes) and record Pass/Fail/Unverified/justified
    N/A per applicable ID, exact evidence and limits. Builder self-checks do not replace independent judgment.
 4. **Verify and judge.** Apply [Execution's verification decision](../../../docs/engineering/EXECUTION.md#gate-evidence-reuse)
@@ -49,10 +46,8 @@ report and publication procedure.
    Required hosted-only gaps route to their authorized evidence owner, not manufactured code edits.
    Both assessors apply [operator-directed local exclusions](../../../docs/engineering/REVIEW.md#local-gate-and-optional-hosted-checks).
    Reassess remaining obligations and prior findings without repeating excluded setup or checks.
-   Apply the [proof rule](../../../docs/engineering/REVIEW.md#findings-and-verdict) to each finding. On a focused
-   challenge, substantiate, downgrade or withdraw that finding without dropping other findings and verification gaps.
-   `accept` requires sufficient evidence for all applicable IDs in your pass and no blockers; otherwise `revise`.
-   Never fix findings yourself.
+   Apply the [finding standard](../../../docs/engineering/REVIEW.md#findings-and-verdict), including the fresh
+   countercheck before a blocker and the focused reassessment procedure on `reviewRetry`. Never fix findings yourself.
 5. **Submit and stop.** Write and read back the assessment named in the binding's request. The designated
    publisher's submission authorizes Pi to publish the two settled results as one version-3 report at the canonical
    path. An incomplete pair or failed publication is not a chat-only verdict. Spec assesses QA applicability

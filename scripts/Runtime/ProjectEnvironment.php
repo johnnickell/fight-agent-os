@@ -34,7 +34,38 @@ final class ProjectEnvironment
             $installation = getenv('FIGHT_PROJECT_INSTALLATION') ?: Native::registrations($source)[0]['path'];
             $supplier = getenv('FIGHT_INGRESS_SUPPLIER') ?: $installation;
             $root = self::root($installation, $slug);
-            $target = $task === null ? self::main($root) : self::task($root, $task, $action, $supplier);
+            $boundRoot = getenv('FIGHT_PROJECT_ROOT');
+            Native::require(
+                $boundRoot === false || $boundRoot === $root,
+                'Project registration differs from the original assignment'
+            );
+            $boundCheckout = getenv('FIGHT_PROJECT_CHECKOUT');
+            $boundBranch = getenv('FIGHT_PROJECT_BRANCH');
+            if ($action === 'worktree' && $task !== null && getenv('FIGHT_PROJECT_PLAN_REOPENING') === '1') {
+                Native::require(
+                    $boundCheckout === false && $boundBranch !== false
+                        && self::reopenedBranch($boundBranch, strtolower($task)),
+                    'Reopening placement needs an unbound checkout and the authorized replacement branch'
+                );
+                $slot = WorktreeLayout::allocationRoot($root, $root).'/'.basename($boundBranch);
+                WorktreeLayout::requireSourceAbsent($slot);
+                $ref = Native::text(['git', 'for-each-ref', '--format=%(refname)', 'refs/heads/'.$boundBranch], $root);
+                Native::require(
+                    $ref === '' && !in_array($slot, array_column(Native::registrations($root), 'path'), true),
+                    'Replacement branch or checkout already exists without a bound preparation'
+                );
+                $result += ['checkout' => $slot];
+                $completed[] = 'checkout_planned';
+
+                return 0;
+            }
+            $target = $task === null ? self::main($root) : self::task($root, $task, $action, $supplier, $boundCheckout);
+            Native::require(
+                ($boundCheckout === false || $target === null || $target->checkout === $boundCheckout)
+                    && ($boundBranch === false || $target?->registration === null
+                        || $target->registration['branch'] === $boundBranch),
+                'Checkout or branch differs from the original assignment'
+            );
             if ($target === null) {
                 $result += ['checkout' => null, 'compose_project' => null];
                 $completed = ['runtime_absent', 'already_absent'];
@@ -125,18 +156,40 @@ final class ProjectEnvironment
     /**
      * Resolves a native assignment or creates the one vacant source slot for authorized work
      */
-    private static function task(string $root, string $task, string $action, string $supplier): ?Installation
-    {
+    private static function task(
+        string $root,
+        string $task,
+        string $action,
+        string $supplier,
+        string|false $bound
+    ): ?Installation {
         $name = strtolower($task);
-        $branch = 'feature/'.$name;
-        $slot = WorktreeLayout::allocationRoot($root, $root).'/'.$name;
+        $expected = getenv('FIGHT_PROJECT_BRANCH');
+        $base = in_array($action, ['worktree', 'up'], true) ? getenv('FIGHT_PROJECT_BASE_OID') : false;
+        Native::require($base === false || preg_match('/^[a-f0-9]{40}$/D', $base) === 1, 'Invalid base OID');
+        $restore = $action === 'worktree' && $expected !== false && $base !== false;
+        $branch = $restore ? $expected : 'feature/'.$name;
+        Native::require(self::taskBranch($branch, $name) && str_starts_with($branch, 'feature/'), 'Invalid branch');
+        $reopening = $bound !== false && basename($bound) === basename($branch)
+            && self::reopenedBranch($branch, $name);
+        $slotName = $reopening ? basename($branch) : $name.($restore ? '-pr-'.substr($base, 0, 12) : '');
+        $restoreSlots = [$root.'/.runs/worktrees/'.$slotName, WorktreeLayout::external($root).'/source/'.$slotName];
         $entries = Native::registrations($root);
-        $byTask = array_values(array_filter($entries, static fn (array $entry): bool =>
-            $entry['path'] === $slot || basename($entry['path']) === $name
-            || self::taskBranch($entry['branch'], $name)));
+        // Reconcile a lost response at either native slot, even if the layout declaration changed.
+        $registeredSlots = $restore ? array_intersect($restoreSlots, array_column($entries, 'path')) : [];
+        Native::require(count($registeredSlots) <= 1, 'Conflicting '.$task.' restoration slots');
+        $slot = $bound ?: (reset($registeredSlots) ?: WorktreeLayout::allocationRoot($root, $root).'/'.$slotName);
+        $byTask = array_values(array_filter($entries, static function (array $entry) use ($bound, $slot, $name): bool {
+            if ($bound !== false) {
+                return $entry['path'] === $bound;
+            }
+
+            return $entry['path'] === $slot || basename($entry['path']) === $name
+                || self::taskBranch($entry['branch'], $name);
+        }));
         if ($action === 'down') {
-            $locators = Installation::located($root, [$slot], static fn (string $path, string $ref): bool =>
-                self::taskBranch($ref, $name));
+            $claims = $bound === false ? fn (string $path, string $ref): bool => self::taskBranch($ref, $name) : null;
+            $locators = Installation::located($root, [$bound ?: $slot], $claims);
             foreach ($locators as $entry) {
                 if (
                     self::taskBranch($entry['branch'], $name)
@@ -150,7 +203,10 @@ final class ProjectEnvironment
         $entry = $byTask[0] ?? null;
         if ($entry !== null) {
             Native::require(
-                $entry['path'] !== $root && self::taskBranch($entry['branch'], $name),
+                $entry['path'] !== $root && (!$restore || $bound !== false || $entry['path'] === $slot)
+                && ($expected === false || $expected === $entry['branch'])
+                && self::taskBranch($entry['branch'], $name)
+                && (!$restore || count(array_keys(array_column($entries, 'branch'), $branch, true)) === 1),
                 'Selected slot has a different Git assignment: '.$entry['path']
             );
             $target = Installation::resolve($root, $entry['path'], teardown: $action === 'down');
@@ -160,12 +216,17 @@ final class ProjectEnvironment
 
             return $target;
         }
+        Native::require(
+            $bound === false || $action === 'down' || ($restore && in_array($bound, $restoreSlots, true)),
+            'Original checkout is not registered'
+        );
         WorktreeLayout::requireSourceAbsent($slot);
         $refs = Native::lines(Native::text([
             'git', 'for-each-ref', '--format=%(refname:lstrip=2)', 'refs/heads'
         ], $root));
-        $matches = array_values(array_filter($refs, static fn (string $ref): bool => self::taskBranch($ref, $name)));
-        if ($matches !== []) {
+        $matches = array_values(array_filter($refs, static fn (string $ref): bool =>
+            ($expected === false || $expected === $ref) && self::taskBranch($ref, $name)));
+        if ($matches !== [] && !$restore) {
             Native::require(
                 $action === 'down' && count($matches) === 1,
                 'A matching local ref has no selected checkout or teardown locator; original assignment retained'
@@ -187,13 +248,23 @@ final class ProjectEnvironment
                 'Qualify the project startup hook before allocating: '.$phase
             );
         }
-        $oid = Native::text(['git', 'rev-parse', 'HEAD'], $root);
+        $oid = Native::text(['git', 'rev-parse', '--verify', ($base ?: 'HEAD').'^{commit}'], $root);
         $record = Native::text(['git', 'show', $oid.':planning/tasks/'.substr($task, 5).'-TASK.md'], $root);
         Native::require(self::recordId($record, $task), 'Committed allocation base has no matching TASK record');
-        [$exit] = Native::process(
-            ['wt', 'switch', '--create', $branch, '--base', $oid, '--path', $slot, '--no-cd'],
-            $root
+        Native::require(
+            !$restore || !in_array($branch, array_column($entries, 'branch'), true),
+            'Restoration branch already has a checkout'
         );
+        if ($matches !== []) {
+            Native::require(
+                Native::text(['git', 'rev-parse', '--verify', 'refs/heads/'.$branch], $root) === $oid,
+                'Retained branch differs from the verified publication'
+            );
+        }
+        [$exit] = Native::process([
+            'wt', 'switch', ...($matches === [] ? ['--create', $branch, '--base', $oid] : [$branch]),
+            '--path', $slot, '--no-cd'
+        ], $root);
         Native::require($exit === 0, 'Worktrunk allocation incomplete (exit '.$exit.'); inspect '.$slot);
         $target = Installation::resolve($root, $slot);
         Native::require(
@@ -224,6 +295,14 @@ final class ProjectEnvironment
     private static function recordId(string $record, string $task): bool
     {
         return preg_match('/^id: '.preg_quote($task, '/').'\r?$/m', $record) === 1;
+    }
+
+    /**
+     * Matches an authorized successor branch for a reopened TASK
+     */
+    private static function reopenedBranch(string $branch, string $name): bool
+    {
+        return preg_match('~^feature/'.$name.'-after-pr-[1-9][0-9]*$~D', $branch) === 1;
     }
 
     /**

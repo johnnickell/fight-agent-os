@@ -32,12 +32,59 @@ include the native error or hold. Don't probe for another checkout, guess a host
 Use explicit `--main` for main; its `down` keeps persistent data and source. Repeat interrupted work on the same
 assignment, installation, supplier and Docker engine.
 
-Run task `down` from outside its checkout. Pass the delivered full OID, exact ready or merged PR and surviving
-outcome file as `FIGHT_PROJECT_RETIRE_OID`, `FIGHT_PROJECT_RETIRE_PR` and `FIGHT_PROJECT_RETIRE_OUTCOME`.
-For disposable QA, pass only the OID of the existing `qa/task-nnnnn/FULL_OID` ref. A source hold can leave
-services safely down. Keep the original evidence and repeat `down` when the hold clears; don't bypass it.
-If only the unchanged QA ref remains, the same `down` reports `already_absent` after native checks. It leaves
-that ref intact and reports no checkout or Compose project because it did not select a replacement.
+Run task `down` from outside its checkout. A program calling the command without Pi supplies the delivered
+full OID, exact ready or merged PR and surviving outcome via `FIGHT_PROJECT_RETIRE_OID`,
+`FIGHT_PROJECT_RETIRE_PR` and `FIGHT_PROJECT_RETIRE_OUTCOME`. For disposable QA it supplies only the OID of the
+existing `qa/task-nnnnn/FULL_OID` ref. A source hold can leave services safely down. Keep the original evidence
+and repeat `down` when the hold clears; don't bypass it. If only the unchanged QA ref remains, the same `down`
+reports `already_absent` and keeps the ref intact.
+
+## Use from Pi
+
+Registration is discovery only. To adopt for new Pi assignments, commit `"project_lifecycle": "fight-project"`
+in the canonical project's `etc/local-tooling.json` alongside its `project` name. Pi reads the committed
+profile, not pending edits, and requires a corresponding slug and installed command. For an adopted Build,
+Pi selects source only and carries the binding through the original run and its workers. Use `fight_project` with the necessary action in a bound worker. The tool invokes the
+same installed command without assembling shell commands. Use the `urls` returned by `up` for browser work;
+a missing URL is a hold for that browser scenario, not permission to construct one. Planning-only verification
+uses [Planning](BUILD.md#run-the-local-verification-passes) without application setup, Docker or ingress.
+Agent OS's [private verification](RESOURCE_LIFECYCLE.md#prepare-an-isolated-task-for-private-verification)
+still owns its tool dependencies and local smoke fixture; those results do not establish shared routing.
+
+For same-PR Sync, verify the original acceptance and use `fight_sync_checkout` before dispatch. Pi keeps
+the original Build's lifecycle and verifies the live PR and branch before the command restores source.
+
+Land records the verified delivery outcome in the original handoff outside source, then calls `down` once.
+For a bound disposable QA checkout, QA calls `down` with its exact existing `qaCheckout`. Pi supplies any
+retirement inputs; do not set them by hand. Report the command result and any held step. On explicit Build
+resume, use the original assignment and finish only the outstanding action. Do not probe or use a second finish
+command. Keep evidence for unfinished work in the original handoff. Do not repeat a verified publication.
+
+A registered project without the declaration keeps its own repository commands. Pi holds managed lifecycle
+until the project commits the declaration and has a working registered `fight-project` installation.
+Removing the declaration affects fresh assignments only. Keep the installation and registration available to
+in-flight runs. Never retry a failed command through another executor.
+
+## Cut over at a safe boundary
+
+1. Leave running Pi hosts alone. Finish their Builds, including any pending Land or Sync actions, on the
+   original installation. Keep its Pi binary, profile, harness package and skills, command, project map,
+   saved sessions and `.runs` evidence available. Check the actual worker, Git ref and PR before repeating
+   an interrupted effect.
+2. If an old host exited, go to its original working directory and reopen the exact saved session using the
+   original profile and binary:
+
+   ```sh
+   PI_CODING_AGENT_DIR=/absolute/original/pi-profile /absolute/original/pi --session /absolute/original/session.jsonl
+   ```
+
+   A session file does not select the package version. Verify the profile still loads the original package
+   and skills before entering `/skill:build TASK-NNNNN` for that saved Build. If the original installation
+   or operation outcome cannot be verified, hold the affected action; do not start a replacement Build.
+3. For fresh assignments, install the matching new harness and shared skills together in a separate Pi
+   profile. Put its installed `fight-project` on that profile's PATH and verify `fight-project --help`
+   and the canonical project registration before starting a new Build. Do not point the new harness at an
+   older session to recover it or migrate any receipt. Changes to workstation defaults are a separate choice.
 
 Projects supply Compose services and health checks, use external storage and networks for shared or persistent
 worktree data, and declare enrolled endpoints in `etc/local-tooling.json`. Native Compose preserves user overrides.

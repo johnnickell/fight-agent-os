@@ -52,7 +52,8 @@ problem stopped. Mark missing and contradictory evidence explicitly; unknown doe
 - **Comparisons:** Match like work by outcome, inputs, required checks, environment and relevant differences
   such as cache state. Give the observed denominator for each metric and say how many cases lack evidence or
   could not be matched. Compare quality (checks and defects, including rework) alongside time, human effort,
-  model usage and cost. Keep measured costs and estimates separate. Do not treat a skipped or weakened check
+  model usage and cost. For Review comparisons, reuse [Audit Runs' finding dispositions](../audit-runs/SKILL.md#explain-what-happened)
+  from the selected evidence; don't count reassessment as repair or a withdrawal as a fixed defect. Keep measured costs and estimates separate. Do not treat a skipped or weakened check
   as a saving, or a control or unmatched sample as an after result.
 
 ### If a selected improvement moves work into software

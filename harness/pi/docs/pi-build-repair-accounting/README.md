@@ -1,13 +1,13 @@
 # Build repair accounting
 
 Build spends one repair for an Engineer assignment to fix confirmed Review or QA defects on the assigned
-candidate. Ordinary work leaves usage unchanged. In the original Pi session, the operator can correct a
-legacy debit when the original assignment and matching outcome prove it was ordinary work.
+candidate. Ordinary work leaves usage unchanged. This diagram records an earlier implementation; the new harness
+does not apply legacy debit corrections.
 
 ![Build shares repair usage across readers; a held retry or Review-only continuation may need the previous limit](build-repair-accounting.png)
 
 **Implementation: `73d076770fb1b1b829ee44991e9852d74a5236c9`.** [Editable Python](build-repair-accounting.py).
-For operator instructions, see [correct a legacy repair debit](../../SUBAGENTS.md#correct-a-legacy-repair-debit).
+For earlier Builds, use the [original installation](../../../../docs/engineering/PROJECT_ENVIRONMENTS.md#cut-over-at-a-safe-boundary).
 The separate [Build recovery view](../../../../docs/engineering/native-workflow/build-recovery.md) is historical and unchanged.
 
 | Arrow | Source at the implementation revision | What crosses the boundary |

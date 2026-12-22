@@ -58,6 +58,11 @@ supports it. If a decision record is missing, retain the action and result and s
 for taking that action is unknown. Do not substitute a different unknown (such as why the preceding result
 occurred), or infer a motive from timing, a changed session or a green gate. Label any hypothesis separately.
 
+For Review friction, use the [finding standard](../../../docs/engineering/REVIEW.md#findings-and-verdict).
+Match IDs across the existing attempts and reports. Distinguish challenges, withdrawals or downgrades, upheld
+claims, and closures where an evidence owner supplied missing proof. Count actual Engineer repair debits
+separately; an issued challenge alone shows neither a cleared claim nor a repair.
+
 Look for recurring sequences of model decisions and tool calls even when every run passed. Compare equivalent
 inputs, permissions and outcomes across successful, failed, interrupted and recovered attempts where available.
 Say what matches and what differs. Distinguish a necessary check or retry from an avoidable repeat. Cite helpful

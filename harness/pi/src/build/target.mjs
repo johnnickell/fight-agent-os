@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { lstatSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 
 export const gitOutput = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], {
@@ -27,24 +27,6 @@ export function worktreeRoots(cwd) {
 }
 
 export const taskEvidenceDir = (base, task, run) => join(base, '.runs/tasks', task, 'runs', basename(run));
-export const legacyWorktreeRoot = base => join(base, '.runs/worktrees');
-export const siblingWorktreeRoot = base => join(dirname(base), '.worktrees', basename(base), 'source');
-
-export function allocationRoot(base) {
-  const directory = join(base, '.config');
-  const declaration = join(directory, 'fight-worktree-layout');
-  const layout = 'sibling-v1\n';
-  const invalid = () => Error(`Invalid worktree layout declaration: ${declaration}`);
-  try {
-    if (!lstatSync(directory).isDirectory()) throw invalid();
-    const info = lstatSync(declaration);
-    if (!info.isFile() || info.size !== layout.length || !canonical(declaration) || readFileSync(declaration, 'utf8') !== layout) {
-      throw invalid();
-    }
-  } catch (error) { if (error.code === 'ENOENT') return legacyWorktreeRoot(base); throw error; }
-  return siblingWorktreeRoot(base);
-}
-
 export function requireCanonicalDirectories(root, kind = 'Worktree parent') {
   for (let parent = root; parent !== dirname(parent); parent = dirname(parent)) {
     try {

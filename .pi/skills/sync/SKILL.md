@@ -21,12 +21,11 @@ limits. No replacement PR, new behavior, rebase, force-push, approval, merge or 
    PR, TASK/title, repository, base/head and live remote OID. Fetch a missing head without changing feature refs;
    verify its OID. Under advancing-base policy qualify original independent Review/applicable QA and intervening
    bridges, not an older pass over a newer failure. Preserve the reports and their actual subjects.
-3. Check the shared TASK lock and active consumers before preparing source. Validate the explicit checkout, or reuse
-   the recorded Sync or eligible isolated Build checkout. If retired, use the target's
-   [isolated layout](../../../docs/engineering/LOCAL_TOOLING.md#worktree-layout-support) on the same PR branch
-   (create a missing branch at the verified published OID). Verify registration, clean status, matching branch
-   and published ancestry. Hold unexplained commits, divergence, main-owned branch or occupied destination.
-   Never reset an existing ref or switch main to recover a checkout.
+3. Read the [installed project runbook](../../../docs/engineering/PROJECT_ENVIRONMENTS.md#use-from-pi).
+   Check active consumers, create the private Sync run and call `fight_sync_checkout` with its context,
+   branch and exact `sync` subject below. Use the checkout returned for the original Build's lifecycle.
+   Verify clean status and published ancestry. If it returns `verify-published`, skip Engineer and assign
+   Land only the outstanding delivery in this same run. Do not reconstruct the checkout after a failure.
 
 ## Delegate integration, then delivery
 
@@ -44,8 +43,8 @@ shared host change or nested dispatch; missing support holds delegation, not ind
    scope and the live base/ref/PR, completes outstanding authorized effects and verifies publication and cleanup.
    No second approval for an admitted effect and no routine new Review/QA. A changed base/ref/PR holds an
    affected push, not authority to substitute another candidate.
-4. Inspect publication and cleanup postconditions. When needed, follow [automatic cleanup continuation](../../../docs/engineering/LANDING.md#automatic-cleanup-continuation)
-   after worker exit. Report actual PR, old/new commits, original verdicts, gate provenance/warnings and separate
+4. Verify publication and use the cleanup result from the [installed project runbook](../../../docs/engineering/PROJECT_ENVIRONMENTS.md#use-from-pi).
+   Report actual PR, old/new commits, original verdicts, gate provenance/warnings and separate
    resource outcomes. Use [readable handoffs](../../../docs/engineering/HANDOFFS.md#readable-handoff-text) and
    end `Next:` with the human PR URL or precise remaining owner/action. Release only your own settled lock.
 
@@ -65,9 +64,8 @@ The actual `fight_workflow_status.stage.sync` binding selects the worker action:
 
 After interruption read original outcome, worker lifetime, actual Git state, exact PR/ref and native resources
 before retrying. Uncertain execution, rewritten base, unexplained commits and conflicting refs hold dependent work.
-Verify any retained merge from exact parents and handoff, including legacy input-only receipts. Use
-`stage.sync.handoff`; a legacy task-wide handoff is usable only for its matching settled old Engineer attempt.
-Missing proof goes to Engineer verification before Land; never edit old receipts or write new handoffs there.
+Verify any retained merge from exact parents and the bound `stage.sync.handoff`.
+Missing proof goes to Engineer verification before Land; never edit old receipts.
 
 If no worker started, recheck the prerequisite, counts and PR and use a fresh attempt in the same run.
 For an old refusal with only `request.md`, verify absence of dispatch lock and worker evidence first. For a stale

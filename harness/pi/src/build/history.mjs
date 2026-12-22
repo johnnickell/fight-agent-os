@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { isSdkSession } from './authority.mjs';
-import { canonical, legacyWorktreeRoot, readCandidate, requireRegisteredCheckout, siblingWorktreeRoot } from './target.mjs';
+import { canonical, readCandidate, requireRegisteredCheckout } from './target.mjs';
 import { completedLand, recoverableCloseout, recoverPublication, settledLand } from './publication.mjs';
 import { reportFindings } from './report-findings.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
@@ -22,11 +22,10 @@ export const adoptionAnchor = (entry, adoption) => entry?.id === adoption.afterE
   historyCandidate(entry.data).head === adoption.from;
 export const restorationType = 'fight-build-open-pr-restoration-v1';
 export const restorationEntry = entry => entry.type === 'custom' && entry.customType === restorationType;
-export const restorationSlug = land => `${land.task.toLowerCase()}-pr-${land.publication.head.slice(0, 12)}`;
 export function validRestoration(land, data) {
   return completedLand(land) && land.publication && /^[0-9a-f]{40}$/.test(land.publication.head) &&
     land.task === data.task && land.context === data.context && land.checkout !== data.checkout &&
-    [legacyWorktreeRoot(land.base), siblingWorktreeRoot(land.base)].some(root => data.checkout === join(root, restorationSlug(land)));
+    typeof data.checkout === 'string' && isAbsolute(data.checkout) && land.base !== data.checkout;
 }
 
 // A later retained Land ends active restoration, not the checkout transition in history.
@@ -67,11 +66,7 @@ export function admissionPrerequisite(row) {
   if (row.reason === 'stage-fight-extensions-unavailable') return 'extensions';
   if (row.reason === 'stage-task-scope-changed') return 'scope';
   if (row.reason === 'stage-report-retention-unverified') return 'retention';
-  if (row.reason === 'stage-prior-report-unverified') {
-    // Older receipts used one reason and field for canonical reads and retention writes.
-    if (row.reportRetentionError && ![priorReportReadError, priorReportChangedError].includes(row.reportRetentionError)) return 'retention';
-    return 'report';
-  }
+  if (row.reason === 'stage-prior-report-unverified') return 'report';
 }
 export const reconcileStage = (row, detail = '') => new Error(`${detail ? `${detail}. ` : ''}Reconcile the ${row.role} SDK attempt at ${row.attempt} with its owning Pi session ${row.parent}. Verify whether it started and settle its effects before any replacement.`);
 
@@ -246,95 +241,27 @@ const sameRefusalAssignment = (hold, row) => sameRefusalSubject(hold, row) && (!
 export const allowanceType = 'fight-build-repair-allowance-v1';
 export const approvalAfter = (entries, task, attempt) => entries.findLast(entry => entry.type === 'custom' &&
   entry.customType === allowanceType && entry.data.task === task && entry.data.afterEntry === attempt.id)?.data;
-const missingEngineerOutput = attempt => attempt?.role === 'engineer' && !attempt.settledCandidate;
-export const legacyReviewRequired = (attempts, head) => {
-  // Callers have already ruled out outstanding execution. Dispatch entries are not settlements.
-  const settled = attempts.filter(attempt => attempt.executionSettled === true);
-  const index = settled.findLastIndex(attempt => attempt.role !== 'reviewer' || attempt.admitted !== false);
-  const previous = settled[index];
-  return previous?.workflow === 'build' && previous.state !== 'uncertain' && previous.admitted !== false &&
-    missingEngineerOutput(previous) && (previous.head !== head || settled.slice(index + 1).some(attempt => attempt.head !== previous.head));
-};
 export const historyCandidate = attempt => attempt.settledCandidate ?? { head: attempt.head, branch: attempt.branch };
 // Publication verification is separate; a settled publication error does not change recorded spend.
 const recordedRepairCount = row => row.executionSettled === true &&
   [row.repairsUsed, row.repairLimit].every(Number.isSafeInteger) && row.repairsUsed >= 0 &&
   row.repairLimit >= 1 && row.repairsUsed <= row.repairLimit ? { used: row.repairsUsed, limit: row.repairLimit } : null;
-export const correctionType = 'fight-build-repair-correction-v1';
-const correctionEntry = entry => entry.type === 'custom' && entry.customType === correctionType;
 const evidenceDigest = bytes => createHash('sha256').update(bytes).digest('hex');
 const sameRun = (left, right) => ['task', 'parent', 'context', 'base'].every(key => left[key] === right[key]);
 
 const independentScope = assignment => printable(assignment.trim()) && /^- Independent work: \S/.test(assignment.trim());
-// Credit requires a recognized ordinary scope, not a label or exclusion attached to arbitrary prose.
-function ordinaryAssignment(assignment) {
-  if (typeof assignment !== 'string') return false;
-  const [scope, ...details] = assignment.trimEnd().split(/\r?\n/);
-  const explicit = /^(?:- Independent work: (.+)\.|(.+); no independent defect correction\.)$/i.exec(scope);
-  const ordinary = /^(?:Finish|Complete|Continue|Resume) (?:the )?(?:(?:remaining|initial|original) implementation(?: from the original request)?|remaining commands from the original request)$/i;
-  if (!explicit || !ordinary.test(explicit[1] ?? explicit[2])) return false;
-  return details.every(line => /^ *$/.test(line) || explicit[2] &&
-    /^Only update the help text(?: for the (?:supplier )?command)?\.$/i.test(line));
-}
+export const retiredRepairFormat = entry => entry.type === 'custom' && entry.customType === 'fight-build-repair-correction-v1';
 
-// A legacy debit can complete on its original dispatch or across verified no-start retries.
-// Use the first settlement's ID for either alias, so one reservation can only be credited once.
-function legacyDebit(attempts, target) {
-  if (!target?.data.repair || target.data.repairEvidence) return;
-  let proof = [];
-  for (let i = 2; i < attempts.length; i++) {
-    const entry = attempts[i], row = entry.data, original = proof[0]?.data;
-    if (!row.executionSettled) continue;
-    if (original && !sameCandidate(original, row.repair ? row : historyCandidate(row), row)) proof = [];
-    if (!row.repair) continue;
-    const previous = attempts[i - 2].data;
-    const debit = previous.executionSettled && row.repairsUsed === previous.repairsUsed + 1 &&
-      attempts.slice(0, i).every(({ data }) => sameRun(data, row) && data.checkout === row.checkout && data.branch === row.branch);
-    if (row.role !== 'engineer' || row.repairEvidence || !dispatchIdentity(row) || !matchesDispatch(attempts[i - 1].data, row) ||
-        !debit && (!proof.length || !sameRefusalAssignment(original, row))) {
-      proof = [];
-      continue;
-    }
-    if (debit) proof = [];
-    proof.push(entry);
-    if (boundSettlement(row) && row.state === 'completed' && row.upstreamStatus === 'completed' && !row.reason && proof.includes(target)) {
-      return proof;
-    }
-    try { if (admissionRefusal(attempts, i)) continue; }
-    catch { /* A malformed refusal cannot link a debit to a completion. */ }
-    proof = [];
-  }
-}
-
-// The last attempt carries the count at dispatch. Only corrections after that
-// attempt change its count; subsequent attempts already carry the corrected value.
 export function buildRepairCount(entries, task) {
-  const attempts = [], corrected = new Set();
-  let count, approval;
-  for (const entry of entries) {
-    if (entry.data?.task !== task) continue;
-    if (attemptEntry(entry) && entry.data.workflow === 'build') {
-      attempts.push(entry);
-      count = recordedRepairCount(entry.data);
-      approval = undefined;
-    } else if (entry.type === 'custom' && entry.customType === allowanceType && entry.data.afterEntry === attempts.at(-1)?.id) {
-      const { previousLimit, repairsUsed, limit } = entry.data;
-      // A later approval on this same settled attempt can supersede conflicting legacy evidence.
-      approval = count && previousLimit === count.limit && repairsUsed === count.used &&
-        Number.isSafeInteger(limit) && limit > count.limit ? limit : null;
-    } else if (correctionEntry(entry)) {
-      const { afterEntry, attempt, assignment, reason, repairsUsed, repairLimit } = entry.data;
-      const latest = attempts.at(-1), target = attempts.find(row => row.id === attempt);
-      const original = legacyDebit(attempts, target)?.[0], row = original?.data;
-      if (!count || latest.id !== afterEntry || !row || original.id !== attempt || corrected.has(attempt) || !ordinaryAssignment(assignment) ||
-          evidenceDigest(assignment) !== row.requestDigest ||
-          !printable(reason) || !sameRun(row, latest.data) || repairsUsed !== count.used - 1 || repairsUsed < 0 ||
-          approval === null || repairLimit !== (approval ?? count.limit)) return null;
-      corrected.add(attempt);
-      count = { ...count, used: repairsUsed };
-    }
-  }
-  return count && approval !== null ? { used: count.used, limit: approval ?? count.limit } : null;
+  if (entries.some(entry => entry.data?.task === task && retiredRepairFormat(entry))) return null;
+  const latest = buildAttempts(entries, task).at(-1);
+  const count = latest && recordedRepairCount(latest.data);
+  if (!count) return null;
+  const approval = approvalAfter(entries, task, latest);
+  if (!approval) return count;
+  const { previousLimit, repairsUsed, limit } = approval;
+  return previousLimit === count.limit && repairsUsed === count.used && Number.isSafeInteger(limit) && limit > count.limit
+    ? { used: count.used, limit } : null;
 }
 
 // The report owner supplies only IDs for demonstrated, in-scope defects. A negative
@@ -393,10 +320,9 @@ export function engineerRepairEvidence(entries, request, parent, assignment, ref
   return evidence.length ? evidence : undefined;
 }
 
-export const approvalRequiresReview = (previous, head) => previous.admitted === false ||
-  (missingEngineerOutput(previous) && previous.head !== head);
+export const approvalRequiresReview = previous => previous.admitted === false;
 
-function repairOwner(ctx, task, requireCurrent = true) {
+function repairOwner(ctx, task) {
   const manager = ctx.sessionManager;
   if (isSdkSession(manager)) throw new Error('stage-sdk-worker-cannot-dispatch');
   const entries = manager.getEntries(), attempts = entries.filter(entry => attemptEntry(entry) &&
@@ -406,44 +332,12 @@ function repairOwner(ctx, task, requireCurrent = true) {
   if (!entry?.id || previous.parent !== manager.getSessionId()) {
     throw new Error('build-repair-history-required');
   }
-  if (!requireCurrent) return { entries, entry, previous };
   let current;
   try {
     requireRegisteredCheckout(ctx.cwd, previous);
     current = readCandidate(previous.checkout);
   } catch { throw new Error('build-repair-checkout-required'); }
   return { entries, entry, previous, current };
-}
-
-export function repairCorrection(ctx, task, attemptName, reason) {
-  const { entries, entry, previous } = repairOwner(ctx, task, false);
-  const attempts = buildAttempts(entries, task), run = dirname(previous.context);
-  const reopening = entries.findLast(item => item.customType === 'fight-build-reopening-v1' && item.data.task === task)?.data;
-  if (buildAdmissions(entries, task, reopening).holds.size) {
-    throw Error('Settle the outstanding admission prerequisite before correcting the repair count.');
-  }
-  const target = attempts.find(item => item.data.executionSettled === true &&
-    item.data.attempt === join(run, attemptName));
-  const proof = legacyDebit(attempts, target), original = proof?.[0], count = buildRepairCount(entries, task);
-  if (!original || !count?.used || !printable(reason) || !sameRun(original.data, previous) ||
-      entries.some(item => correctionEntry(item) && item.data.attempt === original.id)) {
-    throw Error('No correction recorded. This is not an uncorrected, settled legacy repair debit. Keep ambiguous charges intact.');
-  }
-  let assignment;
-  for (const { data: row } of proof) {
-    reportReceipt(row);
-    const bytes = evidenceBytes(join(row.attempt, 'request.md'));
-    assignment = bytes.toString('utf8');
-    if (evidenceDigest(bytes) !== row.requestDigest || evidenceDigest(assignment) !== row.requestDigest) {
-      throw Error('The original Engineer assignment changed or could not be read. No correction recorded.');
-    }
-  }
-  if (!ordinaryAssignment(assignment)) {
-    throw Error('The original assignment scope is not explicitly limited to independent work. No correction recorded.');
-  }
-  const data = { task, afterEntry: entry.id, attempt: original.id, assignment, reason,
-    repairsUsed: count.used - 1, repairLimit: count.limit };
-  return { run, data };
 }
 
 export function repairAllowance(ctx, task, limit) {
@@ -533,12 +427,6 @@ export function stageHistory(entries, request, parentSession, publication = () =
     throw new Error('stage-repair-accounting-changed');
   }
   const approval = latest && approvalAfter(entries, request.task, latest);
-  if (!adopting && !refusal && request.workflow === 'build' && legacyReviewRequired(segment, request.head)) {
-    const branch = historyCandidate(previous).branch ?? approval?.branch;
-    if (branch !== undefined && branch !== request.branch || request.role !== 'reviewer' || request.repair || request.repairLimit !== previous.repairLimit) {
-      throw new Error('stage-repair-accounting-changed: legacy-engineer-review-required');
-    }
-  }
   // The next stage carries the approved total even when it does not spend a repair.
   if (!refusal && previous && (previous.repairLimit !== request.repairLimit || approval)) {
     if (!approval || previous.parent !== parentSession || request.workflow !== 'build' || previous.workflow !== 'build' ||
@@ -548,7 +436,7 @@ export function stageHistory(entries, request, parentSession, publication = () =
     const approvedBranch = branch ?? approval.branch;
     const sameBranch = approvedBranch === undefined || approvedBranch === request.branch;
     // An unusable old approval stays on its entry. Review can recover at the unchanged total.
-    const reviewFirst = approvalRequiresReview(previous, request.head) &&
+    const reviewFirst = approvalRequiresReview(previous) &&
       sameBranch && request.role === 'reviewer' && !request.repair && request.repairLimit === previous.repairLimit;
     if ((!reviewFirst || adopting) && ((!adopting && previous.admitted === false) || head !== request.head || !sameBranch ||
         approval.limit !== request.repairLimit)) throw new Error('stage-repair-accounting-changed');

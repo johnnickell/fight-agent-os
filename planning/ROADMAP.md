@@ -76,12 +76,12 @@ selection and the original Build for work already underway.
 
 1. [TASK-00821](tasks/00821-TASK.md) qualified the project command on shared OrbStack for its
    approved scope. Live qualification of separate repositories sharing one enrolled zone remains deferred.
-2. Once the command is integrated, resume [TASK-00772](tasks/00772-TASK.md) in its original Build and
-   run [TASK-00822](tasks/00822-TASK.md) in parallel. Preserve accepted Laravel, installer and CI
-   evidence. Symfony still owes enrolled QA retirement with repeat and peer continuity (SP-E01)
+2. Resume [TASK-00772](tasks/00772-TASK.md) in its original Build. Preserve accepted Laravel,
+   installer and CI evidence. Symfony still owes enrolled QA retirement with repeat and peer continuity (SP-E01)
    and settings recovery on the original saved pair with separate storage outcomes (SP-E02).
    Never substitute a new operation for recovery evidence. Keep stable promotion separate.
-   Pi adopts the installed command and one runbook, deleting duplicate cleanup decisions.
+   [TASK-00822](tasks/00822-TASK.md) qualified Pi's installed command and shared runbook without
+   activating the cutover on existing installations.
 3. Start [TASK-00773](tasks/00773-TASK.md) only after both closeout and installed workflow qualify.
    Update the five existing adoption TASKs first. Start with Slim and Fight Common, then apply their
    findings to CodeIgniter, Yii and Fight AccessControl. Reuse evidence for unchanged behavior.
@@ -90,6 +90,26 @@ Consider [repair counts](tasks/00805-TASK.md) and [chargeable intent](tasks/0080
 at stage admission. Preserve the [separate operator decision](tasks/00806-TASK.md) about limit changes.
 Defer TASK-00804 and TASK-00808 through TASK-00815. Reassess remaining gaps against the installed
 workflow before doing more instruction cleanup. Preserve open decisions and retire proven duplicates.
+
+### Reduce the Pi harness
+
+Keep [the lifecycle cutover](tasks/00822-TASK.md) focused on the installed project command.
+The following high-priority work can ship independently of starter rollout and hosted Planning.
+Use the Board for selection and apply the [Review finding standard](../docs/engineering/REVIEW.md#findings-and-verdict)
+when deciding what needs repair.
+
+- [TASK-00826](tasks/00826-TASK.md) removes unsupported automation from the bundled worker engine.
+  Keep independent SDK workers and the in-terminal stream.
+- After the cutover, [TASK-00827](tasks/00827-TASK.md) makes resume and dispatch use one
+  publication decision while preserving fresh checks before writes.
+- [TASK-00828](tasks/00828-TASK.md) removes obsolete file interception.
+  [TASK-00829](tasks/00829-TASK.md) returns terminal presentation to Pi.
+  [TASK-00830](tasks/00830-TASK.md) uses native compaction and ordinary evidence reads.
+
+Aim to remove 5,000–10,000 production lines across the initiative. Treat that range as an estimate.
+Count replacement code wherever it moves. Report tests, prose and assets separately. Preserve
+needed behavior even if the estimate changes. Use [run audits and retrospectives](tasks/00823-TASK.md)
+to check whether repeated decisions and unnecessary repairs decline without losing real defects.
 
 ### Shared worktree cleanup
 

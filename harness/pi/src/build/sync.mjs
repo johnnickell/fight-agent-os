@@ -83,19 +83,11 @@ function retainedIntegration(request, attempts, evidence, git, ancestor) {
   }
 }
 
-// The coordinator owns acceptance and the integration handoff. Bind its request
-// to the current PR before the SDK gives either worker an assignment.
-export function syncScope(request, evidenceDir) {
-  const { sync, checkout, branch, head, task, role } = request;
+export function observeSync({ sync, base, checkout = base, branch, head, task, role, repair }) {
   const repo = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/([1-9]\d*)$/.exec(sync?.pr);
   if (!repo || !oid.test(sync.publishedHead) || !oid.test(sync.baseHead) || !sync.baseBranch ||
-      role === 'engineer' && request.repair) throw new Error('sync-subject-required');
+      role === 'engineer' && repair) throw new Error('sync-subject-required');
   const git = (...args) => run('git', args, checkout);
-  const history = (...args) => git('--no-replace-objects', ...args);
-  const ancestor = (older, newer) => {
-    try { history('merge-base', '--is-ancestor', older, newer); return true; }
-    catch { return false; }
-  };
   let pr, remote;
   try {
     const origin = git('remote', 'get-url', 'origin');
@@ -112,6 +104,18 @@ export function syncScope(request, evidenceDir) {
       !new RegExp(`\\b${task}\\b`).test(pr.title) || pr.baseRefName !== sync.baseBranch ||
       remote.get('refs/heads/' + sync.baseBranch) !== sync.baseHead || remote.get('refs/heads/' + branch) !== pr.headRefOid || pr.headRefName !== branch || !oid.test(pr.headRefOid) ||
       (pr.headRefOid !== sync.publishedHead && pr.headRefOid !== head)) throw new Error('sync-pr-subject-changed');
+  return pr.headRefOid;
+}
+
+export function syncScope(request, evidenceDir) {
+  const { sync, checkout, head, role } = request;
+  const publishedHead = observeSync(request);
+  const git = (...args) => run('git', args, checkout);
+  const history = (...args) => git('--no-replace-objects', ...args);
+  const ancestor = (older, newer) => {
+    try { history('merge-base', '--is-ancestor', older, newer); return true; }
+    catch { return false; }
+  };
   if (history('status', '--porcelain', '--untracked-files=all') || history('ls-files', '--unmerged') ||
       ['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'rebase-merge', 'rebase-apply'].some(name =>
         lstatSync(resolve(checkout, git('rev-parse', '--git-path', name)), { throwIfNoEntry: false }))) {
@@ -125,12 +129,9 @@ export function syncScope(request, evidenceDir) {
     boundSettlement(row) && sdkTerminalStatus(row.state) && sdkTerminalStatus(row.upstreamStatus));
   const scopedPath = join(evidenceDir, 'sync-integration.md');
   const scoped = readHandoff(scopedPath);
-  const legacyInputs = inputs.filter(row => !Object.hasOwn(row.sync, 'handoff'));
-  const legacyPath = join(request.base, '.runs/tasks', request.task, 'runs/sync-integration.md');
-  const legacy = head !== sync.publishedHead && legacyInputs.length ? readHandoff(legacyPath) : undefined;
-  const evidence = [[scoped, inputs.filter(row => row.sync.handoff === scopedPath)], [legacy, legacyInputs]];
-  const published = pr.headRefOid === head;
-  if (attempts.some(row => row.role === 'land' && row.admitted && row.sync.action === 'verify-published' && row.head !== pr.headRefOid)) {
+  const evidence = [[scoped, inputs.filter(row => row.sync.handoff === scopedPath)]];
+  const published = publishedHead === head;
+  if (attempts.some(row => row.role === 'land' && row.admitted && row.sync.action === 'verify-published' && row.head !== publishedHead)) {
     throw new Error('sync-pr-subject-changed');
   }
   if (role === 'engineer' && head !== sync.publishedHead && published) throw new Error('sync-candidate-already-published');
@@ -138,18 +139,17 @@ export function syncScope(request, evidenceDir) {
     retainedIntegration(request, attempts, evidence, history, ancestor);
     return { ...sync, handoff: scopedPath, action: head !== sync.publishedHead && ancestor(sync.baseHead, head) ? 'verify-integration' : 'integrate' };
   }
-  // A scoped hold must not resurrect a historical verification stamp.
-  const handoff = scoped === undefined && legacy !== undefined ? legacyPath : scopedPath;
-  const verified = (scoped ?? legacy ?? '').trimEnd().split('\n').at(-1)?.split(' ');
+  const verified = (scoped ?? '').trimEnd().split('\n').at(-1)?.split(' ');
   const verifiedBase = verified?.[3];
   const priorPush = published && attempts.some(row => row.role === 'land' && boundSettlement(row) &&
+    sdkTerminalStatus(row.state) && sdkTerminalStatus(row.upstreamStatus) &&
     row.head === head && row.sync.action === 'update-pr' && row.sync.baseHead === verifiedBase);
   if (!oid.test(verifiedBase) || verified.join(' ') !== `Sync verified: ${head} ${verifiedBase} ${sync.pr}` ||
-      !ancestor(verifiedBase, head) || verifiedBase !== sync.baseHead && !priorPush) {
+      !ancestor(verifiedBase, head) || (verifiedBase !== sync.baseHead || published && head !== sync.publishedHead) && !priorPush) {
     throw new Error('sync-verified-handoff-required');
   }
   retainedIntegration(request, attempts, evidence, history, ancestor);
-  return { ...sync, handoff, action: published ? 'verify-published' : 'update-pr',
+  return { ...sync, handoff: scopedPath, action: published ? 'verify-published' : 'update-pr',
     ...(verifiedBase !== sync.baseHead && { verifiedBase }) };
 }
 

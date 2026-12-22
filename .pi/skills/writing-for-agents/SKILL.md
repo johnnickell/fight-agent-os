@@ -63,6 +63,8 @@ For one record or a batch, use the target’s templates and conventions. When wr
 [QA scenario scope](../../../docs/engineering/QA.md#scenario-scope) when setting verification. When asked to turn an audit into
 ten TASKs, use the findings as a single assignment. Check existing work for duplicates, check live and
 archived IDs before allocating, and preserve the findings, parentage and dependencies across the set.
+For Agent OS changes, apply the [compatibility rule](../../../docs/engineering/STANDARDS.md#application-compatibility-and-data).
+Name the continuing caller for a compatibility requirement or plan the coordinated removal.
 Write all requested records first. Run the target’s refresh once for the batch (in Fight projects,
 `./bin/planning-check --write`), then run its read-only `./bin/planning-check` and inspect the full diff.
 If validation fails, correct the affected records before committing. A request to commit the batch means

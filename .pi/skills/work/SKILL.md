@@ -16,12 +16,14 @@ in the same conversation; a bound Engineer returns to the coordinator, never tak
 
 1. **Verify the checkout.** Use the target's [branch and checkout rules](../../../docs/engineering/EXECUTION.md#branches-and-commits).
    Verify origin, approval and blockers, exact branch/base/head, status and ownership. Keep the bound or saved
-   checkout; never switch to main as a fallback. Preserve unrelated work and use the assigned canonical TASK run
+   checkout; never switch to main as a fallback. Use the [installed project runbook](../../../docs/engineering/PROJECT_ENVIRONMENTS.md#use-from-pi)
+   for required lifecycle actions. Preserve unrelated work and use the assigned canonical TASK run
    for scratch. For standalone continuation, reuse the run that owns the work.
 2. **Check the scope.** For revision, apply [Review](../../../docs/engineering/EXECUTION.md#review-handoff-intake)
-   and [QA intake](../../../docs/engineering/EXECUTION.md#qa-handoff-intake). Fix only verified assigned defects;
-   report a contradiction between the repair/free assignment and its requested changes before starting.
-   Missing evidence goes to its owner. Do not change the shared repair count or write independent verdicts.
+   and [QA intake](../../../docs/engineering/EXECUTION.md#qa-handoff-intake). Check assigned defects against the
+   [finding standard](../../../docs/engineering/REVIEW.md#findings-and-verdict). If the proof does not hold or the
+   assignment mixes repair and independent work, return the concrete mismatch to the coordinator before editing.
+   Do not change the shared repair count or write independent verdicts.
 3. **Implement and verify.** Use [checks for the deliverable](../../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable)
    and apply the [QA scenario scope](../../../docs/engineering/QA.md#scenario-scope). Follow the target's engineering rules.
    Reproduce confirmed bugs with a failing owning regression before repair.

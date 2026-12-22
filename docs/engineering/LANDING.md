@@ -495,13 +495,10 @@ source and registration or saved state. Independently eligible Docker and ingres
 Record required outcomes outside the disposable checkout before retiring source. Keep every ownership, hook
 and data guard.
 
-Use a fresh cleanup-only Land worker only when delegation is required and the owning stage route admits its
-checkout. Build's `stage-target-changed` means its recorded stage checkout/base differs from the new request;
-do not retry the same request, reset history, relabel the target, switch executors or launch an unbound worker.
-After confirming the rejected attempt started no worker and prior execution is settled, the authorized
-coordinator should complete cleanup directly through the same guarded operation above. The dispatch refusal
-alone does not prove that source/config removal is unsafe. If role/tool restrictions prevent that operation,
-retain the affected resources and report the exact missing capability and recovery owner. Never bypass a denial.
+In managed Pi delivery use the [installed project runbook](PROJECT_ENVIRONMENTS.md#use-from-pi) instead of
+assembling these repository commands. After verified publication, resume any pending `down` in the original
+Build without launching another Land worker. A dispatch refusal does not authorize changing the target or
+switching executors. Keep affected resources when the original assignment or guard cannot be verified.
 
 Verify the applicable binding retirement result and the filesystem, worktree registration, runtime/config
 and deleted-or-retained ref postconditions before reporting completion. Preserve dependency-warning scope in the existing handoff: temporary minimum-lane

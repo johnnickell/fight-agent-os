@@ -53,6 +53,12 @@ evidence, not independent approval. See the [paired Review flow and source trace
 | ST-04 | Do tests prove meaningful owned behavior and important integration contracts at proportionate seams without testing tooling? |
 | ST-05 | Are planning, delivery, verification, warnings, resource hygiene and review/merge boundaries accurate? |
 
+For a breaking change, follow the target’s commitments. Apply the [Agent OS compatibility rule](STANDARDS.md#application-compatibility-and-data)
+to its harness and tooling. Standards checks remaining adapters against actual callers. Spec checks
+the agreed cutover, data preservation and recovery for supported work. A compatibility finding
+must name the affected consumer or binding contract and show the impact. An older implementation
+or fixture alone does not justify a fallback. Challenge obsolete criteria through the existing process.
+
 Standards owns conformance to adopted engineering rules and test design (ST-04): meaningful seams,
 independent expectations and coverage of owned behavior. Test smells need contract counterchecks, including
 legitimate interactions and replacement coverage. Spec owns acceptance criteria and evidence adequacy
@@ -141,10 +147,10 @@ affected actor and criterion, expected result and its basis, observed result, im
 
 | Finding | Proof and next action |
 |---|---|
-| Behavioral defect | Run or verify an actual failure on the reviewed candidate. Retain supported setup, inputs, actions, the runnable probe or exact reusable reference and sanitized output. Build checks the reproduction and routes the defect to Engineer under ordinary repair accounting. |
-| Adopted standard violation | Cite the exact applicable rule, why it applies, offending lines and repeatable inspection or check. It may block without a runtime failure. A design preference or a behavioral claim relabeled as a standards issue does not qualify. |
-| Required verification failed or missing | Name the existing obligation, attempt, result, missing observation and evidence owner. Hold that check open without charging an Engineer repair. Keep independent failed checks separate; two partial results do not make one pass. |
-| Hypothesis, preference or unsupported scenario | Mark advisory or withdraw. It cannot hold delivery, become a required check, reach QA as a blocker or charge a repair. |
+| Behavioral defect | Trace a supported actor or input from the actual caller through the changed path to an observable regression or unmet TASK outcome on this candidate. Check the guard most likely to prevent it and show why it does not. Run or verify the failure; retain the setup, inputs, actions, runnable probe or exact reusable reference, and sanitized output. |
+| Adopted standard violation | Cite the exact applicable rule, why it applies, offending lines and repeatable inspection or check. It may block without a runtime failure. A shipped instruction that directs the wrong action can violate a rule; harmless wording drift, design preference or a relabeled behavioral claim does not qualify. |
+| Required verification failed or missing | Name the existing obligation, attempt, result, missing observation and evidence owner. Hold that check open and send it to that owner without charging a repair. Keep independent failed checks separate; two partial results do not make one pass. |
+| Hypothesis, preference or unsupported scenario | Mark advisory or withdraw. A hypothetical future caller, unreachable race, wording preference or missing optional test cannot hold delivery, become a required check, reach QA as a blocker or charge a repair. |
 
 For a race, show supported operations that can overlap, how you controlled the order and which observable
 contract failed. A deterministic pause between reachable steps is valid. An invented state, bypassed lock or
@@ -153,10 +159,22 @@ supported producer can yield that history and replay the current rejection. A ha
 Use the narrowest convincing boundary; leave candidate source unchanged and retire disposable fixtures once no role
 needs them. The operator does not run the check. A temporary reproduction is not a permanent test by default.
 
-Build sends an unsupported blocker back to its originating pass on the same candidate, with unchanged repair
-usage even at the limit. The reviewer substantiates, downgrades or withdraws it and keeps all other findings and
-verification gaps. Carry withdrawals through QA and resume without cycling on the same theory. Build does not
-edit or override the verdict. When both passes find the same defect, retain both citations and request one repair.
+Give each plausible claim that could change the verdict a fresh attempt to clear it before calling it a blocker.
+Try the strongest plausible counterexample, such as the caller taking a different branch, a guard rejecting the
+input or a rule not applying. Record the countercheck and result. For meaningful claims ruled out, record the ID
+and what cleared it in the assessment body so later roles do not repeat the same investigation.
+
+Before assigning repair or asking for more repairs, Build checks the recorded evidence against that counterexample.
+If the blocker still lacks support, send the finding IDs and concrete objection to the originating pass via
+[`reviewRetry`](../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery) on the unchanged subject. Reassessment
+spends no repair, even at the limit. The pass substantiates, downgrades or withdraws each challenged ID. Keep the
+intact peer assessment independent and preserve unrelated findings and verification gaps. Carry withdrawals through
+resume and QA; reopen only with changed evidence that answers what ruled the claim out. Build does not edit or
+override the verdict.
+
+List only demonstrated in-scope defects that require an Engineer fix in `confirmed_defects`. Once the proof holds,
+Build routes those IDs to Work under ordinary repair accounting. When both passes find the same defect, retain
+both citations and request one repair. Keep evidence gaps, advisories and cleared claims out of the list.
 
 `accept` requires **Pass on every applicable Spec and Standards criterion**, every TASK criterion accounted for,
 and no blockers; any Fail or Unverified requires `revise`. Do not average away a missing requirement or count N/A
@@ -186,6 +204,7 @@ base_commit: <full Git OID>
 head_commit: <full Git OID>
 target_status: clean
 verdict: accept
+confirmed_defects: []
 ---
 ```
 

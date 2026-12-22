@@ -15,7 +15,9 @@ publication, not authorized local work. Never infer approval, merge, release, de
 Use explicit [Sync](../sync/SKILL.md) for accepted-work integration, not an abbreviated Build.
 
 Resolve [target context](../../../docs/engineering/PROJECT_CONTEXT.md#execution-and-substantive-planning-context),
-verify the exact approved TASK and blockers (a TICKET alone cannot start work), and use [the target checkout rules](../../../docs/engineering/EXECUTION.md#branches-and-commits).
+verify the exact approved TASK and blockers (a TICKET alone cannot start work). Use the assigned checkout and
+[installed project runbook](../../../docs/engineering/PROJECT_ENVIRONMENTS.md#use-from-pi).
+For an unregistered project, use [its checkout rules](../../../docs/engineering/EXECUTION.md#branches-and-commits).
 Identify the [current deliverable and checks](../../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable).
 Give Work the comparison ref and verification goal; it resolves prerequisites, not a default application setup.
 
@@ -54,18 +56,22 @@ Apply [gate evidence reuse](../../../docs/engineering/EXECUTION.md#gate-evidence
 
 - **Engineer:** committed Work and qualifying verification → fresh independent Standards and Spec Review.
 - **Review:** current ACCEPT with both assessments → applicable [independent QA](../../../docs/engineering/QA.md#applicability).
-  Incomplete pair or unsupported finding → [focused Review recovery](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery).
+  Incomplete pair → [focused Review recovery](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery).
 - **QA:** PASS or justified criterion-specific N/A → authorized Land. INCOMPLETE needs [evidence recovery](../../../docs/engineering/QA.md#recover-missing-evidence)
   or a recorded [scenario exclusion](../../../harness/pi/SUBAGENTS.md#local-verification-decisions), not a guessed pass.
-- **Defect:** verify the finding and use bounded Work repair with the current finding IDs and original
-  [repair accounting](../../../harness/pi/SUBAGENTS.md#dispatch-one-stage). Evidence gaps consume no repair.
+- **Review revise:** use the [finding standard](../../../docs/engineering/REVIEW.md#findings-and-verdict) before
+  assigning repair or requesting more repairs. Route unsupported blockers to focused `reviewRetry`, and required
+  evidence gaps to the evidence owner. On resume read the current dispositions, including what cleared prior claims.
+- **Demonstrated defect:** assign bounded Work with the current finding IDs and original
+  [repair accounting](../../../harness/pi/SUBAGENTS.md#dispatch-one-stage).
 - **Hosted prerequisite:** only if required and authorized, assign [non-repair Work](../work/SKILL.md#supply-a-publication-prerequisite)
   for the exact candidate/draft; return the live result to the evidence owner without repeating acceptance.
 - **Land:** give it the exact publication scope and current independent evidence. Keep a required pre-readiness
   check's PR in draft until it passes on the final head; merge-only checks do not hold readiness.
 
 If a prerequisite is missing, continue independent authorized work and retry only after the relevant evidence changes.
-After Land exits, finish any eligible [cleanup continuation](../../../docs/engineering/LANDING.md#automatic-cleanup-continuation).
+Use the project command's cleanup result. For an interrupted Land, follow the recovery route in the same
+[project runbook](../../../docs/engineering/PROJECT_ENVIRONMENTS.md#use-from-pi).
 Report the actual PR, check state, repairs and separate cleanup outcomes. End `Next:` with the human PR URL or precise
 remaining owner/action. A worker's `Next:` line does not stop or extend Build.
 

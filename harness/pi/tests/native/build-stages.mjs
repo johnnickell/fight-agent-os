@@ -2,7 +2,7 @@
 // Not genuine Build authority, independent acceptance, publication or interactive evidence.
 // Usage: node build-stages.mjs PI_NODE_MODULES TASK_EVIDENCE INSTALLED_HARNESS [NEW_HARNESS_FOR_LEGACY_READ]
 // Sync only: use --sync-only [NEW_HARNESS_FOR_LEGACY_READ [--legacy-unpublished]] instead of the optional argument.
-// Current repair accounting: use --repair-accounting [PRE_CHANGE_HARNESS] instead.
+// Current repair accounting: use --repair-accounting instead. Run historical probes on the original installation.
 // Current one-shot admission recovery: use --admission-continuation with a copied candidate package.
 // Work and QA refusal orders using historical Review: use --work-refusal.
 // Direct repair input: use --repair-accounting --direct-add, --direct-total, or --direct-continue.
@@ -843,173 +843,17 @@ if (accountingOnly) {
     assert.equal(readFileSync(join(reserve.attempt, 'sdk-outcome.json'), 'utf8'), originalReceipt);
     await restart();
     await status(2);
-    console.log(`PASS: Pi ${sdk.VERSION} current Build repair accounting; controlled SDK workers, Review pair and QA`);
+    const finalReceipt = readFileSync(join(qaRepair.attempt, 'sdk-outcome.json'));
+    const before = starts;
+    owner.sessionManager.appendCustomEntry('fight-build-repair-correction-v1', { task: qaRepair.task, repairsUsed: 0 });
+    await restart();
+    const recorded = JSON.parse(text(await call(owner, 'fight_workflow_status', { task: qaRepair.task }))).recordedBuild;
+    assert.equal(recorded.repairs, null);
+    assert.equal(starts, before);
+    assert.deepEqual(readFileSync(join(qaRepair.attempt, 'sdk-outcome.json')), finalReceipt);
+    console.log(`PASS: Pi ${sdk.VERSION} current repair accounting and legacy credit hold; controlled SDK workers, Review pair and QA`);
   } finally { await owner.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); owner.dispose(); }
-  if (process.argv[6]) {
-    const legacy = realpathSync(resolve(process.argv[6]));
-    const selectPackage = selected => writeFileSync(join(agentDir, 'settings.json'), JSON.stringify({ ...settingsData, packages: [selected] }));
-    const close = async () => { await owner.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); owner.dispose(); };
-    for (const [task, mixedScope] of [
-      ['TASK-00562', ''],
-      ['TASK-00563', 'Continue as discussed.'],
-      ['TASK-00564', 'Finish the remaining commands from the original request; no independent defect correction.\nAlso fix the Review defect.'],
-    ]) {
-      const mixed = Boolean(mixedScope);
-      selectPackage(legacy);
-      const notices = [];
-      const ui = { mode: 'tui', notify: message => notices.push(message) };
-      ({ session: owner } = await create(undefined, ui));
-      const history = owner.sessionManager.getSessionFile(), branch = git('branch', '--show-current');
-      const run = join(root, '.runs/build', task, 'historic'), context = join(run, 'context.md');
-      const record = join(root, `work-items/${task}.md`);
-      writeFileSync(record, `# ${task}\nHistorical repair correction fixture.`);
-      git('add', record); commit();
-      let head = git('rev-parse', 'HEAD');
-      mkdirSync(run, { recursive: true }); writeFileSync(context, 'Controlled original Build scope.');
-      writeFileSync(join(run, 'ledger.md'), preparedStart({ checkout: root, branch, head, repairsUsed: 0, repairLimit: 5 }));
-      const make = (name, repairsUsed, { repair = false, role = 'engineer', repairLimit = 5 } = {}) => {
-        const attempt = join(run, name); mkdirSync(attempt);
-        return assignment({ task, role, attempt, branch, checkout: root, base: root, context, record, head,
-          provider: 'faux', model: role, thinking: 'high', timeout: 20, repair, repairsUsed, repairLimit },
-        'Finish remaining implementation from the original request; no independent defect correction.');
-      };
-      faux.setResponses([ai.fauxAssistantMessage('Controlled legacy coordinator intake.')]);
-      await owner.prompt('Retain this disposable original Pi session.');
-      await dispatch(make('initial', 0));
-      const historical = [];
-      let reserved;
-      for (const i of [1, 2, 3, 4]) {
-        if (mixed && i === 4) await assess(null, null, { legacy: true, request: { ...make('advisory-only', 3, { role: 'reviewer' }), reviewBase } });
-        const request = make(`implementation-${i}`, i, { repair: true });
-        if (mixed && i === 1) assignment(request, mixedScope);
-        if (i === 3) assignment(request, '- Independent work: Finish remaining implementation.');
-        if (i === 4) assignment(request, mixed ?
-          'Finish remaining implementation from the original request; no independent defect correction.\nOnly update the help text for the supplier command.' :
-          'Finish the remaining commands from the original request; no independent defect correction.');
-        if (i === 2) {
-          reserved = await withoutWorkerExtensions(() => call(owner, 'fight_build_stage', make('implementation-reserved', i, { repair: true })));
-          assert.equal(reserved.repairsUsed, i);
-          if (mixed) {
-            await close(); selectPackage(harness);
-            ({ session: owner } = await create(sdk.SessionManager.open(history, settingsData.sessionDir), ui));
-            const before = starts;
-            await owner.prompt(`/fight-repair-correct ${task} implementation-reserved Do not credit unresolved work.`);
-            assert.match(notices.at(-1), /Settle the outstanding admission prerequisite/);
-            assert.equal(starts, before);
-            await close(); selectPackage(legacy);
-            ({ session: owner } = await create(sdk.SessionManager.open(history, settingsData.sessionDir), ui));
-            await assess(null, null, { legacy: true, request: { ...make('advisory-during-hold', i, { role: 'reviewer' }), reviewBase } });
-          }
-        }
-        if (!mixed && i === 4) {
-          const commands = join(root, 'work-items/commands.txt');
-          historical.push(await dispatch(request, () => {
-            writeFileSync(commands, 'Controlled remaining command completed.\n');
-            git('add', commands);
-            return commit();
-          }));
-          const input = head;
-          head = git('rev-parse', 'HEAD');
-          assert.notEqual(head, input);
-          assert.equal(historical.at(-1).settledCandidate?.head, head);
-        } else historical.push(await dispatch(request));
-      }
-      if (mixed) {
-        await assess(null, null, { finding: true, legacy: true, request: { ...make('review-with-defects', 4, { role: 'reviewer' }), reviewBase } });
-        await dispatch(assignment(make('actual-repair', 5, { repair: true }),
-          'Fix both confirmed Review findings on this candidate; no independent defect correction.'));
-        writeFileSync(join(historical[0].attempt, 'request.md'), 'Different request from the one dispatched.');
-      }
-      const receipt = row => join(row.attempt, 'sdk-outcome.json');
-      const originalReceipts = [reserved, ...historical].map(row => readFileSync(receipt(row), 'utf8'));
-      await close(); selectPackage(harness);
-      ({ session: owner } = await create(sdk.SessionManager.open(history, settingsData.sessionDir), ui));
-      const counts = async (used, limit) => assert.deepEqual(
-        JSON.parse(text(await call(owner, 'fight_workflow_status', { task }))).recordedBuild.repairs, { used, limit });
-      let startsBefore = starts;
-      try {
-        await counts(mixed ? 5 : 4, 5);
-        if (mixed) {
-          await refused(owner, assignment(make('exhausted-repair', 6, { repair: true }), '- Repair findings: reviewer:SP-01'),
-            /accounting-invalid/, 'exhaustion holds corrective work');
-          await dispatch(assignment(make('independent-at-limit', 5), '- Independent work: Finish remaining implementation.'));
-          await counts(5, 5);
-          await owner.prompt(`/fight-repair-limit ${task} 7`);
-          await counts(5, 7);
-          await refused(owner, assignment(make('legacy-review-is-not-new-proof', 6, { repair: true, repairLimit: 7 }),
-            '- Repair findings: reviewer:SP-01'), /repair-evidence/, 'legacy prose preserves history but cannot authorize a new repair');
-          await owner.prompt(`/fight-repair-correct ${task} actual-repair Confirmed defects were fixed.`);
-          assert.match(notices.at(-1), /scope.*not.*explicit/i);
-          await owner.prompt(`/fight-repair-correct ${task} implementation-1 Original implementation.`);
-          assert.match(notices.at(-1), /assignment changed/);
-          writeFileSync(join(historical[0].attempt, 'request.md'), mixedScope);
-          await owner.prompt(`/fight-repair-correct ${task} implementation-1 The operator describes this as ordinary work.`);
-          assert.match(notices.at(-1), /scope.*not.*explicit/i);
-          await counts(5, 7);
-          startsBefore = starts;
-        }
-        const alias = mixed ? 'implementation-reserved' : 'implementation-2';
-        const otherAlias = mixed ? 'implementation-2' : 'implementation-reserved';
-        if (mixed) {
-          writeFileSync(receipt(reserved), originalReceipts[2]);
-          await owner.prompt(`/fight-repair-correct ${task} ${alias} Wrong original receipt.`);
-          assert.match(notices.at(-1), /original SDK outcome disagrees/);
-          writeFileSync(receipt(reserved), originalReceipts[0]);
-          const retryRequest = join(historical[1].attempt, 'request.md');
-          const originalRequest = readFileSync(retryRequest);
-          writeFileSync(retryRequest, 'Unrelated retry assignment.');
-          await owner.prompt(`/fight-repair-correct ${task} ${otherAlias} Changed retry assignment.`);
-          assert.match(notices.at(-1), /assignment changed/);
-          writeFileSync(retryRequest, originalRequest);
-          await counts(5, 7);
-        }
-        for (let i = mixed ? 2 : 1; i <= 4; i++) {
-          await owner.prompt(`/fight-repair-correct ${task} ${i === 2 ? alias : `implementation-${i}`} Original request explicitly excludes independent defect correction; the original SDK outcome confirms it ran.`);
-          assert.match(notices.at(-1), /No stage started/);
-        }
-        const corrected = owner.sessionManager.getEntries().filter(entry => entry.customType === 'fight-build-repair-correction-v1');
-        const original = owner.sessionManager.getEntries().find(entry => entry.data?.attempt === reserved.attempt && entry.data.executionSettled);
-        assert.equal(corrected.filter(entry => entry.data.attempt === original.id).length, 1);
-        await owner.prompt(`/fight-repair-correct ${task} ${otherAlias} Cannot credit the same reservation through its other alias.`);
-        assert.match(notices.at(-1), /not an uncorrected/);
-        await owner.prompt(`/fight-repair-correct ${task} implementation-4 Repeat correction.`);
-        assert.match(notices.at(-1), /not an uncorrected/);
-        await counts(mixed ? 2 : 0, mixed ? 7 : 5);
-        assert.equal(starts, startsBefore);
-        assert.deepEqual([reserved, ...historical].map(row => readFileSync(receipt(row), 'utf8')), originalReceipts);
-      } finally { await close(); }
-      ({ session: owner } = await create(sdk.SessionManager.open(history, settingsData.sessionDir), ui));
-      try {
-        const used = mixed ? 2 : 0, limit = mixed ? 7 : 5;
-        const before = starts;
-        for (const alias of ['implementation-reserved', 'implementation-2']) {
-          await owner.prompt(`/fight-repair-correct ${task} ${alias} Do not credit either alias again after restart.`);
-          assert.match(notices.at(-1), /not an uncorrected/);
-        }
-        assert.equal(starts, before);
-        await counts(used, limit);
-        const { resolveBuild, checkSyncRepairAccounting } = await load(join(harness, 'src/build/repair-owner.mjs'));
-        const find = () => history;
-        const recovered = await resolveBuild({ cwd: root, task, find });
-        assert.deepEqual([recovered.repairsUsed, recovered.limit], [used, limit]);
-        await dispatch(assignment(make('next-dispatch', used, { repairLimit: limit }), '- Independent work: Finish unrelated implementation.'));
-        await counts(used, limit);
-        // Seed only the publication observation; test Sync's real accounting reader without publication.
-        const pr = 'https://github.com/fight-fixtures/target/pull/42';
-        const land = { ...make('retained-land', used, { role: 'land', repairLimit: limit }), workflow: 'build',
-          parent: owner.sessionId, session: randomUUID(), state: 'completed', upstreamStatus: 'completed',
-          admitted: true, executionSettled: true, acceptance: false, publication: { pr, branch, baseBranch: 'develop', head } };
-        writeFileSync(join(land.attempt, 'sdk-outcome.json'), JSON.stringify(land));
-        owner.sessionManager.appendCustomEntry('fight-build-sdk-attempt-v1', land);
-        const sync = { ...make('sync-subject', used, { repairLimit: limit }), context: join(dirname(run), 'sync', 'context.md'),
-          sync: { pr, baseBranch: 'develop', publishedHead: head, baseHead: reviewBase } };
-        await checkSyncRepairAccounting({ cwd: root }, sync, find);
-        await assert.rejects(checkSyncRepairAccounting({ cwd: root }, { ...sync, repairsUsed: mixed ? 5 : 4 }, find),
-          /accounting-changed/);
-      } finally { await close(); }
-    }
-    console.log('PASS: Historical SDK debits corrected 4/5 → 0/5; vague and contradictory mixed histories each 5/7 → 2/7 after restart, next dispatch and Sync');
-  }
+
   process.exit(0);
 }
 if (syncOnly) {

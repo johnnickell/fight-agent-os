@@ -17,12 +17,8 @@ Include required release scenarios and return to that coordinator; TASK routing 
    the reviewed subject and any proven bridge. Disclose contributions: implementers cannot independently pass
    their work. Publish initial INCOMPLETE at canonical base `.runs/qa/<TASK-ID>/qa.md` before runtime probes so
    interruption cannot leave an old PASS looking current. QA writes only its owned reports/evidence, not source/tests.
-   In a TASK handoff, carry forward each separate verification failure or gap; do not combine partial results into
-   a pass. A [withdrawn or advisory Review finding](../../../docs/engineering/REVIEW.md#findings-and-verdict)
-   is not a blocker or a new required scenario. A newly observed reachable failure needs its own reproducible
-   evidence; do not revive the old theory. Apply the same proof rule to a replay involving earlier report bytes:
-   verify the supported producer of the history and replay the rejection on the subject. A hand-built history alone
-   is not a demonstrated failure.
+   Read the current Review dispositions and apply the [finding standard](../../../docs/engineering/REVIEW.md#findings-and-verdict)
+   to prior claims, new defects and separate verification gaps. Carry forward what cleared earlier claims.
    On [evidence recovery](../../../docs/engineering/QA.md#recover-missing-evidence), retain the prior report before
    replacing it. Reassess the underlying requirement, not the previous demand for a particular tester or method.
    For a [scope reconciliation](../../../docs/engineering/QA.md#operator-directed-scenario-exclusions), verify the
@@ -33,11 +29,9 @@ Include required release scenarios and return to that coordinator; TASK routing 
    against the TASK or operator amendment. Separate walkthroughs from required live observations. A planning-only
    edit does not need the future application's scenarios or runtime. No UI does not mean no QA. Use the
    [visual-evidence rules](../../../docs/engineering/QA.md#visual-evidence) before preparing captures. When a
-   scenario needs a runtime, reuse Work's Compose project under the shared
-   [resource procedure](../../../docs/engineering/RESOURCE_LIFECYCLE.md).
-   Use [isolated verification](../../../docs/engineering/RESOURCE_LIFECYCLE.md#prepare-an-isolated-task-for-private-verification)
-   for ordinary isolated checks. If the scenario needs real shared routing, exercise the explicit preview
-   and report that route separately; a private smoke receipt cannot satisfy it.
+   scenario needs a runtime, use the [installed project runbook](../../../docs/engineering/PROJECT_ENVIRONMENTS.md#use-from-pi)
+   for Work's assigned runtime, verified URLs and disposable QA retirement. Keep private smoke and shared
+   routing evidence separate.
    Missing identity/prerequisites are INCOMPLETE, never another stack or shared/production fallback. Authorized
    disposable settings/credentials/terminals need no repeated permission. No global installation or shared stop.
 3. **Exercise the scoped change.** For changed behavior use the real browser/API/CLI/PTY/library/worker interface
