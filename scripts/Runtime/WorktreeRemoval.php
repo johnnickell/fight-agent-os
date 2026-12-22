@@ -429,7 +429,11 @@ final class WorktreeRemoval
             $delivery($main, $checkout, $ref);
         }
         $help = Native::text(['wt', 'remove', '--help'], $main);
-        foreach (['--yes', '--foreground', '--format'] as $option) {
+        $options = ['--yes', '--foreground', '--format'];
+        if ($runtimeAlreadyDown) {
+            $options[] = '--no-hooks';
+        }
+        foreach ($options as $option) {
             Native::require(str_contains(
                 $help,
                 $option
@@ -491,6 +495,8 @@ final class WorktreeRemoval
             'wt',
             'remove',
             ...($delivery === null ? [] : ['--force-delete']),
+            // The hook inventory was qualified above; do not call a second executor after managed down.
+            ...($runtimeAlreadyDown ? ['--no-hooks'] : []),
             '--foreground',
             '--format=json',
             '--yes',

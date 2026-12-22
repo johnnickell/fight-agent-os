@@ -37,7 +37,9 @@ full OID, exact ready or merged PR and surviving outcome via `FIGHT_PROJECT_RETI
 `FIGHT_PROJECT_RETIRE_PR` and `FIGHT_PROJECT_RETIRE_OUTCOME`. For disposable QA it supplies only the OID of the
 existing `qa/task-nnnnn/FULL_OID` ref. A source hold can leave services safely down. Keep the original evidence
 and repeat `down` when the hold clears; don't bypass it. If only the unchanged QA ref remains, the same `down`
-reports `already_absent` and keeps the ref intact.
+reports `already_absent` and keeps the ref intact. Managed removal checks the effective Worktrunk hooks but
+does not rerun the known legacy `bin/down` hook after verifying that the runtime is absent. An unknown,
+changed or user hook still holds source removal.
 
 ## Use from Pi
 
@@ -102,6 +104,25 @@ changes run implicitly. Libraries without Compose can use Git alone. Existing pr
 [their application setup, private verification and recovery](RESOURCE_LIFECYCLE.md). The native wrappers, scoped
 Worktrunk hook and Human QA keep their existing callers; [TASK-00822](../../planning/tasks/00822-TASK.md) owns Pi
 adoption. Symfony illustrates the interface, not a migration claim.
+
+### Supply selected paths to Compose
+
+Use the `environment` map in `etc/local-tooling.json` for Compose interpolation. Start names with
+the upper-case `project` name (hyphens become underscores) and an underscore. Values can use:
+
+| Placeholder | Exact selected value |
+|---|---|
+| `{project}` | Compose project name |
+| `{checkout}` | Checkout directory |
+| `{git_common}` | Git common directory; bind it read-only at the same absolute path if worktree Git commands need it |
+| `{runtime_output}` | Checkout `var/` for main, or `output/` in the selected isolated runtime directory |
+
+`up` creates a declared output directory as the host user. Inspection does not create it. Declare bind mounts
+in Compose with `create_host_path: false`, and use `FIGHT_AGENT_OS_DEFAULT_USER` for the host UID and GID
+when a service writes checkout files. Keep checkout dependencies in the checkout. Use Compose's normal
+project-scoped names for disposable build images and networks. Do not add separate build tags to that namespace
+unless Compose owns them. Do not invoke a legacy generator to prepare a managed runtime. Use the original
+executor for existing legacy allocations and database recovery.
 
 See the [startup and retirement diagram and source trace](project-environments/README.md) for how the command
 hands off to Git, Compose, the domain supplier and Worktrunk.

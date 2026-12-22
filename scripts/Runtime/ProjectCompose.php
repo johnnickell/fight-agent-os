@@ -83,8 +83,9 @@ final readonly class ProjectCompose
                 default  => []
             };
         }
+        $output = null;
         if (!$prepared) {
-            $environment = $this->declaredEnvironment() + $environment;
+            $environment = $this->declaredEnvironment($output) + $environment;
         }
         if ($inspect) {
             return $this->inspect($base, $environment, $action, $completed);
@@ -101,6 +102,9 @@ final readonly class ProjectCompose
                 $daemon = Native::text(['docker', 'info', '--format', '{{.ID}}'], $checkout);
                 Native::require($daemon !== '', 'Docker engine identity unavailable');
                 $target->writeLocator(composeDaemon: $daemon);
+            }
+            if ($output !== null) {
+                Native::mkdir($output);
             }
 
             return ['urls' => $this->start($supplier, $task, $base, $model ?? [], $environment, $completed)];
@@ -255,7 +259,7 @@ final readonly class ProjectCompose
      *
      * @return array<string,string>
      */
-    private function declaredEnvironment(): array
+    private function declaredEnvironment(?string &$output): array
     {
         $target = $this->target;
         if (!Native::exists($target->checkout.'/etc/local-tooling.json')) {
@@ -275,6 +279,25 @@ final readonly class ProjectCompose
         // Project inputs must not alter Docker selection or the launcher environment.
         $prefix = strtoupper(str_replace('-', '_', $project)).'_';
         $environment = [];
+        $inputs = ['{project}' => $target->project, '{checkout}' => $target->checkout];
+        $resolve = [
+            '{git_common}'     => static function () use ($target): string {
+                $path = Native::text([
+                    'git', 'rev-parse', '--path-format=absolute', '--git-common-dir'
+                ], $target->checkout);
+                Native::require(is_dir($path), 'Selected common Git directory is missing');
+                WorktreeLayout::check($path);
+
+                return $path;
+            },
+            '{runtime_output}' => static function () use ($target, &$output): string {
+                $output = $target->outputPath($target->checkout.'/var');
+                WorktreeLayout::check($output);
+
+                return $output;
+            }
+        ];
+        $placeholders = [...array_keys($inputs), ...array_keys($resolve)];
         foreach ($declarations as $key => $value) {
             Native::require(
                 is_string($key) && str_starts_with($key, $prefix)
@@ -284,10 +307,15 @@ final readonly class ProjectCompose
             );
             Native::require(
                 is_string($value) && $value !== '' && !str_contains($value, "\0")
-                    && strpbrk(str_replace(['{project}', '{checkout}'], '', $value), '{}') === false,
+                    && strpbrk(str_replace($placeholders, '', $value), '{}') === false,
                 'Invalid or missing local tooling environment value for '.$key
             );
-            $environment[$key] = strtr($value, ['{project}' => $target->project, '{checkout}' => $target->checkout]);
+            foreach ($resolve as $token => $resolveInput) {
+                if (!isset($inputs[$token]) && str_contains($value, $token)) {
+                    $inputs[$token] = $resolveInput();
+                }
+            }
+            $environment[$key] = strtr($value, $inputs);
         }
 
         return $environment;
