@@ -43,7 +43,7 @@ export const NO_FALLBACK = "none";
  * `subagents.json` (`fallbackSubagent`).
  *
  * Module state rather than an index.ts closure because every caller-supplied
- * spawn path needs it — the Agent tool, the scheduler, and cross-extension RPC.
+ * spawn path needs it — the Agent tool and cross-extension RPC.
  */
 let fallbackSubagent: string | undefined;
 
@@ -56,8 +56,6 @@ export function setFallbackSubagent(v: string | undefined): void { fallbackSubag
 /**
  * Build a registry map: DEFAULT_AGENTS first (unless disabled via settings),
  * then user agents overlaid on top (same name overrides the default).
- * Pure — callers that must not disturb the process-wide registry (nested
- * delegation resolving agents from its own config root) build their own map.
  */
 export function buildAgentRegistry(userAgents: Map<string, AgentConfig>): Map<string, AgentConfig> {
   const registry = new Map<string, AgentConfig>();
@@ -160,8 +158,7 @@ export type SpawnTypeResolution =
 /**
  * Resolve a caller-supplied agent type against a registry, applying the
  * `fallbackSubagent` policy. The single decision point for every caller-supplied
- * spawn — the Agent tool, the scheduler, cross-extension RPC, and the nested
- * tools — so a type that fails here never reaches `runAgent`, where `getConfig`
+ * spawn, so an invalid type never reaches `runAgent`, where `getConfig`
  * would silently substitute general-purpose.
  *
  * Unknown, disabled, and case-ambiguous names are all treated the same way:

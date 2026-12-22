@@ -143,63 +143,6 @@ describe("status note reaches the parent through the real handlers", () => {
     expect(out).not.toContain("ask before");
   });
 
-  it("hides nested records from top-level tools, registry, transcripts, and lifecycle", async () => {
-    vi.mocked(runAgent).mockResolvedValue({
-      responseText: "nested result",
-      session: { dispose: vi.fn() } as any,
-      aborted: false,
-      steered: false,
-    });
-    const { pi, tools, lifecycle } = makePi();
-    subagentsExtension(pi);
-    await bind(lifecycle);
-    const registry = (globalThis as any)[Symbol.for("pi-subagents:manager")];
-
-    // External registry/RPC callers cannot mint internal ownership metadata.
-    const topId = registry.spawn(pi, ctx(), "general-purpose", "top", {
-      description: "top-level owner",
-      isBackground: false,
-      parentAgentId: "forged-parent",
-      depth: 99,
-      maxSubagentDepth: 99,
-      configCwd: "/untrusted/config",
-    });
-    await new Promise(resolve => setTimeout(resolve, 0));
-    expect(registry.getRecord(topId)).toEqual(expect.objectContaining({
-      parentAgentId: undefined,
-      depth: 1,
-    }));
-
-    // Internal scoped tools receive the raw owning manager through nestedRuntime.
-    const rawManager = vi.mocked(runAgent).mock.calls[0][3].nestedRuntime.manager;
-    pi.events.emit.mockClear();
-    pi.appendEntry.mockClear();
-    pi.sendMessage.mockClear();
-    const id = rawManager.spawn(pi, ctx(), "general-purpose", "nested", {
-      description: "nested child",
-      isBackground: true,
-      parentAgentId: topId,
-      depth: 2,
-      maxSubagentDepth: 2,
-    });
-    await new Promise(resolve => setTimeout(resolve, 0));
-
-    expect(registry.getRecord(id)).toBeUndefined();
-    for (const [name, params] of [
-      ["get_subagent_result", { agent_id: id }],
-      ["steer_subagent", { agent_id: id, message: "stop" }],
-      ["Agent", { resume: id, prompt: "continue", description: "resume", subagent_type: "general-purpose" }],
-    ] as const) {
-      const result = await tools.get(name).execute("tc-nested", params, undefined, undefined, ctx());
-      expect(textOf(result)).toContain("Agent not found");
-    }
-    expect(pi.events.emit).not.toHaveBeenCalledWith("subagents:started", expect.objectContaining({ id }));
-    expect(pi.events.emit).not.toHaveBeenCalledWith("subagents:completed", expect.objectContaining({ id }));
-    expect(pi.events.emit).not.toHaveBeenCalledWith("subagents:failed", expect.objectContaining({ id }));
-    expect(pi.appendEntry).not.toHaveBeenCalledWith("subagents:record", expect.objectContaining({ id }));
-    expect(pi.sendMessage).not.toHaveBeenCalled();
-  });
-
   it("background user-stop → get_subagent_result flags STOPPED BY THE USER (not completed)", async () => {
     // A background agent that never settles on its own — only a stop ends it.
     vi.mocked(runAgent).mockReturnValue(new Promise(() => {}) as any);
@@ -289,33 +232,5 @@ describe("subagents:compacted", () => {
       .filter((c: any[]) => c[0] === "subagents:compacted")
       .map((c: any[]) => c[1].compactionCount);
     expect(counts).toEqual([1, 2]);
-  });
-
-  it("stays silent for a nested child, like every other lifecycle event", async () => {
-    // Nested records are internal to their parent; leaking their compactions
-    // would spam the parent session's bus with ids no consumer can resolve.
-    runWithCompaction({ reason: "threshold", tokensBefore: 999 });
-    const { pi, tools } = makePi();
-    subagentsExtension(pi);
-
-    await tools.get("Agent").execute(
-      "tc-parent",
-      { prompt: "go", description: "parent", subagent_type: "general-purpose" },
-      undefined, undefined, ctx(),
-    );
-    const rawManager = vi.mocked(runAgent).mock.calls[0][3].nestedRuntime.manager;
-    const parentId = vi.mocked(runAgent).mock.calls[0][3].nestedRuntime.parentAgentId;
-    pi.events.emit.mockClear();
-
-    rawManager.spawn(pi, ctx(), "general-purpose", "nested", {
-      description: "nested child",
-      isBackground: true,
-      parentAgentId: parentId,
-      depth: 2,
-      maxSubagentDepth: 2,
-    });
-    await new Promise(resolve => setTimeout(resolve, 0));
-
-    expect(pi.events.emit).not.toHaveBeenCalledWith("subagents:compacted", expect.anything());
   });
 });

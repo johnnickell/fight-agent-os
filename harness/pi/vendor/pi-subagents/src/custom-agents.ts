@@ -12,7 +12,7 @@ import {
   packageAgentDirs,
   packageAgentFiles,
 } from "./package-resources.js";
-import type { AgentConfig, IsolationMode, MemoryScope, ThinkingLevel } from "./types.js";
+import type { AgentConfig, MemoryScope, ThinkingLevel } from "./types.js";
 
 /**
  * The one thing a declared `name:` may not contain, matching Claude Code
@@ -87,7 +87,7 @@ export function loadCustomAgents(
   const pkgFiles = opts.packageFiles ?? packageAgentFiles(cwd);
   // `!./agents/wip.md` alongside `./agents` excludes one file out of a directory
   // that is only enumerated here, so the check has to run per file.
-  const excluded: Excluder = opts.packageExcluded ?? (path => isPackageResourceExcluded(path, cwd, "agents"));
+  const excluded: Excluder = opts.packageExcluded ?? (path => isPackageResourceExcluded(path, cwd));
 
   const agents = new Map<string, AgentConfig>();
   for (const dir of pkgDirs) loadFromDir(dir, agents, "package", strict, excluded); // lowest priority
@@ -208,14 +208,12 @@ function loadOneFile(path: string, agents: Map<string, AgentConfig>, source: Age
     persistSession: fm.persist_session != null ? fm.persist_session === true : undefined,
     outputTranscript: fm.output_transcript != null ? fm.output_transcript !== false : undefined,
     sessionDir: str(fm.session_dir),
-    allowedSubagents: parseAllowedSubagents(fm.allowed_subagents),
     systemPrompt: body.trim(),
     promptMode: fm.prompt_mode === "append" ? "append" : "replace",
     inheritContext: fm.inherit_context != null ? fm.inherit_context === true : undefined,
     runInBackground: fm.run_in_background != null ? fm.run_in_background === true : undefined,
     isolated: fm.isolated != null ? fm.isolated === true : undefined,
     memory: parseMemory(fm.memory),
-    isolation: parseIsolation(fm.isolation),
     enabled: fm.enabled !== false,  // default true; explicitly false disables
     source,
     sourcePath: path,
@@ -334,22 +332,6 @@ function parseCsvField(val: unknown): string[] | undefined {
 }
 
 /**
- * Parse the nested-delegation allowlist. Single field, default-off:
- * omitted/empty/"none"/`false` → undefined (no nested tools); "all"/"*"/`true`
- * → "all" (any enabled agent); csv → only the listed types.
- *
- * Booleans are accepted because `extensions:`/`skills:` take them and users
- * generalize: without this, YAML's `true` stringifies into an agent type
- * literally named "true", so the tools appear and every spawn is refused.
- */
-function parseAllowedSubagents(val: unknown): "all" | string[] | undefined {
-  if (typeof val === "boolean") return val ? "all" : undefined;
-  const items = parseCsvField(val);
-  if (!items) return undefined;
-  return items.some(i => i === "*" || i.toLowerCase() === "all") ? "all" : items;
-}
-
-/**
  * Parse a comma-separated list field with defaults.
  * omitted → defaults; "none"/empty → []; csv → listed items.
  */
@@ -419,24 +401,6 @@ function csvListOptional(val: unknown): string[] | undefined {
  */
 function parseMemory(val: unknown): MemoryScope | undefined {
   if (val === "user" || val === "project" || val === "local") return val;
-  return undefined;
-}
-
-/**
- * Parse the `isolation` frontmatter field.
- *
- * `off` is kept as a value rather than folded into `undefined` because the two
- * do not mean the same thing here: agent config outranks tool-call params, so
- * `off` vetoes a caller's `worktree` while an absent field lets it through.
- *
- * pi's frontmatter parser is not YAML 1.1 — bare `off` and `no` arrive as
- * strings and only `false` becomes a boolean — so all three spellings are
- * accepted rather than leaving an author's intent silently dropped. Anything
- * else stays `undefined`, as before.
- */
-function parseIsolation(val: unknown): IsolationMode | undefined {
-  if (val === "worktree") return "worktree";
-  if (val === "off" || val === "none" || val === "no" || val === false) return "off";
   return undefined;
 }
 

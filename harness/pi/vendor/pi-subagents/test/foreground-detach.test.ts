@@ -24,13 +24,6 @@ vi.mock("../src/agent-runner.js", () => ({
   resumeAgent: vi.fn(),
 }));
 
-vi.mock("../src/worktree.js", () => ({
-  createWorktree: vi.fn(),
-  cleanupWorktree: vi.fn(async () => ({ hasChanges: false })),
-  pruneWorktrees: vi.fn(async () => {}),
-  isWorktreeIsolationEnabled: vi.fn(() => true),
-}));
-
 import { resumeAgent, runAgent } from "../src/agent-runner.js";
 
 const mockPi = {} as any;
@@ -248,38 +241,6 @@ describe("AgentManager.sendToBackground", () => {
     bg(manager, "after");
     await flush();
     expect(recordFor(manager, "after").status).toBe("running");
-  });
-
-  it("refuses runs that do not report to the session, or block nobody", async () => {
-    const { resolvers } = controllableRuns();
-    manager = new AgentManager(onComplete);
-
-    const ownerWait = fg(manager, "owner");
-    await flush();
-    const owner = recordFor(manager, "owner");
-
-    // Nested children report only through their owner — never to the session.
-    const childWait = fg(manager, "child", { parentAgentId: owner.id });
-    // A workflow's agents report to the script that spawned them.
-    const workflowWait = fg(manager, "workflow-child", { workflowId: "wf-1" });
-    // Detached `isBackground: false` (RPC / @handle / registry): nobody blocks on it.
-    manager.spawn(mockPi, mockCtx, "general-purpose", "detached", {
-      description: "detached",
-      isBackground: false,
-    });
-    const background = bg(manager, "background");
-    await flush();
-
-    for (const prompt of ["child", "workflow-child", "detached", "background"]) {
-      expect(recordFor(manager, prompt).status).toBe("running");
-      expect(manager.sendToBackground(recordFor(manager, prompt).id)).toBe(false);
-    }
-    expect(manager.getRecord(background)?.isBackground).toBe(true);
-    expect(manager.sendToBackground("no-such-agent")).toBe(false);
-
-    expect(manager.sendToBackground(owner.id)).toBe(true);
-    for (const prompt of ["owner", "child", "workflow-child", "detached", "background"]) resolvers.get(prompt)!();
-    await Promise.all([ownerWait, childWait, workflowWait]);
   });
 
   it("refuses a blocking spawn still waiting in the queue", async () => {

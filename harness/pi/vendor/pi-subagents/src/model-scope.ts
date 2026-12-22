@@ -1,7 +1,5 @@
 /**
- * model-scope.ts — `scopeModels` policy, shared by the top-level Agent tool and
- * the nested delegation tools so a nested spawn can't escape the allowlist the
- * top-level path enforces.
+ * Check caller-supplied models against the session allowlist.
  *
  * State lives here (rather than in an index.ts closure) for the same reason
  * `disableDefaults` lives in agent-types.ts: both entry points need it.

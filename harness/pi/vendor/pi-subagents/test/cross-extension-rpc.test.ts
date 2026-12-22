@@ -140,23 +140,19 @@ describe("cross-extension RPC", () => {
     });
 
     it("returns error when the agent fails to start after spawn returns", async () => {
-      // With isolation: "worktree" the agent is not running when spawn() hands
-      // back an id — the repo copy is an awaited git call. A failure there has
-      // to be an error envelope, not an id for an agent that never ran.
       (manager.awaitStartup as ReturnType<typeof vi.fn>).mockRejectedValue(
-        new Error('Cannot run with isolation: "worktree"'),
+        new Error('Spawn cwd disappeared'),
       );
       registerRpcHandlers(deps);
       const reply = vi.fn();
       events.on("subagents:rpc:spawn:reply:req-s4b", reply);
       events.emit("subagents:rpc:spawn", {
         requestId: "req-s4b", type: "general-purpose", prompt: "x",
-        options: { isolation: "worktree" },
       });
 
       await vi.waitFor(() => expect(reply).toHaveBeenCalled());
       expect(reply).toHaveBeenCalledWith({
-        success: false, error: 'Cannot run with isolation: "worktree"',
+        success: false, error: 'Spawn cwd disappeared',
       });
       expect(manager.awaitStartup).toHaveBeenCalledWith("agent-42");
     });
@@ -230,39 +226,6 @@ describe("cross-extension RPC", () => {
 
       await vi.waitFor(() => expect(reply).toHaveBeenCalled());
       expect(reply).toHaveBeenCalledWith({ success: false, error: "Agent not found" });
-      expect(manager.abort).not.toHaveBeenCalled();
-    });
-
-    // A nested child and a workflow's agent both have an owner that is waiting
-    // on them, so an id that leaked to another extension must not let it abort
-    // one out from under that owner.
-    it("refuses to stop another agent's nested child", async () => {
-      (manager.getRecord as ReturnType<typeof vi.fn>).mockReturnValue({ parentAgentId: "agent-1" });
-      registerRpcHandlers(deps);
-      const reply = vi.fn();
-      events.on("subagents:rpc:stop:reply:req-st6", reply);
-      events.emit("subagents:rpc:stop", { requestId: "req-st6", agentId: "agent-child" });
-
-      await vi.waitFor(() => expect(reply).toHaveBeenCalled());
-      expect(reply).toHaveBeenCalledWith({
-        success: false,
-        error: "Agent is owned by another agent or workflow",
-      });
-      expect(manager.abort).not.toHaveBeenCalled();
-    });
-
-    it("refuses to stop a workflow's agent", async () => {
-      (manager.getRecord as ReturnType<typeof vi.fn>).mockReturnValue({ workflowId: "wf-1" });
-      registerRpcHandlers(deps);
-      const reply = vi.fn();
-      events.on("subagents:rpc:stop:reply:req-st7", reply);
-      events.emit("subagents:rpc:stop", { requestId: "req-st7", agentId: "agent-wf" });
-
-      await vi.waitFor(() => expect(reply).toHaveBeenCalled());
-      expect(reply).toHaveBeenCalledWith({
-        success: false,
-        error: "Agent is owned by another agent or workflow",
-      });
       expect(manager.abort).not.toHaveBeenCalled();
     });
 
@@ -353,20 +316,6 @@ describe("cross-extension RPC", () => {
 
       await vi.waitFor(() => expect(reply).toHaveBeenCalled());
       expect(reply).toHaveBeenCalledWith({ success: false, error: "Agent not found" });
-      expect(manager.steer).not.toHaveBeenCalled();
-    });
-
-    // Same ownership stance as stop: an agent another agent or a workflow is
-    // waiting on is not this RPC's to redirect.
-    it("refuses to steer another agent's nested child or a workflow's agent", async () => {
-      (manager.getRecord as ReturnType<typeof vi.fn>).mockReturnValue({ workflowId: "wf-1" });
-      registerRpcHandlers(deps);
-      const reply = vi.fn();
-      events.on("subagents:rpc:steer:reply:req-m3", reply);
-      events.emit("subagents:rpc:steer", { requestId: "req-m3", agentId: "agent-42", message: "x" });
-
-      await vi.waitFor(() => expect(reply).toHaveBeenCalled());
-      expect(reply).toHaveBeenCalledWith({ success: false, error: "Agent is owned by another agent or workflow" });
       expect(manager.steer).not.toHaveBeenCalled();
     });
 

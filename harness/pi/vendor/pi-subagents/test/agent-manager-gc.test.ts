@@ -16,12 +16,6 @@ vi.mock("../src/agent-runner.js", () => ({
   resumeAgent: vi.fn(),
 }));
 
-vi.mock("../src/worktree.js", () => ({
-  createWorktree: vi.fn(),
-  cleanupWorktree: vi.fn(() => ({ hasChanges: false })),
-  pruneWorktrees: vi.fn(),
-}));
-
 import { runAgent } from "../src/agent-runner.js";
 
 const mockPi = {} as any;
@@ -267,18 +261,6 @@ describe("AgentManager — tombstones outliving the GC", () => {
     } as any);
 
     expect(manager.getRecord(id)).toMatchObject({ handle: "explore", alias: "auth-audit" });
-  });
-
-  it("ignores a reclaim on a nested child, which has no name to hold", async () => {
-    manager = new AgentManager();
-    vi.mocked(runAgent).mockImplementation(() => new Promise(() => {}));
-    const id = manager.spawn(mockPi, mockCtx, "Explore", "child", {
-      description: "child",
-      parentAgentId: "parent-id",
-      reclaim: { handle: "explore", alias: "auth-audit" },
-    } as any);
-
-    expect(manager.getRecord(id)).toMatchObject({ handle: undefined, alias: undefined });
   });
 
   it("stops answering a name once its tombstone is dropped", async () => {

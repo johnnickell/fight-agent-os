@@ -98,8 +98,6 @@ The following high-priority work can ship independently of starter rollout and h
 Use the Board for selection and apply the [Review finding standard](../docs/engineering/REVIEW.md#findings-and-verdict)
 when deciding what needs repair.
 
-- [TASK-00826](tasks/00826-TASK.md) removes unsupported automation from the bundled worker engine.
-  Keep independent SDK workers and the in-terminal stream.
 - After the cutover, [TASK-00827](tasks/00827-TASK.md) makes resume and dispatch use one
   publication decision while preserving fresh checks before writes.
 - [TASK-00828](tasks/00828-TASK.md) removes obsolete file interception.

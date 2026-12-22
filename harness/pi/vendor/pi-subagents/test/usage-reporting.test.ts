@@ -20,7 +20,6 @@ vi.mock("../src/agent-runner.js", async () => {
 import { resumeAgent, runAgent } from "../src/agent-runner.js";
 import { registerAgents } from "../src/agent-types.js";
 import subagentsExtension from "../src/index.js";
-import { addUsage } from "../src/usage.js";
 import { ctx, flush, type Hermetic, hermeticDir, makePi } from "./helpers/boot-extension.js";
 
 /** Drive one foreground run that spends `usage` on a single assistant message. */
@@ -199,43 +198,6 @@ describe("reporting subagent usage back to the parent session", () => {
     expect(reported[0].totalTokens).toBe(10);
   });
 
-  it("counts a nested child's spend once, on the top-level agent's report", async () => {
-    // Nested agents are hidden from every reporting surface, so their spend is
-    // deliberately double-booked into every ancestor record to stay visible
-    // somewhere. Anything that summed those records would bill this session
-    // twice for one child message — which is why the pool is fed from the
-    // manager hook instead.
-    const { pi, tools } = boot({ reportUsage: true });
-    let nested = false;
-
-    vi.mocked(runAgent).mockImplementation(async (_c: any, _t: any, _p: any, opts: any) => {
-      opts.onAssistantUsage?.({ input: 100, output: 50, cacheWrite: 0, cost: 0.01 });
-      if (!nested) {
-        nested = true;
-        // `nestedRuntime` is exactly what nested-tools.ts is handed: the real
-        // manager and the id of the agent that owns the child.
-        const { manager, parentAgentId } = opts.nestedRuntime;
-        const childId = manager.spawn(pi, ctx(), "general-purpose", "sub", {
-          description: "nested",
-          isBackground: false,
-          parentAgentId,
-          // The ancestor walk, verbatim from nested-tools.
-          onAssistantUsage: (u: any) => addUsage(manager.getRecord(parentAgentId).lifetimeUsage, u),
-        });
-        await manager.getRecord(childId).promise;
-      }
-      return { responseText: "done", session: { dispose: vi.fn(), messages: [] } as any, aborted: false, steered: false };
-    });
-
-    const result = await spawn(tools, "tc-1");
-
-    // Two messages, one per agent — not three, which is what summing the
-    // double-booked parent record would have produced.
-    expect(nested).toBe(true);
-    expect(result.usage.totalTokens).toBe(300);
-    expect(result.usage.cost.total).toBeCloseTo(0.02, 10);
-  });
-
   it("reports what a resume spends, not only the first run", async () => {
     // A resumed agent runs through a different manager path from a spawn, with
     // its own usage wiring. Miss it and every continuation of an agent is free
@@ -358,7 +320,6 @@ describe("reporting subagent usage back to the parent session", () => {
         type: "general-purpose",
         description: "spend",
         thinking: "low",
-        depth: 1,
         usage: {
           input: 100,
           output: 50,
@@ -392,47 +353,6 @@ describe("reporting subagent usage back to the parent session", () => {
       await spawn(tools, "tc-1");
 
       expect(usageEvents(pi)).toHaveLength(0);
-    });
-
-    it("carries the requested level when the agent did not get it", async () => {
-      // A workflow asking for `minimal` on a model whose lowest level is `low`
-      // runs at `low`; the ledger should be able to say so, not relabel it.
-      const { pi, tools } = boot({});
-      let spawned = false;
-      vi.mocked(runAgent).mockImplementation(async (_c: any, _t: any, _p: any, opts: any) => {
-        if (spawned) {
-          // The child's session reports the level pi actually gave it; that is
-          // where the manager detects the clamp and keeps the request.
-          opts.onSessionCreated?.({
-            dispose: vi.fn(),
-            subscribe: vi.fn(() => () => {}),
-            messages: [],
-            model: { provider: "anthropic", id: "claude-haiku-4-5" },
-            thinkingLevel: "low",
-          });
-        }
-        opts.onAssistantUsage?.({ input: 10, output: 5, cacheWrite: 0, cost: 0.001 });
-        if (!spawned) {
-          spawned = true;
-          const { manager, parentAgentId } = opts.nestedRuntime;
-          const childId = manager.spawn(pi, ctx(), "general-purpose", "sub", {
-            description: "clamped",
-            isBackground: false,
-            parentAgentId,
-            depth: 2,
-            invocation: { thinking: "minimal" },
-          });
-          await manager.getRecord(childId).promise;
-        }
-        return { responseText: "done", session: { dispose: vi.fn(), messages: [] } as any, aborted: false, steered: false };
-      });
-
-      await spawn(tools, "tc-1");
-
-      const events = usageEvents(pi);
-      expect(events.find((e: any) => e.description === "clamped")).toMatchObject({ thinking: "low", requestedThinking: "minimal" });
-      // An agent that got what it asked for carries no request — no key at all.
-      expect(events.find((e: any) => e.description === "spend")).not.toHaveProperty("requestedThinking");
     });
 
     it("emits the last subagents:usage before subagents:disposed", async () => {
@@ -469,40 +389,6 @@ describe("reporting subagent usage back to the parent session", () => {
       expect(usageIdx).toBeGreaterThan(-1);
       expect(usageIdx).toBeLessThan(names.lastIndexOf("subagents:disposed"));
       expect(names.at(-1)).toBe("subagents:disposed");
-    });
-
-    it("reports a nested child's message once, as the child's own", async () => {
-      // The lifecycle events never fire for a nested child, and its spend is
-      // double-booked into the ancestor records. A ledger summing this event
-      // must see each message exactly once, under the agent that spent it.
-      const { pi, tools } = boot({});
-      let nested = false;
-
-      vi.mocked(runAgent).mockImplementation(async (_c: any, _t: any, _p: any, opts: any) => {
-        opts.onAssistantUsage?.({ input: 100, output: 50, cacheWrite: 0, cost: 0.01 });
-        if (!nested) {
-          nested = true;
-          const { manager, parentAgentId } = opts.nestedRuntime;
-          const childId = manager.spawn(pi, ctx(), "general-purpose", "sub", {
-            description: "nested",
-            isBackground: false,
-            parentAgentId,
-            depth: 2,
-            onAssistantUsage: (u: any) => addUsage(manager.getRecord(parentAgentId).lifetimeUsage, u),
-          });
-          await manager.getRecord(childId).promise;
-        }
-        return { responseText: "done", session: { dispose: vi.fn(), messages: [] } as any, aborted: false, steered: false };
-      });
-
-      await spawn(tools, "tc-1");
-
-      const events = usageEvents(pi);
-      expect(events).toHaveLength(2);
-      const child = events.find((e: any) => e.description === "nested");
-      const parent = events.find((e: any) => e.description === "spend");
-      expect(child).toMatchObject({ depth: 2, parentAgentId: parent.id });
-      expect(events.reduce((sum: number, e: any) => sum + e.usage.cost.total, 0)).toBeCloseTo(0.02, 10);
     });
   });
 

@@ -379,26 +379,6 @@ describe("resolving which agent a handle means", () => {
 
   });
 
-  it("never reaches into a nested child, and starts a top-level agent instead", async () => {
-    // Nested agents are hidden from every top-level surface and only their
-    // owner may steer them. The handle still resolves — to a NEW top-level
-    // Explore — rather than punching through the ownership boundary.
-    const { tools, lifecycle } = bootDirect();
-    const child = fakeSession();
-    heldRun(child);
-
-    const id = await spawnBackground(tools);
-    await flush();
-    managerRegistry().getRecord(id).parentAgentId = "some-parent";
-    vi.mocked(runAgent).mockClear();
-
-    expect(await send(lifecycle, "@explore reach into a child")).toEqual({ action: "handled" });
-    expect(child.steer).not.toHaveBeenCalled();
-    expect(runAgent).toHaveBeenCalledWith(
-      expect.anything(), "Explore", "reach into a child", expect.anything(),
-    );
-  });
-
   it("starts a fresh agent once the old record has been evicted", async () => {
     // README: handles live as long as their record, and after that the same
     // mention starts a new agent rather than resurrecting anything.
@@ -1342,28 +1322,6 @@ describe("resuming an evicted agent by name", () => {
     expect(vi.mocked(runAgent)).not.toHaveBeenCalled();
     expect(uiCtx.ui.notify).toHaveBeenCalledWith(
       "Could not resume @explore — its session is gone.", "warning",
-    );
-  });
-
-  it("refuses when the agent's work lived in a worktree that is gone", async () => {
-    // Settling removed the worktree after committing its edits to a branch.
-    // Claude Code refuses this resume rather than continue the work elsewhere.
-    const { lifecycle, tools } = boot();
-    finishedRun(fakeSession());
-    const id = await spawnBackground(tools);
-    await flush();
-    const record = (globalThis as any)[Symbol.for("pi-subagents:manager")].getRecord(id);
-    record.worktree = { path: "/gone", branch: "pi-agent-x", baseSha: "abc", workPath: "/gone" };
-    record.worktreeResult = { hasChanges: true, branch: "pi-agent-x" };
-    await evict(id);
-    vi.mocked(runAgent).mockClear();
-
-    const uiCtx = ctx();
-    await lifecycle.get("input")({ type: "input", text: "@explore anything else?", source: "interactive" }, uiCtx);
-
-    expect(vi.mocked(runAgent)).not.toHaveBeenCalled();
-    expect(uiCtx.ui.notify).toHaveBeenCalledWith(
-      "Could not resume @explore — its worktree no longer exists.", "warning",
     );
   });
 
