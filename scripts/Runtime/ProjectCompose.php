@@ -63,7 +63,10 @@ final readonly class ProjectCompose
             'COMPOSE_IGNORE_ORPHANS' => 'false', 'COMPOSE_REMOVE_ORPHANS' => 'false'
         ];
         $shared = !$target->isolated && Native::exists($checkout.'/var/local-ingress/main/ingress.yaml');
-        $base = $prepared ? $target->compose($shared) : $this->command($action !== 'up');
+        $retiring = $action === 'down' && $target->isolated && (
+            Native::exists($state.'/domain-retirement.json') || Native::exists($state.'/finish.json')
+        );
+        $base = $retiring ? [] : ($prepared ? $target->compose($shared) : $this->command($action !== 'up'));
         $inspect = $action === 'status' || $action === 'logs';
         $running = $this->containers(servicesOnly: $inspect);
         $disposable = $action === 'down' && $target->isolated;
@@ -84,30 +87,63 @@ final readonly class ProjectCompose
             };
         }
         $output = null;
+        $binding = null;
+        $profile = [];
+        if (!$prepared && Native::exists($checkout.'/etc/local-tooling.json')) {
+            $profile = IngressClient::profile($checkout);
+            $required = $profile['https_required'] ?? false;
+            Native::require(is_bool($required), 'https_required must be true or false');
+            if ($required || isset($profile['https_preview'])) {
+                $binding = ProjectRetirement::lookup($supplier, $target, $task)['binding'];
+                Native::require(
+                    !$required || $binding !== null,
+                    'Select an existing HTTPS binding before using this Compose model'
+                );
+                $named = $profile['https_named_app']['slug'] ?? null;
+                Native::require(
+                    $binding === null || ($binding['named_app']['slug'] ?? null) === $named,
+                    'Named HTTPS binding differs from the selected checkout declaration'
+                );
+            }
+            $environment = $this->declaredEnvironment($profile, $binding, $output) + $environment;
+        }
         if (!$prepared) {
-            $environment = $this->declaredEnvironment($output) + $environment;
+            $target->verifyComposeBinding($binding);
         }
         if ($inspect) {
             return $this->inspect($base, $environment, $action, $completed);
         }
         $command = [...$base, '--profile', '*'];
-        if ($action !== 'stop' && !$prepared) {
-            $model = Native::query([...$command, 'config', '--format=json'], $checkout, $environment);
-            $this->checkResources($model, $disposable);
-        }
         if ($action === 'up') {
             if ($target->isolated && !$pinned) {
                 Native::require(!$target->hasLocator(), 'Resume the original checkout runtime or retirement tools');
                 Teardown::requireAbsent($target);
-                $daemon = Native::text(['docker', 'info', '--format', '{{.ID}}'], $checkout);
-                Native::require($daemon !== '', 'Docker engine identity unavailable');
-                $target->writeLocator(composeDaemon: $daemon);
             }
             if ($output !== null) {
                 Native::mkdir($output);
             }
+            $this->applicationStep($profile, 'startup', $base, $environment);
+            if ($binding !== null) {
+                Native::require(
+                    ProjectRetirement::lookup($supplier, $target, $task)['binding'] === $binding,
+                    'Selected HTTPS binding changed during preparation'
+                );
+            }
+            $base = $this->command(false);
+            Native::require($base !== [], 'Selected Compose model disappeared during preparation');
+            $model = Native::query([...$base, '--profile', '*', 'config', '--format=json'], $checkout, $environment);
+            $this->checkResources($model, false);
+            if ($target->isolated && !$pinned) {
+                $daemon = Native::text(['docker', 'info', '--format', '{{.ID}}'], $checkout);
+                Native::require($daemon !== '', 'Docker engine identity unavailable');
+                $target->writeLocator(composeDaemon: $daemon, composeBinding: $binding);
+            }
 
-            return ['urls' => $this->start($supplier, $task, $base, $model ?? [], $environment, $completed)];
+            return ['urls' => $this->start($supplier, $base, $model, $profile, $binding, $environment, $completed)];
+        }
+        if ($action === 'down' && !$prepared) {
+            $model = Native::query([...$command, 'config', '--format=json'], $checkout, $environment);
+            $this->checkResources($model, $disposable);
         }
         Native::run($action === 'stop' ? [...$command, 'stop'] : [
             ...$command, 'down', '--remove-orphans', ...($disposable ? ['--volumes', '--rmi', 'local'] : [])
@@ -131,62 +167,80 @@ final readonly class ProjectCompose
      *
      * @phpstan-param list<string> $base
      * @phpstan-param array<string,mixed> $model
+     * @phpstan-param array<string,mixed> $profile
+     * @phpstan-param array<string,mixed>|null $binding
      * @phpstan-param array<string,string> $environment
      * @phpstan-param list<string> $completed
      * @return list<string>
      */
     private function start(
         string $supplier,
-        ?string $task,
         array $base,
         array $model,
+        array $profile,
+        ?array $binding,
         array $environment,
         array &$completed
     ): array {
         $target = $this->target;
         $checkout = $target->checkout;
-        $selection = ProjectRetirement::lookup($supplier, $target, $task);
-        $binding = null;
         $profiles = [];
-        if ($selection['state'] !== 'unenrolled') {
-            $profile = IngressClient::profile($checkout);
-            $labels = [];
-            $needed = false;
+        if ($binding !== null) {
             foreach (['https_preview', 'https_named_app'] as $key) {
                 if ($key === 'https_named_app' && !isset($profile[$key])) {
                     continue;
                 }
                 [$service] = IngressPreview::backend($profile[$key] ?? null);
                 Native::require(isset($model['services'][$service]), 'Missing preview service: '.$service);
-                $label = $model['services'][$service]['labels']['io.fight.checkout'] ?? null;
-                Native::require($label === null || $label === $checkout, 'Conflicting preview checkout label');
-                $needed = $needed || $label === null;
-                $labels[$service] = ['labels' => ['io.fight.checkout' => $checkout]];
                 if (isset($model['services'][$service]['profiles'][0])) {
                     $profiles[$model['services'][$service]['profiles'][0]] = true;
                 }
             }
-            $state = $this->previewState();
-            Native::mkdir($state);
-            if ($needed) {
-                Native::writePrivate($state.'/compose.override.yaml', Native::json(['services' => $labels])."\n");
-                $base = $this->command(false);
-            }
-            $binding = DomainBinding::ensure($target, $task, false, $supplier);
-            Native::require($binding !== null, 'Original ingress enrollment changed');
         }
-        foreach (array_keys($profiles) as $profile) {
-            array_push($base, '--profile', $profile);
+        foreach (array_keys($profiles) as $composeProfile) {
+            array_push($base, '--profile', $composeProfile);
         }
         Native::run([...$base, 'up', '--detach', '--wait', '--wait-timeout', '120'], $checkout, $environment);
+        $completed[] = 'services_started';
+        $this->applicationStep($profile, 'readiness', $base, $environment);
         $completed[] = 'services_ready';
         if ($binding === null) {
             return [];
         }
-        $urls = IngressPreview::start($supplier, $target, $binding['id'].':'.$binding['host'], $base, $environment);
+        Native::mkdir($this->previewState());
+        $urls = IngressPreview::start(
+            $supplier,
+            $target,
+            $binding['id'].':'.$binding['host'],
+            $base,
+            $environment,
+            selectedBinding: $binding
+        );
         $completed[] = 'https_verified';
 
         return $urls;
+    }
+
+    /**
+     * Runs a project-owned startup or readiness command with the exact Compose prefix
+     *
+     * @phpstan-param array<string,mixed> $profile
+     * @phpstan-param list<string> $base
+     * @phpstan-param array<string,string> $environment
+     */
+    private function applicationStep(array $profile, string $step, array $base, array $environment): void
+    {
+        if (!array_key_exists($step, $profile)) {
+            return;
+        }
+        $args = $profile[$step];
+        Native::require(
+            is_array($args) && array_is_list($args) && $args !== [] && $args[0] !== ''
+                && $args === array_filter($args, static fn ($arg) => is_string($arg) && !str_contains($arg, "\0")),
+            'Declare '.$step.' as a command argument list'
+        );
+        [$exit] = Native::process([...$args, ...$base], $this->target->checkout, $environment);
+        Native::require($exit === 0, 'Project '.$step.' failed (exit '.$exit.'); see the command output above');
     }
 
     /**
@@ -238,8 +292,7 @@ final readonly class ProjectCompose
         $env = Native::exists($checkout.'/.env') ? $checkout.'/.env' : '/dev/null';
         $base = ['docker', 'compose', '--project-name', $target->project, '--project-directory', $checkout,
             '--env-file', $env];
-        $layers = [$checkout.'/'.reset($files), $checkout.'/compose.override.yaml', $checkout.'/compose.override.yml',
-            $state.'/compose.override.yaml'];
+        $layers = [$checkout.'/'.reset($files), $checkout.'/compose.override.yaml', $checkout.'/compose.override.yml'];
         if ($includePreview) {
             array_push($layers, $state.'/ingress-preview/compose.json', $state.'/ingress-preview-app/compose.json');
         }
@@ -257,15 +310,13 @@ final readonly class ProjectCompose
     /**
      * Resolves project-owned Compose inputs for the exact selected checkout
      *
+     * @phpstan-param array<string,mixed> $profile
+     * @phpstan-param array<string,mixed>|null $binding
      * @return array<string,string>
      */
-    private function declaredEnvironment(?string &$output): array
+    private function declaredEnvironment(array $profile, ?array $binding, ?string &$output): array
     {
         $target = $this->target;
-        if (!Native::exists($target->checkout.'/etc/local-tooling.json')) {
-            return [];
-        }
-        $profile = IngressClient::profile($target->checkout);
         if (!array_key_exists('environment', $profile)) {
             return [];
         }
@@ -279,7 +330,12 @@ final readonly class ProjectCompose
         // Project inputs must not alter Docker selection or the launcher environment.
         $prefix = strtoupper(str_replace('-', '_', $project)).'_';
         $environment = [];
-        $inputs = ['{project}' => $target->project, '{checkout}' => $target->checkout];
+        $inputs = [
+            '{project}'      => $target->project,
+            '{checkout}'     => $target->checkout,
+            '{primary_host}' => $binding['host'] ?? '',
+            '{named_host}'   => $binding['named_app']['host'] ?? ''
+        ];
         $resolve = [
             '{git_common}'     => static function () use ($target): string {
                 $path = Native::text([

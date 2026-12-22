@@ -19,7 +19,13 @@ final class ProjectRetirement
     public static function lookup(string $supplier, Installation $target, ?string $task): array
     {
         $allowMissing = getenv('FIGHT_INGRESS_SUPPLIER') === false;
-        $selection = DomainBinding::lookup($supplier, $target, null, allowMissing: $allowMissing);
+        $selection = DomainBinding::lookup(
+            $supplier,
+            $target,
+            null,
+            allowMissing: $allowMissing,
+            includeInstance: true
+        );
         Native::require(($selection['binding']['task'] ?? $task) === $task, 'Binding belongs to another TASK');
 
         return $selection;
@@ -169,9 +175,17 @@ final class ProjectRetirement
         if ($pr !== false && $outcome !== false) {
             WorktreeRemoval::finish($target->main, $target, $outcome, $oid, $pr, runtimeAlreadyDown: true);
         } else {
-            WorktreeRemoval::remove($target->main, $target, $oid, prepareQaSource: static function (): void {
-                // The shared guard requires clean QA source, including ignored files.
-            }, runtimeAlreadyDown: true);
+            WorktreeRemoval::remove(
+                $target->main,
+                $target,
+                $oid,
+                prepareQaSource: static function (callable $recheckSource) use ($target): void {
+                    if (Native::ignoredFiles($target->checkout) !== []) {
+                        DependencyRetirement::retire($target, $recheckSource);
+                    }
+                },
+                runtimeAlreadyDown: true
+            );
         }
     }
 

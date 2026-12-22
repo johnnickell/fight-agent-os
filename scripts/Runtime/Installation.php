@@ -569,9 +569,14 @@ final class Installation
 
     /**
      * Records the minimal locator needed after source has disappeared
+     *
+     * @phpstan-param array<string,mixed>|null $composeBinding
      */
-    public function writeLocator(bool $recovery = false, ?string $composeDaemon = null): void
-    {
+    public function writeLocator(
+        bool $recovery = false,
+        ?string $composeDaemon = null,
+        ?array $composeBinding = null
+    ): void {
         Native::require($this->registration !== null, 'Runtime locator requires an exact registered checkout');
         if ($this->locator() !== null) {
             return;
@@ -579,7 +584,13 @@ final class Installation
         Native::mkdir($this->state());
         Native::writePrivate(
             $this->state().'/locator.json',
-            $this->locatorContent($this->registration['branch'], $this->stateIdentity(), $recovery, $composeDaemon),
+            $this->locatorContent(
+                $this->registration['branch'],
+                $this->stateIdentity(),
+                $recovery,
+                $composeDaemon,
+                $composeBinding
+            ),
             exclusive: true
         );
     }
@@ -602,6 +613,23 @@ final class Installation
         );
 
         return $daemon !== null;
+    }
+
+    /**
+     * Verifies the selected ingress binding against the isolated Compose allocation
+     *
+     * @phpstan-param array<string,mixed>|null $binding
+     */
+    public function verifyComposeBinding(?array $binding): void
+    {
+        if ($this->isolated && $this->hasLocator()) {
+            $data = json_decode(self::locatorBytes($this->state().'/locator.json'), true, flags: JSON_THROW_ON_ERROR);
+            $expected = $data['compose_binding'] ?? null;
+            Native::require(
+                $expected === null || $expected === self::composeBinding($binding),
+                'Original HTTPS binding no longer matches the selected Compose allocation'
+            );
+        }
     }
 
     /**
@@ -660,6 +688,18 @@ final class Installation
         );
 
         return Native::read($path);
+    }
+
+    /**
+     * Identifies the selected registry binding, independent of optional tool routes
+     *
+     * @phpstan-param array<string,mixed>|null $binding
+     */
+    private static function composeBinding(?array $binding): string
+    {
+        return hash('sha256', Native::json($binding === null ? null : [
+            $binding['id'], $binding['instance'], $binding['host'], $binding['named_app']
+        ]));
     }
 
     /**
@@ -800,12 +840,14 @@ final class Installation
      * Encodes the locator for one qualified runtime directory
      *
      * @phpstan-param array{int,int} $identity
+     * @phpstan-param array<string,mixed>|null $composeBinding
      */
     private function locatorContent(
         string $branch,
         array $identity,
         bool $recovery = false,
-        ?string $composeDaemon = null
+        ?string $composeDaemon = null,
+        ?array $composeBinding = null
     ): string {
         $data = [
             'path'     => $this->checkout,
@@ -820,6 +862,7 @@ final class Installation
         }
         if ($composeDaemon !== null) {
             $data['compose_daemon'] = $composeDaemon;
+            $data['compose_binding'] = self::composeBinding($composeBinding);
         }
 
         return Native::json($data, JSON_PRETTY_PRINT)."\n";

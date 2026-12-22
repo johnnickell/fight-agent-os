@@ -88,24 +88,14 @@ in-flight runs. Never retry a failed command through another executor.
    and the canonical project registration before starting a new Build. Do not point the new harness at an
    older session to recover it or migrate any receipt. Changes to workstation defaults are a separate choice.
 
-Projects supply Compose services and health checks, use external storage and networks for shared or persistent
-worktree data, and declare enrolled endpoints in `etc/local-tooling.json`. Native Compose preserves user overrides.
-For inputs that identify a checkout, use the selected checkout’s optional `environment` map in that file.
-Name each variable with the uppercase declared project name (hyphens become underscores) followed by `_`.
-For example, `project-slim` declares `PROJECT_SLIM_CHECKOUT` as `{checkout}` and
-`PROJECT_SLIM_RUNTIME_IMAGE` as `{project}-web`. The command substitutes the exact checkout path and
-Compose project name, and uses declared values instead of ambient exports for inspection, startup and shutdown.
-Keep secrets and unrelated Compose settings out of this map. If an input is missing, correct the selected
-project’s inputs before repeating the same action; do not export another checkout’s values or switch targets.
-Prepared application runtimes keep their original environment and recovery path.
+## Adopt the command in a project
 
-The [domain registry](LOCAL_DOMAINS.md) and supplier must already support the routes: no DNS, enrollment, or trust
-changes run implicitly. Libraries without Compose can use Git alone. Existing prepared Agent OS runtimes retain
-[their application setup, private verification and recovery](RESOURCE_LIFECYCLE.md). The native wrappers, scoped
-Worktrunk hook and Human QA keep their existing callers; [TASK-00822](../../planning/tasks/00822-TASK.md) owns Pi
-adoption. Symfony illustrates the interface, not a migration claim.
+Own the Compose files, services and health checks in the project. Use default Compose names for owned images,
+volumes and networks. Declare shared storage and networks external. New isolated TASK volumes are disposable
+on `down` for both delivery and QA. Main `down` keeps its volumes and source. `stop` retains the environment,
+but tmpfs contents need not survive. Libraries without Compose can use Git alone.
 
-### Supply selected paths to Compose
+### Supply selected inputs to Compose
 
 Use the `environment` map in `etc/local-tooling.json` for Compose interpolation. Start names with
 the upper-case `project` name (hyphens become underscores) and an underscore. Values can use:
@@ -116,13 +106,43 @@ the upper-case `project` name (hyphens become underscores) and an underscore. Va
 | `{checkout}` | Checkout directory |
 | `{git_common}` | Git common directory; bind it read-only at the same absolute path if worktree Git commands need it |
 | `{runtime_output}` | Checkout `var/` for main, or `output/` in the selected isolated runtime directory |
+| `{primary_host}`, `{named_host}` | Bare hostnames from the exact binding, or unset when the route is not selected |
 
 `up` creates a declared output directory as the host user. Inspection does not create it. Declare bind mounts
 in Compose with `create_host_path: false`, and use `FIGHT_AGENT_OS_DEFAULT_USER` for the host UID and GID
-when a service writes checkout files. Keep checkout dependencies in the checkout. Use Compose's normal
-project-scoped names for disposable build images and networks. Do not add separate build tags to that namespace
-unless Compose owns them. Do not invoke a legacy generator to prepare a managed runtime. Use the original
-executor for existing legacy allocations and database recovery.
+when a service writes checkout files. Keep secrets out of `environment`. Values override ambient variables
+with the same names. If an input is missing, correct the selected project’s declaration and repeat the same action.
+
+For shared HTTPS, declare `https_preview` with a backend `service`, private Compose `network` key and HTTP
+`port`. For a second service in the same checkout, also declare `https_named_app` with those fields and its
+assigned `slug`. Set `https_required: true` if Compose needs an existing binding; the command refuses missing
+or mismatched bindings before preparation or Compose interpolation. An unbound optional preview has no route.
+Use `${VARIABLE:-}` for an optional hostname in Compose and don't set that variable in `.env`.
+Use the existing [domain registry](LOCAL_DOMAINS.md); this command never enrolls a domain or changes DNS or trust.
+An isolated allocation retains its selected binding for restart. Separate repositories in the same zone retain
+separate Compose projects and lifecycles.
+
+### Prepare the application and check readiness
+
+Prefer Compose health checks and dependency ordering. Add only the commands the project still needs to
+`etc/local-tooling.json`:
+
+- `startup`: optional argument list run in the checkout before the supplier reads the Compose model. Prepare
+  generated files or check prerequisites here; do not start containers. Slim can keep its existing actionable
+  `vendor/autoload.php` check.
+- `readiness`: optional argument list run after Compose `up --wait`, before shared ingress. Check or initialize
+  the running backend here. An error leaves the selected runtime available for inspection and retry.
+
+Both commands inherit the selected environment and receive the exact Compose command prefix as trailing
+arguments. In an executable shell script, `"$@" config` reads that model and `"$@" exec -T …` uses its services.
+Do not allocate another runtime. Use one-shot Compose services and `service_completed_successfully` when an
+install or migration must finish before a dependent service starts. Verify the backend in `readiness`, not the
+not-yet-activated shared HTTPS URL. The command verifies and returns that URL afterward.
+
+Keep disposable generated files in the owned runtime output. QA source removal can retire checkout-local
+`vendor`, `client/node_modules` and the two supported Pi dependency roots using the existing safeguards.
+Other ignored files still hold QA source removal. Use the original tools for existing prepared Agent OS
+[runtimes](RESOURCE_LIFECYCLE.md), legacy allocations and historical database recovery.
 
 See the [startup and retirement diagram and source trace](project-environments/README.md) for how the command
 hands off to Git, Compose, the domain supplier and Worktrunk.
