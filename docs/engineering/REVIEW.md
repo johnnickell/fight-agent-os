@@ -53,6 +53,12 @@ evidence, not independent approval. See the [paired Review flow and source trace
 | ST-04 | Do tests prove meaningful owned behavior and important integration contracts at proportionate seams without testing tooling? |
 | ST-05 | Are planning, delivery, verification, warnings, resource hygiene and review/merge boundaries accurate? |
 
+For a breaking change, follow the target’s commitments. Apply the [Agent OS compatibility rule](STANDARDS.md#application-compatibility-and-data)
+to its harness and tooling. Standards checks remaining adapters against actual callers. Spec checks
+the agreed cutover, data preservation and recovery for supported work. A compatibility finding
+must name the affected consumer or binding contract and show the impact. An older implementation
+or fixture alone does not justify a fallback. Challenge obsolete criteria through the existing process.
+
 Standards owns conformance to adopted engineering rules and test design (ST-04): meaningful seams,
 independent expectations and coverage of owned behavior. Test smells need contract counterchecks, including
 legitimate interactions and replacement coverage. Spec owns acceptance criteria and evidence adequacy

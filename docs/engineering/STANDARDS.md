@@ -323,6 +323,11 @@ replacement and remove superseded paths. There is no standing application facade
 deprecation obligation solely to preserve abandoned design. Upstream packages retain their own compatibility
 obligations; this policy does not waive them.
 
+Apply this rule to the harness, skills and local tools too. Before adding or keeping a compatibility
+path, name the continuing consumer and the contract it needs. When we control all callers, update
+them together and delete the superseded path. Existing operations can finish on their original
+installation. A rollback plan alone does not require two executors in the current release.
+
 Breaking changes do not authorize data loss. Determine whether real durable data needs preservation, schema/data
 migration or explicit authorized disposal. Preserve needed identities/history and required reconstruction/recovery
 contracts, and document observable changes and operator/consumer obligations. An unrelated TASK cannot perform
