@@ -824,7 +824,7 @@
 | [TASK-00819](00819-TASK.md) | Simplify Build recovery and eliminate duplicated coordinator decisions | wontfix | — |
 | [TASK-00820](00820-TASK.md) | Share host reader checks at the point of removal | done | — |
 | [TASK-00821](00821-TASK.md) | Manage task environments by project slug and TASK with Compose and Worktrunk | done | — |
-| [TASK-00822](00822-TASK.md) | Use the installed project command and one runbook across Pi roles | ready-for-agent | — |
+| [TASK-00822](00822-TASK.md) | Use the installed project command and one runbook across Pi roles | done | — |
 | [TASK-00823](00823-TASK.md) | Find repeatable work in successful runs and measure what software takes over | done | — |
 | [TASK-00824](00824-TASK.md) | Qualify Common 2 and AccessControl together in Fight Agent OS | done | — |
 | [TASK-00825](00825-TASK.md) | Challenge unsupported Review blockers before charging a repair | done | — |

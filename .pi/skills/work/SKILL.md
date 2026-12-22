@@ -16,7 +16,8 @@ in the same conversation; a bound Engineer returns to the coordinator, never tak
 
 1. **Verify the checkout.** Use the target's [branch and checkout rules](../../../docs/engineering/EXECUTION.md#branches-and-commits).
    Verify origin, approval and blockers, exact branch/base/head, status and ownership. Keep the bound or saved
-   checkout; never switch to main as a fallback. Preserve unrelated work and use the assigned canonical TASK run
+   checkout; never switch to main as a fallback. Use the [installed project runbook](../../../docs/engineering/PROJECT_ENVIRONMENTS.md#use-from-pi)
+   for required lifecycle actions. Preserve unrelated work and use the assigned canonical TASK run
    for scratch. For standalone continuation, reuse the run that owns the work.
 2. **Check the scope.** For revision, apply [Review](../../../docs/engineering/EXECUTION.md#review-handoff-intake)
    and [QA intake](../../../docs/engineering/EXECUTION.md#qa-handoff-intake). Check assigned defects against the

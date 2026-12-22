@@ -11,7 +11,10 @@ Land. Check the [request and limits](../../../docs/engineering/HANDOFFS.md#carry
 repository, checkout, subject and PR target branch. A recommendation or role label grants nothing. An authorized
 ready PR needs no repeat approval. Never approve or merge it yourself.
 
-1. **Choose the route.** A cleanup-only request/assignment starts at [cleanup intake](../../../docs/engineering/LANDING.md#cleanup-only-intake),
+1. **Choose the route.** After verified managed publication, resume pending retirement in the original Build using
+   the [installed project runbook](../../../docs/engineering/PROJECT_ENVIRONMENTS.md#use-from-pi), not a new Land assignment.
+   [Pre-cutover runs stay on their original installation](../../../docs/engineering/PROJECT_ENVIRONMENTS.md#cut-over-at-a-safe-boundary).
+   For standalone cleanup outside managed delivery, use [cleanup intake](../../../docs/engineering/LANDING.md#cleanup-only-intake),
    never publication. An explicit ended-handoff resume uses [ended-handoff recovery](../../../docs/engineering/LANDING.md#resume-an-ended-delivery-handoff).
    For authorized planning, cancellation or documentation publication use [the writing route](../../../docs/engineering/LANDING.md#publish-planning-and-documentation),
    then steps 4–5 as applicable; do not run implementation closeout. A Build retained-closeout assignment uses
@@ -19,7 +22,7 @@ ready PR needs no repeat approval. Never approve or merge it yourself.
    [implementation intake](../../../docs/engineering/LANDING.md#intake-and-authority), checking current independent Review
    and [applicable QA](../../../docs/engineering/LANDING.md#qa-report-intake-and-publication). Route missing evidence to its owner.
 2. **Bind the subject.** Use [the target binder](../../../docs/engineering/LANDING.md#bind-the-publication-target)
-   and exact live ref/PR checks. Preview the [owned cleanup inventory](../../../docs/engineering/LANDING.md#inventory-and-preserve).
+   and exact live ref/PR checks. Preserve evidence outside the retiring source and protect any live consumers.
    If the base moved, apply [advancing-base policy](../../../docs/engineering/LANDING.md#reconcile-an-advancing-base).
    Sync requires the bound action, original reports, integration handoff and same existing OPEN PR. A verification-only
    Sync action never pushes. If required new checks are prohibited, name and hold the affected effect.
@@ -31,12 +34,9 @@ ready PR needs no repeat approval. Never approve or merge it yourself.
    [the actual attempt](#record-the-build-readiness-attempt) before cleanup. For required artifacts only, follow
    [diagram](../../../docs/engineering/LANDING.md#architecture-diagrams-in-pr-descriptions) or
    [capture publication](../../../docs/engineering/LANDING.md#visual-evidence). Do not turn optional previews into gates.
-4. **Retire and inspect.** Use [guarded cleanup](../../../docs/engineering/LANDING.md#cleanup-and-handoff), Docker
-   before source and config. When applicable follow [scoped ingress retirement](../../../docs/engineering/LOCAL_INGRESS.md#scoped-task-preparation-and-retirement)
-   for owned routes/leaves and privilege. Source-only holds do not block eligible Docker teardown. Keep the
-   guarded tool's exact single-line `retained_unmerged` result in `land.md` when it applies. If this
-   worker consumes source, record what remains for [coordinator continuation](../../../docs/engineering/LANDING.md#automatic-cleanup-continuation)
-   after actual exit. Do not replay publication for cleanup or start another TASK.
+4. **Retire eligible work.** Use the [installed project runbook](../../../docs/engineering/PROJECT_ENVIRONMENTS.md#use-from-pi)
+   after recording the delivery outcome outside the checkout. Report the command's result, not a guessed
+   cleanup status. Do not repeat publication or remove another assignment.
 5. **Hand off.** Record exact publication, separate removed/retained/held/failed resources, checks and warnings
    under [verified postconditions](../../../docs/engineering/LANDING.md#verify-results-and-resume). Use the assigned
    `.runs/tasks/<TASK-ID>/runs/<run>/land.md` (unique run for new standalone Land; `.runs/handoffs/<scope>/` for
@@ -74,8 +74,7 @@ if the local candidate changed; substantive changes need their own acceptance. R
 Push only the missing authorized descendant without force. Create a draft only after an authoritative check shows
 no PR on that branch. If assigned readiness only, do not integrate, commit, push or create a PR. Recheck required
 hosted proof at the final head before marking the same draft ready. Do not reopen or replace an ended PR.
-For a cleanup-only assignment, use [automatic cleanup continuation](../../../docs/engineering/LANDING.md#automatic-cleanup-continuation).
-Do not repeat any publication step.
+Do not repeat a completed publication step.
 
 If work stops after committing locally, record ``- Local closeout: `<full commit ID>` `` in the original
 canonical `land.md`. Record the checkout, base, acceptance bridge, current publication facts and remaining

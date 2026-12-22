@@ -717,7 +717,6 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
   'continued draft retired with lost read', 'continued draft retired with restored handoff',
   'settled draft ready after completion', 'settled draft ready after stop', 'settled draft ready after stop with missing action',
   'settled draft ready after stop with conflicting action',
-  'settled draft ready with cleanup stop', 'settled draft ready with cleanup timeout',
   'conflicting committed PR', 'interrupted PR checkpoint', 'first draft refusal', 'reserved repair refusal']) test(`Land settlement and admission: ${scenario}`, async t => {
   const retiredContinuation = scenario.startsWith('continued draft retired');
   const settledDraftReady = scenario.startsWith('settled draft ready');
@@ -736,7 +735,8 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
   const conflictingPR = scenario === 'conflicting committed PR';
   const f = fixture(t, 'land', true, firstDraft || retiredReady), { root, request, entries, ctx } = f;
   if (firstDraft || retiredReady) entries.push({ type: 'custom', customType: 'fight-build-intake-v1', id: randomUUID(),
-    data: { task: request.task, run: dirname(request.context), publicationRepo: 'fixture/target' } });
+    data: { task: request.task, run: dirname(request.context), publicationRepo: 'fixture/target',
+      project: { slug: 'fixture', installation: root, command: join(root, 'bin/fight-project'), supplier: null } } });
   const execute = execFileSync;
   const git = (cwd, ...args) => execute('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
   const commit = (message) => git(request.checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
@@ -770,11 +770,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
   const project = 'fight-wt-' + createHash('sha256').update(`${root}\0${request.checkout}`).digest('hex').slice(0, 12);
   const runtime = join(root, 'var/worktrees', project), cache = join(root, '.runs/compose', project);
   const mock = t.mock.method(childProcess, 'execFileSync', (command, args, ...options) => {
-    if (command === join(root, 'bin/runtime')) {
-      assert.deepEqual(args, ['inspect', '--worktree', request.checkout]);
-      return JSON.stringify({ checkout: request.checkout, project, runtime, recovery: null,
-        resources: { containers: [], volumes: [], networks: [] } });
-    }
+    assert.notEqual(command, join(root, 'bin/runtime'), 'Build uses the command result without an inventory probe');
     if (command === 'gh') {
       forgeReads++;
       if (forgeUnavailable) throw Error('Controlled forge lookup outage');
@@ -1074,15 +1070,14 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
       const expectContinuation = async () => {
         const next = await owner.input(input);
         assert.equal(next.action, 'transform', owner.notices.at(-1));
-        assert.ok(next.text.includes('Do not replay publication. Follow automatic cleanup continuation.'));
-        assert.ok(next.text.includes(`From the safe checkout, target the exact original path ${request.checkout}.`));
+        assert.match(next.text, /call fight_project with action down once/);
+        assert.match(next.text, /do not replay publication/);
       };
-      const expectComplete = async (kept = false) => {
+      const expectComplete = async () => {
         const completed = [...entries];
         for (let i = 0; i < 2; i++) {
           assert.deepEqual(await owner.input(input), { action: 'handled' });
           assert.match(owner.notices.at(-1), /Retirement verified.*No checkout was selected/);
-          assert.equal(owner.notices.at(-1).includes('intentionally retained'), kept);
         }
         assert.deepEqual(entries, completed);
       };
@@ -1104,7 +1099,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
         writeFileSync(handoff, `${saved}\n${JSON.stringify({ ...result, retained_oid: request.head })}\n`);
         await expectContinuation();
         writeFileSync(handoff, `${saved}\n${JSON.stringify(result)}\n`);
-        await expectComplete(true);
+        await expectContinuation(); // Handwritten legacy JSON cannot establish retirement in an adopted run.
         assert.equal(git(root, 'rev-parse', ref), head);
         writeFileSync(handoff, saved);
       }
@@ -1115,6 +1110,13 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
         await expectContinuation();
         rmSync(path, { recursive: true });
       }
+      await expectContinuation(); // Git absence is not a successful project command result.
+      const previous = attempts().at(-1).data;
+      entries.push({ type: 'message', message: { role: 'toolResult', toolName: 'fight_project', details: {
+        continuation: { attempt: previous.attempt, checkout: request.checkout, publication: { pr, head, branch: request.branch, baseBranch: 'develop' } },
+        result: { slug: 'fixture', task: request.task, action: 'down', ok: true, checkout: request.checkout, completed: ['source_retired'] },
+      } } });
+      owner.save();
       await expectComplete();
       assert.deepEqual(attempts(), before);
       assert.equal(existsSync(request.checkout), false);
@@ -1172,8 +1174,8 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     } else {
       await expectReady();
       await expectReady();
-      assert.equal(prepareStage(ctx, cleanup, f.options).publication.cleanupOnly, true);
-      if (!scenario.includes('with cleanup')) {
+      assert.throws(() => prepareStage(ctx, cleanup, f.options), /only outstanding project retirement|do not replay a settled stage/);
+      {
         git(remote, 'update-ref', ref, first.head, head);
         await assert.rejects(resume(), /origin|exact draft/i);
         git(remote, 'update-ref', ref, head, first.head);
@@ -1204,50 +1206,6 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
           await expectSourceHolds(resume, expected);
           git(root, 'worktree', 'remove', request.checkout);
         } else await expectRetirement(head, { registered: true });
-        await expectReady(true);
-      } else {
-        const timed = scenario.endsWith('timeout');
-        const stopCleanup = new AbortController();
-        request.attempt = cleanup.attempt;
-        if (timed) {
-          request.timeout = 2347;
-          const nativeSetTimeout = globalThis.setTimeout;
-          t.mock.method(globalThis, 'setTimeout', (callback, delay, ...args) => {
-            if (delay === request.timeout * 1000) expire = callback;
-            return nativeSetTimeout(callback, delay, ...args);
-          });
-        }
-        const finished = await run(({ record, settle, signal }) => {
-          // The timeout models completed source removal; the caller stop leaves source registered.
-          if (timed) git(root, 'worktree', 'remove', request.checkout);
-          signal.addEventListener('abort', () => { record.status = 'stopped'; settle(); }, { once: true });
-          if (timed) { assert.equal(typeof expire, 'function'); expire(); }
-          else stopCleanup.abort();
-        }, stopCleanup.signal);
-        assert.deepEqual([finished.state, finished.upstreamStatus, finished.reason, finished.admitted,
-          finished.executionSettled, finished.cleanupOnly], ['stopped', 'stopped', timed ? 'timeout' : 'abort', true, true, true]);
-        assert.equal(finished.landReadiness, undefined);
-        saveHistory();
-        rmSync(handoff); // Cleanup must not require a new readiness action or the old handoff.
-        if (!timed) {
-          assert.deepEqual((await resume()).publication, { ...expected, removed: false });
-          await expectSourceHolds(resume, expected);
-          git(remote, 'update-ref', ref, first.head, head);
-          await assert.rejects(resume(), /origin/i);
-          git(remote, 'update-ref', ref, head, first.head);
-          git(request.checkout, 'switch', '--detach', head);
-          await assert.rejects(resume(), /original branch/i);
-          git(request.checkout, 'switch', request.branch);
-          git(root, 'worktree', 'remove', request.checkout);
-        }
-        assert.equal(existsSync(request.checkout), false);
-        assert.equal(git(root, 'rev-parse', ref), head);
-        await expectReady(true);
-        prs[0].isDraft = true;
-        await assert.rejects(resume(), /draft/i);
-        prs[0].isDraft = false;
-        await expectRetirement(head, { savedState: [cache] });
-        assert.deepEqual([pushes, creates, readinessWrites, finished.repairsUsed], [2, 1, 1, 0]);
         await expectReady(true);
       }
     }
@@ -1428,9 +1386,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     assert.equal(delivered.publication?.head, prs[0].headRefOid);
     const finalHead = delivered.publication.head;
     freshLand('recheck-completed-history', finalHead);
-    const cleanup = prepareStage(ctx, request, f.options);
-    assert.equal(cleanup.publication.cleanupOnly, true);
-    assert.match(cleanup.prompt, /Do not edit or close out the TASK, commit, push, change the PR/);
+    assert.throws(() => prepareStage(ctx, request, f.options), /do not replay a settled stage/);
     // A completed receipt generated before checkpoint reconciliation also cannot bless a substitute.
     const deliveredReceipt = join(delivered.attempt, 'sdk-outcome.json'), deliveredBytes = readFileSync(deliveredReceipt);
     for (const { data } of entries.filter(({ data }) => data.attempt === delivered.attempt)) data.publicationPR = prs[0].url = pr.replace('/71', '/72');
@@ -1681,9 +1637,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     git(request.checkout, 'reset', '--hard', finalHead); // Reset only the disposable fixture for the remaining cases.
   }
   freshLand('do-not-replay', finalHead);
-  const cleanup = prepareStage(ctx, request, f.options);
-  assert.equal(cleanup.publication.cleanupOnly, true);
-  assert.match(cleanup.prompt, /Do not edit or close out the TASK, commit, push, change the PR/);
+  assert.throws(() => prepareStage(ctx, request, f.options), /do not replay a settled stage/);
   if (firstDraft) {
     prs[0].isDraft = true;
     freshLand('redraft-with-unread-action', finalHead);

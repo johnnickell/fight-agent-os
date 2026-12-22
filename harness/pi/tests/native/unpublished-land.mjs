@@ -1,9 +1,9 @@
-// Private SDK + scripted choices, real planning/Git/guarded finish, simulated GitHub.
+// Private SDK + scripted choices, real planning/Git/installed project command, simulated GitHub.
 // Run on a host with the target's PHP, Docker and Worktrunk; no app services are started.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -23,7 +23,7 @@ const commit = (cwd, message) => {
   git(cwd, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', message);
   return git(cwd, 'rev-parse', 'HEAD');
 };
-const task = 'TASK-00763', branch = 'feature/fixture-task-00763';
+const task = 'TASK-00763', branch = 'feature/task-00763-fixture';
 const origin = 'https://github.com/fixture/target.git', pr = 'https://github.com/fixture/target/pull/93';
 const read = path => readFileSync(path, 'utf8');
 const digest = value => createHash('sha256').update(value).digest('hex');
@@ -51,6 +51,14 @@ try {
   delete process.env.DOCKER_CONTEXT;
   Object.assign(process.env, { HOME: home, DOCKER_CONFIG: dockerConfig, DOCKER_HOST: docker, PI_CODING_AGENT_DIR: agentDir,
     PI_OFFLINE: '1', PATH: `${bin}:${process.env.PATH}` });
+  const installation = join(scratch, 'installation');
+  mkdirSync(join(installation, 'var'), { recursive: true });
+  writeFileSync(join(installation, 'var/projects.json'), JSON.stringify({ fixture: base }));
+  const command = join(bin, 'fight-project');
+  symlinkSync(join(source, 'bin/project'), command);
+  const project = { slug: 'fixture', command, installation, supplier: null };
+  Object.assign(process.env, { FIGHT_PROJECT_INSTALLATION: installation, FIGHT_PROJECT_RETIRE_OID: 'inherited-invalid',
+    FIGHT_PROJECT_RETIRE_PR: 'inherited-invalid', FIGHT_PROJECT_RETIRE_OUTCOME: 'inherited-invalid' });
   const load = path => import(pathToFileURL(path));
   const sdk = await load(join(modules, '@earendil-works/pi-coding-agent/dist/index.js'));
   const ai = await load(join(modules, '@earendil-works/pi-ai/dist/index.js'));
@@ -96,7 +104,8 @@ try {
   const context = join(run, 'context.md'), landAttempt = join(run, '03-land'), handoff = join(base, '.runs/tasks', task, 'runs', runName, 'land.md');
   const scope = { task, checkout, base, branch, record, head: accepted, context, repairsUsed: 3, repairLimit: 5,
     repair: false, publicationBase: 'develop', provider: 'faux', model: 'land', thinking: 'medium' };
-  const settled = { ...scope, workflow: 'build', route: 'upstream-sdk-stage', parent, executionSettled: true, admitted: true, acceptance: false, upstreamStatus: 'completed' };
+  const settled = { ...scope, project, workflow: 'build', route: 'upstream-sdk-stage', parent, executionSettled: true, admitted: true, acceptance: false, upstreamStatus: 'completed' };
+  manager.appendCustomEntry('fight-build-intake-v1', { task, run, project, publicationRepo: 'fixture/target' });
   const save = row => {
     mkdirSync(row.attempt, { recursive: true });
     writeFileSync(join(row.attempt, 'sdk-outcome.json'), JSON.stringify(row));
@@ -179,50 +188,37 @@ try {
     const readiness = { attempt, pr, baseBranch: 'develop', head: final, action: 'mark-ready-attempted',
       hosted: { status: 'passed', runs: [{ url: 'https://github.com/fixture/target/actions/runs/1', head: final }] } };
     writeFileSync(handoff, `${read(handoff)}Readiness: ${JSON.stringify(readiness)}\n- Accepted input: ${accepted}\n- Final head: ${final}\n- Exact ready PR: ${pr}\n- Cleanup remains for the coordinator from its safe checkout.\n`);
-    return ai.fauxAssistantMessage('Controlled Land stopped after ready publication.');
+    if (mode === 'after-draft') git(base, 'worktree', 'lock', checkout);
+    return ai.fauxAssistantMessage([ai.fauxToolCall('fight_project', { action: 'down' })], { stopReason: 'toolUse' });
+  }, ({ messages }) => {
+    const result = messages.findLast(message => message.role === 'toolResult' && message.toolName === 'fight_project');
+    assert.ok(result && !result.isError, JSON.stringify(result));
+    cleanups.push(JSON.parse(result.content[0].text));
+    return ai.fauxAssistantMessage('Controlled Land returned the installed command result.');
   }, () => ai.fauxAssistantMessage('Controlled coordinator received the Land outcome.')]);
   await owner.prompt(decision, { source: 'interactive' });
   const result = owner.messages.findLast(message => message.role === 'toolResult' && message.toolName === 'fight_build_stage');
   assert.ok(result && !result.isError, JSON.stringify({ result, notifications }));
   const row = JSON.parse(result.content[0].text);
   assert.deepEqual([row.repairsUsed, row.repairLimit, row.closeoutFrom, row.publication?.pr, row.publication?.head], [3, 5, landAttempt, pr, final]);
-  const inspection = () => JSON.parse(execute(base, './bin/runtime', 'inspect', '--worktree', checkout));
-  const finish = () => execute(base, './bin/runtime', 'finish', '--worktree', checkout, '--outcome', handoff, '--published-oid', final, '--pr', pr);
-  const before = inspection();
-  const protectedPath = join(scratch, 'durable.txt');
-  writeFileSync(protectedPath, 'leave durable data alone');
+  assert.ok(cleanups[0].completed.includes('runtime_absent'), JSON.stringify(cleanups));
   if (mode === 'after-draft') {
-    const image = `${before.project}-pi-harness:latest`;
-    execute(checkout, './bin/harness-check', 'setup');
-    const imageId = execute(base, 'docker', 'image', 'inspect', '--format', '{{.Id}}', image);
-    const peer = join(scratch, '.worktrees/target/source/peer');
-    git(base, 'worktree', 'add', '-b', 'fixture-peer', peer, 'develop');
-    const peerHead = git(peer, 'rev-parse', 'HEAD');
-    const unique = join(checkout, 'held-source.txt');
-    writeFileSync(unique, 'unpublished work');
-    const down = execute(base, './bin/down', '--worktree', checkout);
-    assert.throws(() => execute(base, 'docker', 'image', 'inspect', image), /No such image|No such object/i);
-    assert.deepEqual(inspection().resources, { containers: [], volumes: [], networks: [] });
-    assert.throws(finish, /Dirty\/unique source retained/);
-    assert.equal(read(unique), 'unpublished work');
-    assert.equal(git(peer, 'rev-parse', 'HEAD'), peerHead);
-    assert.ok(git(base, 'worktree', 'list', '--porcelain').includes(peer));
-    assert.equal(read(protectedPath), 'leave durable data alone');
-    cleanups.push({ down, removedImage: { image, imageId }, peer, peerHead, heldSource: true, after: inspection() });
-    rmSync(unique);
-    git(base, 'worktree', 'remove', peer);
+    assert.equal(cleanups[0].ok, false);
+    assert.equal(existsSync(checkout), true);
+    git(base, 'worktree', 'unlock', checkout);
+    faux.setResponses([() => ai.fauxAssistantMessage([ai.fauxToolCall('fight_project', { action: 'down' })], { stopReason: 'toolUse' }),
+      ({ messages }) => {
+        const result = messages.findLast(message => message.role === 'toolResult' && message.toolName === 'fight_project');
+        assert.ok(result && !result.isError, JSON.stringify(result));
+        cleanups.push(JSON.parse(result.content[0].text));
+        return ai.fauxAssistantMessage('Controlled resume returned the installed command result.');
+      }]);
+    await owner.prompt(`/skill:build ${task}`, { source: 'interactive' });
+    assert.equal(cleanups.length, 2);
   }
-  try { cleanups.push(finish()); }
-  catch (error) {
-    const lines = error.stdout?.trim().split('\n');
-    if (!/Parent Docker mount visibility unavailable/.test(error.stderr ?? '') || !lines?.length) throw error;
-    sourceHold = { reason: error.stderr.trim(), outcome: JSON.parse(lines.at(-1)), checkout };
-    assert.equal(sourceHold.outcome.docker, 'verified_absent');
-    assert.equal(sourceHold.outcome.source, 'present');
-    assert.equal(sourceHold.outcome.git, 'registered');
-  }
+  const retired = cleanups.at(-1);
+  if (!retired.ok) sourceHold = { reason: retired.diagnostic, outcome: retired, checkout };
   assert.equal(existsSync(checkout), !!sourceHold);
-  assert.equal(existsSync(before.runtime), !!sourceHold);
   assert.equal(git(base, 'worktree', 'list', '--porcelain').includes(checkout), !!sourceHold);
   assert.equal(git(base, 'for-each-ref', '--format=%(objectname)', `refs/heads/${branch}`), sourceHold ? final : '');
   const ready = json(state);
@@ -242,7 +238,6 @@ try {
   assert.deepEqual(json(state), ready);
   assert.equal(read(effects), 'push\ncreate\npush\nready\n');
   assert.equal(approvalPrompts, 0, 'resume needs no second approval');
-  assert.equal(read(protectedPath), 'leave durable data alone');
   assert.equal(read(join(landAttempt, 'sdk-outcome.json')), originalReceipt);
   for (const { report, bytes } of reports) assert.equal(read(report), bytes);
   writeFileSync(join(evidence, 'unpublished-land.json'), JSON.stringify({ accepted, closed, reconciled, final, pr, repairsUsed: 3, repairLimit: 5,

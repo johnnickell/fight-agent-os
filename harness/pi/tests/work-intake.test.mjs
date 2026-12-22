@@ -2,50 +2,168 @@ import assert from 'node:assert/strict';
 import childProcess, { execFileSync } from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { agentOsBase, selectTaskCheckout } from '../src/workflow/task-checkout.mjs';
+import { projectLifecycle } from '../src/workflow/project-command.mjs';
+import { originRepo } from '../src/build/publication.mjs';
+import { revisionSnapshot } from '../src/build/revision-edits.mjs';
+import { selectTaskCheckout } from '../src/workflow/task-checkout.mjs';
 import { adapter } from './helpers/workflow-adapter.mjs';
 const git = (path, ...args) => execFileSync('git', ['-C', path, '-c', 'core.hooksPath=/dev/null',
   '-c', 'commit.gpgSign=false', ...args], { encoding: 'utf8' }).trim();
 const task = 'TASK-79111', branch = 'feature/task-79111-test';
 const work = `/skill:work ${task}`;
-const gitFixture = (t, agentOs = true) => {
+const gitFixture = (t, adopt = true) => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'fight-work-intake-'))), cwd = join(root, 'target');
   t.after(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(join(cwd, 'harness/pi'), { recursive: true });
   mkdirSync(join(cwd, 'planning/tasks'), { recursive: true });
   writeFileSync(join(cwd, '.gitignore'), '/.runs/\n');
-  if (agentOs) writeFileSync(join(cwd, 'harness/pi/package.json'), '{"name":"@fight/agent-os-pi"}\n');
+  if (adopt) {
+    mkdirSync(join(cwd, 'etc'));
+    writeFileSync(join(cwd, 'etc/local-tooling.json'), '{"project_lifecycle":"fight-project"}\n');
+  }
   writeFileSync(join(cwd, 'planning/tasks/79111-TASK.md'), `---\nid: ${task}\ntitle: Test\nstatus: ready-for-agent\nblocked_by:\n---\n`);
   git(cwd, 'init', '-b', 'develop');
   git(cwd, 'remote', 'add', 'origin', 'https://example.invalid/disposable.git');
   git(cwd, 'add', '.');
   git(cwd, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'Base');
   git(cwd, 'update-ref', 'refs/remotes/origin/develop', 'HEAD');
+  if (adopt) {
+    const bin = join(root, 'bin'), source = join(root, 'install/bin/project');
+    mkdirSync(dirname(source), { recursive: true });
+    mkdirSync(bin);
+    writeFileSync(source, 'controlled command');
+    const command = join(bin, 'fight-project');
+    symlinkSync(source, command);
+    mkdirSync(join(root, 'var'));
+    writeFileSync(join(root, 'var/projects.json'), JSON.stringify({ target: cwd }));
+    const previous = { PATH: process.env.PATH, FIGHT_PROJECT_INSTALLATION: process.env.FIGHT_PROJECT_INSTALLATION };
+    process.env.PATH = `${bin}:${previous.PATH}`;
+    process.env.FIGHT_PROJECT_INSTALLATION = root;
+    const spawn = childProcess.spawnSync;
+    const mock = t.mock.method(childProcess, 'spawnSync', (file, args, options) => {
+      if (file !== command) return spawn(file, args, options);
+      assert.deepEqual(args, ['target', 'worktree', task]);
+      const { FIGHT_PROJECT_CHECKOUT: selected, FIGHT_PROJECT_BASE_OID: onto } = options.env;
+      const slot = join(cwd, '.runs/worktrees/task-79111');
+      if (!selected && !existsSync(slot)) git(cwd, 'worktree', 'add', '-b', branch, slot, onto);
+      return { status: 0, stderr: '', stdout: JSON.stringify({ slug: 'target', task, action: 'worktree',
+        checkout: selected ?? slot, completed: ['checkout_ready'] }) };
+    });
+    syncBuiltinESMExports();
+    t.after(() => {
+      mock.mock.restore(); syncBuiltinESMExports();
+      for (const [key, value] of Object.entries(previous)) {
+        if (value === undefined) delete process.env[key]; else process.env[key] = value;
+      }
+    });
+  }
   return cwd;
 };
 
-test('New isolated intake uses sibling placement without relocating a registered checkout', t => {
-  const cwd = gitFixture(t), declaration = join(cwd, '.config', 'fight-worktree-layout');
-  const linked = join(dirname(cwd), 'linked');
-  git(cwd, 'worktree', 'add', '--detach', linked);
-  mkdirSync(dirname(declaration));
-  writeFileSync(declaration, 'sibling-v1\n');
-  const base = agentOsBase(join(linked, 'planning'));
-  const target = selectTaskCheckout(base, task);
-  assert.equal(target.checkout, join(dirname(cwd), '.worktrees/target/source/task-79111'));
+function reserveBuild(pi, cwd) {
+  const run = join(cwd, '.runs/build', task, `${pi.sessionId}-build`);
+  mkdirSync(run, { recursive: true });
+  pi.append('fight-build-intake-v1', { task, run, publicationRepo: originRepo(cwd) ?? null });
+  return run;
+}
+
+test('Isolated intake reuses the command result without relocating source', t => {
+  const cwd = gitFixture(t), project = projectLifecycle(cwd);
+  const target = selectTaskCheckout(cwd, task, null, false, project);
+  assert.equal(target.checkout, join(cwd, '.runs/worktrees/task-79111'));
   const registrations = git(cwd, 'worktree', 'list', '--porcelain');
-  writeFileSync(declaration, 'invalid\n');
-  assert.deepEqual(selectTaskCheckout(base, task, target.checkout, true), target);
-  assert.deepEqual(selectTaskCheckout(base, task), target);
-  assert.throws(() => selectTaskCheckout(base, task, cwd), /already registered/);
-  rmSync(declaration);
-  assert.deepEqual(selectTaskCheckout(base, task), target);
+  assert.deepEqual(selectTaskCheckout(cwd, task, target.checkout, true, project), target);
+  assert.throws(() => selectTaskCheckout(cwd, task, cwd, false, project), /already registered/);
   assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), registrations);
+});
+
+test('Registration is discovery; Work and Build pin the installed path before allocation', async t => {
+  const cwd = gitFixture(t, false), installation = dirname(cwd), profile = join(cwd, 'etc/local-tooling.json');
+  mkdirSync(join(installation, 'var'));
+  writeFileSync(join(installation, 'var/projects.json'), JSON.stringify({ target: cwd }));
+  const env = { ...process.env }, bin = join(installation, 'profile-bin');
+  const launcher = join(installation, 'fixture-install/bin/project');
+  mkdirSync(bin);
+  mkdirSync(dirname(launcher), { recursive: true });
+  writeFileSync(launcher, 'fixture');
+  const command = join(bin, 'fight-project');
+  symlinkSync(launcher, command);
+  const spawn = childProcess.spawnSync;
+  let calls = 0;
+  const mock = t.mock.method(childProcess, 'spawnSync', (file, args, options) => {
+    if (file !== command) return spawn(file, args, options);
+    calls++;
+    assert.deepEqual(args, ['target', 'worktree', task]);
+    assert.equal(options.env.FIGHT_PROJECT_ROOT, cwd);
+    const hold = calls <= 2;
+    return { status: hold ? 1 : 0, stderr: hold ? 'Selected fixture command failed' : '',
+      stdout: JSON.stringify({ slug: 'target', action: 'worktree', task, completed: hold ? [] : ['checkout_ready'], ...(!hold && { checkout: target }) }) };
+  });
+  syncBuiltinESMExports();
+  t.after(() => { mock.mock.restore(); syncBuiltinESMExports(); });
+  process.env.PATH = `${bin}:${env.PATH}`;
+  process.env.FIGHT_PROJECT_INSTALLATION = installation;
+  t.after(() => {
+    process.env.PATH = env.PATH;
+    if (env.FIGHT_PROJECT_INSTALLATION === undefined) delete process.env.FIGHT_PROJECT_INSTALLATION;
+    else process.env.FIGHT_PROJECT_INSTALLATION = env.FIGHT_PROJECT_INSTALLATION;
+  });
+  const unadopted = await adapter(cwd);
+  const registrations = git(cwd, 'worktree', 'list', '--porcelain');
+  for (const input of [work, `/skill:build ${task}`]) {
+    assert.equal((await unadopted.input(input)).action, 'handled');
+    assert.match(unadopted.notices.at(-1), /committed.*project_lifecycle/);
+  }
+  assert.deepEqual(unadopted.entries, []);
+  assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), registrations);
+  const target = join(cwd, '.runs/worktrees/task-79111');
+  git(cwd, 'worktree', 'add', '-b', branch, target);
+  await unadopted.close();
+  mkdirSync(dirname(profile));
+  writeFileSync(profile, '{"project":"target","project_lifecycle":"fight-project"}');
+  assert.equal(projectLifecycle(cwd), undefined, 'Uncommitted config does not opt in');
+  git(cwd, 'add', profile);
+  git(cwd, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'Adopt');
+  assert.equal(projectLifecycle(cwd)?.slug, 'target');
+
+  // The selected command fails after intake. Pi must not replay through Git.
+  assert.equal(calls, 0);
+  const adopted = await adapter(cwd);
+  assert.equal((await adopted.input(work)).action, 'handled');
+  assert.match(adopted.notices.at(-1), /Selected fixture command failed/);
+  assert.equal(adopted.entries.at(-1).data.project.slug, 'target');
+  assert.equal(adopted.entries.at(-1).data.checkout, null);
+  await adopted.close();
+  const build = `/skill:build ${task}`;
+  const initialBuild = await adapter(cwd);
+  assert.equal((await initialBuild.input(build)).action, 'handled');
+  assert.match(initialBuild.notices.at(-1), /Selected fixture command failed/);
+  const intake = initialBuild.entries.at(-1);
+  assert.equal(intake.customType, 'fight-build-intake-v1');
+  assert.equal(intake.data.project.slug, 'target');
+  await initialBuild.close();
+
+  git(cwd, 'rm', profile);
+  git(cwd, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'Roll back');
+  assert.equal(projectLifecycle(cwd), undefined);
+  const resume = await adapter(cwd, adopted.entries, adopted.sessionId);
+  assert.equal((await resume.input(work)).action, 'transform', resume.notices.at(-1));
+  assert.equal(resume.entries.at(-1).data.checkout, target);
+  assert.equal(resume.entries.at(-1).data.project.slug, 'target');
+  await resume.close();
+  const resumedBuild = await adapter(cwd, initialBuild.entries, initialBuild.sessionId);
+  assert.equal((await resumedBuild.input(build)).action, 'transform', resumedBuild.notices.at(-1));
+  assert.equal(resumedBuild.entries.at(-1).data.boundBuild, intake.id);
+  assert.equal(resumedBuild.entries.at(-1).data.checkout, target);
+  assert.equal((await resumedBuild.input(build)).action, 'transform');
+  assert.equal(calls, 4, 'A selected failure never falls back and a settled allocation is not replayed');
+  assert.equal(resumedBuild.entries.filter(entry => entry.customType === 'fight-build-intake-v1').length, 1);
+  await resumedBuild.close();
 });
 
 const state = path => [git(path, 'rev-parse', 'HEAD'), git(path, 'branch', '--show-current'), git(path, '--no-optional-locks', 'status', '--porcelain')];
@@ -63,10 +181,49 @@ for (const situation of ['dirty', 'diverged']) {
     const before = { main: state(cwd), target: state(target), entries: [...pi.entries] };
     assert.deepEqual(await pi.input(work), { action: 'handled' });
     assert.match(pi.notices.at(-1), situation === 'dirty' ? /pending changes/ : /does not contain the fetched origin\/develop/);
-    assert.deepEqual(pi.entries, before.entries);
+    assert.equal(pi.entries.at(-1).data.checkout, null);
     assert.deepEqual(state(cwd), before.main);
     assert.deepEqual(state(target), before.target);
     assert.equal(existsSync(join(cwd, '.runs/build', task, 'active')), false);
+  });
+}
+
+for (const main of [false, true]) {
+  test(`Explicit Work retries unadmitted ${main ? 'main' : 'isolated'} source on its original assignment`, async t => {
+    const cwd = gitFixture(t), target = main ? cwd : join(cwd, '.runs/worktrees/task-79111');
+    if (!main) git(cwd, 'worktree', 'add', '-b', branch, target);
+    const input = `${work} --checkout ${target}`;
+    const file = join(target, '.gitignore'), clean = readFileSync(file, 'utf8'), dirty = `${clean}/pending/\n`;
+    writeFileSync(file, dirty);
+    const pi = await adapter(cwd);
+    const before = state(target);
+    assert.equal((await pi.input(input)).action, 'handled');
+    assert.match(pi.notices.at(-1), /pending changes/);
+    const project = pi.entries.at(-1).data.project;
+    await pi.close();
+
+    // Roll back adoption on the fetched main base. The pending request must still use the pinned executor.
+    const profile = 'etc/local-tooling.json';
+    if (main) writeFileSync(file, clean);
+    git(cwd, 'rm', profile);
+    git(cwd, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'Roll back');
+    assert.equal(projectLifecycle(cwd), undefined);
+    git(cwd, 'update-ref', 'refs/remotes/origin/develop', 'HEAD');
+    if (!main) git(target, 'merge', '--ff-only', 'refs/remotes/origin/develop');
+    const resumed = await adapter(cwd, pi.entries, pi.sessionId);
+    assert.equal((await resumed.input(`${work} --checkout ${main ? `${cwd}/other` : cwd}`)).action, 'handled');
+    assert.match(resumed.notices.at(-1), /recorded Work checkout/);
+    if (!main) {
+      assert.equal((await resumed.input(input)).action, 'handled');
+      assert.match(resumed.notices.at(-1), /pending changes/);
+      assert.equal(readFileSync(file, 'utf8'), dirty);
+      assert.equal(state(target)[1], before[1]);
+      writeFileSync(file, clean);
+    }
+    assert.equal((await resumed.input(input)).action, 'transform', resumed.notices.at(-1));
+    assert.equal(resumed.entries.at(-1).data.checkout, target);
+    assert.deepEqual(resumed.entries.at(-1).data.project, main ? { ...project, main: true } : project);
+    await resumed.close();
   });
 }
 
@@ -101,7 +258,7 @@ for (const kind of ['explicit', 'default']) {
 }
 
 test('Malformed Build subjects leave the selected TASK and saved history intact', async t => {
-  const cwd = gitFixture(t, false), pi = await adapter(cwd);
+  const cwd = gitFixture(t), pi = await adapter(cwd);
   await pi.input('/skill:build ' + task);
   const before = [...pi.entries], selected = await pi.status();
   for (const input of ['', '--checkout /project', 'TASK=79111', 'TASK-7911', 'TASK-79111oops',
@@ -115,7 +272,7 @@ test('Malformed Build subjects leave the selected TASK and saved history intact'
 });
 
 test('Ask and What inspect one turn without replacing the selected workflow or its checkpoint', async t => {
-  const cwd = gitFixture(t, false), pi = await adapter(cwd);
+  const cwd = gitFixture(t), pi = await adapter(cwd);
   await pi.input('/skill:build ' + task);
   const before = [...pi.entries], selected = await pi.status();
   for (const name of ['ask', 'what']) {
@@ -135,11 +292,13 @@ test('Ask and What inspect one turn without replacing the selected workflow or i
 });
 
 test('TASK-only recovery continues an untouched reservation after shell inspection and a legacy What', async t => {
-  const cwd = gitFixture(t, false), command = '/skill:build ' + task;
+  const cwd = gitFixture(t), command = '/skill:build ' + task;
   git(cwd, 'remote', 'set-url', 'origin', 'git@github.com:fixture/original.git');
   const initial = await adapter(cwd);
-  await initial.input(command);
-  const { run, publicationRepo } = initial.entries.at(-1).data;
+  assert.equal((await initial.input(command)).action, 'transform');
+  const intake = initial.entries.find(e => e.customType === 'fight-build-intake-v1').data;
+  const { run, publicationRepo } = intake;
+  const { checkout } = initial.entries.at(-1).data;
   assert.equal(publicationRepo, 'fixture/original');
   git(cwd, 'remote', 'set-url', 'origin', 'git@github.com:fixture/replacement.git');
   initial.entries.push({ type: 'message', message: { role: 'assistant', content: [{ type: 'toolCall', name: 'bash' }] } });
@@ -151,9 +310,9 @@ test('TASK-only recovery continues an untouched reservation after shell inspecti
   assert.ok(result.text.includes(run));
   assert.match(result.text, /initial preparation/i);
   assert.deepEqual(pi.entries.filter(e => e.customType === 'fight-build-intake-v1').map(e => e.data),
-    [{ task, run, publicationRepo }]);
+    [intake]);
   assert.equal(pi.entries.at(-1).data.skill, 'build');
-  assert.equal(pi.entries.at(-1).data.checkout, null);
+  assert.equal(pi.entries.at(-1).data.checkout, checkout);
   assert.equal(existsSync(join(run, 'ledger.md')), false);
   writeFileSync(join(run, 'context.md'), 'Partial preparation');
   assert.deepEqual(await pi.input(command), { action: 'handled' });
@@ -161,37 +320,21 @@ test('TASK-only recovery continues an untouched reservation after shell inspecti
   await pi.close();
 });
 
-test('Build binds main once in the original unprepared consumer session and resumes the prepared checkout', async t => {
-  const cwd = gitFixture(t, false), command = '/skill:build ' + task;
+test('Build binds main only when selected explicitly and preserves it on resume', async t => {
+  const cwd = gitFixture(t), command = '/skill:build ' + task;
   const initial = await adapter(cwd);
-  assert.equal((await initial.input(command)).action, 'transform');
-  const { run } = initial.entries.at(-1).data;
-  assert.equal(initial.entries.at(-2).data.checkout, null);
-  initial.entries.push({ type: 'message', message: { role: 'assistant', content: [{ type: 'toolCall', name: 'fight_workflow_status' }] } });
-  await initial.input('/skill:ask');
+  const bind = command + ' --checkout "' + cwd + '"';
+  assert.equal((await initial.input(bind)).action, 'transform');
+  const facts = initial.entries.find(e => e.customType === 'fight-build-intake-v1').data;
+  assert.equal(facts.project.main, true);
+  assert.equal(facts.requestedCheckout, cwd);
+  assert.equal(initial.entries.at(-1).data.checkout, cwd);
+  assert.equal(git(cwd, 'worktree', 'list', '--porcelain').split('worktree ').length, 2);
   await initial.close();
   const pi = await adapter(cwd, initial.entries, initial.sessionId);
-  const bind = command + ' --checkout "' + cwd + '"';
-  const before = [...pi.entries];
-  for (const invalid of [command + ' --checkout ' + join(cwd, 'planning'), command + ' extra --checkout ' + cwd]) {
-    assert.deepEqual(await pi.input(invalid), { action: 'handled' });
-    assert.deepEqual(pi.entries, before);
-  }
-  const result = await pi.input(bind);
-  assert.equal(result.action, 'transform', pi.notices.at(-1));
-  assert.ok(result.text.includes(run));
-  assert.equal(pi.entries.at(-1).data.checkout, cwd);
-  assert.equal(pi.entries.filter(e => e.customType === 'fight-build-intake-v1').length, 1);
-  assert.equal(git(cwd, 'worktree', 'list', '--porcelain').split('worktree ').length, 2);
-  assert.equal((await pi.input(bind)).action, 'transform');
-  const reserved = await pi.input(command);
-  assert.equal(reserved.action, 'transform', pi.notices.at(-1));
-  assert.ok(reserved.text.includes('original registered checkout ' + cwd));
-  git(cwd, 'switch', '-c', branch);
-  const facts = { checkout: cwd, branch, head: git(cwd, 'rev-parse', 'HEAD'), repairLimit: 7, repairsUsed: 0 };
-  writeFileSync(join(run, 'ledger.md'), '- Prepared start: ' + JSON.stringify(facts));
-  writeFileSync(join(run, 'context.md'), 'Consumer project');
-  assert.deepEqual(await pi.input(bind), { action: 'handled' });
+  const head = git(cwd, 'rev-parse', 'HEAD');
+  writeFileSync(join(facts.run, 'ledger.md'), '- Prepared start: ' + JSON.stringify({ checkout: cwd, branch, head, repairLimit: 7, repairsUsed: 0 }));
+  writeFileSync(join(facts.run, 'context.md'), 'Consumer project');
   const resumed = await pi.input(command);
   assert.equal(resumed.action, 'transform', pi.notices.at(-1));
   assert.match(resumed.text, /7 approved/);
@@ -199,14 +342,14 @@ test('Build binds main once in the original unprepared consumer session and resu
   await pi.close();
 });
 
-test('Past tool calls do not prevent binding an untouched reservation', async t => {
-  const cwd = gitFixture(t, false), pi = await adapter(cwd), command = '/skill:build ' + task;
-  await pi.input(command);
+test('Past tool calls do not permit changing a reserved isolated Build to main', async t => {
+  const cwd = gitFixture(t), pi = await adapter(cwd), command = '/skill:build ' + task;
+  assert.equal((await pi.input(command)).action, 'transform');
   pi.entries.push({ type: 'message', message: { role: 'assistant', content: [{ type: 'toolCall', name: 'write' }] } });
   const before = [...pi.entries];
+  assert.equal((await pi.input(command + ' --checkout ' + cwd)).action, 'handled');
+  assert.deepEqual(pi.entries, before);
   assert.equal((await pi.input(command)).action, 'transform');
-  assert.equal((await pi.input(command + ' --checkout ' + cwd)).action, 'transform');
-  assert.deepEqual(pi.entries.slice(0, before.length), before);
   await pi.close();
 });
 
@@ -229,8 +372,7 @@ test('Published Build recovers across empty selections and confirms only unchang
   t.after(() => { mock.mock.restore(); syncBuiltinESMExports(); });
   git(cwd, 'remote', 'set-url', 'origin', 'git@github.com:fixture/target.git');
   const pi = await adapter(cwd);
-  await pi.input(command);
-  const { run } = pi.entries.at(-1).data;
+  const run = reserveBuild(pi, cwd);
   const checkout = join(cwd, '.runs/worktrees/linked');
   git(cwd, 'worktree', 'add', '-b', branch, checkout);
   const facts = { checkout, branch, head, repairsUsed: 0, repairLimit: 5 };
@@ -243,9 +385,10 @@ test('Published Build recovers across empty selections and confirms only unchang
     mkdirSync(attempt);
     const dispatch = { ...facts, role, workflow: 'build', task, parent: pi.sessionId, context, attempt, base: cwd,
       repair: false, ...(role === 'engineer' && { revisionPublication: publication }) };
+    if (role === 'engineer') rmSync(join(checkout, '.gitignore'));
     const outcome = { ...dispatch, state: 'completed', executionSettled: true, admitted: true,
       session: randomUUID(), upstreamStatus: 'completed', acceptance: false, reason: null,
-      ...(role === 'land' ? { publication } : { settledCandidate: { branch, head } }) };
+      ...(role === 'land' ? { publication } : { settledCandidate: { branch, head, edits: revisionSnapshot(checkout).digest } }) };
     writeFileSync(join(attempt, 'sdk-outcome.json'), JSON.stringify(outcome));
     pi.append('fight-build-sdk-attempt-v1', { ...dispatch, executionSettled: false });
     pi.append('fight-build-sdk-attempt-v1', outcome);
@@ -275,14 +418,13 @@ test('Published Build recovers across empty selections and confirms only unchang
   await pi.close();
   const resumed = await adapter(cwd, pi.entries, pi.sessionId);
   const deleted = join(checkout, '.gitignore'), pending = join(checkout, 'change.txt');
-  rmSync(deleted);
   const revise = command + ' --revise Continue the saved changes';
   const beforeStatus = { entries: [...resumed.entries], workflow: (await resumed.status()).workflow };
   assert.deepEqual(await resumed.input(command), { action: 'handled' });
   assert.ok([pr, head, '.gitignore'].every(fact => resumed.notices.at(-1).includes(fact)));
   assert.deepEqual({ entries: resumed.entries, workflow: (await resumed.status()).workflow }, beforeStatus);
   resumed.ui.confirm = async (_title, message) => {
-    assert.match(message, /older attempt/);
+    assert.match(message, /match the last settled Engineer revision/);
     assert.match(message, /\.gitignore/);
     return false;
   };
@@ -290,19 +432,20 @@ test('Published Build recovers across empty selections and confirms only unchang
   assert.match(resumed.notices.at(-1), /Revision paused/);
   resumed.ui.confirm = async () => { writeFileSync(pending, 'new edit'); return true; };
   assert.deepEqual(await resumed.input(revise), { action: 'handled' });
-  assert.match(resumed.notices.at(-1), /changed during confirmation/);
+  assert.match(resumed.notices.at(-1), /Pending local edits differ|changed during confirmation/);
+  rmSync(pending);
   resumed.ui.confirm = async () => true;
   const result = await resumed.input(revise);
   assert.equal(result.action, 'transform', resumed.notices.at(-1));
   assert.match(result.text, /confirmed the pending edits/);
   assert.match(result.text, /0 used, 5 approved/);
   assert.equal(existsSync(deleted), false);
-  assert.equal(readFileSync(pending, 'utf8'), 'new edit');
+  assert.equal(existsSync(pending), false);
   const { checkPublicationStage } = await import('../src/build/repair-owner.mjs');
   const request = { ...facts, task, base: cwd, context, workflow: 'build', role: 'engineer', repair: false };
   assert.equal(checkPublicationStage(resumed.ctx, request, resumed.entries).continueEdits, true);
   writeFileSync(pending, 'changed after confirmation');
-  assert.throws(() => checkPublicationStage(resumed.ctx, request, resumed.entries), /changed after confirmation/);
+  assert.throws(() => checkPublicationStage(resumed.ctx, request, resumed.entries), /changed after confirmation|Pending local edits differ/);
   assert.equal(resumed.entries.filter(e => e.customType === 'fight-build-sdk-attempt-v1').length, 5);
   await resumed.close();
 });
@@ -322,8 +465,7 @@ function ordinaryBuildLedger(facts) {
 test('Simplify resumes a completed local candidate without resetting the Build or its limits', async t => {
   const cwd = gitFixture(t, false), build = `/skill:build ${task}`;
   let pi = await adapter(cwd);
-  await pi.input(build);
-  const { run } = pi.entries.at(-1).data;
+  const run = reserveBuild(pi, cwd);
   const checkout = join(cwd, '.runs/worktrees/local'), context = join(run, 'context.md');
   git(cwd, 'worktree', 'add', '-b', branch, checkout);
   const base = git(checkout, 'rev-parse', 'HEAD');
@@ -474,14 +616,32 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
   mkdirSync(dirname(declaration));
   writeFileSync(declaration, 'sibling-v1\n');
   const publication = { pr, branch, head, baseBranch: 'develop' };
-  let advertised = head, prState = 'OPEN';
+  let advertised = head, prState = 'OPEN', loseAllocationResult = false;
+  const commandPath = join(cwd, 'bin/fight-project'), spawn = childProcess.spawnSync;
+  const slot = join(dirname(cwd), '.worktrees/target/source/native-selected-restoration');
+  const allocation = t.mock.method(childProcess, 'spawnSync', (file, args, options) => {
+    if (file !== commandPath) return spawn(file, args, options);
+    assert.deepEqual(args, ['fixture', 'worktree', task]);
+    const env = options.env;
+    assert.equal(options.cwd, cwd);
+    assert.equal(env.FIGHT_PROJECT_ROOT, cwd);
+    assert.equal(env.FIGHT_PROJECT_BRANCH, branch);
+    assert.equal(env.FIGHT_PROJECT_BASE_OID, head);
+    assert.equal(env.FIGHT_PROJECT_RETIRE_OID, undefined);
+    assert.equal(env.FIGHT_PROJECT_CHECKOUT, undefined); // The installed command selects the restoration path.
+    const rows = git(cwd, 'worktree', 'list', '--porcelain').split('\n\n');
+    const holder = rows.find(row => row.includes(`branch refs/heads/${branch}`));
+    const registered = holder?.startsWith(`worktree ${slot}\n`);
+    const diagnostic = holder && !registered ? 'Selected slot has a different Git assignment' :
+      existsSync(slot) && !registered ? 'Unregistered original source path retained' : '';
+    if (!diagnostic && !registered) git(cwd, 'worktree', 'add', '-b', branch, slot, head);
+    if (loseAllocationResult) throw Error('Lost installed allocation response');
+    return { status: diagnostic ? 1 : 0, stderr: diagnostic, stdout: JSON.stringify({ slug: 'fixture', action: 'worktree', task,
+      ...(diagnostic ? { completed: [] } : { checkout: slot, completed: ['checkout_ready'] }) }) };
+  });
   const exec = execFileSync;
   const mock = t.mock.method(childProcess, 'execFileSync', (name, args, ...rest) => {
-    if (name === join(cwd, 'bin/runtime')) {
-      assert.deepEqual(args, ['inspect', '--worktree', checkout]);
-      return JSON.stringify({ checkout, project: 'fight-wt-123456789abc', runtime: join(cwd, '.runs/runtime-absent'),
-        recovery: null, resources: { containers: [], networks: [], volumes: [] } });
-    }
+    assert.notEqual(name, join(cwd, 'bin/runtime'), 'Do not infer retirement from Docker inventory');
     if (name === 'gh') {
       if (advertised === undefined) throw Error('Controlled forge outage');
       const row = { url: pr, title: task, state: prState, isCrossRepository: false,
@@ -494,10 +654,9 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
     return exec(name, args, ...rest);
   });
   syncBuiltinESMExports();
-  t.after(() => { mock.mock.restore(); syncBuiltinESMExports(); });
+  t.after(() => { allocation.mock.restore(); mock.mock.restore(); syncBuiltinESMExports(); });
   let pi = await adapter(cwd);
-  await pi.input(command);
-  const { run } = pi.entries.at(-1).data;
+  const run = reserveBuild(pi, cwd);
   const attempt = join(run, 'land'), context = join(run, 'context.md');
   mkdirSync(attempt);
   mkdirSync(join(cwd, 'harness/pi'), { recursive: true });
@@ -509,7 +668,9 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
   writeFileSync(join(run, 'ledger.md'), ordinaryBuildLedger(facts) + '- Land handoff: land.md\n');
   const land = { ...facts, task, workflow: 'build', role: 'land', base: cwd, context, attempt, parent: pi.sessionId,
     state: 'completed', executionSettled: true, admitted: true, session: randomUUID(), upstreamStatus: 'completed',
-    acceptance: false, reason: null, publication };
+    acceptance: false, reason: null, publication,
+    project: { slug: 'fixture', installation: cwd, command: commandPath, supplier: null },
+    projectRetirement: { slug: 'fixture', task, action: 'down', checkout, ok: true, completed: ['source_retired'] } };
   writeFileSync(join(attempt, 'sdk-outcome.json'), JSON.stringify(land));
   pi.append('fight-build-sdk-attempt-v1', land);
   await pi.input('/skill:land TASK-79112');
@@ -612,14 +773,22 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
   const revise = text => `${command} --revise ${text}`;
   const operation = (revision, options = {}) => ({ task, pr, revision, ...options });
   pi.ui.confirm = async () => true;
-  const occupied = join(dirname(cwd), '.worktrees/target/source', `${task.toLowerCase()}-pr-${head.slice(0, 12)}`);
+  const occupied = slot;
   mkdirSync(occupied, { recursive: true });
   writeFileSync(join(occupied, 'foreign'), 'preserve');
   assert.deepEqual(await pi.input(revise(fullRevision)), { action: 'handled' });
-  assert.match(pi.notices.at(-1), /occupied/);
+  assert.match(pi.notices.at(-1), /Unregistered original source path retained/);
   assert.equal(readFileSync(join(occupied, 'foreign'), 'utf8'), 'preserve');
   assert.deepEqual(pi.entries, before);
   rmSync(occupied, { recursive: true });
+  const competing = join(dirname(cwd), 'competing');
+  git(cwd, 'worktree', 'add', '-b', branch, competing, head);
+  assert.deepEqual(await pi.input(revise(fullRevision)), { action: 'handled' });
+  assert.match(pi.notices.at(-1), /different Git assignment/);
+  assert.deepEqual(state(competing), [head, branch, '']);
+  assert.deepEqual(pi.entries, before);
+  git(cwd, 'worktree', 'remove', competing);
+  git(cwd, 'branch', '-D', branch);
   const ref = `refs/heads/${branch}`;
   git(remote, 'update-ref', '-d', ref);
   assert.deepEqual(await pi.input(revise(fullRevision)), { action: 'handled' });
@@ -674,6 +843,12 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
     checkConfirmation(title, message, fullRevision);
     return true;
   };
+  loseAllocationResult = true;
+  assert.deepEqual(await pi.input(revise(fullRevision)), { action: 'handled' });
+  assert.match(pi.notices.at(-1), /Lost installed allocation response/);
+  assert.deepEqual(pi.entries, before);
+  assert.deepEqual(state(occupied), [head, branch, '']);
+  loseAllocationResult = false;
   const selected = await pi.input(revise(fullRevision));
   assert.equal(selected?.action, 'transform', pi.notices.at(-1));
   assert.match(selected.text, /fresh Engineer/);
@@ -1030,8 +1205,7 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
 test('Return to Build uses its own checkout and accounting after other work in the same session', async t => {
   const cwd = gitFixture(t, false), command = '/skill:build ' + task;
   const pi = await adapter(cwd);
-  await pi.input(command);
-  const { run } = pi.entries.at(-1).data;
+  const run = reserveBuild(pi, cwd);
   const checkout = join(cwd, '.runs/worktrees/linked');
   git(cwd, 'worktree', 'add', '-b', branch, checkout);
   const facts = { checkout, branch, head: git(checkout, 'rev-parse', 'HEAD'), repairsUsed: 0, repairLimit: 7 };

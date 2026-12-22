@@ -28,11 +28,8 @@ Include required release scenarios and return to that coordinator; TASK routing 
    Apply the [QA scenario scope](../../../docs/engineering/QA.md#scenario-scope) and verify any approved opt-in
    against the TASK or operator amendment. Separate procedure walkthroughs from required live observations.
    No UI does not mean no QA. Use the [visual-evidence rules](../../../docs/engineering/QA.md#visual-evidence) to identify which
-   acceptance criteria need screenshots before preparing capture. Reuse Work's one Compose project/native state
-   (no Docker worker-registration/receipt gate) under the shared [resource procedure](../../../docs/engineering/RESOURCE_LIFECYCLE.md).
-   Use [private verification](../../../docs/engineering/RESOURCE_LIFECYCLE.md#prepare-an-isolated-task-for-private-verification)
-   for ordinary isolated checks. If the scenario needs real shared routing, exercise the explicit preview
-   and report that route separately; a private smoke receipt cannot satisfy it.
+   acceptance criteria need screenshots before preparing capture. Use the [installed project runbook](../../../docs/engineering/PROJECT_ENVIRONMENTS.md#use-from-pi)
+   for Work's assigned runtime, verified URLs and disposable QA retirement. Keep private smoke and shared routing evidence separate.
    Missing identity/prerequisites are INCOMPLETE, never another stack or shared/production fallback. Authorized
    disposable settings/credentials/terminals need no repeated permission. No global installation or shared stop.
 3. **Exercise the scoped change.** For changed behavior use the real browser/API/CLI/PTY/library/worker interface

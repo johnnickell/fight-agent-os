@@ -3,7 +3,7 @@ import test from 'node:test';
 import childProcess, { execFileSync } from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
 import { randomUUID } from 'node:crypto';
-import { appendFileSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, realpathSync, symlinkSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, realpathSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { adoptScope, claimBuild, checkBuildOwner, checkPublicationStage, checkScopeStage, intakeRun, pendingRevision, prepareReopening, prepareRestoration, recoveredPublications, releaseBuilds, resolveBuild } from '../src/build/repair-owner.mjs';
@@ -106,7 +106,7 @@ test('settled standalone Review leaves Build intake and Sync discovery alone', a
   await assert.rejects(resolve, /Build receipt conflicts/);
 });
 
-test('reconciles a legacy unpublished Land closeout without losing three of five repairs', async t => {
+test('reconciles recorded unpublished Land closeout without losing three of five repairs', async t => {
   const { resolve, build, checkout, git, task, attemptEntry } = fixture(t);
   const recordPath = `planning/tasks/${task.slice(5)}-TASK.md`, record = join(checkout, recordPath);
   const work = (...args) => git('-C', checkout, ...args);
@@ -140,7 +140,6 @@ test('reconciles a legacy unpublished Land closeout without losing three of five
     writeFileSync(join(outcome.attempt, 'sdk-outcome.json'), JSON.stringify(outcome));
     return attemptEntry(outcome);
   });
-  const entries = saveOutcome(row, prior);
   mkdirSync(join(row.base, 'planning/tasks'), { recursive: true });
   const upstream = note('TASK-00318', 'Upstream task');
   writeFileSync(join(row.base, collision), upstream);
@@ -151,6 +150,8 @@ test('reconciles a legacy unpublished Land closeout without losing three of five
   commit(work, 'Integrate upstream task while retaining the local follow-up in Git history');
   writeFileSync(record, note(task, 'Accepted subject', 'done'));
   const closed = commit(work, 'Administrative closeout');
+  row.localLand = { repo: 'fixture/target', head: closed };
+  const entries = saveOutcome(row, prior);
   const evidence = join(row.base, '.runs/tasks', task, 'runs/legacy-local-land');
   mkdirSync(evidence, { recursive: true });
   const land = join(evidence, 'land.md');
@@ -274,19 +275,20 @@ test('reconciles a legacy unpublished Land closeout without losing three of five
   assert.throws(() => checkPublicationStage(ctx, request, entries), /Git writer/);
   rmSync(lock);
 
-  // The legacy handoff names a checkpoint with a PR link that the current TASK no longer has.
+  // The recorded closeout names a PR link that the current TASK no longer has.
   writeFileSync(record, note(task, 'Accepted subject', 'done').replace('pr:\n', `pr: ${pr.url}\n`));
   const linked = commit(work, 'Record the exact PR at the retained closeout');
   writeFileSync(land, `# ${task} Land\n\n- Local closeout: \`${linked}\`\n`);
   writeFileSync(record, note(task, 'Accepted subject', 'done'));
   const descendant = commit(work, 'Later TASK edit drops the PR link');
   const continuation = { ...request, head: descendant };
+  const linkedEntries = saveOutcome({ ...row, localLand: { ...row.localLand, head: linked } }, prior);
   publishBranch();
   for (const isDraft of [false, true]) {
     history = [{ ...pr, headRefOid: descendant, isDraft }];
     const match = await resolve();
     assert.deepEqual([match.closeout.pr, match.closeout.localHead, match.closeout.isDraft], [pr.url, linked, isDraft]);
-    const prepare = () => checkPublicationStage(ctx, continuation, entries);
+    const prepare = () => checkPublicationStage(ctx, continuation, linkedEntries);
     const prepared = isDraft ? prepare() : undefined;
     if (isDraft) prepared.check();
     else assert.throws(prepare, /appears ready without a matching Land outcome/);
@@ -295,17 +297,18 @@ test('reconciles a legacy unpublished Land closeout without losing three of five
     assert.deepEqual([conflict.closeout.state, conflict.closeout.localHead, conflict.repairsUsed, conflict.limit],
       ['uncertain', linked, 3, 5]);
     assert.match(conflict.closeout.issue, /recorded PR.*\/93/);
-    assert.throws(() => checkPublicationStage(ctx, continuation, entries), /recorded PR.*\/93/);
+    assert.throws(() => checkPublicationStage(ctx, continuation, linkedEntries), /recorded PR.*\/93/);
     if (prepared) assert.throws(prepared.check, /recorded PR.*\/93/);
-    checkPublicationStage(ctx, { ...review, head: descendant }, entries).check();
+    checkPublicationStage(ctx, { ...review, head: descendant }, linkedEntries).check();
     const recorded = { ...row, head: descendant, closeoutLocal: { head: linked, repo: 'fixture/target' },
       publication: { pr: history[0].url, head: descendant, branch: row.branch, baseBranch: 'develop' } };
     assert.throws(() => recoverPublication(recorded, { head: descendant }, false), /conflicting original PR identities/);
   }
-  writeFileSync(land, '# No verifiable output identity\n');
+  const { localLand: _localLand, ...unrecorded } = row;
+  saveOutcome(unrecorded, prior); // Valid prose cannot replace the current-format settlement.
   const missing = await resolve();
   assert.deepEqual([missing.closeout.state, missing.repairsUsed, missing.limit], ['uncertain', 3, 5]);
-  assert.match(missing.closeout.issue, /exact local closeout commit/);
+  assert.match(missing.closeout.issue, /no exact local closeout identity/);
 
   // If Land pushed before making its first local closeout commit, its settled input can still be the retained output.
   const localLand = recordLocalLand({ ...row, head: descendant }, 'fixture/target');
@@ -345,32 +348,20 @@ test('holds an uncertain dispatch, a conflicting receipt, and a drifted checkout
   await assert.rejects(resolve, /cannot verify.*attempt.*settled.*original Pi session/i);
 });
 
-test('recovers an advanced legacy Engineer only for independent Review at unchanged accounting', async t => {
+test('holds an advanced Engineer checkout without a recorded candidate', async t => {
   const { resolve, build, checkout, git, attemptEntry } = fixture(t);
-  const { row, parent, approval } = build('legacy-engineer', { role: 'engineer' });
-  git('-C', checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--allow-empty', '-m', 'Engineer output');
+  const { row, receipt } = build('missing-engineer-output', { role: 'engineer' });
+  const before = readFileSync(receipt);
+  git('-C', checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--allow-empty', '-m', 'Unrecorded output');
   const head = git('-C', checkout, 'rev-parse', 'HEAD');
-  const recovered = await resolve();
-  assert.deepEqual([recovered.parent, recovered.previous, recovered.reviewHead, recovered.repairsUsed, recovered.limit],
-    [parent, row, head, 10, 10]);
-  const review = { ...row, head, role: 'reviewer', repair: false };
-  const old = { ...attemptEntry(row), id: approval.data.afterEntry };
-  for (const entries of [[old], [old, approval]]) {
-    assert.doesNotThrow(() => stageHistory(entries, review, parent));
-    for (const patch of [{ role: 'qa' }, { role: 'land' }, { role: 'engineer' }, { repairLimit: 15 }]) {
-      assert.throws(() => stageHistory(entries, { ...review, ...patch }, parent), /review-required/);
-    }
-    const unbound = attemptEntry({ ...review, admitted: false });
-    assert.throws(() => stageHistory([...entries, unbound], { ...review, role: 'qa' }, parent), /review-required/);
-    assert.doesNotThrow(() => stageHistory([...entries, unbound], review, parent));
-    assert.doesNotThrow(() => stageHistory([...entries, attemptEntry(review)], { ...review, role: 'qa' }, parent));
-  }
-  git('-C', checkout, 'switch', '-c', 'incorrect');
   await assert.rejects(resolve, /checkout branch or HEAD differs/);
+  assert.throws(() => checkScopeStage({ ...row, role: 'reviewer', head }, [attemptEntry(row)]), /Build candidate changed/);
+  assert.equal(git('-C', checkout, 'rev-parse', 'HEAD'), head);
+  assert.deepEqual(readFileSync(receipt), before);
 });
 
 for (const [name, repairsUsed] of [['clean repair', 5], ['partial implementation', 2]]) {
-  test(`dispatches fresh Review after an interrupted Engineer: ${name}`, async t => {
+  test(`requires recorded Engineer output before fresh Review: ${name}`, async t => {
     const { resolve, build, checkout, git, task, taskDir, attemptEntry } = fixture(t);
     const work = (...args) => git('-C', checkout, ...args);
     const commit = message => {
@@ -408,11 +399,18 @@ for (const [name, repairsUsed] of [['clean repair', 5], ['partial implementation
     const status = repairsUsed === 2 ? ' M code.txt\n?? draft-a\n?? draft-b\n?? draft-c' : 'clean';
     assert.equal(snapshot.digest === null, status === 'clean');
     const originalReceipts = [readFileSync(earlierReceipt), readFileSync(receipt)];
+    await assert.rejects(resolve, /without one matching operator scope decision/);
+    assert.deepEqual(revisionSnapshot(checkout), snapshot);
+    assert.deepEqual([readFileSync(earlierReceipt), readFileSync(receipt)], originalReceipts);
+    const completed = { ...row, state: 'completed', upstreamStatus: 'completed', settledCandidate: { head, branch: row.branch } };
+    entries[1].data = completed; // Separately model a worker that settled this exact output.
+    writeFileSync(receipt, JSON.stringify(completed));
+    save();
+    const settledReceipt = readFileSync(receipt);
     const resume = async () => {
       const selected = await resolve();
-      assert.deepEqual([selected.parent, selected.run, selected.reviewHead, selected.repairsUsed, selected.limit],
-        [parent, run, head, repairsUsed, 5]);
-      return { ...row, head: selected.reviewHead, role: 'reviewer', record, reviewBase: earlier.head,
+      assert.deepEqual([selected.parent, selected.run, selected.repairsUsed], [parent, run, repairsUsed]);
+      return { ...row, head, role: 'reviewer', record, reviewBase: earlier.head,
         timeout: 10, repair: false, repairsUsed: selected.repairsUsed, repairLimit: selected.limit };
     };
     const fresh = (request, name) => {
@@ -484,33 +482,29 @@ for (const [name, repairsUsed] of [['clean repair', 5], ['partial implementation
     await assert.rejects(resolve, /without one matching operator scope decision/);
     await assert.rejects(dispatch({ ...request, repairLimit: 8 }), /accounting-changed/);
     const staleApproval = entries.pop();
-    await assert.rejects(dispatch(request), /The Build candidate changed/);
+    await assert.rejects(dispatch({ ...request, repairLimit: 5 }), /The Build candidate changed/);
     entries.push(staleApproval);
-    lastEngineer.data = row; writeFileSync(receipt, originalReceipts[1]); save();
+    lastEngineer.data = completed; writeFileSync(receipt, settledReceipt); save();
     assert.equal(records.size, 0);
 
     try {
       const refused = await dispatch(request);
       if (repairsUsed === 2) writeFileSync(join(checkout, 'draft-a'), 'draft-a');
       assert.deepEqual([refused.admitted, refused.executionSettled, refused.repair, refused.repairsUsed, refused.repairLimit],
-        [false, true, false, repairsUsed, 5]);
-      const retry = await resume();
-      await assert.rejects(dispatch({ ...retry, repairLimit: 8 }), /legacy-engineer-review-required/);
-      for (const role of ['qa', 'land', 'engineer']) {
-        await assert.rejects(dispatch({ ...retry, role, reviewBase: undefined }), /legacy-engineer-review-required/);
-      }
+        [false, true, false, repairsUsed, 8]);
+      const retry = { ...await resume(), repairLimit: 8 };
       assert.equal(records.size, 2);
       refuse = null;
       const result = await dispatch(fresh(retry, '03-review'));
       assert.deepEqual([result.state, result.admitted, result.executionSettled, result.acceptance, result.repair,
-        result.repairsUsed, result.repairLimit], ['completed', true, true, false, false, repairsUsed, 5]);
+        result.repairsUsed, result.repairLimit], ['completed', true, true, false, false, repairsUsed, 8]);
       assert.deepEqual([result.reviewSubject.head, result.reviewSubject.branch, result.reviewSubject.snapshot, result.reviewSubject.status],
         [head, row.branch, snapshot.digest, status]);
       assert.deepEqual(bindings.map(binding => [binding.reviewPass, binding.parent, binding.head, binding.checkout]),
         ['standards', 'spec'].map(pass => [pass, parent, head, checkout]));
       assert.equal(new Set(bindings.map(binding => binding.sessionId)).size, 2);
       assert.deepEqual(revisionSnapshot(checkout), snapshot);
-      assert.deepEqual([readFileSync(earlierReceipt), readFileSync(receipt)], originalReceipts);
+      assert.deepEqual([readFileSync(earlierReceipt), readFileSync(receipt)], [originalReceipts[0], settledReceipt]);
     } finally { releaseBuilds(parent, taskDir); }
   });
 }
@@ -715,7 +709,7 @@ test('reconciles the original prepared start before and after publication prefli
   const first = { workflow: 'build', parent, task, base, checkout, branch, head, context, role: 'engineer',
     attempt: join(run, '01-engineer'), repairsUsed: 0, repairLimit: 5, executionSettled: true };
   const land = { ...first, role: 'land', attempt: join(run, '04-land'), repairsUsed: 1, admitted: true, state: 'completed',
-    upstreamStatus: 'completed', acceptance: false, session: randomUUID() };
+    upstreamStatus: 'completed', acceptance: false, session: randomUUID(), publication: null };
   for (const row of [first, land]) {
     mkdirSync(row.attempt);
     writeFileSync(join(row.attempt, 'sdk-outcome.json'), JSON.stringify(row));
@@ -740,18 +734,18 @@ test('reconciles the original prepared start before and after publication prefli
   recoveredPublications.set(ctx.sessionManager, { entry: entries.at(-1).id, context, prepared: true });
   assert.throws(preflight, /prepared start facts/);
   recoveredPublications.delete(ctx.sessionManager);
-  assert.equal((await resolve()).repairsUsed, 1);
-  preflight().check();
+  await assert.rejects(resolve(), /prepared start facts/);
+  assert.throws(preflight, /prepared start facts/);
   writeFileSync(ledger, original);
   preflight().check();
 });
 
-test('offers the Slim-shaped legacy publication for explicit revision without changing evidence or pending edits', async t => {
+test('uses the exact recorded publication for revision without changing evidence or pending edits', async t => {
   const { resolve, build, checkout, git, attemptEntry, taskDir } = fixture(t);
   const { file, row, receipt } = build('legacy-land', { role: 'land', repairsUsed: 1, repairLimit: 5,
     upstreamStatus: 'completed', reason: null, reportObservation: null, session: randomUUID(), acceptance: false });
-  let entry;
-  const writeHistory = (data = row) => {
+  let entry, savedLand;
+  const writeHistory = (data = savedLand ?? row) => {
     entry = attemptEntry(data);
     writeFileSync(file, [{ type: 'session', id: row.parent, cwd: checkout }, entry].map(item => JSON.stringify(item) + '\n').join(''));
     writeFileSync(receipt, JSON.stringify(data));
@@ -818,31 +812,20 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
     headRefName: row.branch, headRefOid: b, baseRefName: 'develop', isDraft: false };
   const setPR = changes => { rows = [{ ...live, ...changes }]; };
   setPR();
-  const context = readFileSync(row.context);
-  try {
-    appendFileSync(row.context, '\norigin: git@github.com:fixture/target.git\n');
-    writeHistory({ ...row, publicationBase: 'develop' });
-    publicationReads = [];
-    const legacy = await resolve();
-    assert.equal(legacy.publication.head, b);
-    assert.equal(legacy.legacyInput, a);
-    assert.deepEqual(publicationReads, ['all', 'ref']);
-  } finally {
-    publicationReads = undefined;
-    writeFileSync(row.context, context);
-    writeHistory();
-  }
+  writeHistory({ ...row, publicationBase: 'develop' });
+  await assert.rejects(resolve, /Land did not complete|original harness/);
+  savedLand = { ...row, publicationBase: 'develop', publication: { pr, branch: row.branch, baseBranch: 'develop', head: b } };
+  writeHistory();
   for (const path of paths) appendFileSync(join(checkout, path), 'Pending edit\n');
   const edits = () => paths.map(path => readFileSync(join(checkout, path), 'utf8'));
   const original = [readFileSync(file, 'utf8'), readFileSync(receipt, 'utf8'), edits()];
   const recovered = await resolve();
-  assert.deepEqual([recovered.legacyInput, recovered.previous.head, recovered.publication.head, recovered.repairsUsed, recovered.limit],
-    [a, a, b, 1, 5]);
+  assert.deepEqual([recovered.previous.head, recovered.publication.head, recovered.repairsUsed, recovered.limit], [a, b, 1, 5]);
   for (const path of paths) assert.ok(publicationDiff(row.base, a, b).includes(path));
   const ctx = { cwd: row.base, sessionManager: { getSessionId: () => row.parent } };
   const request = { ...row, role: 'engineer', head: b, repair: false };
   assert.throws(() => checkPublicationStage(ctx, request, [entry]), /pending edits/i);
-  assert.throws(() => checkPublicationStage(ctx, { ...request, role: 'land' }, [entry]), /retained Land checkout is not clean/);
+  assert.throws(() => checkPublicationStage(ctx, { ...request, role: 'land' }, [entry]), /Only a fresh Engineer/);
   assert.throws(() => checkPublicationStage(ctx, { ...request, repair: true }, [entry]), /without a repair debit/);
   const native = { ...ctx, mode: 'tui' };
   publishWorkflow(native.sessionManager, { skill: 'build', launcher: null });
@@ -866,8 +849,8 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   }
   for (const change of [{ headRefOid: a }, { baseRefName: 'main' }, { state: 'CLOSED' }, { headRefName: 'other' }]) {
     setPR(change);
-    await assert.rejects(resolve, /Publication PR|published PR head disagree|no verified local branch/);
-    assert.throws(() => checkPublicationStage(ctx, request, [entry]), /Publication PR|published PR head disagree|no verified local branch/);
+    await assert.rejects(resolve, /Publication PR|exact open PR head changed|no verified local branch/);
+    assert.throws(() => checkPublicationStage(ctx, request, [entry]), /Publication PR|exact open PR head changed|no verified local branch/);
   }
   rows = [live, { ...live, url: 'https://github.com/fixture/target/pull/50' }];
   await assert.rejects(resolve, /Ambiguous publication/);
@@ -878,14 +861,14 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   try {
     git('push', remote, `${merge}:${ref}`);
     setPR({ headRefOid: merge });
-    assert.equal((await resolve()).publication.head, merge);
+    await assert.rejects(resolve, /exact open PR head changed/);
   } finally { setRemoteHead(b); git('-C', checkout, 'update-ref', 'HEAD', b, merge); }
   const wrongParent = git('-C', checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
     'commit-tree', tree, '-p', git('rev-parse', 'develop'), '-m', 'Unrelated ancestry');
   git('-C', checkout, 'update-ref', 'HEAD', wrongParent, b);
   try {
     setPR({ headRefOid: wrongParent });
-    await assert.rejects(resolve, /not a local commit descending/);
+    await assert.rejects(resolve, /retained Land checkout does not contain the published head/);
   } finally { git('-C', checkout, 'update-ref', 'HEAD', b, wrongParent); }
   writeFileSync(join(checkout, 'unexpected.mjs'), 'export const changed = true;\n');
   git('-C', checkout, 'add', 'unexpected.mjs');
@@ -898,10 +881,8 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   try {
     git('push', remote, `+${wrongDelta}:${ref}`); // Only the disposable test remote.
     setPR({ headRefOid: wrongDelta });
-    const proposed = await resolve();
-    assert.deepEqual([proposed.legacyInput, proposed.publication.head], [a, wrongDelta]);
-    assert.match(publicationDiff(row.base, a, wrongDelta), /unexpected\.mjs/);
-    assert.throws(() => checkPublicationStage(ctx, { ...request, head: wrongDelta }, [entry]), /pending edits/i);
+    await assert.rejects(resolve, /retained Land checkout does not contain the published head/);
+    assert.throws(() => checkPublicationStage(ctx, { ...request, head: wrongDelta }, [entry]), /exact open PR head changed/);
   } finally { setRemoteHead(b); git('-C', checkout, 'update-ref', 'HEAD', b, wrongDelta); }
   setPR();
   assert.deepEqual([readFileSync(file, 'utf8'), readFileSync(receipt, 'utf8'), edits()], original);
@@ -910,8 +891,6 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   git('branch', 'delivery');
   setPR({ baseRefName: 'delivery' });
   assert.equal(capturePublication(row, { pr, baseBranch: 'delivery' }).baseBranch, 'delivery');
-  assert.equal((await resolve()).publication.baseBranch, 'delivery');
-  writeHistory({ ...row, publicationBase: 'develop' });
   await assert.rejects(resolve, /Publication PR.*base/);
   writeHistory();
   setPR();
@@ -1136,7 +1115,7 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
           record(deliver, { state: 'error', reason: 'stage-publication-unverified', publicationError });
           setPR({ isDraft: true });
           assert.equal((await resolve()).publication.draft, true);
-          assert.equal(admit(deliver).cleanupOnly, false);
+          assert.equal(admit(deliver).publication.draft, true);
           // The flag changes externally. Land stopped without a readiness attempt.
           await expectUnexpectedReadyHeld(delivery);
           setPR({ isDraft: false });
@@ -1278,7 +1257,7 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
             restore(valid);
             const next = await resolve();
             assert.deepEqual([next.publication.pr, next.publication.head, next.publication.draft, next.repairsUsed], [pr, repaired, undefined, 2]);
-            assert.equal(admit(revised).cleanupOnly, true);
+            assert.throws(() => admit(revised), /resume.*retire|already.*ready|verified ready/i);
             assert.deepEqual(readFileSync(receipt), original);
             assert.deepEqual(readFileSync(file), history);
           } finally {
@@ -1292,15 +1271,13 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
         setReady();
         const stillLocal = await resolve();
         assert.deepEqual([stillLocal.revisionReady, stillLocal.publication.draft], [false, undefined]);
-        const cleanupAfterLostRead = admit(revised);
-        assert.equal(cleanupAfterLostRead.cleanupOnly, true);
-        cleanupAfterLostRead.check();
+        assert.throws(() => admit(revised), /resume.*retire|already.*ready|verified ready/i);
         const mismatched = [...attempts];
         mismatched[mismatched.length - 2] = attemptEntry({ ...attempts.at(-2).data, publicationBase: 'delivery' });
         assert.throws(() => checkPublicationStage(ctx, revised, mismatched), /does not match the original draft/);
         setReady({ headRefOid: b });
         await assert.rejects(resolve, /head changed/);
-        assert.throws(cleanupAfterLostRead.check, /head changed/);
+        assert.throws(() => admit(revised), /head changed/);
         setReady();
         git('update-ref', tracking, repaired);
         git('worktree', 'remove', checkout);
@@ -1379,13 +1356,11 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
         const next = await resolve();
         assert.deepEqual([next.revisionReady, next.publication.pr, next.publication.head, next.publication.draft, next.repairsUsed],
           [true, pr, repaired, undefined, 2]);
-        const cleanup = admit(revised);
-        assert.equal(cleanup.cleanupOnly, true);
-        assert.deepEqual(cleanup.publication, ready);
+        assert.throws(() => admit(revised), /Only a fresh Engineer revision.*completed Land/i);
         setReady({ isDraft: true });
-        assert.throws(cleanup.check, /draft/);
+        await assert.rejects(resolve, /exact PR.*draft.*readiness/i);
         setReady();
-        cleanup.check();
+        assert.equal((await resolve()).publication.head, ready.head);
       } finally {
         if (repaired) {
           git('-C', checkout, 'update-ref', 'HEAD', b, repaired);
@@ -1438,7 +1413,7 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   const snapshot = () => evidence.map(path => readFileSync(path, 'utf8'));
   const before = snapshot();
   setPR({ headRefOid: a });
-  await assert.rejects(resolve, /published PR head disagree/);
+  await assert.rejects(resolve, /exact open PR head changed/);
   setPR();
   const retry = await resolve();
   assert.deepEqual([retry.previous, retry.checkpoint, retry.publication, retry.revisionReady, retry.repairsUsed, retry.limit],
@@ -1454,7 +1429,7 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
     for (const path of paths) writeFileSync(join(checkout, path), git('-C', checkout, 'show', `${b}:${path}`) + '\n');
     const fresh = retryStage();
     setPR({ headRefOid: a });
-    assert.throws(fresh.check, /published PR head disagree/);
+    assert.throws(fresh.check, /exact open PR head changed/);
     setPR();
     fresh.check();
     writeFileSync(receipt, JSON.stringify({ ...row, head: b }));
@@ -1504,15 +1479,20 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
       const deleted = join(checkout, paths[0]);
       rmSync(deleted);
       try {
-        const snapshot = pendingRevision(unchanged);
-        assert.ok(snapshot.legacy && snapshot.files.includes(paths[0]) && snapshot.files.includes('pending-revision.txt'));
+        const snapshot = revisionSnapshot(checkout);
+        assert.ok(snapshot.files.includes(paths[0]) && snapshot.files.includes('pending-revision.txt'));
+        assert.throws(() => pendingRevision(unchanged), /Pending local edits/);
         pin.edits = snapshot.digest;
         const recorded = edits => pendingRevision({ ...unchanged, settledCandidate: { ...unchanged.settledCandidate, edits } });
-        assert.equal(recorded(pin.edits).legacy, false);
+        assert.deepEqual(recorded(pin.edits), snapshot);
         assert.throws(() => recorded(null), /Pending local edits/);
         assert.throws(() => recorded('unavailable'), /Pending local edits/);
         assert.equal(pendingRevision(refusal), undefined);
-        const approved = resumeStage();
+        assert.throws(resumeStage, /Pending local edits differ from the verified Engineer outcome/);
+        const withEdits = { ...unchanged, settledCandidate: { ...unchanged.settledCandidate, edits: snapshot.digest } };
+        const recordedEnd = saveRefusal(withEdits, unchangedStart);
+        pin.entry = recordedEnd.id;
+        const approved = checkPublicationStage(native, request, [landEntry, unchangedStart, recordedEnd]);
         approved.check();
         assert.equal(readFileSync(pending, 'utf8'), 'Uncommitted work');
         writeFileSync(pending, 'Other local work');
@@ -1520,6 +1500,8 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
         assert.throws(approved.check, /Pending local edits/);
       } finally {
         git('-C', checkout, 'restore', '--', paths[0]);
+        saveRefusal(unchanged, unchangedStart);
+        pin.entry = unchangedEnd.id;
         delete pin.edits;
       }
     } finally { rmSync(pending); }
@@ -1539,8 +1521,8 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   writeFileSync(row.context, 'Original origin: `git@github.com:fixture/target.git`\n');
   const readyRequest = { ...request, role: 'land', publicationBase: 'develop', attempt: join(recovered.run, '26-land'),
     record: join(checkout, taskPath) };
-  for (const savedPublication of [publication, undefined]) {
-    writeHistory({ ...row, publicationBase: 'develop', ...(savedPublication && { publication: savedPublication }) });
+  {
+    writeHistory({ ...row, publicationBase: 'develop', publication });
     const saved = [readFileSync(file, 'utf8'), readFileSync(receipt, 'utf8')];
     const preflight = checkPublicationStage(ctx, request, [entry]);
     const exact = await resolve();
@@ -1576,7 +1558,7 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
     assert.equal((await resolve()).revisionReady, true);
     assert.deepEqual([readFileSync(file, 'utf8'), readFileSync(receipt, 'utf8')], saved);
   }
-  for (const pin of [{ publicationPR: 'https://github.com/fixture/target/pull/50' },
+  for (const pin of [{ publication, publicationPR: 'https://github.com/fixture/target/pull/50' },
     { publication: { ...publication, pr: 'https://github.com/fixture/target/pull/50' } }]) {
     writeHistory({ ...row, publicationBase: 'develop', ...pin });
     await assert.rejects(resolve, /conflicting.*PR identit/i);
@@ -1587,8 +1569,8 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   try {
     for (const isDraft of [false, true]) {
       setPR({ headRefOid: unlinked, isDraft });
-      await assert.rejects(resolve, /original PR identity.*missing/i);
-      assert.throws(() => checkPublicationStage(ctx, { ...request, head: unlinked }, [entry]), /original PR identity.*missing/i);
+      await assert.rejects(resolve, /Land did not complete|original harness/);
+      assert.throws(() => checkPublicationStage(ctx, { ...request, head: unlinked }, [entry]), /Land did not complete|original harness/);
     }
   } finally {
     git('-C', checkout, 'update-ref', 'HEAD', b, unlinked);
@@ -1663,7 +1645,7 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   await assert.rejects(resolve, /stage-checkout-mismatch/);
 });
 
-test('finds a reopened TASK in a merged PR after the original checkout and branch are retired', async t => {
+test('uses the installed command for an authorized TASK reopening after recorded Land and merge', async t => {
   let release = () => {};
   t.after(() => release());
   const { resolve, build, checkout, git } = fixture(t);
@@ -1689,7 +1671,9 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
   git('update-ref', 'refs/remotes/origin/develop', merge);
   git('worktree', 'remove', checkout);
   git('branch', '-D', row.branch);
-  const original = { ...row, head: a };
+  const commandPath = join(row.base, 'bin/fight-project');
+  const project = { slug: 'fixture', installation: row.base, command: commandPath, supplier: null };
+  const original = { ...row, head: a, publication: { pr, branch: row.branch, baseBranch: 'develop', head: b }, project };
   const file = join(row.base, `${row.parent}.jsonl`);
   const entry = { id: randomUUID(), type: 'custom', customType: 'fight-build-sdk-attempt-v1', data: original };
   const save = (data, prior = []) => {
@@ -1699,6 +1683,37 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
   };
   save(original);
   const execute = execFileSync;
+  const spawn = childProcess.spawnSync;
+  const allocation = t.mock.method(childProcess, 'spawnSync', (command, args, options) => {
+    if (command !== commandPath) return spawn(command, args, options);
+    assert.deepEqual(args, ['fixture', 'worktree', row.task]);
+    const { FIGHT_PROJECT_CHECKOUT: bound, FIGHT_PROJECT_BRANCH: branch, FIGHT_PROJECT_BASE_OID: onto,
+      FIGHT_PROJECT_PLAN_REOPENING: plan } = options.env;
+    assert.equal(options.cwd, row.base);
+    assert.equal(branch, 'feature/task-00317-after-pr-49');
+    const placement = join(row.base, '.runs/native-selected-slot');
+    const report = (path, completed, stderr = '') => ({ status: stderr ? 1 : 0, stderr,
+      stdout: JSON.stringify({ slug: 'fixture', task: row.task, action: 'worktree', checkout: path, completed }) });
+    if (plan) {
+      assert.equal(bound, undefined);
+      assert.equal(onto, undefined);
+      const layout = join(row.base, '.config/fight-worktree-layout');
+      if (existsSync(layout)) return report(null, [], 'Invalid worktree layout declaration');
+      if (existsSync(placement) || git('branch', '--list', branch)) {
+        return report(null, [], 'Replacement branch or checkout already exists without a bound preparation');
+      }
+      return report(placement, ['checkout_planned']);
+    }
+    if (bound) assert.equal(bound, placement);
+    const path = bound ?? join(row.base, '.runs/worktrees', `${row.task.toLowerCase()}-pr-${onto.slice(0, 12)}`);
+    assert.equal(onto, bound ? merge : replacementPR.headRefOid);
+    if (!existsSync(path)) {
+      const retained = git('branch', '--list', branch);
+      git('worktree', 'add', ...(retained ? [path, branch] : ['-b', branch, path, onto]));
+    }
+    return report(path, ['checkout_ready']);
+  });
+  t.after(() => { allocation.mock.restore(); syncBuiltinESMExports(); });
   const openPR = 'https://github.com/fixture/target/pull/50';
   const conflict = /competing open PR https:\/\/github\.com\/fixture\/target\/pull\/50/;
   const ref = `refs/heads/${row.branch}`, locator = `origin/${ref}`;
@@ -1753,22 +1768,17 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
   assert.deepEqual([recovered.parent, recovered.previous, recovered.repairsUsed, recovered.limit], [row.parent, original, 1, 5]);
   assert.deepEqual([recovered.merged.pr, recovered.merged.head, recovered.merged.merge], [pr, c, merge]);
   assert.notEqual(c, b);
-  await t.test('does not skip invalid history or choose between two plausible legacy closeout heads', () => {
-    const treeCommit = (tree, ...parents) => git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
-      'commit-tree', `${tree}^{tree}`, ...parents.flatMap(parent => ['-p', parent]), '-m', 'Controlled history');
-    const invalid = treeCommit(c, a); // Changes requirements before the purported administrative closeout.
-    const reverted = treeCommit(b, invalid);
-    const duplicate = treeCommit(b, b); // The forge proves the later merge, not which of these two heads Land published.
-    for (const [after, reason] of [[reverted, /Legacy TASK closeout does not identify this PR/],
-      [duplicate, /More than one commit could be the legacy Land closeout/]]) {
-      const head = treeCommit(c, after), merged = treeCommit(c, row.head, head);
-      git('update-ref', 'refs/remotes/origin/develop', merged);
-      try { assert.throws(() => reopenedTask(original, { ...recovered.merged, head, merge: merged }), reason); }
-      finally { git('update-ref', 'refs/remotes/origin/develop', merge); }
-    }
+  await t.test('does not infer the Land publication from the current commit history', async () => {
+    const historical = { ...original, publication: undefined };
+    save(historical);
+    try {
+      await assert.rejects(resolve, /Land did not complete|original harness/);
+      assert.throws(() => reopenedTask(historical, recovered.merged), /no recorded publication/);
+      assert.equal(allocation.mock.callCount(), 0);
+    } finally { save(original); }
   });
   state = 'CLOSED';
-  await assert.rejects(resolve, /original checkout is unavailable/);
+  await assert.rejects(resolve, /no verified merge was found/);
   state = 'MERGED';
   assert.throws(() => prepareReopening(recovered, assert.fail), /original Build lock/);
   claimBuild(recovered.taskDir, recovered.parent, recovered.run);
@@ -1792,20 +1802,17 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
       assert.throws(hold, error => error.message.includes(locator) && error.message.includes('verify'));
     } finally { oldRemote = undefined; remoteUnavailable = false; }
   });
-  await t.test('a legacy retired checkout reports the competing open PR before replacement preparation', async () => {
+  await t.test('a retired checkout reports the competing open PR before replacement preparation', async () => {
     oldBranchOpen = true;
     try {
       assert.throws(() => prepareReopening(recovered, () => assert.fail('Saved replacement intent')), conflict);
       await assert.rejects(resolve, conflict);
     } finally { oldBranchOpen = false; }
   });
-  const recorded = { ...original, publication: { pr, branch: row.branch, baseBranch: 'develop', head: b } };
-  for (const [name, head, data] of [
-    ['legacy Land receipt with the closeout ref and matching recorded base', b, { ...original, publicationBase: 'develop' }],
-    ['recorded Land publication with the merged PR head ref', c, recorded],
-  ]) {
+  const recorded = { ...original, publicationBase: 'develop' };
+  for (const [name, head] of [['recorded closeout ref', b], ['recorded publication with the merged PR head ref', c]]) {
     await t.test(name, async () => {
-      save(data);
+      save(recorded);
       git('update-ref', ref, head);
       oldRemote = head;
       try {
@@ -1874,6 +1881,20 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
   oldBranchOpen = true;
   try { await assert.rejects(resolve, conflict); }
   finally { oldBranchOpen = false; }
+  const preparationEntries = [first, entry];
+  await t.test('a mismatched explicit path or a pre-existing replacement ref does not allocate', () => {
+    const before = git('worktree', 'list', '--porcelain');
+    assert.throws(() => prepareReopening(recordedRecovery, assert.fail, preparationEntries, path => {
+      assert.equal(path, join(row.base, '.runs/native-selected-slot'));
+      throw Error('Requested path does not match the native plan');
+    }), /Requested path does not match/);
+    const branch = replacementRef.slice('refs/heads/'.length);
+    git('branch', branch, merge);
+    try {
+      assert.throws(() => prepareReopening(recordedRecovery, assert.fail, preparationEntries), /already exists without a bound preparation/);
+      assert.equal(git('worktree', 'list', '--porcelain'), before);
+    } finally { git('branch', '-D', branch); }
+  });
   let transition;
   assert.throws(() => prepareReopening(recordedRecovery, (customType, data) => {
     transition = { type: 'custom', customType, data, id: randomUUID() };
@@ -1891,7 +1912,7 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
   assert.deepEqual(prepareReopening(resumed, assert.fail, preparation), data);
   assert.equal(git('worktree', 'list', '--porcelain').match(new RegExp(`branch refs/heads/${data.branch}`, 'g')).length, 1);
   const ctx = { cwd: row.base, sessionManager: { getSessionId: () => row.parent } };
-  const request = { ...original, ...dispatchIdentity, ...data, record: join(data.checkout, data.record), head: merge, role: 'engineer', repair: false };
+  const request = { ...row, ...dispatchIdentity, ...data, record: join(data.checkout, data.record), head: merge, role: 'engineer', repair: false };
   await t.test('merged stage preflight and admission use the prepared Build despite an earlier settled Sync', () => {
     const mixed = [earlier, ...preparation];
     assert.doesNotThrow(() => stageHistory(mixed, request, row.parent, undefined, data));
@@ -2380,7 +2401,7 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
           try {
             const admit = () => checkPublicationStage(ctx, atCloseout, [...history, ...captured]);
             const binding = admit();
-            assert.equal(binding.cleanupOnly, false);
+            assert.equal(binding.publication.draft, true);
             assert.equal((await resolve()).publication.draft, true);
             const beforeQA = readFileSync(file);
             const blocked = settle('replacement-draft-qa-backup', { ...qa, head: closed, deliveryPublication: binding.publication,
@@ -2484,15 +2505,14 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
           } finally { state = 'MERGED'; }
           writeFileSync(handoff, `Readiness: ${JSON.stringify(readiness(late.attempt, { ...admission, head: closed }))}\n`);
           assert.equal((await resolve()).publication.draft, undefined);
-          const recoveredBinding = checkPublicationStage(ctx, atCloseout, history);
-          assert.equal(recoveredBinding.closeoutHead, closed);
-          recoveredBinding.check();
-          await t.test('a refused cleanup cannot replace lost readiness proof', async () => {
+          const readyPublication = { pr: openPR, baseBranch: 'develop', branch: data.branch, head: closed };
+          assert.throws(() => checkPublicationStage(ctx, atCloseout, history), /already ready.*retirement/i);
+          await t.test('a retired cleanup-only receipt holds the old run without replacing evidence', async () => {
             const previousHistory = readFileSync(file);
             const originalProof = readFileSync(handoff);
-            const deliveryPublication = { ...recoveredBinding.publication, draft: true };
+            const deliveryPublication = { ...readyPublication, draft: true };
             const refusedCleanup = settle('replacement-cleanup-lost-proof', { ...atCloseout, landRecord: path,
-              cleanupOnly: true, landAdmission: recoveredBinding.publication, deliveryPublication,
+              cleanupOnly: true, landAdmission: readyPublication, deliveryPublication,
               settledCandidate: undefined, state: 'error', admitted: false, upstreamStatus: 'error',
               reason: 'stage-publication-changed', publicationAdmissionError: 'Controlled loss at admission',
               id: 'fixture-no-cleanup', session: null, effective: null });
@@ -2502,17 +2522,12 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
             const original = readFileSync(receipt);
             rmSync(handoff);
             try {
-              assert.match((await resolve()).readinessHold, /Hold delivery and cleanup/);
-              assert.throws(() => checkPublicationStage(ctx, atCloseout, attempts), /Hold delivery and cleanup/);
-              checkPublicationStage(ctx, evidenceQA, attempts).check();
-              attempts.push(...settle('replacement-qa-after-cleanup-refusal', { ...evidenceQA, deliveryPublication,
-                settledCandidate: undefined, state: 'completed', id: 'fixture-qa', session: randomUUID(),
-                upstreamStatus: 'completed', effective: { provider: qa.provider, model: qa.model, thinking: qa.thinking } }));
-              assert.match((await resolve()).readinessHold, /Hold delivery and cleanup/);
-              assert.throws(() => checkPublicationStage(ctx, atCloseout, attempts), /Hold delivery and cleanup/);
+              await assert.rejects(resolve, /original harness installation/);
+              for (const stage of [atCloseout, evidenceQA]) {
+                assert.throws(() => checkPublicationStage(ctx, stage, attempts), /original harness installation/);
+              }
               writeFileSync(handoff, originalProof);
-              assert.equal((await resolve()).readinessHold, undefined);
-              assert.equal(checkPublicationStage(ctx, atCloseout, attempts).cleanupOnly, true);
+              await assert.rejects(resolve, /original harness installation/);
               assert.deepEqual(readFileSync(receipt), original);
             } finally {
               writeFileSync(handoff, originalProof);
@@ -2520,25 +2535,26 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
               for (const attempt of saved.splice(savedBeforeQA - 1)) rmSync(attempt, { recursive: true, force: true });
             }
           });
-          await t.test('captured readiness allows authorized cleanup on the exact replacement', async t => {
+          await t.test('captured readiness leaves retirement pending without repeating Land', async t => {
             const beforeReady = readFileSync(file);
             const settledReady = settle('replacement-ready-captured', attempt => {
-              const deliveryPublication = { ...recoveredBinding.publication, draft: true };
+              const deliveryPublication = { ...readyPublication, draft: true };
               const landReadiness = readiness(attempt, deliveryPublication);
               const publication = capturePublication({ ...atCloseout, attempt, deliveryPublication, landReadiness }, deliveryPublication, closed);
-              return { ...atCloseout, landRecord: path, settledCandidate: undefined, publication, deliveryPublication, landReadiness,
+              return { ...atCloseout, project, landRecord: path, settledCandidate: undefined,
+                publication, deliveryPublication, landReadiness,
                 state: 'completed', reason: null, id: 'fixture-ready', upstreamStatus: 'completed', session: randomUUID(),
                 effective: { provider: land.provider, model: land.model, thinking: land.thinking } };
             });
             const ready = settledReady.at(-1).data.publication;
             try {
-              const start = () => checkPublicationStage(ctx, atCloseout, [...history, ...settledReady]);
+              const start = (stage = atCloseout) => checkPublicationStage(ctx, stage, [...history, ...settledReady]);
               const resumed = await oneObservation(resolve, 'open');
               assert.equal(resumed.publication.head, closed);
-              assert.equal(resumed.retirement.state, 'pending');
+              assert.deepEqual(resumed.retirement, { publication: ready, state: 'pending' });
               assert.equal(resumed.repairsUsed, 1);
-              const binding = await oneObservation(start, 'open');
-              assert.equal(binding.cleanupOnly, true);
+              assert.throws(() => start(), /Only a fresh Engineer revision.*completed Land/i);
+              const binding = await oneObservation(() => start({ ...atCloseout, role: 'engineer' }), 'open');
               assert.deepEqual(binding.publication, ready);
               await oneObservation(binding.check, 'open');
               replacementUnavailable = true;
@@ -2643,97 +2659,24 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
               await assert.rejects(resolve, /original merged publication changed/i);
               assert.throws(binding.check, /original merged publication changed/i);
               state = 'MERGED';
-              const retryHistory = [...history, ...settledReady];
-              let retry = binding;
-              const publicationRefusal = { reason: 'stage-publication-changed' };
-              const refusals = [publicationRefusal, { reason: 'stage-fight-extensions-unavailable' },
-                { reason: 'stage-report-retention-unverified', state: 'not-started', upstreamStatus: null, id: null,
-                  reportRetentionError: 'Controlled preflight collision', priorReportExpected: { path: null, digest: null } },
-                { reason: 'stage-report-retention-unverified', reportRetentionError: 'Controlled retention refusal' },
-                { reason: 'stage-prior-report-unverified', priorReportError: 'Cannot read the prior canonical report; recover the original bytes before replacing it' },
-                { reason: 'stage-prior-report-unverified', reportRetentionError: 'Historical retention failure' }, publicationRefusal];
-              for (const [number, result] of refusals.entries()) {
-                let publicationAdmissionError;
-                if (result === publicationRefusal) {
-                  replacementUnavailable = true;
-                  assert.throws(retry.check, error => {
-                    publicationAdmissionError = error.message;
-                    return /could not be read/i.test(error.message);
-                  });
-                  replacementUnavailable = false;
-                } else retry.check();
-                const refusal = settle(`replacement-cleanup-refused-${number}`, { ...atCloseout, landRecord: path,
-                  cleanupOnly: true, landAdmission: ready, settledCandidate: undefined, state: 'error',
-                  upstreamStatus: 'error', admitted: false, publicationAdmissionError,
-                  id: `fixture-refused-${number}`, session: null, effective: null, ...result });
-                retryHistory.push(...refusal);
-                const preflight = (patch = {}, entries = retryHistory) => checkPublicationStage(ctx, { ...atCloseout, ...patch }, entries);
-                replacementUnavailable = false;
-                const recovered = await resolve();
-                assert.deepEqual([recovered.publication, recovered.previous, recovered.repairsUsed, recovered.limit],
-                  [{ ...ready, removed: false }, refusal.at(-1).data, 1, 5]);
-                retry = preflight();
-                assert.deepEqual([retry.cleanupOnly, retry.publication], [true, ready]);
-                retry.check();
-                assert.throws(() => preflight({ role: 'engineer' }), /only cleanup/i);
-                assert.throws(() => preflight({ head: candidate }), /only cleanup/i);
-                if (refusal.length === 2) {
-                  assert.throws(() => preflight({}, retryHistory.slice(0, -1)), /cannot verify.*settled/i);
-                }
-                assert.throws(() => preflight({}, [...entries, ...implemented, ...reviewed, ...retryHistory.slice(history.length + settledReady.length)]),
-                  /does not match the original ready publication/i);
-                replacementUnavailable = true;
-                await assert.rejects(resolve, /could not be read/i);
-                assert.throws(preflight, /could not be read/i);
-                replacementUnavailable = false;
-              }
-              // Missing or conflicting evidence in the middle of a mixed series cannot be skipped.
-              const extension = retryHistory.find(({ data }) => data.reason === 'stage-fight-extensions-unavailable');
-              const receipt = join(extension.data.attempt, 'sdk-outcome.json');
+              const receipt = join(settledReady.at(-1).data.attempt, 'sdk-outcome.json');
               const bytes = readFileSync(receipt);
-              rmSync(receipt);
               try {
+                rmSync(receipt);
                 await assert.rejects(resolve, /dispatch has no saved outcome|outcomes disagree with Pi history/i);
-                assert.throws(retry.check, /outcome is missing or unreadable/i);
-                writeFileSync(receipt, JSON.stringify({ ...extension.data, landAdmission: { ...ready, pr: `${openPR}1` } }));
+                assert.throws(binding.check, /outcome is missing or unreadable/i);
+                writeFileSync(receipt, JSON.stringify({ ...settledReady.at(-1).data, publication: { ...ready, pr: `${openPR}1` } }));
                 await assert.rejects(resolve, /outcomes disagree with Pi history/i);
-                assert.throws(retry.check, /outcome disagrees with Pi history/i);
+                assert.throws(binding.check, /outcome disagrees with Pi history/i);
               } finally { writeFileSync(receipt, bytes); }
-              const savedHistory = readFileSync(file);
-              const negative = async (index, patch, diagnostic) => {
-                const conflicting = [...retryHistory];
-                const entry = retryHistory[index];
-                const data = JSON.parse(JSON.stringify({ ...entry.data, ...patch }));
-                conflicting[index] = { ...entry, data };
-                const outcome = data.executionSettled === true && join(data.attempt, 'sdk-outcome.json');
-                const original = outcome && readFileSync(outcome);
-                if (outcome) writeFileSync(outcome, JSON.stringify(data));
-                const start = beforeReady.toString() + conflicting.slice(history.length).map(row => JSON.stringify(row) + '\n').join('');
-                writeFileSync(file, start);
-                try {
-                  await assert.rejects(resolve, diagnostic);
-                  assert.throws(() => checkPublicationStage(ctx, atCloseout, conflicting), diagnostic);
-                } finally {
-                  writeFileSync(file, savedHistory);
-                  if (outcome) writeFileSync(outcome, original);
-                }
-              };
-              await negative(retryHistory.indexOf(extension) - 1, { requestDigest: '0'.repeat(64) }, /Reconcile the land SDK attempt/i);
-              await negative(retryHistory.indexOf(extension), { reason: 'unknown-pre-bind-error' }, /cannot verify.*settled/i);
-              await negative(retryHistory.length - 1, { admitted: true }, /cannot verify.*settled/i);
-              await negative(retryHistory.length - 1, { admitted: undefined }, /cannot verify.*settled/i);
               const dirty = join(data.checkout, 'cleanup-untracked');
               writeFileSync(dirty, 'Preserve untracked work');
               try {
-                const { retirement } = await resolve();
-                assert.deepEqual([retirement.state, retirement.publication, retirement.removed], ['pending', ready, false]);
-                assert.match(retirement.localIssue, /uncommitted changes/i);
+                assert.deepEqual((await resolve()).retirement, { publication: ready, state: 'pending' });
                 assert.equal(readFileSync(dirty, 'utf8'), 'Preserve untracked work');
-                assert.throws(retry.check, /checkout is not clean/i);
+                assert.throws(() => start(), /Only a fresh Engineer revision.*completed Land/i);
+                assert.throws(binding.check, /pending edits/i);
               } finally { rmSync(dirty); }
-              state = 'CLOSED';
-              await assert.rejects(resolve, /original merged publication changed/i);
-              assert.throws(retry.check, /original merged publication changed/i);
             } finally {
               state = 'MERGED';
               replacementUnavailable = false;
@@ -2756,19 +2699,15 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
             state = 'MERGED';
             writeFileSync(handoff, exactHandoff);
           }
-          await t.test('retired follow-up with a lost read rechecks the original merged publication', async () => {
+          await t.test('a retired cleanup-only follow-up requires the original installation', async () => {
             const beforeCleanup = readFileSync(file);
             settle('replacement-cleanup-lost', { ...atCloseout, landRecord: path, settledCandidate: undefined,
-              cleanupOnly: true, landAdmission: recoveredBinding.publication,
+              cleanupOnly: true, landAdmission: readyPublication,
               publicationError: 'Publication could not be read from GitHub', state: 'error', reason: 'stage-publication-unverified',
               id: 'fixture-cleanup', upstreamStatus: 'completed', session: randomUUID(),
               effective: { provider: land.provider, model: land.model, thinking: land.thinking } });
             try {
-              const recovered = await resolve();
-              assert.deepEqual(recovered.publication, { pr: openPR, baseBranch: 'develop', branch: data.branch, head: closed, removed: true });
-              assert.equal(recovered.repairsUsed, 1);
-              state = 'CLOSED';
-              await assert.rejects(resolve, /original merged publication changed/i);
+              await assert.rejects(resolve, /original harness installation/);
             } finally {
               state = 'MERGED';
               writeFileSync(file, beforeCleanup);
@@ -2779,7 +2718,7 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
           await assert.rejects(resolve, /retired while delivery was still a draft/i);
           replacementPR = { ...replacementPR, isDraft: false };
           assert.deepEqual((await resolve()).publication, { pr: openPR, baseBranch: 'develop', branch: data.branch, head: closed, removed: true });
-          assert.throws(() => checkPublicationStage(ctx, { ...land, head: closed }, history), /clean settled candidate/);
+          assert.throws(() => checkPublicationStage(ctx, { ...land, head: closed }, history), /already ready.*retirement/i);
           assert.deepEqual(readFileSync(outcome), receiptBytes);
         } finally {
           state = 'MERGED';
