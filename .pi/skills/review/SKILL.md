@@ -30,7 +30,8 @@ report and publication procedure.
    and reuse Work's assigned runtime. Missing identity or readiness is Unverified, not another setup stack.
    Retire only your own disposable probes and retain required evidence outside their source.
 3. **Challenge your assigned pass.** [Match verification to the deliverable](../../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable),
-   separating the current change from future work. Spec maps every TASK criterion to evidence and
+   separating the current change from future work. For compatibility findings, identify the continuing
+   consumer or binding contract and show the impact. Spec maps every TASK criterion to evidence and
    [challenges criteria that do not reasonably express the intended outcome](../../../docs/engineering/REVIEW.md#challenge-acceptance-criteria).
    Keep the exact clause, problem, outcome, actual risk, evidence and proposed wording in the assessment. Refer
    needed clarification to the coordinator or operator; do not waive requirements, route a repair or add a
