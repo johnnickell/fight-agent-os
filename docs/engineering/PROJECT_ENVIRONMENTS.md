@@ -88,6 +88,15 @@ in-flight runs. Never retry a failed command through another executor.
 
 Projects supply Compose services and health checks, use external storage and networks for shared or persistent
 worktree data, and declare enrolled endpoints in `etc/local-tooling.json`. Native Compose preserves user overrides.
+For inputs that identify a checkout, use the selected checkout’s optional `environment` map in that file.
+Name each variable with the uppercase declared project name (hyphens become underscores) followed by `_`.
+For example, `project-slim` declares `PROJECT_SLIM_CHECKOUT` as `{checkout}` and
+`PROJECT_SLIM_RUNTIME_IMAGE` as `{project}-web`. The command substitutes the exact checkout path and
+Compose project name, and uses declared values instead of ambient exports for inspection, startup and shutdown.
+Keep secrets and unrelated Compose settings out of this map. If an input is missing, correct the selected
+project’s inputs before repeating the same action; do not export another checkout’s values or switch targets.
+Prepared application runtimes keep their original environment and recovery path.
+
 The [domain registry](LOCAL_DOMAINS.md) and supplier must already support the routes: no DNS, enrollment, or trust
 changes run implicitly. Libraries without Compose can use Git alone. Existing prepared Agent OS runtimes retain
 [their application setup, private verification and recovery](RESOURCE_LIFECYCLE.md). The native wrappers, scoped

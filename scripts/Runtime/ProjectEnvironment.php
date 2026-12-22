@@ -93,6 +93,8 @@ final class ProjectEnvironment
             if ($action === 'down' && $task !== null) {
                 ProjectRetirement::finish($supplier, $target, $task, $selection, $completed);
             }
+        } catch (\RuntimeException $error) {
+            throw new \RuntimeException($slug.' '.$action.': '.$error->getMessage(), previous: $error);
         } finally {
             echo Native::json($result + ['completed' => $completed])."\n";
         }

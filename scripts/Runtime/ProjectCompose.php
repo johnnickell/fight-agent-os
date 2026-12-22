@@ -83,6 +83,9 @@ final readonly class ProjectCompose
                 default  => []
             };
         }
+        if (!$prepared) {
+            $environment = $this->declaredEnvironment() + $environment;
+        }
         if ($inspect) {
             return $this->inspect($base, $environment, $action, $completed);
         }
@@ -245,6 +248,49 @@ final readonly class ProjectCompose
         Native::require($env === '/dev/null' || (is_file($env) && realpath($env) === $env), 'Aliased .env');
 
         return $base;
+    }
+
+    /**
+     * Resolves project-owned Compose inputs for the exact selected checkout
+     *
+     * @return array<string,string>
+     */
+    private function declaredEnvironment(): array
+    {
+        $target = $this->target;
+        if (!Native::exists($target->checkout.'/etc/local-tooling.json')) {
+            return [];
+        }
+        $profile = IngressClient::profile($target->checkout);
+        if (!array_key_exists('environment', $profile)) {
+            return [];
+        }
+        $project = $profile['project'] ?? null;
+        $declarations = $profile['environment'];
+        Native::require(
+            is_string($project) && preg_match('/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/D', $project) === 1
+                && is_array($declarations),
+            'Invalid local tooling environment declaration'
+        );
+        // Project inputs must not alter Docker selection or the launcher environment.
+        $prefix = strtoupper(str_replace('-', '_', $project)).'_';
+        $environment = [];
+        foreach ($declarations as $key => $value) {
+            Native::require(
+                is_string($key) && str_starts_with($key, $prefix)
+                    && preg_match('/^[A-Z][A-Z0-9_]*$/D', $key) === 1
+                    && preg_match('/^(?:COMPOSE|DOCKER|DYLD|GIT|LD)_/', $key) === 0,
+                'Invalid local tooling environment name; use the '.$prefix.' project prefix'
+            );
+            Native::require(
+                is_string($value) && $value !== '' && !str_contains($value, "\0")
+                    && strpbrk(str_replace(['{project}', '{checkout}'], '', $value), '{}') === false,
+                'Invalid or missing local tooling environment value for '.$key
+            );
+            $environment[$key] = strtr($value, ['{project}' => $target->project, '{checkout}' => $target->checkout]);
+        }
+
+        return $environment;
     }
 
     /**
