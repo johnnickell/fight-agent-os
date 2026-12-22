@@ -76,10 +76,10 @@ selection and the original Build for work already underway.
 
 1. [TASK-00821](tasks/00821-TASK.md) qualified the project command on shared OrbStack for its
    approved scope. Live qualification of separate repositories sharing one enrolled zone remains deferred.
-2. Resume [TASK-00772](tasks/00772-TASK.md) in its original Build. Preserve accepted Laravel,
-   installer and CI evidence. Symfony still owes enrolled QA retirement with repeat and peer continuity (SP-E01)
-   and settings recovery on the original saved pair with separate storage outcomes (SP-E02).
-   Never substitute a new operation for recovery evidence. Keep stable promotion separate.
+2. [TASK-00772](tasks/00772-TASK.md) qualified the shared tooling in Symfony and Laravel under the
+   amended pilot scope. Symfony's combined enrolled retirement and resource-bearing ordinary delivery remain
+   with [Symfony TASK-00042](https://github.com/johnnickell/project-symfony/blob/develop/planning/tasks/00042-TASK.md).
+   Keep stable promotion separate.
    [TASK-00822](tasks/00822-TASK.md) qualified Pi's installed command and shared runbook without
    activating the cutover on existing installations.
 3. Start [TASK-00773](tasks/00773-TASK.md) only after both closeout and installed workflow qualify.
