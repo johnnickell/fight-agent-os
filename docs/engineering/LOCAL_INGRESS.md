@@ -32,10 +32,13 @@ Only nonpublic docker-gen mounts the selected local Unix Docker socket read-only
 and no published ports. Read-only mounting does **not** make the Docker API read-only: this process can inspect
 container environments and signal containers, and a compromise can exercise daemon authority. Only trusted local
 operators may run it. Public Nginx has no socket and mounts generated routes and leaves read-only. Both services
-have bounded CPU/memory/PIDs, read-only roots, temporary writable paths and `unless-stopped` restart policies. Nginx retains
-only CHOWN/SETUID/SETGID capabilities for its native worker/temp-directory setup. Default independent mode
-publishes loopback 80/443. Optional Herd mode publishes only one explicitly selected high loopback HTTPS port.
-External-proxy mode publishes no host ports.
+have bounded CPU/memory/PIDs, read-only roots, temporary writable paths and `unless-stopped` restart policies.
+On native Linux, use the same ordinary account for supplier setup, certificate preparation and operation.
+Both services use that account's UID/GID without capabilities so the private bind mounts stay readable.
+Only docker-gen inherits the socket group when the operator belongs to it. Nginx enables ports starting at
+80 in its own network namespace, not on the host. The existing root model retains only CHOWN/SETUID/SETGID
+for its worker and temporary directories. Default independent mode publishes loopback 80/443. Herd publishes
+only one explicitly selected high loopback HTTPS port. External-proxy mode publishes no host ports.
 Remote/TCP Docker endpoints and foreign reserved network/project ownership are refused, never adopted or stopped.
 
 ## Explicit operator preparation

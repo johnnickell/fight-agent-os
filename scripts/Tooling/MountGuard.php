@@ -15,7 +15,8 @@ use SplFileInfo;
  * Qualifies configured Docker mounts on a trusted local host without executing code in peers
  *
  * @phpstan-type Ancestors non-empty-array<string,string>
- * @phpstan-type PathProof array{?string,Ancestors}
+ * @phpstan-type ProtectedPath array{type: int, ancestors: Ancestors}
+ * @phpstan-type PathProof array{?string, Ancestors, ?int}
  * @phpstan-type Inventory array{socket:string,daemon:string,containers:list<array<string,mixed>>,
  *     volumes:array<string,array<string,mixed>>}
  */
@@ -39,7 +40,9 @@ final class MountGuard
     }
 
     /**
-     * Requires a complete, stable native inventory and separation from every protected root
+     * Requires a stable native inventory and separation from every protected directory or exact regular file
+     *
+     * The $directories parameter also accepts canonical regular files; its name preserves existing named calls.
      *
      * @phpstan-param non-empty-list<string> $directories
      * @phpstan-param (callable(): void)|null $checkHost
@@ -306,7 +309,7 @@ final class MountGuard
      * Checks configured host paths and returns the qualified inventory and physical identities
      *
      * @phpstan-param Inventory $inventory
-     * @phpstan-param list<Ancestors> $protected
+     * @phpstan-param list<ProtectedPath> $protected
      * @phpstan-return array{Inventory,list<PathProof>}
      */
     private static function qualify(array $inventory, array $protected): array
@@ -445,18 +448,27 @@ final class MountGuard
     }
 
     /**
-     * Maps each protected root and its physical ancestors
+     * Maps each protected path's type, object identity and physical ancestors
      *
-     * @phpstan-param non-empty-list<string> $directories
-     * @phpstan-return list<Ancestors>
+     * @phpstan-param non-empty-list<string> $targets
+     * @phpstan-return list<ProtectedPath>
      */
-    private static function protected(array $directories): array
+    private static function protected(array $targets): array
     {
         $protected = [];
-        foreach ($directories as $directory) {
+        foreach ($targets as $target) {
             clearstatcache(true);
-            Native::require(realpath($directory) === $directory && is_dir($directory), 'Protected bind target changed');
-            $protected[] = self::ancestors($directory);
+            Native::require(realpath($target) === $target, 'Protected bind target changed');
+            $stat = @lstat($target);
+            Native::require(is_array($stat), 'Protected bind target changed');
+            $type = $stat['mode'] & 0170000;
+            Native::require(in_array($type, [0040000, 0100000], true), 'Protected bind target changed');
+            $ancestors = self::ancestors($target);
+            Native::require(
+                array_key_first($ancestors) === $stat['dev'].':'.$stat['ino'],
+                'Protected bind target changed'
+            );
+            $protected[] = compact('type', 'ancestors');
         }
 
         return $protected;
@@ -465,7 +477,7 @@ final class MountGuard
     /**
      * Rejects uncertain, aliased and overlapping configured paths, including missing stopped binds
      *
-     * @phpstan-param list<Ancestors> $protected
+     * @phpstan-param list<ProtectedPath> $protected
      * @phpstan-return PathProof
      */
     private static function checkConfiguredPath(mixed $source, array $protected, string $id): array
@@ -491,12 +503,12 @@ final class MountGuard
                 $ancestors = self::ancestors($parent);
                 foreach ($protected as $root) {
                     Native::require(
-                        !isset($ancestors[array_key_first($root)]),
-                        'Missing Docker bind overlaps a protected directory: '.$id
+                        !isset($ancestors[array_key_first($root['ancestors'])]),
+                        'Missing Docker bind overlaps a protected path: '.$id
                     );
                 }
 
-                return [$entry, $ancestors];
+                return [$entry, $ancestors, null];
             }
             $throughLink = $throughLink || is_link($entry);
             $parent = $resolved;
@@ -506,32 +518,45 @@ final class MountGuard
         $access = is_dir($parent) ? POSIX_R_OK | POSIX_X_OK : POSIX_R_OK;
         Native::require(is_array($stat) && posix_access($parent, $access), $unknown);
         $ancestors = self::ancestors($parent);
+        $identity = array_key_first($ancestors);
+        Native::require($identity === $stat['dev'].':'.$stat['ino'], $unknown);
         self::requireDisjoint($ancestors, $protected, $id);
-        if (($stat['mode'] & 0170000) !== 0040000 && $stat['nlink'] > 1) {
+        $type = $stat['mode'] & 0170000;
+        if ($type !== 0040000 && $stat['nlink'] > 1) {
             foreach ($protected as $root) {
-                self::checkFileAlias(reset($root), array_key_first($ancestors), $id);
+                if ($root['type'] === 0040000) {
+                    self::checkFileAlias(reset($root['ancestors']), $identity, $id);
+                }
             }
         }
 
-        return [null, $ancestors];
+        return [null, $ancestors, $type];
     }
 
     /**
      * Checks containment in both directions using device/inode, not string prefixes
      *
      * @phpstan-param Ancestors $ancestors
-     * @phpstan-param list<Ancestors> $protected
+     * @phpstan-param list<ProtectedPath> $protected
      */
     private static function requireDisjoint(array $ancestors, array $protected, string $id): void
     {
+        $sourceIdentity = array_key_first($ancestors);
         foreach ($protected as $root) {
+            $target = $root['ancestors'];
+            $targetIdentity = array_key_first($target);
             Native::require(
-                !isset($ancestors[array_key_first($root)]),
-                'Docker mount overlaps a protected directory: '.$id
+                $root['type'] !== 0100000 || $targetIdentity !== $sourceIdentity
+                || $target[$targetIdentity] === $ancestors[$sourceIdentity],
+                'Docker bind aliases the protected file: '.$id
+            );
+            Native::require(
+                !isset($ancestors[$targetIdentity]),
+                'Docker mount overlaps a protected path: '.$id
             );
             // The upstream parent probe needs docker exec. This provider must not execute in peers.
             Native::require(
-                !isset($root[array_key_first($ancestors)]),
+                !isset($target[$sourceIdentity]),
                 'Parent Docker mount visibility unavailable without executing in a peer: '.$id
             );
         }

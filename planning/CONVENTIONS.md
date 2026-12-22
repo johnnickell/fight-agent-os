@@ -162,7 +162,10 @@ to retire eligible temporary execution material; no permanent local source/archi
 remains separate; no routine post-merge Board or marker retirement is required.
 
 `./bin/planning-check` and `--write` are offline only. They validate source records and generated views; the
-writing mode additionally rolls up eligible parents. Neither performs hosting lookup, delivery reconciliation
+writing mode additionally rolls up eligible parents. A change to recognized planning records and generated
+views only uses the same [scope selection](../docs/engineering/BUILD.md#select-affected-verification-passes)
+locally and in CI: offline planning validation and whitespace checks, without application preparation.
+Mixed changes keep their owning application or tooling checks. Neither planning command performs hosting lookup, delivery reconciliation
 or acceptance. Preserve historical TASK-00518/00519/00540 receipts and publication facts without carrying their
 removed delivery mechanism forward. See [landing standards](../docs/engineering/LANDING.md#synchronize-current-subject-handoffs).
 

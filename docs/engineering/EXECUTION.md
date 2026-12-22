@@ -83,7 +83,9 @@ next agent-owned action. Continue checks and work that do not depend on that gap
 
 ### Run and report the checks
 
-Use focused owning checks while iterating. Work runs one final target gate on the finished implementation.
+Before setup, [select checks from the complete change](BUILD.md#select-affected-verification-passes)
+against the approved base. A planning-only change uses offline Planning and whitespace, without application
+preparation. Use focused owning checks while iterating. Work runs one final gate on the finished implementation.
 For Agent OS TASKs, run `./bin/verify --base refs/heads/develop` (or use the actual approved base ref);
 use `./bin/verify --full` when all passes are required. The runner validates reuse and accepts `--force`
 for deliberate fresh execution. Inspect the final diff and status and run `git diff --check`. Refresh generated
@@ -130,7 +132,9 @@ owning gate and evidence rules.
 | Changed inputs or missing, stale or failed evidence | Run the missing owning check or the applicable selected gate when needed to qualify the required results. Record any unmet prerequisite. New behavior needs independent assessment. |
 | Administrative-only closeout | Verify the exact accepted-to-closeout diff and provenance. Validate changed Planning and whitespace once. If the selected gate covers current Planning, do not also run standalone validation. Reuse qualified implementation evidence at its original subject; do not report it as a run on the closeout commit. Keep applicable live delivery checks. |
 
-For consumers of the legacy Agent OS build, run `./bin/build` normally. It owns automatic reuse; agents do not
+For application checks in consumers still using the legacy Agent OS build, use the owning `./bin/build`
+command. Do not use it as a planning-only prerequisite in projects that have adopted shared selection.
+It owns automatic reuse; agents do not
 calculate hashes, select an old green run, or manually compare installed tool versions. Planning validation runs freshly every time. Ordinary planning
 record updates can reuse the application result; governing instructions, code and dependency contents remain covered
 by the [build contract](BUILD.md#automatic-build-reuse). A cache hit exits successfully and names the original

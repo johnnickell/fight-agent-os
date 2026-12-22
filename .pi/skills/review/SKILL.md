@@ -26,9 +26,12 @@ report and publication procedure.
    cwd/origin/base/head/branch/status and full effective diff, including any reconciliation bridge. Disclose
    implementation/evidence contributions: a contributor cannot independently accept. Review is read-only over
    source/planning. A bound pass writes only to its assigned private evidence directory and assessment file.
-2. **Reuse, don't multiply.** Follow the [installed project runbook](../../../docs/engineering/PROJECT_ENVIRONMENTS.md#use-from-pi)
-   and reuse Work's assigned runtime. Missing identity or readiness is Unverified, not another setup stack.
-   Retire only your own disposable probes and retain required evidence outside their source.
+2. **Reuse, don't multiply.** Check the [selection for the complete change](../../../docs/engineering/BUILD.md#select-affected-verification-passes).
+   A planning-only change has no application prerequisites. When a selected probe needs a runtime, follow the
+   [installed project runbook](../../../docs/engineering/PROJECT_ENVIRONMENTS.md#use-from-pi) and reuse Work's
+   assigned runtime. Missing identity or readiness is Unverified, not another setup stack. Keep private
+   smoke and shared routing evidence separate. Retire only your own disposable probes and retain required
+   evidence outside their source.
 3. **Challenge your assigned pass.** [Match verification to the deliverable](../../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable),
    separating the current change from future work. For compatibility findings, identify the continuing
    consumer or binding contract and show the impact. Spec maps every TASK criterion to evidence and

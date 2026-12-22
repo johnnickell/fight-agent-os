@@ -1,0 +1,92 @@
+name: Set up Fight PHP tooling
+description: Install an immutable Agent OS kit, preserving the selection when retrying linked work
+inputs:
+  linked:
+    description: Set true only for work whose retry must keep this job's original tooling
+    default: 'false'
+  channel:
+    description: Supplier channel for a new selection (stable or preview)
+    default: stable
+  kit:
+    description: Optional exact FIGHT_TOOLING_KIT JSON for new work (tag, commit, manifest_sha256)
+  subject:
+    description: Expected checked-out commit (use the exact PR head when checking out that head)
+    default: ${{ github.sha }}
+  api:
+    description: Required provider API major
+    default: '1'
+  capabilities:
+    description: Comma-separated required capabilities (or - for API only)
+    default: '-'
+outputs:
+  selection:
+    description: Exact selection and supplier provenance, not a runner-local path
+    value: ${{ steps.setup.outputs.selection }}
+  pair:
+    description: Verified installed pair ID
+    value: ${{ steps.setup.outputs.pair }}
+  identity:
+    description: Verified provider and CLI identities and capabilities for this runner
+    value: ${{ steps.setup.outputs.identity }}
+  launcher:
+    description: Verified launcher path, valid only for the current job
+    value: ${{ steps.setup.outputs.launcher }}
+runs:
+  using: composite
+  steps:
+    - name: Identify independent work or the linked checkpoint
+      id: checkpoint
+      shell: bash
+      env:
+        FIGHT_SETUP_LINKED: ${{ inputs.linked }}
+        FIGHT_SETUP_MATRIX: ${{ toJSON(matrix) }}
+        FIGHT_SETUP_SUBJECT: ${{ inputs.subject }}
+        FIGHT_SETUP_TOKEN: ${{ github.token }}
+      run: bash "$GITHUB_ACTION_PATH/checkpoint.sh"
+    - name: Select the exact kit for new linked work
+      if: steps.checkpoint.outputs.kind == 'save'
+      shell: bash
+      env:
+        FIGHT_SETUP_SAVE: ${{ steps.checkpoint.outputs.directory }}/selection.json
+        FIGHT_SETUP_SUBJECT: ${{ inputs.subject }}
+        FIGHT_SETUP_CHANNEL: ${{ inputs.channel }}
+        FIGHT_SETUP_OVERRIDE: ${{ inputs.kit }}
+        FIGHT_SETUP_TOKEN: ${{ github.token }}
+      run: bash "$GITHUB_ACTION_PATH/setup.sh"
+    - name: Persist the linked selection before dependent work
+      if: steps.checkpoint.outputs.kind == 'save'
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: ${{ steps.checkpoint.outputs.name }}
+        path: ${{ steps.checkpoint.outputs.directory }}/selection.json
+        if-no-files-found: error
+    - name: Download the original linked selection
+      if: steps.checkpoint.outputs.kind == 'restore'
+      id: download
+      uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      with:
+        artifact-ids: ${{ steps.checkpoint.outputs.artifact-id }}
+        merge-multiple: true
+        github-token: ${{ github.token }}
+        run-id: ${{ github.run_id }}
+        path: ${{ steps.checkpoint.outputs.directory }}
+    - name: Explain a failed checkpoint download
+      if: failure() && steps.download.outcome == 'failure'
+      shell: bash
+      run: |
+        echo 'Fight tooling: original checkpoint could not be downloaded. Recover the exact selection from trusted run evidence or leave the linked work stopped.' >&2
+        exit 1
+    - name: Install and validate the exact Agent OS tooling
+      id: setup
+      shell: bash
+      env:
+        FIGHT_SETUP_LOAD: ${{ steps.checkpoint.outputs.directory && format('{0}/selection.json', steps.checkpoint.outputs.directory) || '' }}
+        FIGHT_SETUP_TOKEN: ${{ github.token }}
+        FIGHT_SETUP_CHANNEL: ${{ inputs.channel }}
+        FIGHT_SETUP_OVERRIDE: ${{ inputs.kit }}
+        FIGHT_SETUP_SUBJECT: ${{ inputs.subject }}
+        FIGHT_SETUP_API: ${{ inputs.api }}
+        FIGHT_SETUP_CAPS: ${{ inputs.capabilities }}
+        FIGHT_SETUP_ACTION_REPO: ${{ github.action_repository }}
+        FIGHT_SETUP_ACTION_REF: ${{ github.action_ref }}
+      run: bash "$GITHUB_ACTION_PATH/setup.sh"

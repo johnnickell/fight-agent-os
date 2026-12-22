@@ -93,9 +93,14 @@ final class DomainBinding
      *
      * @return Binding|null
      */
-    public static function current(Installation $installation, ?string $supplier = null, bool $remove = false): ?array
-    {
-        $project = self::inventory($supplier ?? $installation->main)['projects'][$installation->main] ?? null;
+    public static function current(
+        Installation $installation,
+        ?string $supplier = null,
+        bool $remove = false,
+        bool $required = false
+    ): ?array {
+        $data = self::inventory($supplier ?? $installation->main, $required);
+        $project = $data['projects'][$installation->main] ?? null;
 
         return $project === null ? null : self::selected($installation, $project, self::native($installation), $remove);
     }
@@ -478,6 +483,11 @@ final class DomainBinding
                     && $entry['proof']['registry_id'] === $data['registry_id']
                     && $entry['proof']['supplier'] === $supplier, 'Invalid retirement record');
             }
+        } else {
+            Native::require(
+                !posix_access($path) && posix_get_last_error() === 2,
+                'Cannot verify absence of the local-domain registry: '.$path
+            );
         }
         $zones = $apps = $hosts = $ids = $instances = [];
         foreach ($data['projects'] as $root => $project) {

@@ -6,6 +6,7 @@ namespace Tooling\Build;
 
 use Fight\Runtime\Installation;
 use Fight\Runtime\Native;
+use Fight\Tooling\VerificationSelection;
 use RuntimeException;
 use Throwable;
 use Tooling\Planning\PlanningPortfolio;
@@ -30,16 +31,17 @@ final class LocalVerification
 
     private readonly BuildCache $hashes;
     private readonly string $evidence;
+    private Installation $installation;
 
     /**
      * Constructs LocalVerification
      *
-     * Uses the same checkout and output mounts as the owning commands
+     * Resolves application runtime metadata only for passes that need it
      */
-    public function __construct(private readonly Installation $installation)
+    public function __construct(private readonly string $root)
     {
-        $this->hashes = new BuildCache($installation->checkout);
-        $this->evidence = $installation->checkout.'/.runs/build/local-verification';
+        $this->hashes = new BuildCache($root);
+        $this->evidence = $root.'/.runs/build/local-verification';
     }
 
     /**
@@ -84,6 +86,14 @@ final class LocalVerification
                 }
             }
             $success = true;
+            if (($selection['planning_only'] ?? false) && $selected['planning']) {
+                $success = VerificationSelection::whitespace($comparison, $selection['candidate'], pending: true);
+                if ($success) {
+                    echo "Planning whitespace: passed\n";
+                } else {
+                    fwrite(STDERR, "Planning whitespace: failed\n");
+                }
+            }
             $frontend = true;
             $verified = [];
             foreach (self::COMMANDS as $pass => $command) {
@@ -95,6 +105,9 @@ final class LocalVerification
                     continue;
                 }
                 try {
+                    if ($pass !== 'planning') {
+                        $this->installation ??= Installation::resolve($this->root, implicit: true);
+                    }
                     $verified[$pass] = $this->verify($pass, $command, $selection, $this->forced($pass, $force));
                 } catch (Throwable $error) {
                     $success = false;
@@ -152,8 +165,10 @@ final class LocalVerification
      */
     private function inputs(string $pass): array
     {
-        $root = $this->installation->checkout;
-        $paths = \scopeRecords(\scopeGit(['ls-files', '-z', '--cached', '--others', '--exclude-standard']));
+        $root = $this->root;
+        $paths = VerificationSelection::records(
+            VerificationSelection::git(['ls-files', '-z', '--cached', '--others', '--exclude-standard'])
+        );
         Native::require($paths !== null, 'Cannot establish source input inventory');
         if ($pass === 'php' || $pass === 'browser_smoke') {
             $paths = [...$paths, ...PhpSourceInventory::paths($root)];
@@ -215,7 +230,7 @@ final class LocalVerification
             // A local Markdown link can break even if its source record did not change.
             clearstatcache();
             $records['planning-link-targets'] = $planning->markdownLinkState();
-            $records['planning-ignore'] = \scopeGit(['check-ignore', '.runs/planning-check']);
+            $records['planning-ignore'] = VerificationSelection::git(['check-ignore', '.runs/planning-check']);
         }
         if ($pass === 'browser_smoke' && Native::exists($this->path('var/browser-smoke/rootCA.pem'))) {
             $records['browser-ca'] = $this->hashes->tree($this->path('var/browser-smoke/rootCA.pem'));
@@ -350,7 +365,7 @@ final class LocalVerification
             'pass'        => $pass,
             'exit'        => 0,
             'inputs'      => $fingerprint,
-            'candidate'   => \scopeCommit('HEAD'),
+            'candidate'   => VerificationSelection::commit('HEAD'),
             'selection'   => $selection['comparison_base'] ?? null,
             'finished_at' => gmdate(DATE_ATOM),
             'seconds'     => round((hrtime(true) - $start) / 1e9, 2),
@@ -380,7 +395,7 @@ final class LocalVerification
             // The shell only joins output streams and replaces itself with the owning command.
             $argv = ['sh', '-c', 'exec "$@" 2>&1', 'verification', ...$command];
             $streams = [STDIN, ['pipe', 'w'], ['file', '/dev/null', 'w']];
-            $process = proc_open($argv, $streams, $pipes, $this->installation->checkout);
+            $process = proc_open($argv, $streams, $pipes, $this->root);
             Native::require(is_resource($process), 'Cannot start owning command');
             try {
                 while (($chunk = fread($pipes[1], 8192)) !== false && $chunk !== '') {

@@ -15,7 +15,9 @@ already given for the same work. A named branch or selected checkout can identif
    history against its intended base, including pending edits before committing. Match any existing PR by repo,
    base and head. A Markdown extension alone does not establish scope. Code, executable configuration or changes
    to agent behavior need the checks and review for those effects. A mixed branch can deliver planning separately
-   by placing only the approved planning changes on a clean branch from the target base.
+   by placing only the approved planning changes on a clean branch from the target base. Use the
+   [target's verification selection](BUILD.md#select-affected-verification-passes) before setup. A recognized
+   planning-only change needs no application, Docker, dependency install, database or ingress preparation.
 2. Validate the writing against the decision and the target’s rules. For planning, check affected dependencies,
    parent rollups and generated views with the target’s planning command. For cancellation, keep the approved
    terminal status and record what remains unresolved. Keep any implementation verdict attached to its original
@@ -26,7 +28,9 @@ already given for the same work. A named branch or selected checkout can identif
 3. Inspect the staged and committed changes. Non-force push only the intended head, then create or update its
    PR using the target template and applicable title policy. Describe the decision and the checks actually run.
    Verify the PR base, head OID and ready state. Leave merge to the human. Apply normal guarded cleanup only
-   to eligible owned resources. Publishing a cancellation record does not publish or discard rejected source.
+   to eligible owned resources. Planning-only publication uses this ordinary path, without a maintainer
+   exception. Publishing the plan does not authorize its implementation. Publishing a cancellation record
+   does not publish or discard rejected source.
 
 ## Intake and authority
 

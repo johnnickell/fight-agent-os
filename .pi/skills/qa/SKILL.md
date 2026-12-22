@@ -26,10 +26,12 @@ Include required release scenarios and return to that coordinator; TASK routing 
    applicable prior results, and assess the remaining scope without running the excluded scenario.
 2. **Select proportionate scenarios.** [Match verification to the current deliverable](../../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable).
    Apply the [QA scenario scope](../../../docs/engineering/QA.md#scenario-scope) and verify any approved opt-in
-   against the TASK or operator amendment. Separate procedure walkthroughs from required live observations.
-   No UI does not mean no QA. Use the [visual-evidence rules](../../../docs/engineering/QA.md#visual-evidence) to identify which
-   acceptance criteria need screenshots before preparing capture. Use the [installed project runbook](../../../docs/engineering/PROJECT_ENVIRONMENTS.md#use-from-pi)
-   for Work's assigned runtime, verified URLs and disposable QA retirement. Keep private smoke and shared routing evidence separate.
+   against the TASK or operator amendment. Separate walkthroughs from required live observations. A planning-only
+   edit does not need the future application's scenarios or runtime. No UI does not mean no QA. Use the
+   [visual-evidence rules](../../../docs/engineering/QA.md#visual-evidence) before preparing captures. When a
+   scenario needs a runtime, use the [installed project runbook](../../../docs/engineering/PROJECT_ENVIRONMENTS.md#use-from-pi)
+   for Work's assigned runtime, verified URLs and disposable QA retirement. Keep private smoke and shared
+   routing evidence separate.
    Missing identity/prerequisites are INCOMPLETE, never another stack or shared/production fallback. Authorized
    disposable settings/credentials/terminals need no repeated permission. No global installation or shared stop.
 3. **Exercise the scoped change.** For changed behavior use the real browser/API/CLI/PTY/library/worker interface

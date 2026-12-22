@@ -13,39 +13,196 @@ their local `docs/engineering/LOCAL_TOOLING.md`; their actual service sets and g
 
 Agent OS ships the provider under [`scripts/Tooling`](../../scripts/Tooling). The provider runs in CLI PHP
 8.4 or 8.5 with JSON, hash and `proc_open`; native runtime commands additionally need POSIX and ctype.
-Agent OS uses its [pinned standalone CLI](RESOURCE_LIFECYCLE.md#host-php-bootstrap).
-Other projects do not need that binary: prefer compatible system PHP, then a qualified PHP service for the
-exact checkout, then a one-off container from the project's approved image if needed. Keep native checkout
-and Docker lifecycle decisions independent of a running PHP service. Git, Docker, Worktrunk and `lsof` are required
-only where the operation uses them. Planning uses Git; it needs no application dependencies, Python,
-Docker or network after the bootstrap is prepared. `./bin/planning-check --setup` reports the API,
-capabilities and PHP version as JSON. Missing requirements stop the affected command without a fallback.
+Agent OS's stock wrappers keep their [checkout-local bootstrap](RESOURCE_LIFECYCLE.md#host-php-bootstrap).
+The managed installation below supplies the private PHP CLI and provider for the Symfony and Laravel pilots.
+It does not install `fight-project`. For assignments using the [project command](PROJECT_ENVIRONMENTS.md),
+follow its runbook instead of assembling checkout, Compose and retirement steps. Existing pilot callers and
+saved operations use their original native host entry for ownership, reader and mount checks, and retirement.
+Do not run that entry in an application container.
+Keep container-safe application work on the project's approved PHP paths. Git, Docker, Worktrunk and `lsof`
+are required only where the operation uses them. Planning uses Git and works offline after setup without
+application dependencies, Docker, system PHP or Python. Missing requirements stop the affected command.
 
 ### Install and select an exact provider
 
-Agent OS defaults to the provider in its checked-out revision. For a separate consumer installation, take
-the provider tree from the existing Agent OS Git distribution. Generate reproducible bytes by using the
-reviewed commit's timestamp (archiving a bare tree otherwise uses the current time):
+Use the Agent OS candidate handoff or release record as the single source for the full Git commit, verified
+setup and provider archive digests, and expected pair ID for each qualified platform. Never use a moving branch
+or accept a checksum from the same unverified download. This is how the distribution is made from exact Git
+objects, including a local candidate before publication. The provider uses the reviewed commit's timestamp
+because archiving a bare tree otherwise uses the current time:
 
 ```sh
 mtime=$(git show -s --format=%cI "$reviewed_commit")
 git archive --format=tar --mtime="$mtime" "$reviewed_commit:scripts/Tooling" > provider.tar
+git archive --format=tar "$reviewed_commit" scripts/install-tooling scripts/tooling-store > setup.tar
 ```
 
-Obtain the full commit and SHA-256 of the exact archive from the reviewed distribution;
-do not trust an unreviewed digest supplied with unknown bytes. Install the archive into an existing private,
-canonical directory owned by the invoking account, with no group or other permissions (for example, `0700`).
-Its ancestors must be owned by that account or root and must not be group- or world-writable. On macOS,
-only the standard home-directory deny-delete rule is allowed on an ancestor; other ACLs are refused.
+Verify `setup.tar` against its recorded digest before extracting it in a private temporary folder. The same
+command installs or updates the workstation default. The installer checks `provider.tar` against its recorded
+digest, downloads the CLI from the pinned StaticPHP HTTPS path and checks that archive's digest before
+execution. It selects the pins maintained by Agent OS, not by either consuming project.
 
 ```sh
-provider=$(sh scripts/install-tooling provider.tar "$reviewed_sha256" "$private_store")
-sh "$provider/host-php" "$consumer_checkout" --version
-export FIGHT_PHP_TOOLING="$provider"
-./bin/planning-check --setup
+sh "$setup_dir/scripts/install-tooling" --managed "$provider_tar" "$provider_sha256" "$HOME/.fight-php-tooling"
 ```
 
-`install-tooling` operates only on the supplied private store. It verifies the archive before extraction and
+The store must be an absolute, physical path owned by the invoking user with mode `0700`, beneath ancestors
+owned by that user or root and not writable by group or others. On macOS, only the standard home-directory
+deny-delete rule is allowed on an ancestor. The installer creates the store if its parent qualifies. It does
+not change PATH or system PHP, start Docker, edit repositories, or replace an existing pair. Failed setup or
+activation leaves the last good default in place; it may retain verified components for diagnosis or retry.
+The host entry rechecks the installed PHP executable and provider files against the selected pair before use.
+The store is not a defense against its owner or root. Use it only under a trusted local account.
+
+The current supplier pins are PHP 8.5.13 for Apple silicon and Linux arm64/x86-64, and PHP 8.5.8 for Intel Macs.
+These are interim pins, **not** the 8.5.14 security patch. [TASK-00782](../../planning/tasks/00782-TASK.md)
+owns enabling verified patched archives platform by platform. A pin in source does not prove execution on
+that platform. Consult the candidate record before adopting it on a particular platform.
+
+#### Discover, run and recover
+
+In either project, the existing local wrapper should resolve the default once, from the host. For example,
+from either checkout a planning wrapper uses the same probe:
+
+```sh
+tooling="$HOME/.fight-php-tooling/fight-tooling"
+"$tooling" discover active 1 planning
+```
+
+Discovery is read-only and needs no Git checkout, Docker or network. It emits JSON with `pair`, `api`,
+`capabilities`, `provider_sha256`, `platform`, `php`, `cli_archive_sha256` and `cli_sha256`. Pass `-` to ask
+only for API compatibility. Require the exact capabilities used by the action, not just API 1. For configured
+mount retirement, for example, require `retirement,consumer-recheck,configured-mounts` in addition to the
+capabilities used by the rest of the wrapper. When a recovery file survives the runtime directory, pass that
+exact file to `MountGuard::check` and also require `protected-files`. Older API 1 pairs can still serve
+operations that only protect directories; they cannot qualify exact-file cleanup. A missing API, capability
+or pair exits nonzero with a diagnostic.
+
+Read `pair` from the JSON. Use it, not `active`, to start the project's PHP entry on the host:
+
+```sh
+"$tooling" run "$pair" 1 planning "$project_root/scripts/planning.php" "$@"
+```
+
+Here `scripts/planning.php` stands for the project's existing PHP entry, not a path supplied by Agent OS.
+`run` supplies the selected canonical provider directory as `FIGHT_PHP_TOOLING` and the exact ID as
+`FIGHT_TOOLING_PAIR`; it forwards arguments and the project's exit status. Load that provider's
+`bootstrap.php` in the project entry. Save the pair and provider/CLI identities with the **existing** operation
+or recovery record before side effects can start. On resume, pass the saved pair to `run` without consulting
+the default or replacing any original ownership evidence. Legacy registrations without a pair continue through
+their original qualified recovery path. A blocked provider operation must retain its affected paths and state;
+independently authorized native Docker shutdown must remain available through the project's own command.
+
+To roll back new work, run `"$tooling" activate "$previous_pair"`. This checks API 1 and the pilot capabilities
+before switching the default; it does not change outstanding work. Keep pairs referenced by unfinished work.
+If an exact pair is missing, restore it with its original verified setup and provider archive as below. If
+integrity is the issue, retain the affected installation for diagnosis; do not overwrite it or substitute a
+new pair in a recovery record. Restore clean bytes into a separate qualifying store if necessary after
+checking the original ownership evidence and use that store's launcher to select the **same** pair.
+
+#### Shared CI action
+
+On GitHub-hosted Linux x86-64, check out the project at the intended commit and call the shared installer.
+For independent verification, grant the job `contents: read` and use a full **action commit** from the
+Agent OS qualification handoff. That pin controls the installer code, not the kit. Updating a compatible
+kit does not require a consumer workflow edit.
+
+```yaml
+- id: tooling
+  uses: johnnickell/fight-agent-os/.github/actions/setup-fight-tooling@ACTION_COMMIT
+  with:
+    api: '1'
+    capabilities: planning,retirement,consumer-recheck,configured-mounts,protected-files
+    kit: ${{ vars.FIGHT_TOOLING_KIT }}
+```
+
+Name only the capabilities the job needs. `subject` defaults to `github.sha`; set it to the exact PR head
+if checkout explicitly selects that head instead of the merge commit. Both TASK-00040 pilots can use the
+same override, `{"tag":"…","commit":"…","manifest_sha256":"…"}`. Symfony replaces the temporary
+`AGENT_OS_PHP_TOOLING_RELEASE` adapter; Laravel replaces its temporary `setup-ci-tooling` helper. Keep the
+configured `FIGHT_TOOLING_KIT` during qualification. Do not enable channel-based work until a compatible
+kit has been promoted and the project's owner has qualified its commands. Linux arm64 and macOS are not
+covered by this CI action; workstation qualification is separate.
+
+Without the optional override, new work uses `stable` (`channel: preview` opts into preview). The action
+reads [one supplier channel record](../../.github/tooling-kit-channels.json) from the official Agent OS
+repository at the observed `develop` commit. An empty or invalid entry fails; it never falls back to another
+channel or the latest release. After separate qualification and approval, the Agent OS maintainer promotes a
+kit by changing the chosen entry to its exact tag, commit and manifest digest in one reviewed change to
+`develop`. Roll back by restoring that channel's previous exact entry, leaving the other channel alone.
+Publishing a kit does not promote it. Both channels are unpromoted for this pilot.
+
+The action uses the built-in workflow token for official GitHub API reads and never sends it to public release
+asset URLs or their redirects. A rejected read reports the operation, HTTP status and available request ID and
+rate-limit fields, not the response body or credential.
+
+**Independent verification** (the default) selects for the current attempt, even on a GitHub rerun. Use it for
+checks whose rerun starts from scratch and does not continue any earlier external or durable effects.
+
+**Linked work** must keep its original kit. Set `linked: 'true'` on the same action call and add `actions: read`
+to the job's `contents: read` permission. Use one linked invocation per non-matrix job. On attempt 1 the action
+uploads the exact selection before installing or letting later steps run. On a retry it requires that job's
+original artifact in the same GitHub run. It ignores a newly offered override or channel, rechecks the saved
+kit and installs it on the new runner. It never overwrites a checkpoint. A lost, expired, ambiguous or invalid
+checkpoint stops linked work, even if earlier effects cannot be determined. A whole-workflow rerun is not a
+recovery guarantee. Do not switch to independent verification or start a new run to get past a recovery hold.
+
+The launcher is job-local. Keep the emitted `selection` and `identity` in existing operation evidence when
+work must survive beyond the GitHub run or artifact retention. If a linked checkpoint becomes unavailable,
+recover the exact JSON and its run and subject from trusted evidence; hold the operation if that evidence or the
+exact kit is missing. Do not synthesize an artifact or choose a replacement kit. For an authorized separate
+recovery run with that trusted JSON, the [legacy exact restore action](https://github.com/johnnickell/fight-agent-os/blob/1ac1171a617b5685f516752f91184d9f4c890813/.github/actions/setup-fight-tooling/action.yml)
+accepts `mode: restore` and `saved-selection` without a `kit` override. Keep any old in-flight workflow on its original
+pin and recovery procedure; its artifact format and actions are unchanged. New consumers do not copy that protocol.
+
+The [supplier workflow](../../.github/workflows/tooling-kit-qualification.yml) calls the shared action and checks
+its results without managing its checkpoint. The [flow diagram](tooling-kit/README.md) shows the action boundary.
+Neither a supplier qualification nor this guide authorizes consumer rollout.
+
+The [immutable selector pilot kit](https://github.com/johnnickell/fight-agent-os/releases/tag/tooling-pilot-0a78c36)
+contains API 1 `verification-selection`. The action pin for the original, caller-managed qualification below is
+`1ac1171a617b5685f516752f91184d9f4c890813`. The kit source is
+`0a78c365db470680716159f25593467c8f371110` and its manifest SHA-256 is
+`6ae95a47eca8b21f71d01bc9884d261e887672124f7e98df7c5c5b0f8a25e74e`.
+[Draft #586's hosted qualification](https://github.com/johnnickell/fight-agent-os/actions/runs/50546237475)
+installed and ran PHP 8.5.13 with the exact Linux x86-64 pair on both attempts:
+
+| Identity | SHA-256 |
+|---|---|
+| API 1 pair | `372fa65551101730e98f1c11ec1f09d3b1d80a628029cffe8363cb62e3df3169` |
+| Provider archive | `2fc1af216a2a715b5c6152ff02faf74a0835630d456fdd970194269ad124b65a` |
+| PHP CLI archive | `4ca44366c128abdde7a1ce8f26dfcde0f6d26e7c1a6f224f02c01dbdc0eeb35f` |
+| PHP CLI executable | `068e7e9ff91bc26ae1d9f1c37f751e5b27a510e5008f51d9896fa3f52521c03b` |
+
+Both attempts ran the installed selector fixture and refused an unavailable capability without publishing
+installation outputs or environment changes. The retry restored the original artifact without resolving
+again. This supersedes the earlier retry that downloaded the artifact but could not load it. Separate
+hosted fixtures showed that a [recorded failure before selection](https://github.com/johnnickell/fight-agent-os/actions/runs/50547307170)
+can retry, while a [completed selection without an available checkpoint](https://github.com/johnnickell/fight-agent-os/actions/runs/50547307296)
+holds. The second fixture skipped upload on purpose; no existing artifact was removed. This kit remains an
+explicit pilot override; neither channel was promoted. The [Linux ingress supplier](tooling-kit/pilot-ingress.md)
+at `10ede6027cb8bc6f8816d93cf6d2260b0e846b46` is separate from the action and kit. See
+[TASK-00772](../../planning/tasks/00772-TASK.md#completion-notes) for the planning publication and starter results.
+
+#### Manual exact restore
+
+For workstation recovery or a supported host outside the GitHub action, read the reviewed candidate or release
+record for the platform, full commit, digests and pair. Obtain those exact archives and verify `setup.tar`
+before extracting it. Use native Git, curl, tar and SHA-256 tooling:
+
+```sh
+sh "$setup_dir/scripts/install-tooling" --exact "$pair" "$provider_tar" "$provider_sha256" "$private_store"
+"$private_store/fight-tooling" discover "$pair" 1 planning
+```
+
+`--exact` refuses mismatched platform artifacts and never changes the default. Record the returned identities
+in the job log and use the explicit pair for every step. The same command restores a missing pair in a
+workstation store without changing active work. Both use the recorded bytes, not a branch tip or a local
+maintainer's choice. Restore may require network access to obtain the original CLI archive; discovery and run do not.
+
+#### Existing exact provider-only installs
+
+`install-tooling ARCHIVE SHA256 EXISTING-PRIVATE-STORE` (without a mode) remains the provider-only interface. It verifies the archive before extraction and
 writes the flat provider tree and an installation receipt under a new digest directory. It does not activate a
 global version, edit Git registrations, or start Docker. The entrypoints check the store, private digest and
 provider directories, receipt and owned regular files again before loading an explicit pin. The archive checksum
@@ -58,8 +215,8 @@ different absolute path inside `web`, set `FIGHT_PHP_TOOLING_WEB` to that path a
 `FIGHT_PHP_TOOLING`. Both must select the same digest and independently pass the store checks. The provider
 does not mount paths from the host.
 
-To upgrade, install a new reviewed archive and set the consumer's pin to the returned exact path. To roll
-back, select the previous retained installation and check its capabilities. Do not move or rewrite a locator,
+For these legacy installs, upgrade or roll back by selecting the exact retained provider directory and
+checking its capabilities. Do not move or rewrite a locator,
 registration, ingress proof or saved cleanup intent. An explicit bad pin fails; it does not select the bundled
 copy. Only the provider checkout defaults to bundled code. Distributing a published archive and adopting it
 in starters are separate actions. An older pin may still support offline Planning or checkout selection; commands
@@ -126,7 +283,10 @@ link counts, with the original. The provider does not walk or delete files or al
 Do not use a capability check as authority. A project passes exact protected paths to `MountGuard` and
 only supplies already-admitted resources to `DockerRetirement`, with a fresh identity callback. Keep
 intent and recovery in the original store and use the existing guarded Worktrunk path for source and refs.
-The common retirement code does not grant storage disposal, publication, Git hook or ingress permission.
+Prove ownership of selected resources before mutation and inspect actual consumers of protected paths, including
+foreign containers. A known unselected image does not need an ownership proof just because it exists. Retain
+ambiguous selected resources and hold unresolved relevant mounts; names alone do not prove ownership. The
+common retirement code does not grant storage disposal, publication, Git hook or ingress permission.
 After publication and other preparation checks, the final consumer check qualifies two Docker mount inventories
 with host checks between them. A peer can restart if both observations prove separation and agree on the Docker
 endpoint and daemon, container membership, mounts, storage metadata and physical path identities. A missing
@@ -136,7 +296,12 @@ removal; it does not authorize another teardown. Agent OS rechecks the source, r
 before deleting a human QA cache or invoking Worktrunk. It
 rechecks the expected Git and filesystem outcomes and both proofs before deleting saved state. Before removing
 each dependency install, it also rechecks that tree's inventory and native protections. These are snapshots,
-not an atomic check and delete. See the
+not an atomic check and delete. Exact-file checks admit only canonical existing regular files. They hold on a
+configured bind of the file, a detectable hard-link alias, a parent mount or a change observed during the
+check. A proven disjoint sibling mount does not hold the file; do not pass the shared parent as a substitute.
+These checks cannot detect an old object still mounted after its configured path was replaced. Stop affected
+containers before relocating mount sources, as required by the
+[trusted-local contract](../../planning/tasks/00779-TASK.md). See the
 [runtime ownership trace](resource-lifecycle/README.md#shared-tooling-at-the-removal-boundary).
 
 The existing wrapper arguments still apply. Runtime usage is in `./bin/runtime --help`; an invalid or
