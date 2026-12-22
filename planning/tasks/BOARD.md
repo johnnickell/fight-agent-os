@@ -27,6 +27,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
+| 6 | [TASK-00831](00831-TASK.md) | Switch the fight-project installation for an existing Build before runtime allocation | — (standalone chore) | ready-for-agent | — | — |
 | 7 | [TASK-00773](00773-TASK.md) | Roll out shared cleanup and align the remaining starters on PHP | — (standalone chore) | ready-for-agent | — | — |
 | 7 | [TASK-00827](00827-TASK.md) | Share one publication decision between Build resume and dispatch | — (standalone chore) | ready-for-agent | — | — |
 | 7 | [TASK-00828](00828-TASK.md) | Delete retired file interception from the Pi tool policy | — (standalone chore) | ready-for-agent | — | — |
