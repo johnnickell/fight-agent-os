@@ -129,10 +129,7 @@ export function syncScope(request, evidenceDir) {
     boundSettlement(row) && sdkTerminalStatus(row.state) && sdkTerminalStatus(row.upstreamStatus));
   const scopedPath = join(evidenceDir, 'sync-integration.md');
   const scoped = readHandoff(scopedPath);
-  const legacyInputs = inputs.filter(row => !Object.hasOwn(row.sync, 'handoff'));
-  const legacyPath = join(request.base, '.runs/tasks', request.task, 'runs/sync-integration.md');
-  const legacy = head !== sync.publishedHead && legacyInputs.length ? readHandoff(legacyPath) : undefined;
-  const evidence = [[scoped, inputs.filter(row => row.sync.handoff === scopedPath)], [legacy, legacyInputs]];
+  const evidence = [[scoped, inputs.filter(row => row.sync.handoff === scopedPath)]];
   const published = publishedHead === head;
   if (attempts.some(row => row.role === 'land' && row.admitted && row.sync.action === 'verify-published' && row.head !== publishedHead)) {
     throw new Error('sync-pr-subject-changed');
@@ -142,9 +139,7 @@ export function syncScope(request, evidenceDir) {
     retainedIntegration(request, attempts, evidence, history, ancestor);
     return { ...sync, handoff: scopedPath, action: head !== sync.publishedHead && ancestor(sync.baseHead, head) ? 'verify-integration' : 'integrate' };
   }
-  // A scoped hold must not resurrect a historical verification stamp.
-  const handoff = scoped === undefined && legacy !== undefined ? legacyPath : scopedPath;
-  const verified = (scoped ?? legacy ?? '').trimEnd().split('\n').at(-1)?.split(' ');
+  const verified = (scoped ?? '').trimEnd().split('\n').at(-1)?.split(' ');
   const verifiedBase = verified?.[3];
   const priorPush = published && attempts.some(row => row.role === 'land' && boundSettlement(row) &&
     row.head === head && row.sync.action === 'update-pr' && row.sync.baseHead === verifiedBase);
@@ -153,7 +148,7 @@ export function syncScope(request, evidenceDir) {
     throw new Error('sync-verified-handoff-required');
   }
   retainedIntegration(request, attempts, evidence, history, ancestor);
-  return { ...sync, handoff, action: published ? 'verify-published' : 'update-pr',
+  return { ...sync, handoff: scopedPath, action: published ? 'verify-published' : 'update-pr',
     ...(verifiedBase !== sync.baseHead && { verifiedBase }) };
 }
 

@@ -715,7 +715,7 @@ test('reconciles the original prepared start before and after publication prefli
   const first = { workflow: 'build', parent, task, base, checkout, branch, head, context, role: 'engineer',
     attempt: join(run, '01-engineer'), repairsUsed: 0, repairLimit: 5, executionSettled: true };
   const land = { ...first, role: 'land', attempt: join(run, '04-land'), repairsUsed: 1, admitted: true, state: 'completed',
-    upstreamStatus: 'completed', acceptance: false, session: randomUUID() };
+    upstreamStatus: 'completed', acceptance: false, session: randomUUID(), publication: null };
   for (const row of [first, land]) {
     mkdirSync(row.attempt);
     writeFileSync(join(row.attempt, 'sdk-outcome.json'), JSON.stringify(row));
@@ -740,8 +740,8 @@ test('reconciles the original prepared start before and after publication prefli
   recoveredPublications.set(ctx.sessionManager, { entry: entries.at(-1).id, context, prepared: true });
   assert.throws(preflight, /prepared start facts/);
   recoveredPublications.delete(ctx.sessionManager);
-  assert.equal((await resolve()).repairsUsed, 1);
-  preflight().check();
+  await assert.rejects(resolve(), /prepared start facts/);
+  assert.throws(preflight, /prepared start facts/);
   writeFileSync(ledger, original);
   preflight().check();
 });

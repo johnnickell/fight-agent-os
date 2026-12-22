@@ -60,11 +60,31 @@ retirement inputs; do not set them by hand. Report the command result and any he
 resume, use the original assignment and finish only the outstanding action. Do not probe or use a second finish
 command. Keep evidence for unfinished work in the original handoff. Do not repeat a verified publication.
 
-Adopt at a [safe boundary](../../harness/pi/WORKFLOW.md#safe-boundary-adoption). Projects awaiting adoption
-retain their [target setup and legacy cleanup route](LANDING.md#automatic-cleanup-continuation), even when registered.
-To roll back for new assignments, remove the declaration. Keep the installation and registration available to
-existing runs until they finish on their original path. Never retry a failed selected command through the legacy
-path. Do not rewrite run history or move a registered checkout.
+A registered project without the declaration keeps its own repository commands. Pi holds managed lifecycle
+until the project commits the declaration and has a working registered `fight-project` installation.
+Removing the declaration affects fresh assignments only. Keep the installation and registration available to
+in-flight runs. Never retry a failed command through another executor.
+
+## Cut over at a safe boundary
+
+1. Leave running Pi hosts alone. Finish their Builds, including any pending Land or Sync actions, on the
+   original installation. Keep its Pi binary, profile, harness package and skills, command, project map,
+   saved sessions and `.runs` evidence available. Check the actual worker, Git ref and PR before repeating
+   an interrupted effect.
+2. If an old host exited, go to its original working directory and reopen the exact saved session using the
+   original profile and binary:
+
+   ```sh
+   PI_CODING_AGENT_DIR=/absolute/original/pi-profile /absolute/original/pi --session /absolute/original/session.jsonl
+   ```
+
+   A session file does not select the package version. Verify the profile still loads the original package
+   and skills before entering `/skill:build TASK-NNNNN` for that saved Build. If the original installation
+   or operation outcome cannot be verified, hold the affected action; do not start a replacement Build.
+3. For fresh assignments, install the matching new harness and shared skills together in a separate Pi
+   profile. Put its installed `fight-project` on that profile's PATH and verify `fight-project --help`
+   and the canonical project registration before starting a new Build. Do not point the new harness at an
+   older session to recover it or migrate any receipt. Changes to workstation defaults are a separate choice.
 
 Projects supply Compose services and health checks, use external storage and networks for shared or persistent
 worktree data, and declare enrolled endpoints in `etc/local-tooling.json`. Native Compose preserves user overrides.

@@ -248,24 +248,7 @@ model/thinking, task-private storage, loaded Fight extensions and inherited nati
 binds the actual role/skill/TASK/checkout/attempt/effects. The input handler verifies that binding, not the
 selection cache, before recording worker admission. An unbound child is not an independent stage owner.
 
-### Correct a legacy repair debit
-
-In the original Pi session, compare the charged attempt's unchanged `request.md`, SDK outcome and earlier
-assessment history. If they prove the assignment was ordinary work, enter
-`/fight-repair-correct TASK-NNNNN ATTEMPT REASON`, using the attempt directory name and a reason that names the
-work and evidence. Correct one proven charge at a time. If the first attempt never started, Pi checks the
-original reservation and the exact retry that completed. Either directory name identifies the same charge;
-keep both requests and SDK receipts. Pi recognizes a narrow form of original implementation scope, for example
-`- Independent work: Finish remaining implementation.` or
-`Finish remaining implementation from the original request; no independent defect correction.`
-The second form can include a help-text-only detail such as `Only update the help text for the supplier command.`
-A label or exclusion attached to other instructions is not proof. Keep contradictory, unclear or unrecognized
-requests charged. Pi checks the original bytes; never add a declaration to an old request. A reason cannot
-make an ambiguous assignment explicit. An earlier assessment neither proves nor rules out ordinary work.
-Pi appends the attempt, evidence and adjusted usage,
-reports used, approved and available, and changes no original files or approvals. No worker starts. If proof
-is unavailable, a worker is active, or an admission is unresolved, keep the charge intact and continue separate
-authorized work using the verified count. A fork cannot correct the original Build.
+For earlier repair receipts, [recover the saved Build with its original harness](../../docs/engineering/PROJECT_ENVIRONMENTS.md#cut-over-at-a-safe-boundary). The new harness does not reinterpret historical debits.
 
 ### Standalone TASK Review
 

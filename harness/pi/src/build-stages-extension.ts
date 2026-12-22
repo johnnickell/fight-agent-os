@@ -1,11 +1,9 @@
-import { dirname } from 'node:path';
 import { SessionManager, type ExtensionAPI, type ExtensionContext, type AgentToolUpdateCallback } from '@earendil-works/pi-coding-agent';
 import { Type } from 'typebox';
 import { continueStage, runStage, type StageOptions, type StageOutcome, type StageRequest } from './build/stages.mjs';
 import { isSdkSession, sessionWorkflow } from './build/authority.mjs';
-import { correctionType, repairCorrection } from './build/history.mjs';
 import { repairApprovalError, saveRepairAllowance } from './build/repair-approval.ts';
-import { buildTaskDir, claimBuild, prepareSyncCheckout } from './build/repair-owner.mjs';
+import { prepareSyncCheckout } from './build/repair-owner.mjs';
 import { stageRole } from './stage-roles.mjs';
 import { inChildSessionContext } from '../vendor/pi-subagents/src/child-context.ts';
 
@@ -22,28 +20,6 @@ export default function installBuildStages(pi: ExtensionAPI) {
         saveRepairAllowance(pi, ctx, match[1], Number(match[2]));
       } catch (error) {
         ctx.ui.notify(repairApprovalError(error, match?.[1]), 'warning');
-      }
-    },
-  });
-  pi.registerCommand('fight-repair-correct', {
-    description: 'Correct a proven legacy implementation debit: /fight-repair-correct TASK-NNNNN ATTEMPT REASON',
-    handler: async (args, ctx) => {
-      try {
-        const match = /^(TASK-\d{5})[ \t]+([\w-]+)[ \t]+(.+)$/.exec(args.trim());
-        if (!match) throw new Error('Usage: /fight-repair-correct TASK-NNNNN ATTEMPT REASON (attempt directory name and evidence-backed reason)');
-        if (running || !ctx.isIdle()) throw new Error('Wait for the active stage before correcting repair usage.');
-        const [, task, attempt, reason] = match;
-        const correction = repairCorrection(ctx, task, attempt, reason);
-        const taskDir = buildTaskDir(ctx.cwd, task);
-        if (dirname(correction.run) !== taskDir) throw new Error('Open the original Build from its own repository.');
-        claimBuild(taskDir, ctx.sessionManager.getSessionId(), correction.run);
-        pi.appendEntry(correctionType, correction.data);
-        const { repairsUsed: used, repairLimit: limit } = correction.data;
-        const counts = `${used} used, ${limit} approved, ${limit - used} available`;
-        ctx.ui.setStatus('fight-build-resume', `${task}: ${counts}`);
-        ctx.ui.notify(`${task}: corrected ${attempt}. ${counts}. No stage started.`, 'info');
-      } catch (error) {
-        ctx.ui.notify(error instanceof Error ? error.message : 'Repair correction unavailable', 'warning');
       }
     },
   });

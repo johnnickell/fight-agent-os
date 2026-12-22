@@ -21,12 +21,10 @@ limits. No replacement PR, new behavior, rebase, force-push, approval, merge or 
    PR, TASK/title, repository, base/head and live remote OID. Fetch a missing head without changing feature refs;
    verify its OID. Under advancing-base policy qualify original independent Review/applicable QA and intervening
    bridges, not an older pass over a newer failure. Preserve the reports and their actual subjects.
-3. Check active consumers. Create the private Sync run and call `fight_sync_checkout` with its context,
-   branch and exact `sync` subject below. It uses the original Build's lifecycle; use the checkout it returns.
-   Only a `legacy` result calls for the target's [isolated layout](../../../docs/engineering/LOCAL_TOOLING.md#worktree-layout-support)
-   on the same PR branch. Never use that route after a command fails. Verify registration, clean status,
-   matching branch and published ancestry. Hold unexplained commits, divergence, main-owned branch or an
-   occupied destination. Never reset an existing ref or switch main to recover a checkout.
+3. Read the [installed project runbook](../../../docs/engineering/PROJECT_ENVIRONMENTS.md#use-from-pi).
+   Check active consumers, create the private Sync run and call `fight_sync_checkout` with its context,
+   branch and exact `sync` subject below. Use the checkout returned for the original Build's lifecycle.
+   Verify clean status and published ancestry. Do not reconstruct the checkout after a failure.
 
 ## Delegate integration, then delivery
 
@@ -65,9 +63,8 @@ The actual `fight_workflow_status.stage.sync` binding selects the worker action:
 
 After interruption read original outcome, worker lifetime, actual Git state, exact PR/ref and native resources
 before retrying. Uncertain execution, rewritten base, unexplained commits and conflicting refs hold dependent work.
-Verify any retained merge from exact parents and handoff, including legacy input-only receipts. Use
-`stage.sync.handoff`; a legacy task-wide handoff is usable only for its matching settled old Engineer attempt.
-Missing proof goes to Engineer verification before Land; never edit old receipts or write new handoffs there.
+Verify any retained merge from exact parents and the bound `stage.sync.handoff`.
+Missing proof goes to Engineer verification before Land; never edit old receipts.
 
 If no worker started, recheck the prerequisite, counts and PR and use a fresh attempt in the same run.
 For an old refusal with only `request.md`, verify absence of dispatch lock and worker evidence first. For a stale

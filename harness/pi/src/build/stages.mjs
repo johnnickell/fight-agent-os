@@ -9,7 +9,7 @@ import { activeScope, admissionPrerequisite, admissionRefusal, attemptEntry, bui
 import { checkBuildOwner, checkPreparedStage, checkPublicationStage, checkScopeStage, checkSyncRepairAccounting, claimBuild, initialLandPublication, intakeType, ownsBuild, recordedSimplifyLimits, reopeningEntry, releaseBuilds, revisionEdits } from './repair-owner.mjs';
 import { checkSimplifyStage } from './simplify.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
-import { capturePublication, landOutputHead, readinessObservation, recordLocalLand, verifyPublication, verifyReadyCleanup } from './publication.mjs';
+import { capturePublication, landOutputHead, readinessObservation, recordLocalLand, verifyPublication } from './publication.mjs';
 import { projectRunbook, projectLifecycle } from '../workflow/project-command.mjs';
 import { assessment, passInstructions, publishReview, reviewPasses, reviewPassPath, reviewSubject } from './review-pair.mjs';
 import { canonical, git, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, taskEvidenceDir } from './target.mjs';
@@ -148,8 +148,8 @@ export function prepareStage(ctx, request, { registry }, recovery) {
     .map(match => match[1].trim()).filter(Boolean);
   const report = reportPath(request);
   const reportBefore = reportSnapshot(report);
-  const { publication: original, reopening, delivery, closeoutHead, replacementPublication, cleanupOnly, readinessHold, publicationIssue } = publication ?? {};
-  const definition = stageDefinition(workflow, role, cleanupOnly ? 'cleanup-only' : sync?.action);
+  const { publication: original, reopening, delivery, closeoutHead, replacementPublication, readinessHold, publicationIssue } = publication ?? {};
+  const definition = stageDefinition(workflow, role, sync?.action);
   if (!definition) fail('stage-assignment-invalid');
   const verification = verificationDecision(request);
   const checkRecoverySubject = (initial = false) => {
@@ -176,8 +176,7 @@ export function prepareStage(ctx, request, { registry }, recovery) {
   const reportEvidence = retainReport && report ? priorReportEvidence(entries, request, ctx.sessionManager.getSessionId(), report)?.reportObservation : undefined;
   const publicationScope = publicationIssue ?
     `\nLocal evidence only at ${request.head}: ${publicationIssue}. Do not treat saved publication details as current. Report required hosted evidence as pending; do not change source, publish or perform delivery cleanup.` : readinessHold ?
-    `\nEvidence only on the verified candidate at ${request.head}: ${readinessHold}. Follow the normal independent assessment and report rules. Do not infer or certify delivery, change source, push, change the PR, close out the TASK or perform delivery cleanup.` : cleanupOnly ?
-    `\nCleanup only: ${original.pr} into ${original.baseBranch} is ready at ${original.head}. Recheck that exact publication. Finish only eligible cleanup already authorized by the operator. Do not edit or close out the TASK, commit, push, change the PR, mark it ready again, or change independent reports. If cleanup is held, report the exact obstacle and remaining effects.` : delivery ?
+    `\nEvidence only on the verified candidate at ${request.head}: ${readinessHold}. Follow the normal independent assessment and report rules. Do not infer or certify delivery, change source, push, change the PR, close out the TASK or perform delivery cleanup.` : delivery ?
     `\nUnfinished delivery: ${delivery.pr} into ${delivery.baseBranch}; observed PR head ${original.head}. Keep the same PR. ${closeoutHead ? `Verified closeout ${closeoutHead}; do not repeat closeout. If already ready, do not mark it ready again.` : 'No verified closeout. Once acceptance and applicable prerequisites are verified, authorized Land may complete the missing closeout on this draft.'} ${request.head !== delivery.head ? 'The candidate differs from the original draft checkpoint. Do not carry over acceptance. If explicitly assigned and authorized, Work may supply the reviewed candidate on this same draft for hosted QA without changing source or marking ready.' : closeoutHead ? 'Verify the exact administrative delta before using the original implementation’s acceptance for delivery.' : 'Keep the independent reports for the unchanged implementation.'} A pending check or evidence gap does not authorize a repair. Land requires current independent acceptance, applicable QA and required hosted proof at the final head before readiness. Perform only the assigned, authorized effects.` : original ? `\nOriginal publication: ${original.pr} into ${original.baseBranch} at ${original.head}. Keep this PR, checkout, prior reports and uncommitted edits. ${publication.restoration ? 'Use the restored target above, not the retired path in the saved project context. ' : ''}${publication.continueEdits ? 'Continue from the pending changes confirmed by the operator. ' : ''}${role === 'land' ? 'Update only this PR after verifying new independent acceptance and the current PR head; never republish the original commit.' : 'The original acceptance does not cover a substantive revision.'}` : reopening ?
     `\nReopened Build: ${reopening.merged.pr} is merged and historical. Use this replacement target, not the old worktree or PR described in the original project context. The original acceptance does not apply. ${replacementPublication ? `Verified replacement ref: ${replacementPublication.head}${replacementPublication.pr ? `; draft: ${replacementPublication.pr}` : ''}. Recheck before any effect. ` : ''}${role === 'land' ? `Publish only the revised candidate on the replacement branch to ${reopening.merged.baseBranch} after verifying fresh independent acceptance.` : ''}` : '';
   const sameHeadPrerequisite = workflow === 'build' && role === 'engineer' && !request.repair &&
@@ -577,7 +576,7 @@ async function runPreparedStage(pi, ctx, request, options, prepared, parent, adm
         ...(publicationBase && { publicationBase }), ...(reviewBase && { reviewBase }), ...(reviewRetry && { reviewRetry }) };
     } catch { /* Pending edits that cannot be verified are not safe to replay. */ }
   }
-  const assignment = { parent, workflow: prepared.workflow, sync: prepared.sync, cleanupOnly: prepared.publication?.cleanupOnly,
+  const assignment = { parent, workflow: prepared.workflow, sync: prepared.sync,
     project: prepared.project, task: request.task, checkout: request.checkout, branch: request.branch, attempt: request.attempt,
     head: request.head, base: prepared.base, evidenceDir: prepared.evidenceDir, report: prepared.report, role: prepared.role,
     skill: prepared.definition.skill, effects: prepared.definition.effects, provider: request.provider, model: request.model,
@@ -592,11 +591,10 @@ async function runPreparedStage(pi, ctx, request, options, prepared, parent, adm
     ...(admissionRecovery && { admissionRecovery }),
     ...(prepared.repairEvidence && { repairEvidence: prepared.repairEvidence }),
     ...(prepared.publication?.delivery ? { deliveryPublication: { ...prepared.expectedPublication, draft: true } } :
-      !prepared.publication?.cleanupOnly && prepared.publication?.publication && { revisionPublication: prepared.publication.publication }),
+      prepared.publication?.publication && { revisionPublication: prepared.publication.publication }),
     ...(prepared.publication?.replacementPublication && { replacementPublication: prepared.publication.replacementPublication }),
     ...(build && prepared.role === 'land' && { landRecord: relative(request.checkout, request.record) }),
-    ...(prepared.publication?.cleanupOnly && { cleanupOnly: true }),
-    ...((prepared.initial || prepared.publication?.initial || prepared.publication?.cleanupOnly) && prepared.expectedPublication && { landAdmission: prepared.expectedPublication }),
+    ...((prepared.initial || prepared.publication?.initial) && prepared.expectedPublication && { landAdmission: prepared.expectedPublication }),
 
     ...(prepared.publication?.closeout && { closeoutFrom: prepared.publication.closeout.attempt,
       closeoutLocal: { repo: prepared.publication.closeout.repo, head: prepared.publication.closeout.localHead },
@@ -705,7 +703,6 @@ async function runWorker(pi, ctx, request, options, prepared, assignment, identi
           try {
             if (prepared.project && prepared.role === 'land') assignment.retirementPublication = () => {
               if (prepared.sync) return verifyPublication(identity, { ...prepared.sync, branch: identity.branch, head: identity.head });
-              if (identity.cleanupOnly) return verifyPublication(identity, prepared.expectedPublication);
               const closeout = prepared.publication?.closeout;
               const exactHead = closeout?.readinessOnly || identity.head === prepared.publication?.closeoutHead ? identity.head : undefined;
               const publication = capturePublication({ ...identity, landReadiness: readinessObservation(prepared.evidenceDir) },
@@ -783,26 +780,23 @@ async function runWorker(pi, ctx, request, options, prepared, assignment, identi
       const settledCloseout = prepared.publication?.closeoutHead;
       const exactHead = closeout?.readinessOnly ? request.head : request.head === settledCloseout ? settledCloseout : undefined;
       const draft = identity.landAdmission ?? identity.deliveryPublication;
-      if (!identity.cleanupOnly) {
-        const proof = readinessObservation(prepared.evidenceDir);
-        if (proof?.attempt === identity.attempt) landReadiness = proof;
-      }
+      const proof = readinessObservation(prepared.evidenceDir);
+      if (proof?.attempt === identity.attempt) landReadiness = proof;
       if (!reason && record?.status === 'completed') {
         try {
-          const captured = identity.cleanupOnly ? verifyReadyCleanup(identity, prepared.expectedPublication).publication :
-            capturePublication({ ...identity, landReadiness }, prepared.expectedPublication, exactHead, closeout,
-              closeout?.historicalPR ?? prepared.publication?.reopening?.merged.pr, pr => { observedPR = pr; });
+          const captured = capturePublication({ ...identity, landReadiness }, prepared.expectedPublication, exactHead, closeout,
+            closeout?.historicalPR ?? prepared.publication?.reopening?.merged.pr, pr => { observedPR = pr; });
           if (prepared.publication?.reopening && !captured) fail('The replacement Land did not verify a new open PR');
           if (closeout?.readinessOnly && captured.draft) fail('Land has an exact draft PR that is not ready');
           publication = captured;
         } catch (error) {
           publicationError = error.message;
-          if (!identity.cleanupOnly && !exactHead && draft?.draft && draft.head === identity.head) {
+          if (!exactHead && draft?.draft && draft.head === identity.head) {
             try { landHead = landOutputHead(identity); } catch { /* No verified local output. */ }
           }
         }
       }
-      if (!publication && !identity.revisionPublication && !identity.cleanupOnly && !identity.deliveryPublication &&
+      if (!publication && !identity.revisionPublication && !identity.deliveryPublication &&
           (!draft?.draft || reason === 'abort' || reason === 'timeout')) {
         try { localLand = recordLocalLand(identity, prepared.expectedPublication?.repo); }
         catch (error) { publicationError ??= error.message; }

@@ -74,7 +74,10 @@ export class WorkflowAccess {
   savedWork({ entries, sessionId, task, checkout }) {
     const entry = entries.findLast(entry => entry.customType === 'fight-workflow-role-v3' &&
       entry.data?.sessionId === sessionId && entry.data.skill === 'work' && entry.data.taskId === task &&
-      (!checkout || entry.data.checkout === checkout) && ['default', 'explicit'].includes(entry.data.nativeCheckout));
+      ['default', 'explicit'].includes(entry.data.nativeCheckout));
+    if (entry && checkout && entry.data.checkout !== checkout) {
+      throw Error(`${task} already has a recorded Work checkout: ${entry.data.checkout ?? 'original isolated assignment'}.`);
+    }
     if (entry && (typeof entry.data.checkout === 'string' && isAbsolute(entry.data.checkout) ||
         entry.data.checkout === null && entry.data.project)) {
       return { checkout: entry.data.checkout, kind: entry.data.nativeCheckout, project: entry.data.project ?? null };

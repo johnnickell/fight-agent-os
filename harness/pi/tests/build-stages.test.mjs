@@ -717,7 +717,6 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
   'continued draft retired with lost read', 'continued draft retired with restored handoff',
   'settled draft ready after completion', 'settled draft ready after stop', 'settled draft ready after stop with missing action',
   'settled draft ready after stop with conflicting action',
-  'settled draft ready with cleanup stop', 'settled draft ready with cleanup timeout',
   'conflicting committed PR', 'interrupted PR checkpoint', 'first draft refusal', 'reserved repair refusal']) test(`Land settlement and admission: ${scenario}`, async t => {
   const retiredContinuation = scenario.startsWith('continued draft retired');
   const settledDraftReady = scenario.startsWith('settled draft ready');
@@ -1175,8 +1174,8 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     } else {
       await expectReady();
       await expectReady();
-      assert.equal(prepareStage(ctx, cleanup, f.options).publication.cleanupOnly, true);
-      if (!scenario.includes('with cleanup')) {
+      assert.throws(() => prepareStage(ctx, cleanup, f.options), /only outstanding project retirement|do not replay a settled stage/);
+      {
         git(remote, 'update-ref', ref, first.head, head);
         await assert.rejects(resume(), /origin|exact draft/i);
         git(remote, 'update-ref', ref, head, first.head);
@@ -1207,50 +1206,6 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
           await expectSourceHolds(resume, expected);
           git(root, 'worktree', 'remove', request.checkout);
         } else await expectRetirement(head, { registered: true });
-        await expectReady(true);
-      } else {
-        const timed = scenario.endsWith('timeout');
-        const stopCleanup = new AbortController();
-        request.attempt = cleanup.attempt;
-        if (timed) {
-          request.timeout = 2347;
-          const nativeSetTimeout = globalThis.setTimeout;
-          t.mock.method(globalThis, 'setTimeout', (callback, delay, ...args) => {
-            if (delay === request.timeout * 1000) expire = callback;
-            return nativeSetTimeout(callback, delay, ...args);
-          });
-        }
-        const finished = await run(({ record, settle, signal }) => {
-          // The timeout models completed source removal; the caller stop leaves source registered.
-          if (timed) git(root, 'worktree', 'remove', request.checkout);
-          signal.addEventListener('abort', () => { record.status = 'stopped'; settle(); }, { once: true });
-          if (timed) { assert.equal(typeof expire, 'function'); expire(); }
-          else stopCleanup.abort();
-        }, stopCleanup.signal);
-        assert.deepEqual([finished.state, finished.upstreamStatus, finished.reason, finished.admitted,
-          finished.executionSettled, finished.cleanupOnly], ['stopped', 'stopped', timed ? 'timeout' : 'abort', true, true, true]);
-        assert.equal(finished.landReadiness, undefined);
-        saveHistory();
-        rmSync(handoff); // Cleanup must not require a new readiness action or the old handoff.
-        if (!timed) {
-          assert.deepEqual((await resume()).publication, { ...expected, removed: false });
-          await expectSourceHolds(resume, expected);
-          git(remote, 'update-ref', ref, first.head, head);
-          await assert.rejects(resume(), /origin/i);
-          git(remote, 'update-ref', ref, head, first.head);
-          git(request.checkout, 'switch', '--detach', head);
-          await assert.rejects(resume(), /original branch/i);
-          git(request.checkout, 'switch', request.branch);
-          git(root, 'worktree', 'remove', request.checkout);
-        }
-        assert.equal(existsSync(request.checkout), false);
-        assert.equal(git(root, 'rev-parse', ref), head);
-        await expectReady(true);
-        prs[0].isDraft = true;
-        await assert.rejects(resume(), /draft/i);
-        prs[0].isDraft = false;
-        await expectRetirement(head, { savedState: [cache] });
-        assert.deepEqual([pushes, creates, readinessWrites, finished.repairsUsed], [2, 1, 1, 0]);
         await expectReady(true);
       }
     }
@@ -1431,9 +1386,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     assert.equal(delivered.publication?.head, prs[0].headRefOid);
     const finalHead = delivered.publication.head;
     freshLand('recheck-completed-history', finalHead);
-    const cleanup = prepareStage(ctx, request, f.options);
-    assert.equal(cleanup.publication.cleanupOnly, true);
-    assert.match(cleanup.prompt, /Do not edit or close out the TASK, commit, push, change the PR/);
+    assert.throws(() => prepareStage(ctx, request, f.options), /do not replay a settled stage/);
     // A completed receipt generated before checkpoint reconciliation also cannot bless a substitute.
     const deliveredReceipt = join(delivered.attempt, 'sdk-outcome.json'), deliveredBytes = readFileSync(deliveredReceipt);
     for (const { data } of entries.filter(({ data }) => data.attempt === delivered.attempt)) data.publicationPR = prs[0].url = pr.replace('/71', '/72');
@@ -1684,9 +1637,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     git(request.checkout, 'reset', '--hard', finalHead); // Reset only the disposable fixture for the remaining cases.
   }
   freshLand('do-not-replay', finalHead);
-  const cleanup = prepareStage(ctx, request, f.options);
-  assert.equal(cleanup.publication.cleanupOnly, true);
-  assert.match(cleanup.prompt, /Do not edit or close out the TASK, commit, push, change the PR/);
+  assert.throws(() => prepareStage(ctx, request, f.options), /do not replay a settled stage/);
   if (firstDraft) {
     prs[0].isDraft = true;
     freshLand('redraft-with-unread-action', finalHead);

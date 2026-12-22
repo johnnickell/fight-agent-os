@@ -1,23 +1,12 @@
-import { lstatSync, mkdirSync, realpathSync } from 'node:fs';
+import { lstatSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
-import { allocationRoot, field, git, gitOutput, legacyWorktreeRoot, readCandidate, record, requireCanonicalDirectories, requireRegisteredCheckout } from '../build/target.mjs';
-import { runProject } from './project-command.mjs';
+import { field, git, gitOutput, readCandidate, record, requireRegisteredCheckout } from '../build/target.mjs';
+import { requireProjectLifecycle, runProject } from './project-command.mjs';
 
 const registrationRows = cwd => git(cwd, 'worktree', 'list', '--porcelain', '-z').split('\0\0').filter(Boolean).map(row => row.split('\0'));
 const present = path => {
   try { return lstatSync(path); } catch (error) { if (error.code !== 'ENOENT') throw error; }
 };
-
-// Native Git preparation is Agent OS policy. Shared skills still read other targets' own rules.
-export function agentOsBase(cwd) {
-  let manifest;
-  try { manifest = git(cwd, 'show', 'HEAD:harness/pi/package.json'); }
-  catch { return; }
-  if (JSON.parse(manifest).name !== '@fight/agent-os-pi') return;
-  const base = registrationRows(cwd)[0][0].slice(9);
-  requireRegisteredCheckout(cwd, { base, checkout: git(cwd, 'rev-parse', '--show-toplevel') });
-  return base;
-}
 
 export function requireCanonicalRunRoot(base) {
   for (const path of [join(base, '.runs'), join(base, '.runs/build')]) {
@@ -62,7 +51,8 @@ export function selectTaskCheckout(base, task, selected = null, continuing = fal
       throw Error(`${task}: ${checkout} has pending changes or a Git operation. Leave them in place and reconcile the checkout.`);
     }
   };
-  if (project && selected !== base) {
+  requireProjectLifecycle(project);
+  if (selected !== base) {
     const result = runProject(project, { base, checkout: selected, task }, 'worktree', { onto });
     if (!result.ok) throw Error(result.diagnostic ?? 'fight-project could not select the TASK checkout');
     const checkout = result.checkout;
@@ -85,8 +75,7 @@ export function selectTaskCheckout(base, task, selected = null, continuing = fal
   if (selected && registeredPath && selected !== registeredPath || !selected && registeredPath === base) {
     throw Error(`${task}: its branch is already registered at ${registeredPath}. Use that exact checkout explicitly or reconcile it first.`);
   }
-  const root = selected || registered ? null : allocationRoot(base);
-  const checkout = selected ?? registeredPath ?? join(root, prefix);
+  const checkout = base;
   const verify = (canStartMain = false) => {
     try { requireRegisteredCheckout(base, { base, checkout }); }
     catch { throw Error(`${task}: ${checkout} is not an exact registered checkout of this repository.`); }
@@ -97,7 +86,7 @@ export function selectTaskCheckout(base, task, selected = null, continuing = fal
       throw Error(`${task}: ${checkout} is locked or not on the expected TASK branch or clean main develop base.`);
     }
     verifySubject(checkout, candidate);
-    return { ...candidate, checkout, startMain, ...(project && { project: { ...project, main: selected === base } }) };
+    return { ...candidate, checkout, startMain, project: { ...project, main: true } };
   };
   const verifyExistingBranch = () => {
     if (!branches.length) return;
@@ -106,24 +95,10 @@ export function selectTaskCheckout(base, task, selected = null, continuing = fal
     catch { throw Error(`${task}: ${branch} does not contain the fetched origin/develop. Reconcile the base first.`); }
     approvedTask(base, head, task);
   };
-  if (selected || registered) {
-    const current = verify(!continuing);
-    if (!current.startMain) return current;
-    verifyExistingBranch();
-    try { git(base, '-c', 'core.hooksPath=/dev/null', 'switch', '--no-overwrite-ignore', ...(branches.length ? [branch] : ['-c', branch, onto])); }
-    catch (error) { throw Error(`${task}: could not select main. ${error.stderr?.trim() || error.message}`); }
-    return verify();
-  }
-  if (present(checkout)) throw Error(`${task}: worktree destination already exists: ${checkout}. Nothing was reused or replaced.`);
-  try {
-    requireCanonicalDirectories(root);
-    if (root === legacyWorktreeRoot(base)) git(base, 'check-ignore', '--no-index', '--', `${checkout}/`);
-    verifyExistingBranch();
-    mkdirSync(root, { recursive: true, mode: 0o700 });
-    if (realpathSync(root) !== root) throw Error('worktree directory is not canonical');
-    git(base, '-c', 'core.hooksPath=/dev/null', 'worktree', 'add', ...(branches.length ? [checkout, branch] : ['-b', branch, checkout, onto]));
-    return verify();
-  } catch (error) {
-    throw Error(`${task}: could not prepare ${checkout}; inspect that path and Git registration before retrying. ${error.stderr?.trim() || error.message}`);
-  }
+  const current = verify(!continuing);
+  if (!current.startMain) return current;
+  verifyExistingBranch();
+  try { git(base, '-c', 'core.hooksPath=/dev/null', 'switch', '--no-overwrite-ignore', ...(branches.length ? [branch] : ['-c', branch, onto])); }
+  catch (error) { throw Error(`${task}: could not select main. ${error.stderr?.trim() || error.message}`); }
+  return verify();
 }
