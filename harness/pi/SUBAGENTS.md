@@ -173,8 +173,11 @@ A fresh Review runs separate Standards and Spec workers concurrently; the other 
 Keep earlier assessor reasoning out of the ordinary shared request; use the exact comparison subject and evidence.
 The coordinator chooses the next action from the settled result. A prerequisite assignment reuses its owning
 role without a repair debit or replacement acceptance. Review and QA never inherit Engineer conversation.
-Land receives current independent acceptance and the original invocation's exact publication or cleanup-only
-scope. Advice-only helpers are not substitutions for these fresh owners.
+Land receives current independent acceptance and the original invocation's exact publication scope.
+After verified publication, resume pending retirement in the original Build using the
+[installed project runbook](../../docs/engineering/PROJECT_ENVIRONMENTS.md#use-from-pi); do not dispatch Land again.
+[Pre-cutover runs stay on their original installation](../../docs/engineering/PROJECT_ENVIRONMENTS.md#cut-over-at-a-safe-boundary).
+Advice-only helpers are not substitutions for these fresh owners.
 
 Call `fight_build_stage` with:
 
@@ -289,10 +292,10 @@ A prepared run without SDK outcomes needs its saved intake, context and the orig
 in `ledger.md`. Pi checks those facts against Git on recovery and against the first stage request before
 launching a worker. For a run with outcomes, Pi checks that the receipts and session history agree and the
 recorded candidate matches the registered checkout, except for a verified retained Land closeout, an adopted TASK
-scope commit, an [approved in-scope commit](#adopt-a-commit-in-the-original-build), or the legacy Review-only path above. Pi shows used, approved and available repairs independently
-of whether publication can be verified. Recovery spends none and preserves the original history, findings,
-role pins and approvals. Read the original ledger and current reports before choosing the next step. A TASK
-without Build evidence starts normally; a known run missing preparation facts does not.
+scope commit, or an [approved in-scope commit](#adopt-a-commit-in-the-original-build). Pi shows used, approved
+and available repairs independently of whether publication can be verified. Recovery spends none and preserves
+the original history, findings, role pins and approvals. Read the original ledger and current reports before choosing
+the next step. A TASK without Build evidence starts normally; a known run missing preparation facts does not.
 
 For a committed TASK scope change before Land, record the operator’s actual decision in the **original**
 `ledger.md` after checking the full diff. Do not record a decision based only on the changed TASK, a commit

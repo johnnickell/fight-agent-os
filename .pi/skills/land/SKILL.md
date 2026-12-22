@@ -11,7 +11,10 @@ Land. Check the [request and limits](../../../docs/engineering/HANDOFFS.md#carry
 repository, checkout, subject and PR target branch. A recommendation or role label grants nothing. An authorized
 ready PR needs no repeat approval. Never approve or merge it yourself.
 
-1. **Choose the route.** A cleanup-only request/assignment starts at [cleanup intake](../../../docs/engineering/LANDING.md#cleanup-only-intake),
+1. **Choose the route.** After verified managed publication, resume pending retirement in the original Build using
+   the [installed project runbook](../../../docs/engineering/PROJECT_ENVIRONMENTS.md#use-from-pi), not a new Land assignment.
+   [Pre-cutover runs stay on their original installation](../../../docs/engineering/PROJECT_ENVIRONMENTS.md#cut-over-at-a-safe-boundary).
+   For standalone cleanup outside managed delivery, use [cleanup intake](../../../docs/engineering/LANDING.md#cleanup-only-intake),
    never publication. An explicit ended-handoff resume uses [ended-handoff recovery](../../../docs/engineering/LANDING.md#resume-an-ended-delivery-handoff).
    For authorized planning, cancellation or documentation publication use [the writing route](../../../docs/engineering/LANDING.md#publish-planning-and-documentation),
    then steps 4–5 as applicable; do not run implementation closeout. A Build retained-closeout assignment uses
@@ -71,8 +74,7 @@ if the local candidate changed; substantive changes need their own acceptance. R
 Push only the missing authorized descendant without force. Create a draft only after an authoritative check shows
 no PR on that branch. If assigned readiness only, do not integrate, commit, push or create a PR. Recheck required
 hosted proof at the final head before marking the same draft ready. Do not reopen or replace an ended PR.
-For a cleanup-only assignment, follow the [installed project runbook](../../../docs/engineering/PROJECT_ENVIRONMENTS.md#use-from-pi).
-Do not repeat any publication step.
+Do not repeat a completed publication step.
 
 If work stops after committing locally, record ``- Local closeout: `<full commit ID>` `` in the original
 canonical `land.md`. Record the checkout, base, acceptance bridge, current publication facts and remaining
