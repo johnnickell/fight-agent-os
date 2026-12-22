@@ -858,31 +858,6 @@ function mockRegistry(opts: Record<string, any>): string[] {
  * asserting on it means these tests exercise the narrowing rather than a
  * reimplementation of pi's gate.
  */
-/** A compiled schema for the structured-output tests. */
-const _STRUCTURED = (() => {
-  const compilation = compileJsonSchema({
-    type: "object",
-    properties: { answer: { type: "string" } },
-    required: ["answer"],
-  });
-  if (!compilation.ok) throw new Error(compilation.message);
-  return compilation.compiled;
-})();
-
-/** One of the tools injected into the session as `customTools`, by name. */
-function _customTool(name: string): { execute(id: string, params: unknown): Promise<unknown> } {
-  const opts = createAgentSession.mock.calls[0][0];
-  const tool = ((opts.customTools ?? []) as { name: string }[]).find(t => t.name === name);
-  if (!tool) throw new Error(`no customTool named ${name}`);
-  return tool as unknown as { execute(id: string, params: unknown): Promise<unknown> };
-}
-
-/** Names of the tools injected into the session as `customTools`. */
-function _customToolNames(): string[] {
-  const opts = createAgentSession.mock.calls[0][0];
-  return ((opts.customTools ?? []) as { name: string }[]).map(tool => tool.name);
-}
-
 function lastToolsPassed(): string[] {
   const opts = createAgentSession.mock.calls[0][0];
   if (opts.tools) return opts.tools;
@@ -892,6 +867,83 @@ function lastToolsPassed(): string[] {
 function lastLoaderOpts(): Record<string, unknown> {
   return defaultResourceLoaderCtor.mock.calls[0][0];
 }
+
+describe("agent-runner structured output", () => {
+  function setup(extensions = false, disallowedTools: string[] = []) {
+    vi.mocked(getConfig).mockReturnValueOnce(makeConfig({ extensions }));
+    vi.mocked(getAgentConfig).mockReturnValueOnce(makeAgentConfig({ extensions, disallowedTools }));
+    if (extensions) withExtensions({ "/ext/ok.ts": ["ok_ext"] });
+    const { session } = createSession("");
+    createAgentSession.mockResolvedValue({ session });
+    return session;
+  }
+
+  function run(signal?: AbortSignal) {
+    const schema = compileJsonSchema({
+      type: "object",
+      properties: { answer: { type: "string" } },
+      required: ["answer"],
+    });
+    if (!schema.ok) throw new Error(schema.message);
+    return runAgent(ctx, "Explore", "go", { pi, structuredOutput: schema.compiled, signal });
+  }
+
+  async function submit(callId: string, payload: unknown) {
+    const { customTools } = createAgentSession.mock.calls[0][0];
+    const tool = customTools.find((tool: { name: string }) => tool.name === "StructuredOutput");
+    if (!tool) throw new Error("StructuredOutput was not installed in the child session");
+    await tool.execute(callId, payload);
+  }
+
+  it.each([false, true])("admits the schema tool and returns the first valid answer (extensions=%s)", async (extensions) => {
+    const session = setup(extensions, ["StructuredOutput"]);
+    session.prompt.mockImplementationOnce(async () => {
+      expect(lastToolsPassed()).toContain("StructuredOutput");
+      if (extensions) {
+        const decision = await session.agent.beforeToolCall?.({ toolCall: { name: "StructuredOutput" } });
+        expect(decision).not.toMatchObject({ block: true });
+      }
+      await submit("tc-1", { answer: "42" });
+    });
+
+    const result = await run();
+
+    expect(result.structuredJson).toBe('{"answer":"42"}');
+    expect(result.failure).toBeUndefined();
+    expect(result.structuredRetried).toBeUndefined();
+    expect(session.prompt).toHaveBeenCalledTimes(1);
+  });
+
+  it("explains the validation error and returns the corrected payload after one retry", async () => {
+    const session = setup();
+    session.prompt
+      .mockImplementationOnce(() => submit("tc-1", { wrong: 1 }))
+      .mockImplementationOnce(() => submit("tc-2", { answer: "corrected" }));
+
+    const result = await run();
+
+    expect(session.prompt).toHaveBeenCalledTimes(2);
+    expect(session.prompt).toHaveBeenNthCalledWith(
+      2,
+      expect.stringMatching(/did not match the required schema[^\n]*answer/),
+    );
+    expect(result.structuredJson).toBe('{"answer":"corrected"}');
+    expect(result.structuredRetried).toBe(true);
+    expect(result.failure).toBeUndefined();
+  });
+
+  it("does not retry after the parent aborts the child", async () => {
+    const session = setup();
+    const controller = new AbortController();
+    session.prompt.mockImplementationOnce(async () => { controller.abort(); });
+
+    const result = await run(controller.signal);
+
+    expect(session.abort).toHaveBeenCalledOnce();
+    expect(session.prompt).toHaveBeenCalledTimes(1);
+    expect(result.structuredRetried).toBeUndefined();
+  });
+});
 
 describe("agent-runner session persistence", () => {
   it("persists by default, so a handle can reopen the conversation later", async () => {
