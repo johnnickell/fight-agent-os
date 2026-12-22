@@ -91,6 +91,27 @@ at stage admission. Preserve the [separate operator decision](tasks/00806-TASK.m
 Defer TASK-00804 and TASK-00808 through TASK-00815. Reassess remaining gaps against the installed
 workflow before doing more instruction cleanup. Preserve open decisions and retire proven duplicates.
 
+### Reduce the Pi harness
+
+Keep [the lifecycle cutover](tasks/00822-TASK.md) focused on the installed project command.
+The following high-priority work can ship independently of starter rollout and hosted Planning.
+Use the Board for selection. Start with the finding standard so it guides the remaining changes.
+
+- [TASK-00825](tasks/00825-TASK.md) asks reviewers to try to disprove a potential blocker and
+  gives Build a clear way to challenge unsupported claims before assigning repairs.
+- [TASK-00826](tasks/00826-TASK.md) removes unsupported automation from the bundled worker engine.
+  Keep independent SDK workers and the in-terminal stream.
+- After the cutover, [TASK-00827](tasks/00827-TASK.md) makes resume and dispatch use one
+  publication decision while preserving fresh checks before writes.
+- [TASK-00828](tasks/00828-TASK.md) removes obsolete file interception.
+  [TASK-00829](tasks/00829-TASK.md) returns terminal presentation to Pi.
+  [TASK-00830](tasks/00830-TASK.md) uses native compaction and ordinary evidence reads.
+
+Aim to remove 5,000–10,000 production lines across the initiative. Treat that range as an estimate.
+Count replacement code wherever it moves. Report tests, prose and assets separately. Preserve
+needed behavior even if the estimate changes. Use [run audits and retrospectives](tasks/00823-TASK.md)
+to check whether repeated decisions and unnecessary repairs decline without losing real defects.
+
 ### Shared worktree cleanup
 
 [TASK-00821](tasks/00821-TASK.md) provides `bin/project <project-slug> <action> <TASK-ID>` in Agent OS.

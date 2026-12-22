@@ -29,6 +29,11 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 |---|---|---|---|---|---|---|
 | 3 | [TASK-00772](00772-TASK.md) | Pilot the shared PHP toolchain with Symfony and Laravel | — (standalone chore) | ready-for-agent | — | — |
 | 6 | [TASK-00822](00822-TASK.md) | Use the installed project command and one runbook across Pi roles | — (standalone chore) | ready-for-agent | — | — |
+| 7 | [TASK-00825](00825-TASK.md) | Challenge unsupported Review blockers before charging a repair | — (standalone chore) | ready-for-agent | — | — |
+| 7 | [TASK-00826](00826-TASK.md) | Remove unsupported automation from the bundled Pi worker engine | — (standalone chore) | ready-for-agent | — | — |
+| 7 | [TASK-00828](00828-TASK.md) | Delete retired file interception from the Pi tool policy | — (standalone chore) | ready-for-agent | — | — |
+| 7 | [TASK-00829](00829-TASK.md) | Use native Pi presentation and retire the Fight theme suite | — (standalone chore) | ready-for-agent | — | — |
+| 7 | [TASK-00830](00830-TASK.md) | Use native Pi compaction and remove redundant resume helpers | — (standalone chore) | ready-for-agent | — | — |
 | 8 | [TASK-00086](00086-TASK.md) | Complete Wayfinder decisions and handoff readiness | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
 | 9 | [TASK-00088](00088-TASK.md) | Create and revise EPIC and TICKET artifacts | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
 | 11 | [TASK-00327](00327-TASK.md) | Reconcile and inspect managed static Skills | [TICKET-00086 — Manage versioned Harness resources](../tickets/00086-TICKET.md) | ready-for-agent | — | — |
@@ -54,6 +59,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
 | 7 | [TASK-00773](00773-TASK.md) | Roll out shared cleanup and align the remaining starters on PHP | — (standalone chore) | ready-for-agent | [TASK-00772](00772-TASK.md), [TASK-00822](00822-TASK.md) | — |
+| 7 | [TASK-00827](00827-TASK.md) | Share one publication decision between Build resume and dispatch | — (standalone chore) | ready-for-agent | [TASK-00822](00822-TASK.md) | — |
 | 15 | [TASK-00089](00089-TASK.md) | Create and revise implementation TASK artifacts | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | [TASK-00088](00088-TASK.md) | — |
 | 21 | [TASK-00523](00523-TASK.md) | Build and deliver the exact production candidate through GitHub CI | [TICKET-00121 — Build an immutable production application artifact](../tickets/00121-TICKET.md) | ready-for-agent | [TASK-00522](00522-TASK.md) | — |
 | 22 | [TASK-00524](00524-TASK.md) | Run the staging application behind real HTTPS | [TICKET-00122 — Operate isolated staging and production environments](../tickets/00122-TICKET.md) | ready-for-agent | [TASK-00523](00523-TASK.md), [TASK-00284](00284-TASK.md) | — |
