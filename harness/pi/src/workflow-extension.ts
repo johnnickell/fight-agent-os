@@ -240,7 +240,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
     if (!run.previous) return `${start} The native intake has no SDK dispatch. Pi verified the prepared candidate and starting allowance: ${counts(run)}. Use the original target and accounting for the first stage. If the prepared evidence conflicts, stop and reconcile the original ledger; do not start a replacement Build.`;
     const settled = `Reconcile the original ledger and prior findings with the settled ${run.previous.role} outcome at ${run.previous.attempt} in ${run.previous.checkout}.`;
     const published = !run.publication ? '' : ` Pi verified the original open PR ${run.publication.pr} into ${run.publication.baseBranch}, branch ${run.publication.branch}, at ${run.publication.head}. ${run.restoration ? `Use ${checkout ?? run.restoration.checkout}, not the retired checkout named in the original ledger and context. ` : ''}Keep all local edits. ${revision ? 'Start with a fresh Engineer in a new attempt on that head, with repair: false. ' : ''}A substantive revision needs fresh independent Review, applicable QA and exact revised-head hosted proof on this same PR.`;
-    const next = run.reviewHead ? `${run.previous.admitted === false ? 'The previous stage did not bind to the candidate.' : 'The legacy Engineer did not record an output commit.'} Only fresh independent Review of current HEAD ${run.reviewHead} on the recorded branch can proceed, with the last stage's total, unchanged usage, and repair: false. Keep the old approval in history without applying it to this Review. After Review binds and settles, the operator can request the increase again.`
+    const next = run.reviewHead ? `The previous stage did not bind to the candidate. Only fresh independent Review of current HEAD ${run.reviewHead} on the recorded branch can proceed, with the last stage's total, unchanged usage, and repair: false. Keep the old approval in history without applying it to this Review. After Review binds and settles, the operator can request the increase again.`
       : run.scope?.afterEntry && run.scope.afterEntry === run.latest ? 'Dispatch fresh independent Review on the adopted commit now if no implementation remains. If implementation is still needed, dispatch Engineer; debit only an actual repair.'
           : 'Choose the next unfinished step from current evidence. Continue ordinary implementation and evidence work without charging a repair, even at the approved total. Charge only an Engineer assignment for named, confirmed Review or QA defects on this candidate. When those defects exist, a free request contains only one Independent work scope line; never put a confirmed fix there. Reconcile the ledger with saved approvals and corrections; do not seek them again.';
     const repairSteps = repairLimitSteps(run);
@@ -368,9 +368,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
       const title = pending ? 'Continue the previous Engineer revision?' :
         'Pending local edits';
       const question = pending
-        ? (pending.legacy ? 'This older attempt did not record file fingerprints. Inspect the diff, staged and untracked files yourself before confirming.'
-          : 'These files match the last settled Engineer revision.') +
-          '\nConfirm only if all the listed edits belong to this revision. Continue from them without carrying forward acceptance?'
+        ? 'These files match the last settled Engineer revision.\nConfirm only if all the listed edits belong to this revision. Continue from them without carrying forward acceptance?'
         : (edits ? 'Set pending edits aside yourself without discarding them. Pi will recheck for a clean checkout.\n' : '') +
           'Recheck the checkout?';
       const summary = pending ? publicationDetails(run, pending.files, true) : publicationDetails(run, edits);

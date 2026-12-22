@@ -152,7 +152,10 @@ final class ProjectEnvironment
         $restore = $action === 'worktree' && $expected !== false && $base !== false;
         $branch = $restore ? $expected : 'feature/'.$name;
         Native::require(self::taskBranch($branch, $name) && str_starts_with($branch, 'feature/'), 'Invalid branch');
-        $slot = WorktreeLayout::allocationRoot($root, $root).'/'.$name.($restore ? '-pr-'.substr($base, 0, 12) : '');
+        $reopening = $bound !== false && basename($bound) === basename($branch)
+            && preg_match('~^feature/'.$name.'-after-pr-[1-9][0-9]*$~D', $branch) === 1;
+        $slotName = $reopening ? basename($branch) : $name.($restore ? '-pr-'.substr($base, 0, 12) : '');
+        $slot = $bound ?: WorktreeLayout::allocationRoot($root, $root).'/'.$slotName;
         $entries = Native::registrations($root);
         $byTask = array_values(array_filter($entries, static function (array $entry) use ($bound, $slot, $name): bool {
             if ($bound !== false) {
@@ -178,7 +181,8 @@ final class ProjectEnvironment
         $entry = $byTask[0] ?? null;
         if ($entry !== null) {
             Native::require(
-                $entry['path'] !== $root && ($expected === false || $expected === $entry['branch'])
+                $entry['path'] !== $root && (!$restore || $bound !== false || $entry['path'] === $slot)
+                && ($expected === false || $expected === $entry['branch'])
                 && self::taskBranch($entry['branch'], $name),
                 'Selected slot has a different Git assignment: '.$entry['path']
             );
@@ -190,10 +194,11 @@ final class ProjectEnvironment
             return $target;
         }
         Native::require(
-            $bound === false || $action === 'down' || ($restore && $bound === $slot),
+            $bound === false || $action === 'down' || ($restore && in_array($bound, [
+                $root.'/.runs/worktrees/'.$slotName, WorktreeLayout::external($root).'/source/'.$slotName
+            ], true)),
             'Original checkout is not registered'
         );
-        $slot = $bound ?: $slot;
         WorktreeLayout::requireSourceAbsent($slot);
         $refs = Native::lines(Native::text([
             'git', 'for-each-ref', '--format=%(refname:lstrip=2)', 'refs/heads'

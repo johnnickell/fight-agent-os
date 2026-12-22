@@ -3,8 +3,8 @@ import { lstatSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { isSdkSession } from './authority.mjs';
-import { canonical, legacyWorktreeRoot, readCandidate, requireRegisteredCheckout, siblingWorktreeRoot } from './target.mjs';
-import { completedLand, recoverableCloseout, recoverPublication, settledLand } from './publication.mjs';
+import { canonical, readCandidate, requireRegisteredCheckout } from './target.mjs';
+import { completedLand, recoverableCloseout, recoverPublication, restorationSlot, settledLand } from './publication.mjs';
 import { reportFindings } from './report-findings.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
 
@@ -22,11 +22,10 @@ export const adoptionAnchor = (entry, adoption) => entry?.id === adoption.afterE
   historyCandidate(entry.data).head === adoption.from;
 export const restorationType = 'fight-build-open-pr-restoration-v1';
 export const restorationEntry = entry => entry.type === 'custom' && entry.customType === restorationType;
-export const restorationSlug = land => `${land.task.toLowerCase()}-pr-${land.publication.head.slice(0, 12)}`;
 export function validRestoration(land, data) {
   return completedLand(land) && land.publication && /^[0-9a-f]{40}$/.test(land.publication.head) &&
     land.task === data.task && land.context === data.context && land.checkout !== data.checkout &&
-    [legacyWorktreeRoot(land.base), siblingWorktreeRoot(land.base)].some(root => data.checkout === join(root, restorationSlug(land)));
+    restorationSlot(land, data.checkout);
 }
 
 // A later retained Land ends active restoration, not the checkout transition in history.
@@ -67,11 +66,7 @@ export function admissionPrerequisite(row) {
   if (row.reason === 'stage-fight-extensions-unavailable') return 'extensions';
   if (row.reason === 'stage-task-scope-changed') return 'scope';
   if (row.reason === 'stage-report-retention-unverified') return 'retention';
-  if (row.reason === 'stage-prior-report-unverified') {
-    // Older receipts used one reason and field for canonical reads and retention writes.
-    if (row.reportRetentionError && ![priorReportReadError, priorReportChangedError].includes(row.reportRetentionError)) return 'retention';
-    return 'report';
-  }
+  if (row.reason === 'stage-prior-report-unverified') return 'report';
 }
 export const reconcileStage = (row, detail = '') => new Error(`${detail ? `${detail}. ` : ''}Reconcile the ${row.role} SDK attempt at ${row.attempt} with its owning Pi session ${row.parent}. Verify whether it started and settle its effects before any replacement.`);
 
@@ -246,15 +241,6 @@ const sameRefusalAssignment = (hold, row) => sameRefusalSubject(hold, row) && (!
 export const allowanceType = 'fight-build-repair-allowance-v1';
 export const approvalAfter = (entries, task, attempt) => entries.findLast(entry => entry.type === 'custom' &&
   entry.customType === allowanceType && entry.data.task === task && entry.data.afterEntry === attempt.id)?.data;
-const missingEngineerOutput = attempt => attempt?.role === 'engineer' && !attempt.settledCandidate;
-export const legacyReviewRequired = (attempts, head) => {
-  // Callers have already ruled out outstanding execution. Dispatch entries are not settlements.
-  const settled = attempts.filter(attempt => attempt.executionSettled === true);
-  const index = settled.findLastIndex(attempt => attempt.role !== 'reviewer' || attempt.admitted !== false);
-  const previous = settled[index];
-  return previous?.workflow === 'build' && previous.state !== 'uncertain' && previous.admitted !== false &&
-    missingEngineerOutput(previous) && (previous.head !== head || settled.slice(index + 1).some(attempt => attempt.head !== previous.head));
-};
 export const historyCandidate = attempt => attempt.settledCandidate ?? { head: attempt.head, branch: attempt.branch };
 // Publication verification is separate; a settled publication error does not change recorded spend.
 const recordedRepairCount = row => row.executionSettled === true &&
@@ -334,8 +320,7 @@ export function engineerRepairEvidence(entries, request, parent, assignment, ref
   return evidence.length ? evidence : undefined;
 }
 
-export const approvalRequiresReview = (previous, head) => previous.admitted === false ||
-  (missingEngineerOutput(previous) && previous.head !== head);
+export const approvalRequiresReview = previous => previous.admitted === false;
 
 function repairOwner(ctx, task) {
   const manager = ctx.sessionManager;
@@ -442,12 +427,6 @@ export function stageHistory(entries, request, parentSession, publication = () =
     throw new Error('stage-repair-accounting-changed');
   }
   const approval = latest && approvalAfter(entries, request.task, latest);
-  if (!adopting && !refusal && request.workflow === 'build' && legacyReviewRequired(segment, request.head)) {
-    const branch = historyCandidate(previous).branch ?? approval?.branch;
-    if (branch !== undefined && branch !== request.branch || request.role !== 'reviewer' || request.repair || request.repairLimit !== previous.repairLimit) {
-      throw new Error('stage-repair-accounting-changed: legacy-engineer-review-required');
-    }
-  }
   // The next stage carries the approved total even when it does not spend a repair.
   if (!refusal && previous && (previous.repairLimit !== request.repairLimit || approval)) {
     if (!approval || previous.parent !== parentSession || request.workflow !== 'build' || previous.workflow !== 'build' ||
@@ -457,7 +436,7 @@ export function stageHistory(entries, request, parentSession, publication = () =
     const approvedBranch = branch ?? approval.branch;
     const sameBranch = approvedBranch === undefined || approvedBranch === request.branch;
     // An unusable old approval stays on its entry. Review can recover at the unchanged total.
-    const reviewFirst = approvalRequiresReview(previous, request.head) &&
+    const reviewFirst = approvalRequiresReview(previous) &&
       sameBranch && request.role === 'reviewer' && !request.repair && request.repairLimit === previous.repairLimit;
     if ((!reviewFirst || adopting) && ((!adopting && previous.admitted === false) || head !== request.head || !sameBranch ||
         approval.limit !== request.repairLimit)) throw new Error('stage-repair-accounting-changed');

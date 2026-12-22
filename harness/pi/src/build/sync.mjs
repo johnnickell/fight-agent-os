@@ -142,9 +142,10 @@ export function syncScope(request, evidenceDir) {
   const verified = (scoped ?? '').trimEnd().split('\n').at(-1)?.split(' ');
   const verifiedBase = verified?.[3];
   const priorPush = published && attempts.some(row => row.role === 'land' && boundSettlement(row) &&
+    sdkTerminalStatus(row.state) && sdkTerminalStatus(row.upstreamStatus) &&
     row.head === head && row.sync.action === 'update-pr' && row.sync.baseHead === verifiedBase);
   if (!oid.test(verifiedBase) || verified.join(' ') !== `Sync verified: ${head} ${verifiedBase} ${sync.pr}` ||
-      !ancestor(verifiedBase, head) || verifiedBase !== sync.baseHead && !priorPush) {
+      !ancestor(verifiedBase, head) || (verifiedBase !== sync.baseHead || published && head !== sync.publishedHead) && !priorPush) {
     throw new Error('sync-verified-handoff-required');
   }
   retainedIntegration(request, attempts, evidence, history, ancestor);

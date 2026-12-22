@@ -63,7 +63,7 @@ export default function installBuildStages(pi: ExtensionAPI) {
   const syncSubject = Type.Object({ pr: Type.String(), baseBranch: Type.String(), baseHead: Type.String(),
     publishedHead: Type.String() }, { additionalProperties: false });
   pi.registerTool({ name: 'fight_sync_checkout', label: 'Prepare the accepted Sync checkout', defaultActive: !inChildSessionContext(),
-    description: 'After verifying original acceptance, select or restore source for the explicit Sync TASK and original open PR. Returns legacy only when the original Build did not select fight-project.',
+    description: 'After verifying original acceptance, select or restore the original open PR source. On same-run recovery, verify the exact already-published integration without repeating allocation or push.',
     parameters: Type.Object({ branch: Type.String(), context: Type.String(), sync: syncSubject }, { additionalProperties: false }),
     executionMode: 'sequential',
     async execute(_id, request, _signal, _update, ctx) {

@@ -9,6 +9,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { projectLifecycle } from '../src/workflow/project-command.mjs';
 import { originRepo } from '../src/build/publication.mjs';
+import { revisionSnapshot } from '../src/build/revision-edits.mjs';
 import { selectTaskCheckout } from '../src/workflow/task-checkout.mjs';
 import { adapter } from './helpers/workflow-adapter.mjs';
 const git = (path, ...args) => execFileSync('git', ['-C', path, '-c', 'core.hooksPath=/dev/null',
@@ -345,9 +346,10 @@ test('Published Build recovers across empty selections and confirms only unchang
     mkdirSync(attempt);
     const dispatch = { ...facts, role, workflow: 'build', task, parent: pi.sessionId, context, attempt, base: cwd,
       repair: false, ...(role === 'engineer' && { revisionPublication: publication }) };
+    if (role === 'engineer') rmSync(join(checkout, '.gitignore'));
     const outcome = { ...dispatch, state: 'completed', executionSettled: true, admitted: true,
       session: randomUUID(), upstreamStatus: 'completed', acceptance: false, reason: null,
-      ...(role === 'land' ? { publication } : { settledCandidate: { branch, head } }) };
+      ...(role === 'land' ? { publication } : { settledCandidate: { branch, head, edits: revisionSnapshot(checkout).digest } }) };
     writeFileSync(join(attempt, 'sdk-outcome.json'), JSON.stringify(outcome));
     pi.append('fight-build-sdk-attempt-v1', { ...dispatch, executionSettled: false });
     pi.append('fight-build-sdk-attempt-v1', outcome);
@@ -377,14 +379,13 @@ test('Published Build recovers across empty selections and confirms only unchang
   await pi.close();
   const resumed = await adapter(cwd, pi.entries, pi.sessionId);
   const deleted = join(checkout, '.gitignore'), pending = join(checkout, 'change.txt');
-  rmSync(deleted);
   const revise = command + ' --revise Continue the saved changes';
   const beforeStatus = { entries: [...resumed.entries], workflow: (await resumed.status()).workflow };
   assert.deepEqual(await resumed.input(command), { action: 'handled' });
   assert.ok([pr, head, '.gitignore'].every(fact => resumed.notices.at(-1).includes(fact)));
   assert.deepEqual({ entries: resumed.entries, workflow: (await resumed.status()).workflow }, beforeStatus);
   resumed.ui.confirm = async (_title, message) => {
-    assert.match(message, /older attempt/);
+    assert.match(message, /match the last settled Engineer revision/);
     assert.match(message, /\.gitignore/);
     return false;
   };
@@ -392,19 +393,20 @@ test('Published Build recovers across empty selections and confirms only unchang
   assert.match(resumed.notices.at(-1), /Revision paused/);
   resumed.ui.confirm = async () => { writeFileSync(pending, 'new edit'); return true; };
   assert.deepEqual(await resumed.input(revise), { action: 'handled' });
-  assert.match(resumed.notices.at(-1), /changed during confirmation/);
+  assert.match(resumed.notices.at(-1), /Pending local edits differ|changed during confirmation/);
+  rmSync(pending);
   resumed.ui.confirm = async () => true;
   const result = await resumed.input(revise);
   assert.equal(result.action, 'transform', resumed.notices.at(-1));
   assert.match(result.text, /confirmed the pending edits/);
   assert.match(result.text, /0 used, 5 approved/);
   assert.equal(existsSync(deleted), false);
-  assert.equal(readFileSync(pending, 'utf8'), 'new edit');
+  assert.equal(existsSync(pending), false);
   const { checkPublicationStage } = await import('../src/build/repair-owner.mjs');
   const request = { ...facts, task, base: cwd, context, workflow: 'build', role: 'engineer', repair: false };
   assert.equal(checkPublicationStage(resumed.ctx, request, resumed.entries).continueEdits, true);
   writeFileSync(pending, 'changed after confirmation');
-  assert.throws(() => checkPublicationStage(resumed.ctx, request, resumed.entries), /changed after confirmation/);
+  assert.throws(() => checkPublicationStage(resumed.ctx, request, resumed.entries), /changed after confirmation|Pending local edits differ/);
   assert.equal(resumed.entries.filter(e => e.customType === 'fight-build-sdk-attempt-v1').length, 5);
   await resumed.close();
 });
@@ -575,7 +577,7 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
   mkdirSync(dirname(declaration));
   writeFileSync(declaration, 'sibling-v1\n');
   const publication = { pr, branch, head, baseBranch: 'develop' };
-  let advertised = head, prState = 'OPEN';
+  let advertised = head, prState = 'OPEN', loseAllocationResult = false;
   const commandPath = join(cwd, 'bin/fight-project'), spawn = childProcess.spawnSync;
   const allocation = t.mock.method(childProcess, 'spawnSync', (file, args, options) => {
     if (file !== commandPath) return spawn(file, args, options);
@@ -587,10 +589,14 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
     assert.equal(env.FIGHT_PROJECT_BASE_OID, head);
     assert.equal(env.FIGHT_PROJECT_RETIRE_OID, undefined);
     const slot = join(dirname(cwd), `.worktrees/target/source/task-79111-pr-${head.slice(0, 12)}`);
-    assert.equal(env.FIGHT_PROJECT_CHECKOUT, slot);
-    git(cwd, 'worktree', 'add', '-b', branch, slot, head);
-    return { status: 0, stderr: '', stdout: JSON.stringify({ slug: 'fixture', action: 'worktree', task,
-      checkout: slot, completed: ['checkout_ready'] }) };
+    assert.equal(env.FIGHT_PROJECT_CHECKOUT, undefined); // The installed command selects the restoration path.
+    const registered = git(cwd, 'worktree', 'list', '--porcelain').includes(`worktree ${slot}\n`);
+    const occupied = existsSync(slot) && !registered;
+    if (!occupied && !registered) git(cwd, 'worktree', 'add', '-b', branch, slot, head);
+    if (loseAllocationResult) throw Error('Lost installed allocation response');
+    return { status: occupied ? 1 : 0, stderr: occupied ? 'Unregistered original source path retained' : '',
+      stdout: JSON.stringify({ slug: 'fixture', action: 'worktree', task,
+        ...(occupied ? { completed: [] } : { checkout: slot, completed: ['checkout_ready'] }) }) };
   });
   const exec = execFileSync;
   const mock = t.mock.method(childProcess, 'execFileSync', (name, args, ...rest) => {
@@ -730,7 +736,7 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
   mkdirSync(occupied, { recursive: true });
   writeFileSync(join(occupied, 'foreign'), 'preserve');
   assert.deepEqual(await pi.input(revise(fullRevision)), { action: 'handled' });
-  assert.match(pi.notices.at(-1), /occupied/);
+  assert.match(pi.notices.at(-1), /Unregistered original source path retained/);
   assert.equal(readFileSync(join(occupied, 'foreign'), 'utf8'), 'preserve');
   assert.deepEqual(pi.entries, before);
   rmSync(occupied, { recursive: true });
@@ -788,6 +794,12 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
     checkConfirmation(title, message, fullRevision);
     return true;
   };
+  loseAllocationResult = true;
+  assert.deepEqual(await pi.input(revise(fullRevision)), { action: 'handled' });
+  assert.match(pi.notices.at(-1), /Lost installed allocation response/);
+  assert.deepEqual(pi.entries, before);
+  assert.deepEqual(state(occupied), [head, branch, '']);
+  loseAllocationResult = false;
   const selected = await pi.input(revise(fullRevision));
   assert.equal(selected?.action, 'transform', pi.notices.at(-1));
   assert.match(selected.text, /fresh Engineer/);

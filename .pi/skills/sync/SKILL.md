@@ -24,7 +24,8 @@ limits. No replacement PR, new behavior, rebase, force-push, approval, merge or 
 3. Read the [installed project runbook](../../../docs/engineering/PROJECT_ENVIRONMENTS.md#use-from-pi).
    Check active consumers, create the private Sync run and call `fight_sync_checkout` with its context,
    branch and exact `sync` subject below. Use the checkout returned for the original Build's lifecycle.
-   Verify clean status and published ancestry. Do not reconstruct the checkout after a failure.
+   Verify clean status and published ancestry. If it returns `verify-published`, skip Engineer and assign
+   Land only the outstanding delivery in this same run. Do not reconstruct the checkout after a failure.
 
 ## Delegate integration, then delivery
 

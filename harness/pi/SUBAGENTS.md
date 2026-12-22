@@ -219,8 +219,7 @@ if a Build for TASK-12345 has 8 used and 8 approved:
 
 Both input paths require a larger whole-number total that Pi can store exactly. They check the registered
 checkout and latest settled attempt before saving approval; the commit and any recorded branch must match.
-With older entries that record only the commit, the approval pins the current branch. Adding “and continue”
-to a direct request goes through normal Build admission using the saved counts.
+Adding “and continue” to a direct request goes through normal Build admission using the saved counts.
 
 A replay does not add the same amount again or repeat a dispatch. If the replay leaves zero available, use the
 exact total command and separate resume step above instead of rewording the request. If capacity remains,
@@ -228,14 +227,10 @@ resume without another approval. Approval stays in the original saved Build, not
 Do not infer counts from stale Markdown. If the count is unknown, do not suggest a total or charge a repair.
 Evidence work, Review, QA and Land can still proceed when otherwise eligible. A rejected preflight starts no worker.
 
-If an older Engineer attempt did not record its output commit and the checkout no longer matches its input,
-Pi defers approval. If the original terminal is closed, reopen the same Build by TASK ID; Pi admits
-only the Review retry on the verified Build branch. Run ordinary independent Review of the current candidate with
-the last settled stage’s `repairLimit`, unchanged `repairsUsed`, and `repair: false`. If Review fails before
-binding to the candidate, no increase is recorded: retry Review on the Build branch at the same total and usage.
-Once Review binds and settles on the current candidate, request the increase again. An earlier increase
-recorded against the unverified Engineer output or the unbound attempt stays in history but does not apply to
-the retry. Approval does not require a positive Review verdict and is not permission to skip independent acceptance.
+If the checkout advanced without a recorded candidate, preserve the change and reconcile the original
+attempt. Do not infer an output from HEAD. When Review did not bind, retry the exact candidate with
+unchanged usage and the last stage's `repairLimit`; the earlier increase does not apply to that retry.
+Approval does not require a positive Review verdict and does not replace independent acceptance.
 
 [PROJECT_CONTEXT](../../docs/engineering/PROJECT_CONTEXT.md) resolves target facts; the host does not impose Agent
 OS planning paths/status words/branch prefixes on another target. It requires matching registered repository,
