@@ -191,6 +191,21 @@ This does not authorize migrating unrelated entry points or replacing the applic
 
 ### Module depth and interface simplicity
 
+Choose the smallest readable solution that meets the contract. Delete what's no longer needed; prefer existing
+code, the standard library, native features and installed dependencies to new code. Skip speculative abstractions,
+forwarding helpers, boilerplate, unneeded dependencies and duplicate checks. Preserve correctness, security,
+useful errors, ownership and meaningful tests. Remove validation only if every supported caller already has the
+guarantee or the downstream failure meets the contract.
+
+Use a nearby `shortcut:` comment only for a deliberate tradeoff with a concrete limit. Name the limit, when it
+matters and how to upgrade. Ordinary simple code needs no comment, and a comment cannot excuse an unmet requirement.
+Keep a justified shortcut while its limit does not matter. Remove stale comments and address a reached limit
+within scope; flag work outside the assignment.
+
+```text
+// shortcut: Sorts up to 100 items in one batch. If results span pages, sort in the query before paging.
+```
+
 Prefer a small, coherent domain-facing interface that hides substantial implementation complexity. A module's
 depth is how much useful work it encapsulates relative to what callers must understand; it is not namespace
 depth, class size or method count. An interface includes inputs, outputs, errors, configuration and required call
@@ -204,11 +219,10 @@ bag is not simpler. Do not preserve an unwieldy interface merely because it alre
 contract with affected consumers and a deliberate cutover/data-migration decision under
 [application compatibility](#application-compatibility-and-data).
 
-Remove unnecessary steps first, then reuse an existing command that already owns the operation. When
-inputs, authority and expected effects are stable, put repeatable work in the owning software and remove
-the caller instructions and coordinator decisions it replaces. Keep the target, allowed effects and
-response to unknown state explicit. Leave ambiguous intent and real tradeoffs to people and models;
-repetition alone is not a reason to automate.
+Reuse existing commands that own the operation. When inputs, authority and expected effects are stable, put
+repeatable work in the owning software and remove the caller instructions and coordinator decisions it replaces.
+Keep the target, allowed effects and response to unknown state explicit. Leave ambiguous intent and real
+tradeoffs to people and models; repetition alone is not a reason to automate.
 
 Deepening must preserve DDD ownership, domain language, aggregate invariants and bounded-context/package
 boundaries, alongside inward dependencies and CQRS command/query/event semantics. Consolidate only cohesive
