@@ -27,7 +27,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 5 | [TASK-00832](00832-TASK.md) | Remove global cleanup guards from published task worktrees | — (standalone bug) | ready-for-agent | — | — |
 | 6 | [TASK-00833](00833-TASK.md) | Resume an adopted Build scope with pending Engineer edits | — (standalone bug) | ready-for-agent | — | — |
 | 6 | [TASK-00834](00834-TASK.md) | Select the qualified fight-project installation automatically on Build resume | — (standalone chore) | ready-for-agent | — | — |
 | 7 | [TASK-00773](00773-TASK.md) | Roll out shared cleanup and align the remaining starters on PHP | — (standalone chore) | ready-for-agent | — | — |
@@ -577,6 +576,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 5 | [TASK-00760](00760-TASK.md) | Continue a refused Build stage once its prerequisite is verified | — (standalone chore) | done | — | [PR #589](https://github.com/johnnickell/fight-agent-os/pull/589) |
 | 5 | [TASK-00816](00816-TASK.md) | Require QA screenshots only for visual acceptance criteria | — (standalone chore) | done | — | [PR #612](https://github.com/johnnickell/fight-agent-os/pull/612) |
 | 5 | [TASK-00818](00818-TASK.md) | Make adversarial testing opt-in for routine delivery | — (standalone chore) | done | — | [PR #616](https://github.com/johnnickell/fight-agent-os/pull/616) |
+| 5 | [TASK-00832](00832-TASK.md) | Remove global cleanup guards from published task worktrees | — (standalone bug) | done | — | [PR #644](https://github.com/johnnickell/fight-agent-os/pull/644) |
 | 6 | [TASK-00006](00006-TASK.md) | Establish and prove independent design review | [TICKET-00006 — Establish independent design review](../tickets/00006-TICKET.md) | done | — | [PR #10](https://github.com/johnnickell/fight-agent-os/pull/10) |
 | 6 | [TASK-00134](00134-TASK.md) | Design the project-alignment adopt skill | — (standalone chore) | done | — | — |
 | 6 | [TASK-00569](00569-TASK.md) | Reconcile Harness, proposal and memory plans | [TICKET-00132 — Reconcile every unfinished product plan](../tickets/00132-TICKET.md) | done | — | [PR #226](https://github.com/johnnickell/fight-agent-os/pull/226) |
