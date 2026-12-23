@@ -94,11 +94,9 @@ workflow before doing more instruction cleanup. Preserve open decisions and reti
 ### Reduce the Pi harness
 
 Keep [the lifecycle cutover](tasks/00822-TASK.md) focused on the installed project command.
-The following high-priority work can ship independently of starter rollout and hosted Planning.
+Pi harness reductions can ship independently of starter rollout and hosted Planning.
 Use the Board for selection and apply the [Review finding standard](../docs/engineering/REVIEW.md#findings-and-verdict)
 when deciding what needs repair.
-
-- [TASK-00830](tasks/00830-TASK.md) uses native compaction and ordinary evidence reads.
 
 Aim to remove 5,000–10,000 production lines across the initiative. Treat that range as an estimate.
 Count replacement code wherever it moves. Report tests, prose and assets separately. Preserve

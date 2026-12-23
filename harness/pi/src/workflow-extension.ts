@@ -1,10 +1,9 @@
-import { createHash } from 'node:crypto';
-import { closeSync, constants, fstatSync, mkdirSync, openSync, readSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { Type } from 'typebox';
 import { SessionManager, type ExtensionAPI, type ExtensionContext } from '@earendil-works/pi-coding-agent';
-import { adoptCandidate, adoptScope, buildCheckpoint, buildProjectSelection, buildResumeHandoffs, buildTaskDir, checkBuildOwner, claimBuild, intakeRun, intakeType, ownsBuild, pendingRevision, prepareReopening, prepareRestoration, projectSwitchSubject, projectSwitchType, recordedSimplifyLimits, recoveredPublications, releaseBuilds, resolveBuild, revisionEdits, workOwner } from './build/repair-owner.mjs';
+import { adoptCandidate, adoptScope, buildCheckpoint, buildProjectSelection, buildResumeHandoffs, buildTaskDir, checkBuildOwner, claimBuild, confirmedScopeEdits, intakeRun, intakeType, ownsBuild, pendingRevision, prepareReopening, prepareRestoration, projectSwitchSubject, projectSwitchType, recordedSimplifyLimits, recoveredPublications, releaseBuilds, resolveBuild, revisionEdits, workOwner } from './build/repair-owner.mjs';
 import { allowanceType, attemptEntry, buildRepairCount, historyCandidate, outstandingAttempt } from './build/history.mjs';
 import { directRepairIncrease, repairApprovalError, saveRepairAllowance } from './build/repair-approval.ts';
 import { activeSimplify, simplifyAttempt, simplifyType } from './build/simplify.mjs';
@@ -15,32 +14,9 @@ import { requireCanonicalRunRoot, selectTaskCheckout } from './workflow/task-che
 import { projectRunbook, projectLifecycle, proposedProjectSelection, requireProjectLifecycle, retireDelivery, runProject, validateProjectSelection } from './workflow/project-command.mjs';
 import { inChildSessionContext } from '../vendor/pi-subagents/src/child-context.ts';
 import { closeWorkflow, stageIdentity, isSdkSession, publishWorkflow, rememberSdkSession, sessionWorkflow, stageBinding } from './build/authority.mjs';
-import { installResumeRepair } from './workflow/resume-repair.ts';
-import { installCompactionStatus } from './workflow/compaction-status.ts';
-import { installCompactionQuestions } from './workflow/compaction-questions.ts';
-
 import { installAuditTeam } from './audit-team-extension.ts';
 
-const ruleSource = new URL('../WORKFLOW_RULE.md', import.meta.url);
-const rule = readFileSync(ruleSource, 'utf8');
-
-/** Read bounded governing evidence, not approvals or a general workspace snapshot */
-function instruction(path: string | URL, optional = false) {
-  let fd: number | undefined;
-  try {
-    fd = openSync(path, constants.O_RDONLY | constants.O_NONBLOCK);
-    const info = fstatSync(fd);
-    if (!info.isFile() || info.size > 128 * 1024) throw Error('instruction unavailable');
-    const bytes = Buffer.alloc(info.size + 1);
-    const count = readSync(fd, bytes, 0, bytes.length, 0);
-    const after = fstatSync(fd);
-    if (count !== info.size || after.mtimeMs !== info.mtimeMs || after.ctimeMs !== info.ctimeMs) throw Error('instruction changed');
-    return bytes.subarray(0, count).toString('utf8');
-  } catch (error) {
-    if (optional && fd === undefined && (error as NodeJS.ErrnoException).code === 'ENOENT') return null;
-    throw error;
-  } finally { if (fd !== undefined) closeSync(fd); }
-}
+const rule = readFileSync(new URL('../WORKFLOW_RULE.md', import.meta.url), 'utf8');
 
 /** Preserve session-local workflow authority independently of providers and file tools */
 export default function installWorkflow(pi: ExtensionAPI) {
@@ -245,7 +221,8 @@ export default function installWorkflow(pi: ExtensionAPI) {
     const settled = `Reconcile the original ledger and prior findings with the settled ${run.previous.role} outcome at ${run.previous.attempt} in ${run.previous.checkout}.`;
     const published = !run.publication ? '' : ` Pi verified the original open PR ${run.publication.pr} into ${run.publication.baseBranch}, branch ${run.publication.branch}, at ${run.publication.head}. ${run.restoration ? `Use ${checkout ?? run.restoration.checkout}, not the retired checkout named in the original ledger and context. ` : ''}Keep all local edits. ${revision ? 'Start with a fresh Engineer in a new attempt on that head, with repair: false. ' : ''}A substantive revision needs fresh independent Review, applicable QA and exact revised-head hosted proof on this same PR.`;
     const next = run.reviewHead ? `The previous stage did not bind to the candidate. Only fresh independent Review of current HEAD ${run.reviewHead} on the recorded branch can proceed, with the last stage's total, unchanged usage, and repair: false. Keep the old approval in history without applying it to this Review. After Review binds and settles, the operator can request the increase again.`
-      : run.scope?.afterEntry && run.scope.afterEntry === run.latest ? 'Dispatch fresh independent Review on the adopted commit now if no implementation remains. If implementation is still needed, dispatch Engineer; debit only an actual repair.'
+      : run.scopeEdits ? 'Preserve the settled pending files and their staging. Assign only unfinished Work to a fresh Engineer on this checkout. Do not send pending edits to Review, QA or Land.'
+        : run.scope?.afterEntry && run.scope.afterEntry === run.latest ? 'Dispatch fresh independent Review on the adopted commit now if no implementation remains. If implementation is still needed, dispatch Engineer; debit only an actual repair.'
           : 'Choose the next unfinished step from current evidence. Apply the Build skill and its linked finding standard before repair, carrying forward prior withdrawals. Focused reviewRetry, evidence recovery and ordinary implementation can proceed without a repair debit, even at the approved total. Charge only an Engineer assignment for named, confirmed Review or QA defects on this candidate. When those defects exist, a free request contains only one Independent work scope line; never put a confirmed fix there. Reconcile the ledger with saved approvals and corrections; do not seek them again.';
     const repairSteps = repairLimitSteps(run);
     return `${start} ${settled} Repair accounting for continuation: ${counts(run)}. Recovery does not debit a repair.${scope}${published} ${next} Do not repeat settled effects or infer acceptance from an outcome.${revision ? ` Carry every operator limit into the assignment and later stages. Confirmation of local work does not authorize publication.${revisionLimits(revision)}\n\nOperator's requested revision:\n${revision.text}` : ''}${repairSteps ? `\nOnly if a defect still needs a repair after the finding check and none are available, show the operator these steps. Use a different total if the operator explicitly requests a valid one. Do not enter the commands on their behalf.${repairSteps}` : ''}`;
@@ -361,7 +338,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
         !ownsBuild(run.taskDir, run.parent, run.run)) {
       throw new Error(`${run.task}: the run or its owning checkpoint changed while resuming.`);
     }
-    if (run.reserved || run.needsScopeCheckpoint) {
+    if (run.reserved || run.needsScopeCheckpoint || run.scopeEdits) {
       const current = await locateBuild(ctx, run.task, run.initialCheckout);
       if (!isDeepStrictEqual(run, current) || manager.getSessionFile() !== run.file) {
         throw Error('The original Build evidence changed. Recheck its session and run before continuing.');
@@ -499,7 +476,15 @@ export default function installWorkflow(pi: ExtensionAPI) {
       }
     }
     checkCleanupLimits(current);
+    const manager = ctx.sessionManager, pendingScope = current.scopeEdits;
+    const confirmScope = pendingScope?.legacy && !isDeepStrictEqual(confirmedScopeEdits.get(manager), pendingScope);
+    if (confirmScope && !await ctx.ui.confirm('Continue the settled Engineer work?',
+      `The older handoff did not record an edit digest. Confirm only if these pending files belong to the settled Engineer work in ${current.previous.checkout}:\n${pendingScope.files}\nThis does not change the approved scope or accept the work.`)) {
+      ctx.ui.notify('Build paused. No worker started and Pi did not change your edits.', 'info');
+      return false;
+    }
     if (!await selectRecovered(ctx, current, requestedCheckout, { edits: approvedEdits })) return false;
+    if (pendingScope?.legacy) confirmedScopeEdits.set(manager, pendingScope);
     saveSimplify(current);
     return { run: current, approvedEdits };
   };
@@ -959,25 +944,6 @@ export default function installWorkflow(pi: ExtensionAPI) {
       if (ctx.hasUI) ctx.ui.notify(value, 'info');
       else console.error(`Fight workflow: ${value}`);
     } });
-  installResumeRepair(pi, ctx => workflow.checkout ?? ctx.cwd, ctx => !isSdkSession(ctx.sessionManager));
-  const currentAuthority = (ctx: ExtensionContext) => {
-    const value = status(ctx);
-    if ((value.stage && !value.stage.live) || sessionId !== ctx.sessionManager.getSessionId()) return;
-    return createHash('sha256').update(rule).update(JSON.stringify(value)).digest('hex');
-  };
-  const observeContinuation = installCompactionStatus(pi, currentAuthority, () => workflow.role,
-    ctx => stageBinding(ctx.sessionManager)?.live === true);
-  installCompactionQuestions(pi, ctx => {
-    const active = currentAuthority(ctx);
-    if (!active) return;
-    try {
-      if (instruction(ruleSource) !== rule) return;
-      const root = workflow.checkout ?? ctx.cwd;
-      const governing = instruction(resolve(root, 'AGENTS.md'), true);
-      const skill = pi.getCommands().find(command => command.name === `skill:${workflow.skill}` && command.source === 'skill');
-      return createHash('sha256').update(JSON.stringify([active, governing, skill ? instruction(skill.sourceInfo.path) : null])).digest('hex');
-    } catch { /* No question transition on unavailable governing evidence. */ }
-  }, ctx => ctx.mode === 'tui' && !isSdkSession(ctx.sessionManager) && !stageBinding(ctx.sessionManager), observeContinuation);
   // Display the expanded question without changing the saved selection.
   pi.on('message_start', ({ message }, ctx) => {
     if (message.role !== 'user') return;
