@@ -616,7 +616,8 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
   mkdirSync(dirname(declaration));
   writeFileSync(declaration, 'sibling-v1\n');
   const publication = { pr, branch, head, baseBranch: 'develop' };
-  let advertised = head, prState = 'OPEN', loseAllocationResult = false;
+  let advertised = head, prState = 'OPEN', loseAllocationResult = false, competingPR = false;
+  const observations = [];
   const commandPath = join(cwd, 'bin/fight-project'), spawn = childProcess.spawnSync;
   const slot = join(dirname(cwd), '.worktrees/target/source/native-selected-restoration');
   const allocation = t.mock.method(childProcess, 'spawnSync', (file, args, options) => {
@@ -647,7 +648,9 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
       const row = { url: pr, title: task, state: prState, isCrossRepository: false,
         headRefName: branch, headRefOid: advertised, baseRefName: 'develop', isDraft: false,
         mergeCommit: prState === 'MERGED' ? { oid: head } : null };
-      return JSON.stringify(args[1] === 'view' ? row : prState === 'OPEN' ? [row] : []);
+      observations.push(args[1]);
+      return JSON.stringify(args[1] === 'view' ? row : competingPR ?
+        [{ ...row, url: pr + '2', state: 'OPEN', mergeCommit: null }] : prState === 'OPEN' ? [row] : []);
     }
     // GitHub identity is controlled; the Git transport uses the disposable bare remote.
     if (name === 'git' && args[2] === 'remote' && args[3] === 'get-url' && args.at(-1) === 'origin') return url + '\n';
@@ -677,6 +680,25 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
   await pi.close();
   pi = await adapter(cwd, pi.entries, pi.sessionId);
   const before = [...pi.entries], registrations = git(cwd, 'worktree', 'list', '--porcelain');
+  const { prepareStage, runStage } = await import('../src/build/stages.mjs');
+  const { stageBinding: boundStage } = await import('../src/build/authority.mjs');
+  const model = { provider: 'fixture', id: 'fixture' };
+  const ctx = { modelRegistry: { find: () => model }, getSystemPrompt: () => 'Controlled fixture instructions' };
+  const refusedType = 'fight-build-sdk-attempt-v1';
+  const dispatchFor = restored => ({ ...facts, checkout: restored, task, base: cwd, context, workflow: 'build', role: 'engineer', repair: false,
+    record: join(restored, 'planning/tasks/79111-TASK.md'), provider: model.provider, model: model.id, thinking: 'off', timeout: 10 });
+  const workers = new Map();
+  const registry = { capabilities: { beforeSessionStart: true, boundRootSession: true }, hasRunning: () => false,
+    backgroundCapacity: () => 4, getRecord: id => workers.get(id), spawn(_pi, _ctx, _agent, _prompt, options) {
+      const sdk = { id: randomUUID(), rootSessionId: pi.sessionId, status: 'running' };
+      workers.set(sdk.id, sdk);
+      sdk.promise = Promise.resolve().then(() => {
+        advertised = 'f'.repeat(40);
+        assert.throws(() => options.beforeSessionStart(undefined, options.signal), /stage-publication-changed/);
+        sdk.status = 'error';
+      });
+      return sdk.id;
+    } };
   if (simplifyProse) {
     const ledger = join(run, 'ledger.md'), refs = git(remote, 'show-ref');
     const prose = readFileSync(ledger, 'utf8').replace(/^- Request: .*$/m, '- Request: Implement the approved task and open one ready PR after independent Review and QA.');
@@ -690,6 +712,27 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
     assert.deepEqual(pi.entries.slice(0, before.length), before);
     assert.equal(git(remote, 'show-ref'), refs);
     assert.equal(readFileSync(ledger, 'utf8'), prose);
+    const restored = (await pi.status()).workflow.checkout;
+    const unchanged = await runEngineer(pi, { ...dispatchFor(restored), attempt: join(run, 'simplify-engineer') }, true);
+    assert.deepEqual([unchanged.admitted, unchanged.state, unchanged.settledCandidate], [true, 'completed', { head, branch, edits: null }]);
+    const { resolveBuild } = await import('../src/build/repair-owner.mjs');
+    const decide = simplify => resolveBuild({ cwd, task, current: pi.sessionId, simplify, find: () => pi.ctx.sessionManager.getSessionFile() });
+    const entries = [...pi.entries], restoredRegistrations = git(cwd, 'worktree', 'list', '--porcelain');
+    for (const simplify of [false, true]) {
+      observations.length = 0;
+      const result = await decide(simplify);
+      assert.deepEqual([result.cleanNoOp, result.publication.pr, result.retirementPending], [true, pr, true]);
+      assert.equal(observations.length, 1, 'Read the exact open PR once per decision');
+    }
+    prState = 'MERGED';
+    observations.length = 0;
+    assert.equal((await decide(false)).merged.pr, pr);
+    assert.deepEqual(observations.sort(), ['list', 'view']);
+    competingPR = true;
+    await assert.rejects(decide(false), /competing open PR/);
+    assert.deepEqual(pi.entries, entries);
+    assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), restoredRegistrations);
+    assert.equal(git(remote, 'show-ref'), refs);
     await pi.close();
     return;
   }
@@ -861,23 +904,7 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
   assert.equal(existsSync(checkout), false);
   assert.deepEqual(pi.entries.slice(0, before.length), before);
   assert.deepEqual(state(cwd), mainState);
-  const { prepareStage, runStage } = await import('../src/build/stages.mjs');
-  const model = { provider: 'fixture', id: 'fixture' };
-  const dispatch = { ...facts, checkout: restored, task, base: cwd, context, workflow: 'build', role: 'engineer', repair: false,
-    record: join(restored, 'planning/tasks/79111-TASK.md'), provider: model.provider, model: model.id, thinking: 'off', timeout: 10 };
-  const ctx = { modelRegistry: { find: () => model }, getSystemPrompt: () => 'Controlled fixture instructions' };
-  const workers = new Map();
-  const registry = { capabilities: { beforeSessionStart: true, boundRootSession: true }, hasRunning: () => false,
-    backgroundCapacity: () => 4, getRecord: id => workers.get(id), spawn(_pi, _ctx, _agent, _prompt, options) {
-      const sdk = { id: randomUUID(), rootSessionId: pi.sessionId, status: 'running' };
-      workers.set(sdk.id, sdk);
-      sdk.promise = Promise.resolve().then(() => {
-        advertised = 'f'.repeat(40);
-        assert.throws(() => options.beforeSessionStart(undefined, options.signal), /stage-publication-changed/);
-        sdk.status = 'error';
-      });
-      return sdk.id;
-    } };
+  const dispatch = dispatchFor(restored);
   const firstEngineer = { ...dispatch, attempt: join(run, 'first-engineer-preflight') };
   mkdirSync(firstEngineer.attempt);
   writeFileSync(join(firstEngineer.attempt, 'request.md'), 'Controlled Engineer preflight after restoration.');
@@ -960,7 +987,6 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
   assert.deepEqual(resumed.entries.filter(row => row.customType === 'fight-build-sdk-attempt-v1').map(row => row.data), [land]);
   assert.equal(resumed.entries.filter(row => row.customType === 'fight-build-open-pr-restoration-v1').length, 1);
   advertised = head;
-  const refusedType = 'fight-build-sdk-attempt-v1';
   const stopped = await runStage({ events: { on: () => () => {}, emit() {} } }, { ...ctx, ...resumed.ctx }, firstEngineer,
     { registry, dispatched: identity => resumed.append(refusedType, { ...identity, executionSettled: false }) });
   assert.deepEqual([stopped.reason, stopped.executionSettled, stopped.admitted, stopped.session, stopped.repairsUsed],
@@ -977,8 +1003,7 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
   assert.equal(restoredRetry?.action, 'transform', resumed.notices.at(-1));
   assert.equal((await resumed.status()).workflow.checkout, restored);
   assert.match(restoredRetry.text, /0 used, 5 approved/);
-  const { stageBinding: boundStage } = await import('../src/build/authority.mjs');
-  const runEngineer = async (spec, unchanged) => {
+  async function runEngineer(resumed, spec, unchanged) {
     mkdirSync(spec.attempt);
     writeFileSync(join(spec.attempt, 'request.md'), 'Controlled same-head Work.');
     const worker = { id: randomUUID(), rootSessionId: pi.sessionId, status: 'running' };
@@ -995,7 +1020,7 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
           subscribe: () => () => {}, extensionRunner: { hasHandlers: () => true },
           resourceLoader: { getExtensions: () => ({ errors: [], extensions: ['workflow-extension.ts', 'build-stages-extension.ts']
             .map(path => ({ path: fileURLToPath(new URL('../src/' + path, import.meta.url)) })) }) },
-          sessionManager: { getSessionId: () => id, getCwd: () => restored, getSessionDir: () => dir,
+          sessionManager: { getSessionId: () => id, getCwd: () => spec.checkout, getSessionDir: () => dir,
             getSessionFile: () => join(dir, id + '.jsonl'), getEntries: () => [] } };
         options.beforeSessionStart(child, options.signal);
         boundStage(child.sessionManager).admitted = true;
@@ -1008,10 +1033,10 @@ for (const simplifyProse of [false, true]) test(simplifyProse ?
       { registry: controlled, dispatched: identity => resumed.append(refusedType, { ...identity, executionSettled: false }) });
     resumed.append(refusedType, outcome);
     return outcome;
-  };
-  const unchanged = await runEngineer(freshEngineer, true);
+  }
+  const unchanged = await runEngineer(resumed, freshEngineer, true);
   assert.deepEqual([unchanged.admitted, unchanged.state, unchanged.settledCandidate], [true, 'completed', { head, branch, edits: null }]);
-  const secondStop = await runEngineer({ ...dispatch, attempt: join(run, 'revision-refused-after-unchanged') }, false);
+  const secondStop = await runEngineer(resumed, { ...dispatch, attempt: join(run, 'revision-refused-after-unchanged') }, false);
   assert.deepEqual([secondStop.reason, secondStop.admitted, secondStop.session, secondStop.repairsUsed], ['stage-publication-changed', false, null, 0]);
   advertised = head;
   const revision = { ...dispatch, attempt: join(run, 'revision-after-unchanged-refusal') };
