@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { Type } from 'typebox';
 import { SessionManager, type ExtensionAPI, type ExtensionContext } from '@earendil-works/pi-coding-agent';
-import { adoptCandidate, adoptScope, buildCheckpoint, buildResumeHandoffs, buildTaskDir, checkBuildOwner, claimBuild, intakeRun, intakeType, ownsBuild, pendingRevision, prepareReopening, prepareRestoration, recordedSimplifyLimits, recoveredPublications, releaseBuilds, resolveBuild, revisionEdits, workOwner } from './build/repair-owner.mjs';
+import { adoptCandidate, adoptScope, buildCheckpoint, buildProjectSelection, buildResumeHandoffs, buildTaskDir, checkBuildOwner, claimBuild, intakeRun, intakeType, ownsBuild, pendingRevision, prepareReopening, prepareRestoration, projectSwitchSubject, projectSwitchType, recordedSimplifyLimits, recoveredPublications, releaseBuilds, resolveBuild, revisionEdits, workOwner } from './build/repair-owner.mjs';
 import { allowanceType, attemptEntry, buildRepairCount, historyCandidate, outstandingAttempt } from './build/history.mjs';
 import { directRepairIncrease, repairApprovalError, saveRepairAllowance } from './build/repair-approval.ts';
 import { activeSimplify, simplifyAttempt, simplifyType } from './build/simplify.mjs';
@@ -12,7 +12,7 @@ import { originRepo, simplifyPR } from './build/publication.mjs';
 import { readCandidate, requireRegisteredCheckout, worktreeRoots } from './build/target.mjs';
 import { WorkflowAccess, skillEffects } from './workflow/access.mjs';
 import { requireCanonicalRunRoot, selectTaskCheckout } from './workflow/task-checkout.mjs';
-import { projectRunbook, projectLifecycle, requireProjectLifecycle, retireDelivery, runProject } from './workflow/project-command.mjs';
+import { projectRunbook, projectLifecycle, proposedProjectSelection, requireProjectLifecycle, retireDelivery, runProject, validateProjectSelection } from './workflow/project-command.mjs';
 import { inChildSessionContext } from '../vendor/pi-subagents/src/child-context.ts';
 import { closeWorkflow, stageIdentity, isSdkSession, publishWorkflow, rememberSdkSession, sessionWorkflow, stageBinding } from './build/authority.mjs';
 import { installStatusFooter } from './status-footer.ts';
@@ -151,6 +151,12 @@ export default function installWorkflow(pi: ExtensionAPI) {
           checkout: sdk ? ctx.cwd : process.env.FIGHT_WORKFLOW_CHECKOUT ??
             (recovering ? handoff.run.originalCwd ?? ctx.cwd : ctx.cwd),
           entries: ctx.sessionManager.getEntries() });
+      if (!sdk && workflow.skill === 'build') {
+        const entries = ctx.sessionManager.getEntries();
+        const saved = entries.findLast(entry => entry.type === 'custom' && entry.customType === projectSwitchType &&
+          entry.data?.task === workflow.taskId && entry.data?.parent === sessionId)?.data;
+        if (saved) workflow.project = buildProjectSelection(entries, { ...saved, base: worktreeRoots(ctx.cwd)[0] }).project;
+      }
       publishWorkflow(ctx.sessionManager, workflow);
       if (recovering) {
         buildResumeHandoffs.delete(sessionId);
@@ -248,10 +254,101 @@ export default function installWorkflow(pi: ExtensionAPI) {
   };
   const locateBuild = (ctx: ExtensionContext, task: string, initialCheckout?: string, simplify = false, repairIncrease = false,
     candidateApproval?: { head: string; paths: string[]; reason: string; decision: string }) => {
-    const directory = ctx.sessionManager.getSessionDir();
+    const manager = ctx.sessionManager, directory = manager.getSessionDir();
     return resolveBuild({ cwd: ctx.cwd, task, current: sessionId, initialCheckout, simplify, repairIncrease, candidateApproval,
-      find: (cwd: string, id: string) => SessionManager.findById(cwd, id, directory) ?? SessionManager.findById(cwd, id) });
+      find: (cwd: string, id: string) => (cwd === ctx.cwd && id === manager.getSessionId() ? manager.getSessionFile() : undefined) ??
+        SessionManager.findById(cwd, id, directory) ?? SessionManager.findById(cwd, id) });
   };
+  pi.registerCommand('fight-project-switch', {
+    description: 'Confirm a corrected fight-project for the original Build before first runtime allocation',
+    async handler(args, ctx) {
+      const manager = ctx.sessionManager;
+      const match = /^(TASK-\d{5}) +(?:"([^"\r\n]+)"|([^\s"]+))(?: +(?:"([^"\r\n]+)"|([^\s"]+)))?$/.exec(args.trim());
+      if (!match || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(args)) {
+        ctx.ui.notify('Use /fight-project-switch TASK-NNNNN "/absolute/command-source" ["/absolute/registration-directory"]', 'warning');
+        return;
+      }
+      const [, task, quotedSource, source, quotedRegistry, registry] = match;
+      const next = `/skill:build ${task}`;
+      let release: (() => void) | undefined;
+      try {
+        const checkSession = () => {
+          if (ctx.mode !== 'tui' || !ctx.isIdle() || ctx.hasPendingMessages() || pendingBuild || childFactory ||
+              isSdkSession(manager) || stageBinding(manager) || manager.getSessionId() !== sessionId || !manager.getSessionFile()) {
+            throw Error('Use the original idle, saved Pi terminal session after its workers settle');
+          }
+        };
+        checkSession();
+        const run = await locateBuild(ctx, task);
+        if (run.parent !== sessionId || run.file !== manager.getSessionFile() || !run.run || !run.project) {
+          throw Error('Open the exact owning Build session with /resume; a worker or a different session cannot switch it');
+        }
+        const from = run.project;
+        const to = proposedProjectSelection(from, quotedSource ?? source, quotedRegistry ?? registry ?? from.installation);
+        if (to.source === from.source && to.installation === from.installation) {
+          ctx.ui.notify(`${task}: ${from.command} is already selected. Nothing changed. Next: ${next}`, 'info');
+          return;
+        }
+        if (run.projectSwitch) throw Error('This Build already has a confirmed switch; retain its selected installation');
+        const owned = ownsBuild(run.taskDir, sessionId, run.run);
+        if (!owned && ownsBuild(run.taskDir, sessionId)) throw Error('Another assignment still owns this TASK checkout');
+        claimBuild(run.taskDir, sessionId, run.run);
+        if (!owned) release = () => releaseBuilds(run.parent, run.taskDir);
+        const checkOwner = () => {
+          checkSession();
+          const entries = manager.getEntries();
+          const checkpoint = entries.findLast(entry => entry.type === 'custom' && buildCheckpoint(entry) &&
+            entry.data?.task === task && (!attemptEntry(entry) || entry.data.workflow === 'build'))?.id;
+          if (manager.getSessionFile() !== run.file || checkpoint !== run.checkpoint || !ownsBuild(run.taskDir, run.parent, run.run)) {
+            throw Error('The owning Build checkpoint changed; inspect it before retrying');
+          }
+          return entries;
+        };
+        const inspect = async () => {
+          if (!isDeepStrictEqual(await locateBuild(ctx, task), run)) throw Error('The original Build changed; inspect it before retrying');
+          const subject = await projectSwitchSubject(run, checkOwner(), ctx.cwd);
+          const installations = [validateProjectSelection(from, subject.base), validateProjectSelection(to, subject.base)];
+          // Older executors have no allocation query. The successor reads the same native assignment and supplier.
+          const verifyAllocation = async (selection: typeof to) => {
+            const result = await runProject(selection, subject, 'allocation');
+            if (!result.ok || result.checkout !== subject.checkout || !result.completed.includes('unallocated')) {
+              throw Error(result.diagnostic ?? 'The lifecycle owner could not verify first allocation for this checkout');
+            }
+          };
+          if (to.installation !== from.installation) await verifyAllocation({ ...from, source: to.source, command: to.command });
+          await verifyAllocation(to);
+          if (!isDeepStrictEqual(subject, await projectSwitchSubject(run, checkOwner(), ctx.cwd)) ||
+              !isDeepStrictEqual(installations, [validateProjectSelection(from, subject.base), validateProjectSelection(to, subject.base)])) {
+            throw Error('The checkout, pending edits, or installation changed during inspection');
+          }
+          return { subject, installations };
+        };
+        const before = await inspect();
+        const { files, ...subject } = before.subject;
+        const description = `${task}\nCheckout: ${subject.checkout}\nBranch and HEAD: ${subject.branch} at ${subject.head}\n` +
+          `Current: ${from.command} (registration: ${from.installation})\n` +
+          `Proposed: ${to.command} (registration: ${to.installation})\n` +
+          `Ingress supplier stays at ${from.supplier ?? from.installation}.\n` +
+          `This saves the choice only. Afterward enter ${next} to continue.\n` +
+          (files ? `Pending files (confirm they belong to this handoff):\n${files}` : 'No pending source edits.');
+        if (!await ctx.ui.confirm('Switch this Build’s fight-project?', description)) {
+          ctx.ui.notify(`${task}: switch declined; the saved installation is unchanged. Next: ${next}`, 'info');
+          return;
+        }
+        if (!isDeepStrictEqual(before, await inspect())) throw Error('The confirmed checkout, edits, or installation changed; review the switch again');
+        checkOwner();
+        pi.appendEntry(projectSwitchType, { ...subject, parent: run.parent, run: run.run, afterEntry: run.checkpoint, from, to, confirmed: true });
+        if (workflow.skill === 'build' && workflow.taskId === task) {
+          workflow.project = to;
+          publishWorkflow(manager, workflow);
+        }
+        ctx.ui.notify(`${task}: saved ${to.command}. No work started. Next: ${next}`, 'info');
+      } catch (error) {
+        const reason = error instanceof Error ? error.message.replace(/\.$/, '') : 'Switch could not be verified';
+        ctx.ui.notify(`${task}: ${reason}. No work started. To continue on the saved selection when safe: ${next}`, 'warning');
+      } finally { release?.(); }
+    },
+  });
   const selectRecovered = async (ctx: ExtensionContext, run: RecoveredBuild, requestedCheckout?: string,
     { edits, restore }: { edits?: string; restore?: boolean } = {}): Promise<boolean> => {
     const manager = ctx.sessionManager, entries = manager.getEntries();
@@ -265,7 +362,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
         throw Error('The original Build evidence changed. Recheck its session and run before continuing.');
       }
     }
-    const project = run.previous?.project ?? run.project;
+    const project = run.project;
     let target = run.checkout ?? run.previous?.checkout;
     if (run.reserved && project) {
       if (run.initialCheckout && run.initialCheckout !== run.requestedCheckout) throw Error('Resume the original project assignment without a different checkout');
@@ -404,6 +501,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
   const recoveryPrompt = (ctx: ExtensionContext, { run, approvedEdits }: Exclude<Recovery, false>, revision?: Revision) => {
     const active = activeSimplify(ctx.sessionManager.getEntries(), run.task);
     const start = continuation(run, revision, sessionWorkflow(ctx.sessionManager)?.checkout) +
+      (run.projectSwitch ? `\n\nThe operator selected ${run.project.command} for this Build. Use the matching runbook ${projectRunbook(run.project)} and the bound lifecycle tools; the intake context is historical for this selection.` : '') +
       (approvedEdits ? ' The operator confirmed the pending edits for this revision. Continue from them in place.' : '');
     if (!active) return start;
     const { scope, stages, engineer } = active;

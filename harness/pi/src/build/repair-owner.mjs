@@ -10,7 +10,7 @@ import { boundLand, checkoutRemoved, cleanLandCheckout, completedLand, draftClos
 import { activeRestoration, activeScope, adoptionAnchor, candidateAdoption, candidateAdoptionEntry, candidateAdoptionType, admissionRefusal, approvalAfter, approvalRequiresReview, attemptEntry, boundSettlement, buildAdmissions, buildRepairCount, checkOutcomeReceipt, dirtyPrerequisiteCheckout, dispatchIdentity, historyCandidate, matchesDispatch, outstandingAttempt, reconcileStage, refusedStage, restorationEntry, restorationTransition, restorationType, retiredRepairFormat, scopeAnchor, scopeEntry, scopeType, sdkTerminalStatus, stageHistory, validRestoration } from './history.mjs';
 
 import { observeSync, sameSyncSubject, syncScope } from './sync.mjs';
-import { requireProjectLifecycle, runProject } from '../workflow/project-command.mjs';
+import { requireProjectLifecycle, runProject, validateProjectSelection } from '../workflow/project-command.mjs';
 
 const sessionId = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const nativeRunOwner = name => {
@@ -36,10 +36,37 @@ export function recordedSimplifyLimits(ledger, task, entries, interpreted) {
 }
 
 export const intakeType = 'fight-build-intake-v1';
+export const projectSwitchType = 'fight-build-project-switch-v1';
 export const reopeningType = 'fight-build-reopening-v1';
 export const reopeningEntry = entry => entry.type === 'custom' && entry.customType === reopeningType;
 export const buildCheckpoint = entry => attemptEntry(entry) || scopeEntry(entry) || candidateAdoptionEntry(entry) || reopeningEntry(entry) || restorationEntry(entry) || entry.type === 'custom' &&
-  [intakeType, 'fight-build-repair-allowance-v1'].includes(entry.customType);
+  [intakeType, 'fight-build-repair-allowance-v1', projectSwitchType].includes(entry.customType);
+
+// Resolve once from the original selection and the owner's append-only Build history.
+export function buildProjectSelection(entries, { task, parent, run, base }) {
+  const related = entries.filter(entry => entry.type === 'custom' && entry.data?.task === task &&
+    buildCheckpoint(entry) && (!attemptEntry(entry) || entry.data.workflow === 'build'));
+  const intake = related.find(entry => entry.customType === intakeType && entry.data.run === run);
+  const attempts = related.filter(entry => attemptEntry(entry) && typeof entry.data.context === 'string' && dirname(entry.data.context) === run);
+  const original = intake?.data.project ?? attempts.at(-1)?.data.project;
+  const switches = related.filter(entry => entry.customType === projectSwitchType && entry.data.run === run);
+  if (!switches.length) return { project: original };
+  const [decision] = switches, index = related.indexOf(decision), data = decision.data;
+  const prior = related.slice(0, index).filter(entry => attempts.includes(entry)).at(-1);
+  const from = intake?.data.project ?? prior?.data.project;
+  if (switches.length !== 1 || data.parent !== parent || data.base !== base || data.afterEntry !== related[index - 1]?.id ||
+      !from || !isDeepStrictEqual(data.from, from) || !data.to || data.to.slug !== from.slug || data.to.main !== from.main ||
+      (data.to.supplier ?? data.to.installation) !== (from.supplier ?? from.installation) ||
+      !!(!data.to.supplier || data.to.supplierOptional) !== !!(!from.supplier || from.supplierOptional) || data.confirmed !== true ||
+      (prior && (prior.data.checkout !== data.checkout || historyCandidate(prior.data).branch !== data.branch ||
+        historyCandidate(prior.data).head !== data.head)) ||
+      related.slice(index + 1).some(entry => attempts.includes(entry) && !isDeepStrictEqual(entry.data.project, data.to))) {
+    throw Error(`${task}: saved fight-project switch does not match the original Build checkpoint. Reconcile the owning session; do not fall back.`);
+  }
+  try { validateProjectSelection(data.to, base); }
+  catch (error) { throw Error(`Confirmed fight-project selection unavailable: ${error.message}`); }
+  return { project: data.to, projectSwitch: decision };
+}
 
 function preparedStart(run) {
   const ledger = join(run, 'ledger.md'), context = join(run, 'context.md');
@@ -235,6 +262,7 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
   const latest = related.at(-1), previous = latest?.data, ledger = join(run, 'ledger.md');
   const pending = outstandingAttempt(related);
   if (pending) hold(unsettledAttempt(pending).message);
+  const selection = buildProjectSelection(saved.evidence, { task, parent, run, base });
   if (intake) {
     const entries = saved.evidence.filter(entry => entry.customType === intakeType && entry.data.task === task);
     if (entries.length !== 1 || entries[0].data.run !== run) hold('the native intake does not match the original run');
@@ -245,8 +273,8 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
           catch { hold(`select an exact registered checkout of this repository instead of ${initialCheckout}`); }
         }
         return { taskDir, run, task, file: saved.file, parent, checkpoint: entries[0].id,
-          reserved: true, base, initialCheckout, originalCwd: saved.cwd, ...(entries[0].data.project && {
-            project: entries[0].data.project, requestedCheckout: entries[0].data.requestedCheckout,
+          reserved: true, base, initialCheckout, originalCwd: saved.cwd, ...(selection.project && {
+            ...selection, requestedCheckout: entries[0].data.requestedCheckout,
           }) };
       }
       let prepared;
@@ -258,8 +286,13 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
       if (candidate.branch !== prepared.branch || candidate.head !== prepared.head) {
         hold(`prepared checkout branch or HEAD differs from ${prepared.branch} at ${prepared.head}`);
       }
-      return { taskDir, run, task, ...recoverTaskEvidence(base, task, run), file: saved.file, parent, ledger, context: prepared.context, checkout: prepared.checkout,
-        repairsUsed: prepared.repairsUsed, limit: prepared.repairLimit, checkpoint: entries[0].id, project: entries[0].data.project };
+      const switched = selection.projectSwitch?.data;
+      if (switched && (switched.checkout !== prepared.checkout || switched.branch !== prepared.branch || switched.head !== prepared.head)) {
+        hold('the project switch does not match the prepared checkout');
+      }
+      return { taskDir, run, task, ...recoverTaskEvidence(base, task, run), file: saved.file, parent, ledger,
+        context: prepared.context, checkout: prepared.checkout, repairsUsed: prepared.repairsUsed, limit: prepared.repairLimit,
+        checkpoint: selection.projectSwitch?.id ?? entries[0].id, ...selection };
     }
   }
   if (!previous || related.some(({ data }) => data.parent !== parent || data.workflow !== 'build' || data.base !== base ||
@@ -339,7 +372,7 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
     if (sync.role && (pin && pinChanged(pin) || syncAttempts.some(row => row.role === sync.role && pinChanged(row)))) {
       hold('the Sync role model does not match the original pin');
     }
-    return { repairsUsed, limit, project: previous.project, checkout, previous, syncCheckout: syncAttempts[0]?.checkout,
+    return { repairsUsed, limit, project: selection.project, checkout, previous, syncCheckout: syncAttempts[0]?.checkout,
       retired: retirementComplete(previous, previous.publication, saved.continuations) };
   }
   const evidence = recoverTaskEvidence(base, task, run);
@@ -348,6 +381,7 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
     interpreted: simplification?.scope.interpretedRequest });
   const recovery = { taskDir, run, task, ...evidence, file: saved.file, parent, previous, ledger,
     context: previous.context, repairsUsed, limit: approvedLimit, checkpoint: checkpoints.at(-1).id,
+    ...(selection.project && selection),
     ...(simplification && { simplification }), ...(limits && { limits }) };
   const withStart = { ...recovery, originalCwd: saved.cwd, prepared };
   if (active?.data.afterEntry === latest.id) return { ...withStart, merged: active.data.merged, latest: latest.id, reopening: active.data };
@@ -478,6 +512,80 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
     ...(retryWarning && { retryWarning }), ...(publicationIssue && { publicationIssue }), ...(scope && { scope, needsScopeCheckpoint, latest: latest.id }),
     ...(adoption && { adoption, pendingAdoption }), ...(proposedAdoption && { proposedAdoption }),
   });
+}
+
+/** Qualify this checkpoint for a switch, not for a new dispatch or recovery */
+export async function projectSwitchSubject(run, entries, cwd) {
+  if (!run.project || run.reserved || !run.context || !run.ledger) throw Error('The original managed Build has no prepared checkout');
+  if (run.refusals?.length || run.retryWarning || run.reviewHead || run.needsScopeCheckpoint || run.pendingAdoption ||
+      run.publicationIssue || run.publication || run.merged || run.restoration || run.reopening || run.closeout ||
+      run.delivery || run.retirement || run.simplification) {
+    throw Error('The original Build has publication or pending recovery; reconcile it on the saved tools');
+  }
+  const attempts = entries.filter(entry => attemptEntry(entry) && entry.data.task === run.task && entry.data.workflow === 'build' &&
+    entry.data.context === run.context).map(entry => entry.data);
+  if (attempts.some(row => row.executionSettled !== true || row.role === 'land' || row.revisionPublication || row.deliveryPublication)) {
+    throw Error('The original Build has a running or uncertain attempt, or has entered delivery');
+  }
+  for (const dir of await list(run.run)) {
+    if (!dir.isDirectory()) continue;
+    const attempt = join(run.run, dir.name);
+    if (!attempts.some(row => row.attempt === attempt) && (await list(attempt)).some(file =>
+        ['sessions', 'dispatch.lock', 'sdk-outcome.json', 'standards', 'spec'].includes(file.name))) {
+      throw Error('An attempt has no settled checkpoint; verify its original worker and effects');
+    }
+  }
+  const subject = () => {
+    const { checkout, head, branch } = run.previous ? { ...historyCandidate(run.previous), checkout: run.previous.checkout } : preparedStart(run.run);
+    const base = worktreeRoots(cwd)[0];
+    if (base === checkout) throw Error('This check cannot establish first allocation for the persistent main runtime');
+    requireRegisteredCheckout(cwd, { checkout, base });
+    if (!isDeepStrictEqual(readCandidate(checkout), { head, branch })) throw Error('The checkout differs from the settled handoff');
+    const snapshot = revisionSnapshot(checkout), recorded = run.previous?.settledCandidate?.edits;
+    if (recorded !== undefined && recorded !== snapshot.digest) throw Error('Pending edits differ from the settled handoff');
+    return { base, checkout, task: run.task, branch, head, edits: snapshot.digest, files: snapshot.files };
+  };
+  const before = subject();
+  for (const row of attempts) {
+    if (!row.admitted) continue;
+    const workers = row.reviewPair ? Object.entries(row.reviewPair.workers ?? {}) : [['', row]];
+    if (!workers.length || workers.some(([pass, worker]) => pass ? !['standards', 'spec'].includes(pass) ||
+        worker.attempt !== join(row.attempt, pass) : worker !== row)) throw Error('The settled worker history is unavailable');
+    for (const [, worker] of workers) if (worker.admitted) await checkWorkerAllocationHistory(worker, before.checkout);
+  }
+  const after = subject();
+  if (!isDeepStrictEqual(before, after)) throw Error('The checkout changed while inspecting its history');
+  return after;
+}
+
+async function checkWorkerAllocationHistory(worker, checkout) {
+  const dir = join(worker.attempt, 'sessions');
+  const files = (await list(dir)).filter(file => file.isFile() && file.name.endsWith(`_${worker.session}.jsonl`));
+  if (!sessionId.test(worker.session) || files.length !== 1 || await realpath(dir) !== dir) {
+    throw Error('The settled worker history is unavailable; first allocation cannot be verified');
+  }
+  const file = await open(join(dir, files[0].name), 'r');
+  try {
+    let header;
+    for await (const line of file.readLines()) {
+      if (!header) {
+        header = JSON.parse(line);
+        if (header.type !== 'session' || header.id !== worker.session || header.cwd !== checkout) throw Error('Worker session identity changed');
+        continue;
+      }
+      if (!line.includes('fight_project')) continue;
+      const entry = JSON.parse(line);
+      if (entry.type !== 'message' || entry.message?.role !== 'assistant' || !Array.isArray(entry.message.content)) continue;
+      for (const call of entry.message.content) {
+        if (call.type === 'toolCall' && call.name === 'fight_project' &&
+            !['logs', 'status'].includes(call.arguments?.action) &&
+            !(call.arguments?.action === 'down' && call.arguments?.qaCheckout && call.arguments.qaCheckout !== checkout)) {
+          throw Error('The original Build attempted a runtime change. Continue or reconcile it on the saved installation');
+        }
+      }
+    }
+    if (!header) throw Error('Worker session is empty');
+  } finally { await file.close(); }
 }
 
 const scopePath = task => `planning/tasks/${task.slice(5)}-TASK.md`;

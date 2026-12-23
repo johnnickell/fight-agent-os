@@ -16,6 +16,8 @@ import { taskEvidenceDir } from '../src/build/target.mjs';
 import { WorkflowAccess } from '../src/workflow/access.mjs';
 import { adapter } from './helpers/workflow-adapter.mjs';
 
+import { mockProjectExecutor } from './helpers/project-executor.mjs';
+
 // Controlled owning Harness contracts, not real independent stage acceptance.
 function fixture(t, role = 'engineer', linked = false, nativeStart = false) {
   const parentId = nativeStart ? randomUUID() : 'actual-parent';
@@ -160,6 +162,30 @@ test('native first dispatch uses the prepared allowance, not another valid start
   }
   writeFileSync(join(run, 'ledger.md'), 'Original Build scope, but missing preparation facts.');
   assert.throws(() => prepareStage(f.ctx, request, f.options), /prepared start facts.*missing/);
+});
+
+test('dispatch binds the confirmed command and runbook instead of the original intake', async t => {
+  const f = fixture(t, 'engineer', true, true), { root, request, entries, ctx } = f;
+  const { task, head, branch, base, checkout, context } = request, run = dirname(context), parent = ctx.sessionManager.getSessionId();
+  const from = { slug: 'fixture', installation: root, command: join(root, 'original/bin/project'), source: join(root, 'original'), supplier: null };
+  const source = join(root, 'corrected'), command = join(source, 'bin/project');
+  const guide = join(source, 'docs/engineering/PROJECT_ENVIRONMENTS.md');
+  for (const file of [command, guide, join(root, 'var/projects.json')]) mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(command, 'Controlled corrected project command', { mode: 0o700 });
+  mockProjectExecutor(t, new Map([[command, () => assert.fail('Dispatch binds this command without launching it')]]));
+  writeFileSync(guide, 'Corrected project guide');
+  writeFileSync(join(root, 'var/projects.json'), JSON.stringify({ fixture: root }));
+  const to = { ...from, source, command }, afterEntry = randomUUID();
+  entries.push({ type: 'custom', customType: 'fight-build-intake-v1', id: afterEntry, data: { task, run, project: from } },
+    { type: 'custom', customType: 'fight-build-project-switch-v1', id: randomUUID(), data: { task, run, parent, head,
+      branch, base, checkout, from, to, afterEntry, edits: null, confirmed: true } });
+  const e = engine(f);
+  const prepared = prepareStage(ctx, request, { registry: e.registry });
+  assert.deepEqual(prepared.project, to);
+  assert.ok(prepared.prompt.includes(guide));
+  const outcome = await runStage(e.pi, ctx, request, { registry: e.registry });
+  assert.equal(outcome.admitted, true);
+  assert.deepEqual(outcome.project, to);
 });
 
 test('before a draft, a QA backup refusal holds QA but not independent same-head Work or Review', async t => {

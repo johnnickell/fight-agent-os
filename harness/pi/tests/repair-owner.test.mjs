@@ -12,6 +12,7 @@ import { prepareStage, runStage } from '../src/build/stages.mjs';
 import { taskEvidenceDir } from '../src/build/target.mjs';
 import { publishWorkflow, stageBinding } from '../src/build/authority.mjs';
 import { revisionSnapshot } from '../src/build/revision-edits.mjs';
+import { mockProjectExecutor } from './helpers/project-executor.mjs';
 import { fileURLToPath } from 'node:url';
 import { capturePublication, initialPublication, landOutputHead, publicationDiff, recordLocalLand, recoverPublication, reopenedTask } from '../src/build/publication.mjs';
 
@@ -82,6 +83,43 @@ test('resolves a pre-existing run without transferring its approved repair total
   assert.deepEqual(await resolve(), { ...recovery, evidenceDir });
   build('second');
   await assert.rejects(resolve, /Multiple Build runs.*original.*second/);
+});
+
+test('resolves a confirmed project switch on the same saved Build without replacing its intake', async t => {
+  const { prepare, resolve, checkout, task, git } = fixture(t);
+  const { run, parent, intake, save } = prepare();
+  const base = dirname(checkout);
+  function installation(name) {
+    const source = join(base, name), command = join(source, 'bin/project');
+    mkdirSync(dirname(command), { recursive: true });
+    mkdirSync(join(source, 'docs/engineering'), { recursive: true });
+    mkdirSync(join(source, 'var'));
+    writeFileSync(join(source, 'docs/engineering/PROJECT_ENVIRONMENTS.md'), name);
+    writeFileSync(join(source, 'var/projects.json'), JSON.stringify({ fixture: base }));
+    writeFileSync(command, name, { mode: 0o700 });
+    return { slug: 'fixture', source, command, installation: source, supplier: null };
+  }
+  const from = installation('original'), to = { ...installation('successor'), supplier: from.installation, supplierOptional: true };
+  mockProjectExecutor(t, new Map([[from.command, 'original'], [to.command, 'successor']].map(([command, name]) =>
+    [command, ([slug, action, task]) => ({ report: { slug, action, task, completed: [name] } })])));
+  intake.data.project = from;
+  save(intake);
+  const { runProject } = await import('../src/workflow/project-command.mjs');
+  const subject = { base, checkout, task, branch: 'feature/disposable' };
+  assert.deepEqual((await runProject((await resolve()).project, subject, 'status')).completed, ['original']);
+  const decision = { type: 'custom', customType: 'fight-build-project-switch-v1', id: randomUUID(), data: {
+    ...subject, run, parent, afterEntry: intake.id, from, to, head: git('rev-parse', 'HEAD'), edits: null, confirmed: true,
+  } };
+  save(intake, decision);
+  const recovered = await resolve();
+  assert.equal(recovered.run, run);
+  assert.equal(recovered.checkpoint, decision.id);
+  assert.deepEqual(recovered.project, to);
+  assert.deepEqual((await runProject(recovered.project, subject, 'status')).completed, ['successor']);
+  assert.equal(recovered.repairsUsed, 0);
+  assert.equal(recovered.limit, 5);
+  rmSync(to.command);
+  await assert.rejects(resolve, /confirmed fight-project.*unavailable/i);
 });
 
 test('settled standalone Review leaves Build intake and Sync discovery alone', async t => {

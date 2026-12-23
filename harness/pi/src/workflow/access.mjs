@@ -1,4 +1,5 @@
 import { isAbsolute, resolve } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { normalizeRole, stageRole } from '../stage-roles.mjs';
 
 class Unavailable extends Error {
@@ -112,8 +113,9 @@ export class WorkflowAccess {
       selected = replacement;
     }
     const kind = prepare ? (requestedCheckout ? 'explicit' : 'default') : initialCheckout ? 'explicit' : original?.nativeCheckout ?? 'default';
-    if (this.skill !== 'build' || this.taskId !== task || this.checkout !== selected) {
-      this.input(`/skill:build ${task}`, 'interactive', hasSkill, persist, selected ? { checkout: selected, kind, project: project ?? original?.project } : undefined);
+    const effective = project ?? original?.project ?? null;
+    if (this.skill !== 'build' || this.taskId !== task || this.checkout !== selected || !isDeepStrictEqual(this.project, effective)) {
+      this.input(`/skill:build ${task}`, 'interactive', hasSkill, persist, selected ? { checkout: selected, kind, project: effective } : undefined);
     }
     return true;
   }
