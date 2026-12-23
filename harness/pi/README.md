@@ -1,8 +1,7 @@
 # Fight terminal for Pi
 
-The package supplies the Fight welcome/compact header, session-local workflow binding, grouped usage footer,
-and a bundled upstream SDK-agent engine with live conversations in Pi. It is not the
-managed Runner or an execution sandbox. Use native Pi file and shell tools; no evaluator enrollment, credentials,
+The package adds session-local workflow binding and a bundled SDK-agent engine with live conversations.
+Pi supplies the terminal presentation. The package is not the managed Runner or an execution sandbox. Use native Pi file and shell tools; no evaluator enrollment, credentials,
 screening prompts or provider preflight is required.
 
 Explicit [`/skill:sync TASK-NNNNN`](../../.pi/skills/sync/SKILL.md) selects accepted-work coordination with
@@ -82,68 +81,6 @@ to focus it. Use the arrows to select a child and Enter to open its live convers
 to the list; press Esc again to return to the prompt. A viewer that's already open stays on its child
 through completion. This works for Build and Sync workers as well as ordinary subagents. Opening or closing
 the viewer does not send a command, interrupt a worker or change Review/QA evidence.
-
-## Save matching Pi and agnoster themes
-
-Use Python 3.10+ and zsh with Oh My Zsh's agnoster theme. The palette files use agnoster's existing
-`AGNOSTER_*` settings; use a truecolor terminal and a Powerline-compatible font. No terminal app API or
-third-party Python dependency is needed.
-
-From the repository root, use the same `PI_CODING_AGENT_DIR` as Pi. Copy the theme files to your personal
-theme directory so Pi can find them even when it starts outside this checkout. Do not overwrite a
-customized copy; inspect it before replacing it. If Pi loads the same palettes from the package,
-[filter out the package's theme copies](https://pi.dev/docs/latest/packages#select-package-resources) to avoid duplicate names.
-
-```sh
-agent="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"
-mkdir -p "$agent/themes" "$HOME/.local/bin" "${XDG_CONFIG_HOME:-$HOME/.config}/fight-theme"
-cp -n harness/pi/themes/fight-*.json "$agent/themes/"
-ln -s "$PWD/harness/pi/bin/fight-theme" "$HOME/.local/bin/fight-theme"
-```
-
-Put `~/.local/bin` on `PATH`. If you already have a `fight-theme` wrapper, point it at the reviewed
-`harness/pi/bin/fight-theme`; no virtual environment is needed. In `.zshrc`, after Oh My Zsh loads
-agnoster, add the hook using an absolute path:
-
-```zsh
-source '/absolute/checkout/harness/pi/agnoster/fight-theme.zsh'
-```
-
-Open a new interactive zsh and run `fight-theme tokyo-night-day` (or another palette below). The command
-updates only the `theme` field in Pi's user `settings.json` and the shell selection in
-`${XDG_CONFIG_HOME:-$HOME/.config}/fight-theme/agnoster`. The hook uses the config directory it read at
-shell startup. An unknown palette or invalid settings fail before either write. If the command reports
-a write error after one save, inspect both settings and rerun; it does not roll back the first write.
-New Pi and agnoster sessions use the saved defaults. To preview Pi only, use `pi --use-theme fight-tokyo-night-day`
-if supported by your Pi. Remove the shell hook and choose another theme in Pi's settings to stop using the defaults.
-
-### Palette names
-
-| `fight-theme` name | Pi theme | agnoster palette file |
-|---|---|---|
-| `catppuccin` | `fight-catppuccin` | [`fight-catppuccin.zsh`](agnoster/fight-catppuccin.zsh) |
-| `catppuccin-latte` | `fight-catppuccin-latte` | [`fight-catppuccin-latte.zsh`](agnoster/fight-catppuccin-latte.zsh) |
-| `tokyo-night` | `fight-tokyo-night` | [`fight-tokyo-night.zsh`](agnoster/fight-tokyo-night.zsh) |
-| `tokyo-night-day` | `fight-tokyo-night-day` | [`fight-tokyo-night-day.zsh`](agnoster/fight-tokyo-night-day.zsh) |
-| `dracula` | `fight-dracula` | [`fight-dracula.zsh`](agnoster/fight-dracula.zsh) |
-| `nord` | `fight-nord` | [`fight-nord.zsh`](agnoster/fight-nord.zsh) |
-| `gruvbox-dark` | `fight-gruvbox-dark` | [`fight-gruvbox-dark.zsh`](agnoster/fight-gruvbox-dark.zsh) |
-| `gruvbox-light` | `fight-gruvbox-light` | [`fight-gruvbox-light.zsh`](agnoster/fight-gruvbox-light.zsh) |
-| `one-dark` | `fight-one-dark` | [`fight-one-dark.zsh`](agnoster/fight-one-dark.zsh) |
-| `one-light` | `fight-one-light` | [`fight-one-light.zsh`](agnoster/fight-one-light.zsh) |
-| `solarized` | `fight-solarized` | [`fight-solarized.zsh`](agnoster/fight-solarized.zsh) |
-| `solarized-light` | `fight-solarized-light` | [`fight-solarized-light.zsh`](agnoster/fight-solarized-light.zsh) |
-| `kanagawa` | `fight-kanagawa` | [`fight-kanagawa.zsh`](agnoster/fight-kanagawa.zsh) |
-| `kanagawa-lotus` | `fight-kanagawa-lotus` | [`fight-kanagawa-lotus.zsh`](agnoster/fight-kanagawa-lotus.zsh) |
-| `rose-pine` | `fight-rose-pine` | [`fight-rose-pine.zsh`](agnoster/fight-rose-pine.zsh) |
-| `rose-pine-dawn` | `fight-rose-pine-dawn` | [`fight-rose-pine-dawn.zsh`](agnoster/fight-rose-pine-dawn.zsh) |
-| `vesper` | `fight-vesper` | [`fight-vesper.zsh`](agnoster/fight-vesper.zsh) |
-
-The Fight palettes are adapted from [Herdr’s named palettes][herdr-palette-inventory]
-([Apache 2.0][herdr-palette-license]). The settings of that app and other terminal tools are independent.
-
-[herdr-palette-inventory]: https://github.com/ogulcancelik/herdr/blob/2ecf19a92fc3a7fff75b6ce3655ef04f4625ec01/src/config/theme.rs#L4-L23
-[herdr-palette-license]: https://github.com/ogulcancelik/herdr/blob/2ecf19a92fc3a7fff75b6ce3655ef04f4625ec01/LICENSE
 
 ### Managed personal installation
 
@@ -267,7 +204,7 @@ npm --prefix harness/pi ci --ignore-scripts --legacy-peer-deps --no-audit --no-f
 ```
 
 The preflight prints `development-mutable`, the checkout commit and whether Harness source has local edits.
-It has no release digest; edits can affect later loads. Pi loads the checkout's declared extensions and themes
+It has no release digest; edits can affect later loads. Pi loads the checkout's declared extensions
 for this invocation. This does not register the checkout or switch a personal release. The bundled engine can
 load as an extension, but it cannot discover the Harness's packaged worker agents through `-e` alone. Use the
 [registered package profile](SUBAGENTS.md#select-the-supported-profile) when you need those workers.
@@ -279,8 +216,8 @@ See [Pi's CLI package and resource options](https://pi.dev/docs/latest/cli) and 
 The manifest loads capability-named `*-extension.ts` entries exactly once, including `workflow-extension.ts`.
 The retired `jev-extension.ts`, `file-screening-integration.ts`, `screening-bootstrap.mjs`, enrollment UI and
 `src/jev/` have no compatibility shim. Replace any explicit retired entry/filter with the complete package or
-`workflow-extension.ts` in the intended scope only. A broad `src/*.ts` glob is unsupported. Header-only loading
-uses `src/header-extension.ts`, not the old `src/extension.ts`.
+`workflow-extension.ts` in the intended scope only. A broad `src/*.ts` glob is unsupported. Remove explicit
+paths or filters for the retired `src/header-extension.ts` or `src/extension.ts`; neither has a replacement.
 
 Remove explicit extension paths or filters for `src/native-observation-extension.ts` or
 `src/bash-stage-renderer-extension.ts`; neither has a replacement. Normal package loading follows the
@@ -291,15 +228,13 @@ for current Build and Sync workers. Start a new Pi process at a [safe boundary](
 
 ## Appearance
 
-Default `auto` shows the approved F welcome, then one compact identity at first Agent activity. Resumed sessions
-start compact. `/fight-header auto|port|wordmark|compact|ascii|off` changes this session only; `off` restores Pi's
-header. `--fight-header` wins over `FIGHT_PI_HEADER`. Unknown choices warn; invalid startup choices use `auto`.
-Narrow/dumb/NO_COLOR terminals use ASCII. Active theme colors remain authoritative. No header renders in JSON,
-print or RPC. Native image reads need only a path and preserve Pi's format/truncation behavior.
+Fight uses Pi's native header, footer and theme settings. If a saved Fight theme is no longer available,
+Pi falls back to the system theme without changing the saved setting. To save a native choice and stop the
+startup warning, open `/settings` → **Theme** → **system**. A personal copy of a theme is still yours to keep.
 
-The workflow extension installs the TUI-only grouped footer through public Pi APIs: session usage/context,
-model/thinking, directory/branch and extension statuses. It changes presentation, not accounting or Codex polling;
-last installed footer wins and shutdown restores Pi's footer. API-unavailable native decorations are not recreated.
+Fight no longer ships a shell hook or writes shell appearance settings. If your own `.zshrc` still sources
+an old Fight hook from a checkout you are updating, remove that line yourself before opening a new shell.
+The installer does not edit shell startup files or change any running session.
 
 ## Scoped run inventory
 

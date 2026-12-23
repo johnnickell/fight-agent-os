@@ -101,8 +101,7 @@ when deciding what needs repair.
 - After the cutover, [TASK-00827](tasks/00827-TASK.md) makes resume and dispatch use one
   publication decision while preserving fresh checks before writes.
 - [TASK-00828](tasks/00828-TASK.md) removes obsolete file interception.
-  [TASK-00829](tasks/00829-TASK.md) returns terminal presentation to Pi.
-  [TASK-00830](tasks/00830-TASK.md) uses native compaction and ordinary evidence reads.
+- [TASK-00830](tasks/00830-TASK.md) uses native compaction and ordinary evidence reads.
 
 Aim to remove 5,000–10,000 production lines across the initiative. Treat that range as an estimate.
 Count replacement code wherever it moves. Report tests, prose and assets separately. Preserve

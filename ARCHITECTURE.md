@@ -105,7 +105,7 @@ independent acceptance.
   schema/Formik and memory/cookie seams, also pending independent acceptance; rotating cookie-only refresh and current-session logout now have HTTP/client services and login-success UI pending independent Review/QA; TASK-00048 adds bounded memory-only multi-tab continuity/restoration at `/login`, pending independent Review/QA; TASK-00049 connects one strict typed client `/me` service and the existing cache to login/restoration, pending independent Review/QA; the protected frame now uses that same sole graph, with truthful future landing seams and explicit unavailable-product copy
   (TASK-00027's transport and TASK-00028's injected authority foundation have independent review/scoped QA acceptance)
 - `.pi/skills/`: local planning, engineering, Graphify and instruction-writing guidance; managed runtime execution remains planned
-- `harness/pi/`: installable terminal identity, native session-local workflow binding, an opt-in
+- `harness/pi/`: installable Pi workflow package, native session-local workflow binding, an opt-in
   [deterministic Pi tool policy](harness/pi/TOOL_POLICY.md), and a Fight-maintained MIT-licensed upstream SDK-agent
   engine under `vendor/pi-subagents/`. The bundled engine owns child sessions and their in-window list and
   conversation viewer. Pi renders Bash rows natively; there is no separate observer or scheduler.

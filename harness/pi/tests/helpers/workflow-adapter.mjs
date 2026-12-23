@@ -22,7 +22,7 @@ export async function adapter(cwd, entries = [], sessionId = randomUUID()) {
   const manager = { getSessionId: () => sessionId, getEntries: () => entries, getBranch: () => entries, getLeafId: () => null, getHeader: () => ({}),
     getSessionDir: () => directory, getSessionFile: () => file };
   const ctx = { cwd, mode: 'tui', isIdle: () => true, getContextUsage: () => undefined, sessionManager: manager,
-    ui: { notify: message => notices.push(message), setStatus() {}, setFooter() {} } };
+    ui: { notify: message => notices.push(message), setStatus() {} } };
   runtime.getCommands = () => ['ask', 'what', 'work', 'build', 'writing-for-agents', 'land', 'audit-simplify', 'simplify'].map(skill => ({ source: 'skill', name: `skill:${skill}` }));
   const save = () => {
     const header = { type: 'session', version: 3, id: sessionId, cwd, timestamp: new Date().toISOString() };
