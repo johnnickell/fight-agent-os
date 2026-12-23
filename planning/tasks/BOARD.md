@@ -27,8 +27,8 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 6 | [TASK-00834](00834-TASK.md) | Select the qualified fight-project installation automatically on Build resume | — (standalone chore) | ready-for-agent | — | — |
 | 6 | [TASK-00835](00835-TASK.md) | Release the TASK lock when Sync stops or completes | — (standalone bug) | ready-for-agent | — | — |
+| 6 | [TASK-00836](00836-TASK.md) | Make simplicity the default in Work, Review and Simplify | — (standalone chore) | ready-for-agent | — | — |
 | 7 | [TASK-00773](00773-TASK.md) | Roll out shared cleanup and align the remaining starters on PHP | — (standalone chore) | ready-for-agent | — | — |
 | 8 | [TASK-00086](00086-TASK.md) | Complete Wayfinder decisions and handoff readiness | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
 | 9 | [TASK-00088](00088-TASK.md) | Create and revise EPIC and TICKET artifacts | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
@@ -588,6 +588,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 6 | [TASK-00822](00822-TASK.md) | Use the installed project command and one runbook across Pi roles | — (standalone chore) | done | — | [PR #631](https://github.com/johnnickell/fight-agent-os/pull/631) |
 | 6 | [TASK-00831](00831-TASK.md) | Switch the fight-project installation for an existing Build before runtime allocation | — (standalone chore) | done | — | [PR #641](https://github.com/johnnickell/fight-agent-os/pull/641) |
 | 6 | [TASK-00833](00833-TASK.md) | Resume an adopted Build scope with pending Engineer edits | — (standalone bug) | done | — | [PR #645](https://github.com/johnnickell/fight-agent-os/pull/645) |
+| 6 | [TASK-00834](00834-TASK.md) | Select the qualified fight-project installation automatically on Build resume | — (standalone chore) | done | — | [PR #646](https://github.com/johnnickell/fight-agent-os/pull/646) |
 | 7 | [TASK-00007](00007-TASK.md) | Adopt and prove the stable dependency graph | [TICKET-00007 — Stabilize application dependencies and smoke baseline](../tickets/00007-TICKET.md) | done | — | — |
 | 7 | [TASK-00227](00227-TASK.md) | Accept the Agent persistence and restoration design | [TICKET-00059 — Persist and fence current Agent credential operations](../tickets/00059-TICKET.md) | done | — | [PR #507](https://github.com/johnnickell/fight-agent-os/pull/507) |
 | 7 | [TASK-00570](00570-TASK.md) | Reconcile execution and delivery-workflow plans | [TICKET-00132 — Reconcile every unfinished product plan](../tickets/00132-TICKET.md) | done | — | [PR #228](https://github.com/johnnickell/fight-agent-os/pull/228) |

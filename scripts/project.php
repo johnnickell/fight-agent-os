@@ -10,9 +10,13 @@ umask(0077);
 $args = array_slice($argv ?? [], 1);
 if ($args === ['--help']) {
     echo "Usage: fight-project SLUG {worktree|up|status|logs|stop|down|allocation} {TASK-NNNNN|--main}\n";
+    echo "       fight-project --registration CANONICAL-ROOT\n";
     exit(0);
 }
 try {
+    if (count($args) === 2 && $args[0] === '--registration') {
+        exit(ProjectEnvironment::registration(dirname(__DIR__), $args[1]));
+    }
     exit(ProjectEnvironment::run(dirname(__DIR__), $args));
 } catch (RuntimeException $error) {
     fwrite(STDERR, 'Project operation incomplete: '.$error->getMessage()."\n");

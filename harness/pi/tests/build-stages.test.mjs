@@ -164,7 +164,7 @@ test('native first dispatch uses the prepared allowance, not another valid start
   assert.throws(() => prepareStage(f.ctx, request, f.options), /prepared start facts.*missing/);
 });
 
-test('dispatch binds the confirmed command and runbook instead of the original intake', async t => {
+test('dispatch binds the saved managed command and runbook instead of the original intake', async t => {
   const f = fixture(t, 'engineer', true, true), { root, request, entries, ctx } = f;
   const { task, head, branch, base, checkout, context } = request, run = dirname(context), parent = ctx.sessionManager.getSessionId();
   const from = { slug: 'fixture', installation: root, command: join(root, 'original/bin/project'), source: join(root, 'original'), supplier: null };
@@ -172,17 +172,27 @@ test('dispatch binds the confirmed command and runbook instead of the original i
   const guide = join(source, 'docs/engineering/PROJECT_ENVIRONMENTS.md');
   for (const file of [command, guide, join(root, 'var/projects.json')]) mkdirSync(dirname(file), { recursive: true });
   writeFileSync(command, 'Controlled corrected project command', { mode: 0o700 });
-  mockProjectExecutor(t, new Map([[command, () => assert.fail('Dispatch binds this command without launching it')]]));
+  mockProjectExecutor(t, new Map([[command, () => assert.fail('Dispatch must not run a lifecycle action')]]));
+  const spawn = childProcess.spawnSync;
+  const registration = t.mock.method(childProcess, 'spawnSync', (file, args, options) => {
+    if (file !== command) return spawn(file, args, options);
+    assert.deepEqual(args, ['--registration', base]);
+    assert.equal(options.env.FIGHT_PROJECT_INSTALLATION, root);
+    return { status: 0, stdout: JSON.stringify({ root: base, installation: root, slug: 'fixture' }), stderr: '' };
+  });
+  syncBuiltinESMExports();
+  t.after(() => { registration.mock.restore(); syncBuiltinESMExports(); });
   writeFileSync(guide, 'Corrected project guide');
   writeFileSync(join(root, 'var/projects.json'), JSON.stringify({ fixture: root }));
   const to = { ...from, source, command }, afterEntry = randomUUID();
   entries.push({ type: 'custom', customType: 'fight-build-intake-v1', id: afterEntry, data: { task, run, project: from } },
     { type: 'custom', customType: 'fight-build-project-switch-v1', id: randomUUID(), data: { task, run, parent, head,
-      branch, base, checkout, from, to, afterEntry, edits: null, confirmed: true } });
+      branch, base, checkout, from, to, afterEntry, edits: null, reason: 'managed pilot for fixture' } });
   const e = engine(f);
   const prepared = prepareStage(ctx, request, { registry: e.registry });
   assert.deepEqual(prepared.project, to);
   assert.ok(prepared.prompt.includes(guide));
+  assert.ok(prepared.prompt.includes('managed pilot for fixture'));
   const outcome = await runStage(e.pi, ctx, request, { registry: e.registry });
   assert.equal(outcome.admitted, true);
   assert.deepEqual(outcome.project, to);
