@@ -123,9 +123,12 @@ export function checkPreparedStage(entries, request, parent) {
 }
 
 // Native Pi separates a torn append on reopen but preserves the incomplete bytes.
-const switchRecordPrefix = `{"type":"custom","customType":${JSON.stringify(projectSwitchType)},"data":{`;
+const customRecordStart = '{"type":"custom","customType":"';
+const switchRecordPrefix = `${customRecordStart}${projectSwitchType}","data":{`;
 function incompleteSwitch(line, error) {
-  if (!line.includes(projectSwitchType) || !(line.startsWith(switchRecordPrefix) || switchRecordPrefix.startsWith(line))) return false;
+  // The `p` distinguishes the switch from every other Build checkpoint type.
+  if (!line.startsWith(`${customRecordStart}fight-build-p`) ||
+      !(line.startsWith(switchRecordPrefix) || switchRecordPrefix.startsWith(line))) return false;
   // Only accept an incomplete JSON prefix, not syntax errors inside the record.
   return error instanceof SyntaxError && (error.message === 'Unexpected end of JSON input' ||
     Number(/ in JSON at position (\d+) \(line \d+ column \d+\)$/.exec(error.message)?.[1]) === line.length);

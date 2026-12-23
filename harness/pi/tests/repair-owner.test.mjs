@@ -138,8 +138,14 @@ test('recovers only an incomplete project switch after native Pi reopens the Bui
   mockProjectExecutor(t, new Map([from, to].map(({ command }) => [command, () => assert.fail('Recovery must not launch a command')])));
   mkdirSync(join(base, 'var'));
   writeFileSync(join(base, 'var/projects.json'), JSON.stringify({ fixture: base }));
-  for (const mode of ['no write', 'short write', 'late short write', 'complete write', 'corrupt decision',
-    'corrupt prior checkpoint', 'missing parent', 'unexplained stage selection']) {
+  const firstTypeCut = 'fight-build-p'.length;
+  const typeCuts = Array.from({ length: projectSwitchType.length - firstTypeCut + 1 }, (_, i) => firstTypeCut + i);
+  for (const [mode, cut = projectSwitchType.length + 12] of [
+    ['no write'], ['short write'], ['late short write'], ['complete write'], ['corrupt decision'], ['corrupt prior checkpoint'],
+    ['corrupt ambiguous type', firstTypeCut - 1], ['corrupt unknown type', firstTypeCut],
+    ['missing parent', firstTypeCut], ['unexplained stage selection', firstTypeCut],
+    ...typeCuts.map(cut => [`type cut after ${projectSwitchType.slice(0, cut)}`, cut]),
+  ]) {
     await t.test(mode, async t => {
       const manager = SessionManager.create(base, join(base, 'sessions'));
       manager.appendMessage({ role: 'user', content: 'Prepare disposable Build', timestamp: Date.now() });
@@ -154,8 +160,9 @@ test('recovers only an incomplete project switch after native Pi reopens the Bui
       const append = fs.appendFileSync;
       const seam = t.mock.method(fs, 'appendFileSync', (path, bytes, ...args) => {
         if (path !== file || !bytes.includes(projectSwitchType) || mode === 'complete write') return append(path, bytes, ...args);
-        const prefix = bytes.slice(0, bytes.indexOf(projectSwitchType) + projectSwitchType.length + 12);
+        const prefix = bytes.slice(0, bytes.indexOf(projectSwitchType) + cut);
         if (mode === 'corrupt decision') append(path, prefix + '":!}\n');
+        else if (mode === 'corrupt unknown type') append(path, prefix + 'x');
         else if (mode === 'late short write') append(path, bytes.slice(0, -2)); // The whole data object, but not the native entry.
         else if (mode !== 'no write') append(path, prefix);
         throw Object.assign(new Error('disposable append fault'), { code: 'ENOSPC' });
@@ -193,8 +200,9 @@ test('recovers only an incomplete project switch after native Pi reopens the Bui
         assert.equal(recovered.run, run);
         assert.equal(recovered.project.command, mode === 'complete write' ? to.command : from.command);
         assert.equal(recovered.repairsUsed, 0);
-        if (mode === 'short write') {
-          assert.equal(recovered.checkpoint, afterEntry);
+        assert.equal(recovered.limit, 5);
+        if (mode !== 'complete write') assert.equal(recovered.checkpoint, afterEntry);
+        if (mode === 'short write' || mode === `type cut after ${projectSwitchType.slice(0, -1)}`) {
           reopened.appendCustomEntry(projectSwitchType, decision);
           assert.equal((await resolve()).project.command, to.command);
         }
