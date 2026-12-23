@@ -22,7 +22,7 @@ Native automatic/manual compaction and exact-session resume use Pi's session his
 checkpoint store. Follow [verified continuation](COMPACTION.md) to retain required facts and revalidate current
 operation prerequisites; missing evidence and uncertain effects pause only the work that depends on them.
 To change when Pi checks for automatic compaction, see the [fixed reserve opt-in](COMPACTION.md#opt-in-to-a-fixed-260000-token-reserve).
-The runbook records tested capabilities, separate measurements and unqualified paths, not guaranteed recall.
+The runbook links to qualification evidence, not a guarantee of recall.
 
 ## Prerequisites
 
