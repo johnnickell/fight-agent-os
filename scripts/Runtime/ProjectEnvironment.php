@@ -26,11 +26,6 @@ final class ProjectEnvironment
         return 0;
     }
 
-    private static function installation(string $source): string
-    {
-        return getenv('FIGHT_PROJECT_INSTALLATION') ?: Native::registrations($source)[0]['path'];
-    }
-
     /**
      * Runs one action and reports its exact target and completed effects
      *
@@ -131,6 +126,14 @@ final class ProjectEnvironment
     }
 
     /**
+     * Finds the selected map directory or the launcher's canonical Git root
+     */
+    private static function installation(string $source): string
+    {
+        return getenv('FIGHT_PROJECT_INSTALLATION') ?: Native::registrations($source)[0]['path'];
+    }
+
+    /**
      * Reads and validates the machine-local map of slugs and canonical Git registrations
      *
      * @return array<string, string>
@@ -166,6 +169,9 @@ final class ProjectEnvironment
         return $roots;
     }
 
+    /**
+     * Resolves the requested slug to the canonical checkout used for lifecycle actions
+     */
     private static function root(string $installation, string $slug): string
     {
         $root = self::projects($installation)[$slug] ?? null;

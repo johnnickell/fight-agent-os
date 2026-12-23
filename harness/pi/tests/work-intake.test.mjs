@@ -400,13 +400,6 @@ test('owning Build selects a managed pilot after settled dispatches and keeps pe
   writeFileSync(executable, 'Controlled corrected command', { mode: 0o700 });
   mkdirSync(dirname(registry));
   writeFileSync(registry, JSON.stringify({ target: cwd }));
-  const config = join(original.installation, 'var/project-installations.json');
-  writeFileSync(config, JSON.stringify({ pilots: { target: { source: corrected, registration: corrected } } }));
-  assert.equal(projectLifecycle(cwd, { isolatedBuild: true }).command, executable);
-  assert.equal(projectLifecycle(cwd).command, original.command, 'Standalone Work stays on A');
-  writeFileSync(config, JSON.stringify({ pilots: { 'other-project': { source: corrected } } }));
-  assert.equal(projectLifecycle(cwd, { isolatedBuild: true }).command, original.command, 'Only the named pilot uses B');
-  writeFileSync(config, JSON.stringify({ pilots: { target: { source: corrected, registration: corrected } } }));
   let allocation = 'unallocated';
   const probes = [];
   const originalMustNotRun = () => assert.fail('The legacy command cannot handle the allocation probe');
@@ -424,6 +417,12 @@ test('owning Build selects a managed pilot after settled dispatches and keeps pe
       return { code: uncertain ? 1 : 0, diagnostic: uncertain ? 'Cannot inspect the original Docker engine' : '',
         report: { slug: 'target', task, action: 'allocation', checkout, completed: uncertain ? [] : [allocation] } };
     }]]));
+  const config = join(original.installation, 'var/project-installations.json');
+  writeFileSync(config, JSON.stringify({ pilots: { 'other-project': { source: corrected } } }));
+  assert.equal(projectLifecycle(cwd, { isolatedBuild: true }).command, original.command, 'Only the named pilot uses B');
+  writeFileSync(config, JSON.stringify({ pilots: { target: { source: corrected, registration: corrected } } }));
+  assert.equal(projectLifecycle(cwd, { isolatedBuild: true }).command, executable);
+  assert.equal(projectLifecycle(cwd).command, original.command, 'Standalone Work stays on A');
   const before = [...initial.entries], decisionType = 'fight-build-project-switch-v1';
   const reopen = async (entries = before) => {
     const pi = await adapter(cwd, entries, initial.sessionId);

@@ -32,7 +32,7 @@ function registeredSlug(project, root) {
   let registration;
   try { registration = JSON.parse(result.stdout); } catch { /* Report the native failure below. */ }
   if (result.status !== 0 || registration?.root !== root || registration.installation !== project.installation ||
-      !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(registration.slug)) {
+      typeof registration.slug !== 'string' || !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(registration.slug)) {
     throw Error(`Cannot verify project registration using ${project.command}. ${result.stderr?.trim() || 'Restore the matching launcher and project map.'}`);
   }
   return registration.slug;
