@@ -836,4 +836,5 @@
 | [TASK-00831](00831-TASK.md) | Switch the fight-project installation for an existing Build before runtime allocation | done | — |
 | [TASK-00832](00832-TASK.md) | Remove global cleanup guards from published task worktrees | ready-for-agent | — |
 | [TASK-00833](00833-TASK.md) | Resume an adopted Build scope with pending Engineer edits | ready-for-agent | — |
+| [TASK-00834](00834-TASK.md) | Select the qualified fight-project installation automatically on Build resume | ready-for-agent | — |
 <!-- /planning:records -->
