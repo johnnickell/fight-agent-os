@@ -10,7 +10,7 @@ import { boundLand, checkoutRemoved, cleanLandCheckout, completedLand, draftClos
 import { activeRestoration, activeScope, adoptionAnchor, candidateAdoption, candidateAdoptionEntry, candidateAdoptionType, admissionRefusal, approvalAfter, approvalRequiresReview, attemptEntry, boundSettlement, buildAdmissions, buildRepairCount, checkOutcomeReceipt, dirtyPrerequisiteCheckout, dispatchIdentity, historyCandidate, matchesDispatch, outstandingAttempt, reconcileStage, refusedStage, restorationEntry, restorationTransition, restorationType, retiredRepairFormat, scopeAnchor, scopeEntry, scopeType, sdkTerminalStatus, stageHistory, validRestoration } from './history.mjs';
 
 import { observeSync, sameSyncSubject, syncScope } from './sync.mjs';
-import { managedProjectSelection, requireProjectLifecycle, requireSameRegistration, runProject, validateProjectSelection } from '../workflow/project-command.mjs';
+import { managedProjectSelection, projectSelectionFiles, requireProjectLifecycle, requireSameRegistration, runProject } from '../workflow/project-command.mjs';
 
 const sessionId = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const nativeRunOwner = name => {
@@ -73,8 +73,10 @@ export function buildProjectSelection(entries, { task, parent, run, base, interr
       related.slice(index + 1).some(entry => attempts.includes(entry) && !isDeepStrictEqual(entry.data.project, data.to))) {
     throw Error(`${task}: saved fight-project switch does not match the original Build checkpoint. Reconcile the owning session; do not fall back.`);
   }
-  try { validateProjectSelection(data.to, base); }
-  catch (error) { throw Error(`Confirmed fight-project selection unavailable: ${error.message}`); }
+  try {
+    projectSelectionFiles(data.to);
+    requireSameRegistration(data.to, base, { historical: data.confirmed === true });
+  } catch (error) { throw Error(`Confirmed fight-project selection unavailable: ${error.message}`); }
   return { project: data.to, projectSwitch: decision };
 }
 
@@ -572,9 +574,7 @@ export async function selectBuildProject(run, entries, cwd, target, recheck) {
         worker.attempt !== join(row.attempt, pass) : worker !== row)) throw Error('The settled worker history is unavailable');
     for (const [, worker] of workers) if (worker.admitted && await workerChangedRuntime(worker, before.checkout)) return;
   }
-  const { base } = before;
-  const files = [validateProjectSelection(from, base), validateProjectSelection(to, base)];
-  requireSameRegistration(to, base);
+  const files = [projectSelectionFiles(from), projectSelectionFiles(to)];
   const unallocated = async project => {
     const result = await runProject(project, before, 'allocation');
     if (result.ok && result.checkout === target && result.completed.length === 1) {
@@ -588,7 +588,7 @@ export async function selectBuildProject(run, entries, cwd, target, recheck) {
       to.installation !== from.installation && !await unallocated(to)) return;
   await recheck();
   if (!isDeepStrictEqual(before, subject()) || !isDeepStrictEqual(selected, managedProjectSelection(from)) ||
-      !isDeepStrictEqual(files, [validateProjectSelection(from, base), validateProjectSelection(to, base)])) {
+      !isDeepStrictEqual(files, [projectSelectionFiles(from), projectSelectionFiles(to)])) {
     throw Error('The checkout, edits or installation changed during inspection. Recheck the original Build before continuing.');
   }
   const { files: _files, ...facts } = before;

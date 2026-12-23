@@ -7,14 +7,14 @@
 **Existing implementation at `d67980882d9fdf94eea44000ae649f4187cbb1a8`.**
 [Editable Python](pi-build-installation-switch.py) · [Operator procedure](../PROJECT_ENVIRONMENTS.md#select-the-installation-for-isolated-builds).
 Retrieve the traced source with `git show d67980882d9fdf94eea44000ae649f4187cbb1a8:<path>`.
-The follow-up PHP style correction only moved and documented private methods; the flow is unchanged.
+Later corrections kept this interaction and made the native command the sole registration check for managed resume.
 
 | Step | Source and effect |
 |---|---|
 | 1 | `selectRecovered` in [`workflow-extension.ts`](../../../harness/pi/src/workflow-extension.ts) checks the owning session and original checkpoint. [`selectBuildProject`](../../../harness/pi/src/build/repair-owner.mjs) uses the managed choice only when the saved project, checkout and Work history permit it. |
-| 2 | [`project-command.mjs`](../../../harness/pi/src/workflow/project-command.mjs) resolves the managed choice and passes the original assignment to [`ProjectEnvironment`](../../../scripts/Runtime/ProjectEnvironment.php). Native registration verifies the project map; [`ProjectCompose::allocated`](../../../scripts/Runtime/ProjectCompose.php) checks runtime state, ingress and Docker without allocating resources. |
+| 2 | [`project-command.mjs`](../../../harness/pi/src/workflow/project-command.mjs) resolves the managed choice and passes the original assignment to [`ProjectEnvironment`](../../../scripts/Runtime/ProjectEnvironment.php). The native allocation query validates the bound registration, then [`ProjectCompose::allocated`](../../../scripts/Runtime/ProjectCompose.php) checks runtime state, ingress and Docker without allocating resources. |
 | 3a–3b | If unallocated, Pi rechecks the evidence and records the command and reason with `appendEntry`. An allocated or recovering Build keeps the original command. An uncertain result holds the change. A complete saved decision is reused on reopen. |
-| 4 | [`prepareStage` and `runStage`](../../../harness/pi/src/build/stages.mjs) read the same saved selection at admission and bind its command and matching guide. The worker's `fight_project` uses that binding. |
+| 4 | [`prepareStage` and `runStage`](../../../harness/pi/src/build/stages.mjs) read the same saved selection at admission. Pi verifies the managed selection's registration natively and binds its command and matching guide. The worker's `fight_project` uses that binding. |
 
 This trace shows selection and worker binding, not startup, teardown, Sync, or a live runtime observation.
 

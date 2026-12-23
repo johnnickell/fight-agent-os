@@ -329,6 +329,44 @@ test('TASK-only recovery continues an untouched reservation after shell inspecti
   await pi.close();
 });
 
+test('fresh pilot intake qualifies B without upgrading the PATH launcher for non-pilot or standalone intake', t => {
+  const cwd = gitFixture(t), installation = dirname(cwd), command = join(installation, 'bin/fight-project');
+  const source = join(installation, 'pilot'), candidate = join(source, 'bin/project');
+  const guide = join(source, 'docs/engineering/PROJECT_ENVIRONMENTS.md');
+  mkdirSync(dirname(candidate), { recursive: true });
+  mkdirSync(dirname(guide), { recursive: true });
+  writeFileSync(candidate, 'Controlled project command', { mode: 0o700 });
+  writeFileSync(guide, 'Pilot runbook');
+  mockProjectExecutor(t, new Map([[candidate, () => assert.fail('Intake must not allocate a runtime')]]));
+  const spawn = childProcess.spawnSync;
+  const reads = [];
+  let unsupported = true;
+  const launcher = t.mock.method(childProcess, 'spawnSync', (file, args, options) => {
+    if (args?.[0] === '--registration') {
+      if (file === command) return { status: 1, stdout: '', stderr: unsupported
+        ? 'Project operation incomplete: Use project SLUG {worktree|up|status|logs|stop|down|allocation} {TASK-NNNNN|--main}\n'
+        : 'Project operation incomplete: Missing or aliased project map' };
+      if (file === candidate) reads.push(options.env.FIGHT_PROJECT_INSTALLATION);
+    }
+    return spawn(file, args, options);
+  });
+  syncBuiltinESMExports();
+  t.after(() => { launcher.mock.restore(); syncBuiltinESMExports(); });
+  const config = join(installation, 'var/project-installations.json');
+  writeFileSync(config, JSON.stringify({ pilots: { 'other-project': { source } } }));
+  assert.equal(projectLifecycle(cwd, { isolatedBuild: true }).command, command);
+  writeFileSync(config, JSON.stringify({ pilots: { target: { source } } }));
+  const pilot = projectLifecycle(cwd, { isolatedBuild: true });
+  assert.equal(pilot.command, candidate);
+  assert.equal(pilot.slug, 'target');
+  assert.equal(pilot.selectionReason, 'managed pilot for target');
+  assert.equal(projectLifecycle(cwd).command, command);
+  assert.deepEqual(reads, [installation]);
+  unsupported = false;
+  assert.throws(() => projectLifecycle(cwd, { isolatedBuild: true }), /Missing or aliased project map/);
+  assert.deepEqual(reads, [installation], 'A native registration failure must not choose another launcher');
+});
+
 test('owning Build selects a managed pilot after settled dispatches and keeps pending adopted Work across restart', async t => {
   const cwd = gitFixture(t), build = `/skill:build ${task}`;
   const initial = await adapter(cwd);
@@ -413,9 +451,11 @@ test('owning Build selects a managed pilot after settled dispatches and keeps pe
       probes.push(installation);
       assert.ok([original.installation, corrected].includes(installation));
       assert.equal(env.FIGHT_INGRESS_SUPPLIER ?? installation, original.installation);
-      const uncertain = allocation === 'uncertain';
-      return { code: uncertain ? 1 : 0, diagnostic: uncertain ? 'Cannot inspect the original Docker engine' : '',
-        report: { slug: 'target', task, action: 'allocation', checkout, completed: uncertain ? [] : [allocation] } };
+      const resolved = JSON.parse(registration(cwd, { env }).stdout);
+      const diagnostic = resolved.slug !== 'target' ? 'Project registration differs from the original assignment' :
+        allocation === 'uncertain' ? 'Cannot inspect the original Docker engine' : '';
+      return { code: diagnostic ? 1 : 0, diagnostic,
+        report: { slug: 'target', task, action: 'allocation', checkout, completed: diagnostic ? [] : [allocation] } };
     }]]));
   const config = join(original.installation, 'var/project-installations.json');
   writeFileSync(config, JSON.stringify({ pilots: { 'other-project': { source: corrected } } }));
@@ -502,6 +542,15 @@ test('owning Build selects a managed pilot after settled dispatches and keeps pe
   assert.deepEqual(resumed.entries.filter(entry => entry.customType === saved.customType), [saved]);
   assert.deepEqual(readFileSync(index), indexBefore);
   assert.deepEqual(revisionSnapshot(checkout), snapshot);
+  const spawn = childProcess.spawnSync;
+  const native = t.mock.method(childProcess, 'spawnSync', (file, args, options) => file === executable && args?.[0] === '--registration'
+    ? { status: 1, stderr: 'Duplicate or invalid project map entry', stdout: '' } : spawn(file, args, options));
+  syncBuiltinESMExports();
+  try {
+    assert.equal((await resumed.input(build)).action, 'handled');
+    assert.match(resumed.notices.at(-1), /Confirmed fight-project selection unavailable:.*Duplicate or invalid project map entry/);
+    assert.deepEqual(resumed.entries.filter(entry => entry.customType === saved.customType), [saved]);
+  } finally { native.mock.restore(); syncBuiltinESMExports(); }
   await resumed.close();
 });
 

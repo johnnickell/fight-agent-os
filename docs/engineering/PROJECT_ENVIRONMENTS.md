@@ -103,9 +103,11 @@ existing `var/projects.json` in the launcher’s registration directory. On resu
 `source` contains the executable `bin/project` and its matching runbook. To use a separate existing project
 map, add `"registration": "/absolute/registration-directory"` to the same entry. Both maps must resolve the
 same slug and canonical root. The ingress supplier does not move. An optional `"default": {"source": "…"}`
-uses the same fields for isolated Builds without a pilot entry. With neither entry, nothing changes. Validate
-the installation before making it available; a newer directory or changed PATH is not a resume decision.
-Check that the candidate reports the same slug and root with each applicable map:
+uses the same fields for isolated Builds without a pilot entry. With neither entry, nothing changes.
+Keep the original launcher on PATH during a pilot, even if it predates `--registration`. The pilot uses the
+candidate's native lookup; non-pilot projects without a managed default, main and standalone Work keep the
+original launcher. A newer directory or changed PATH is not a resume decision.
+Before enabling the candidate, check that it reports the same slug and root with each applicable map:
 
 ```sh
 FIGHT_PROJECT_INSTALLATION=/absolute/registration-directory \

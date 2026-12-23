@@ -4,6 +4,8 @@ import { delimiter, dirname, isAbsolute, join } from 'node:path';
 import { git, worktreeRoots } from '../build/target.mjs';
 
 export const projectRunbook = project => join(project.source ?? project.installation, 'docs/engineering/PROJECT_ENVIRONMENTS.md');
+const validSlug = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+const legacyUsage = /^Project operation incomplete: Use project SLUG \{worktree\|up\|status\|logs\|stop\|down(?:\|allocation)?\} \{TASK-NNNNN\|--main\}$/;
 
 // The committed profile selects the lifecycle; the machine map only resolves its slug.
 export function projectLifecycle(root, { isolatedBuild = false } = {}) {
@@ -18,28 +20,46 @@ export function projectLifecycle(root, { isolatedBuild = false } = {}) {
   if (!command || !installation) throw Error('Verify the installed fight-project and its project registration');
   const project = { installation: realpathSync(installation), command, source,
     supplier: process.env.FIGHT_INGRESS_SUPPLIER ? realpathSync(process.env.FIGHT_INGRESS_SUPPLIER) : null };
-  project.slug = registeredSlug(project, root);
+  project.slug = registeredSlug(project, root, { allowLegacy: true });
   const selected = isolatedBuild && managedProjectSelection(project);
   if (!selected) return project;
-  validateProjectSelection(selected.project, root);
-  requireSameRegistration(selected.project, root);
-  return { ...selected.project, selectionReason: selected.reason };
+  const { project: to, reason } = selected;
+  projectSelectionFiles(to);
+  requireSameRegistration({ ...to, installation: project.installation }, root);
+  if (to.installation !== project.installation) requireSameRegistration(to, root);
+  return { ...to, selectionReason: reason };
 }
 
-function registeredSlug(project, root) {
+function registeredSlug(project, root, { allowLegacy = false } = {}) {
   const result = spawnSync(project.command, ['--registration', root], { cwd: root, encoding: 'utf8', timeout: 30_000,
     env: { ...process.env, FIGHT_PROJECT_INSTALLATION: project.installation } });
+  const diagnostic = result.stderr?.trim();
+  if (allowLegacy && result.status === 1 && !result.stdout?.trim() && legacyUsage.test(diagnostic)) {
+    return legacyRegisteredSlug(project, root);
+  }
   let registration;
   try { registration = JSON.parse(result.stdout); } catch { /* Report the native failure below. */ }
   if (result.status !== 0 || registration?.root !== root || registration.installation !== project.installation ||
-      typeof registration.slug !== 'string' || !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(registration.slug)) {
-    throw Error(`Cannot verify project registration using ${project.command}. ${result.stderr?.trim() || 'Restore the matching launcher and project map.'}`);
+      typeof registration.slug !== 'string' || !validSlug.test(registration.slug)) {
+    throw Error(`Cannot verify project registration using ${project.command}. ${diagnostic || 'Restore the matching launcher and project map.'}`);
   }
   return registration.slug;
 }
 
-export function requireSameRegistration(project, root) {
-  if (registeredSlug(project, root) !== project.slug) throw Error('The selected project registration differs from the saved slug. Restore the original registration.');
+// Pre-query launchers still validate their own map at invocation. Pi only needs the old slug lookup to address them.
+function legacyRegisteredSlug(project, root) {
+  const file = join(project.installation, 'var/projects.json');
+  try {
+    if (realpathSync(file) !== file || !lstatSync(file).isFile()) throw Error();
+    const slugs = Object.entries(JSON.parse(readFileSync(file, 'utf8'))).filter(([, path]) => path === root);
+    if (slugs.length === 1 && validSlug.test(slugs[0][0])) return slugs[0][0];
+  } catch { /* Name the original map and remedy below. */ }
+  throw Error(`Cannot resolve the project slug for ${project.command}. Restore the original registration in ${file}.`);
+}
+
+export function requireSameRegistration(project, root, { historical = false } = {}) {
+  const slug = historical ? legacyRegisteredSlug(project, root) : registeredSlug(project, root);
+  if (slug !== project.slug) throw Error('The selected project registration differs from the saved slug. Restore the original registration.');
 }
 
 // Only explicit owner-managed selections can replace a saved command; PATH is not consulted here.
@@ -66,8 +86,7 @@ export function managedProjectSelection(from) {
   } };
 }
 
-export function validateProjectSelection(project, base) {
-  let map, files;
+export function projectSelectionFiles(project) {
   try {
     const command = realpathSync(project.command);
     const source = project.source ?? dirname(dirname(command));
@@ -78,18 +97,13 @@ export function validateProjectSelection(project, base) {
         realpathSync(guide) !== guide || !lstatSync(guide).isFile() ||
         realpathSync(registration) !== registration || !lstatSync(registration).isFile() ||
         project.supplier && realpathSync(project.supplier) !== project.supplier) throw Error();
-    map = JSON.parse(readFileSync(registration, 'utf8'));
-    files = [command, guide, registration].map(path => {
+    return [command, guide, registration].map(path => {
       const { dev, ino, size, mtimeNs, ctimeNs } = lstatSync(path, { bigint: true });
       return { dev, ino, size, mtimeNs, ctimeNs };
     });
   } catch (error) {
     throw Error(`The fight-project command, matching runbook, or registration is unavailable: ${project.command}. Restore that exact installation before continuing.`, { cause: error });
   }
-  if (map?.[project.slug] !== base || Object.values(map).filter(root => root === base).length !== 1) {
-    throw Error(`Project registration differs from the saved slug and canonical root. Restore ${project.installation}/var/projects.json.`);
-  }
-  return files;
 }
 
 export function requireProjectLifecycle(project) {
