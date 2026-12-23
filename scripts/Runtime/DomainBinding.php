@@ -114,7 +114,8 @@ final class DomainBinding
         string $supplier,
         Installation $target,
         ?string $expected,
-        bool $allowMissing = false
+        bool $allowMissing = false,
+        bool $includeInstance = false
     ): array {
         [$availability, $data] = DomainRetirement::inventory($supplier, $expected);
         if ($allowMissing && $expected === null && $availability === 'missing') {
@@ -159,7 +160,7 @@ final class DomainBinding
             'named_app'       => $binding['named_app'] ?? null,
             'mailpit'         => $mailpit,
             'tools'           => $tools
-        ];
+        ] + ($includeInstance ? ['instance' => $binding['instance'] ?? null] : []);
 
         return $result;
     }
