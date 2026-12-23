@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import fs, { appendFileSync, existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, realpathSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { adoptScope, claimBuild, checkBuildOwner, checkPublicationStage, checkScopeStage, intakeRun, pendingRevision, prepareReopening, prepareRestoration, projectSwitchType, recoveredPublications, releaseBuilds, resolveBuild } from '../src/build/repair-owner.mjs';
+import { adoptScope, claimBuild, checkBuildOwner, checkPublicationStage, checkScopeStage, confirmedScopeEdits, intakeRun, pendingRevision, prepareReopening, prepareRestoration, projectSwitchType, recoveredPublications, releaseBuilds, resolveBuild } from '../src/build/repair-owner.mjs';
 import { stageHistory } from '../src/build/history.mjs';
 import { prepareStage, runStage } from '../src/build/stages.mjs';
 import { taskEvidenceDir } from '../src/build/target.mjs';
@@ -675,7 +675,8 @@ function scopeRecoveryFixture(t, id = 'TASK-00317') {
   writeFileSync(record, original);
   const from = commit('Engineer candidate');
   const { parent, row, run, ledger, file, approval } = build('scope', { head: from, repairsUsed: 0, repairLimit: 5,
-    role: 'reviewer', state: 'error', upstreamStatus: 'error', acceptance: false });
+    role: 'reviewer', state: 'error', upstreamStatus: 'error', acceptance: false,
+    provider: 'fixture', model: 'model', thinking: 'medium' });
   const engineer = { ...row, role: 'engineer', state: 'completed', upstreamStatus: 'completed',
     attempt: join(run, '01-engineer'), settledCandidate: { head: from, branch: row.branch } };
   mkdirSync(engineer.attempt);
@@ -785,6 +786,104 @@ test('locates a clean TASK scope commit after Engineer and a settled Review erro
     assert.equal((await resolve()).limit, 8);
     assert.throws(() => stageHistory(entries, request(head), parent), /accounting-changed/);
     assert.doesNotThrow(() => stageHistory(entries, request(head, 'reviewer', { repairLimit: 8 }), parent));
+  } finally { releaseBuilds(parent, located.taskDir); }
+});
+
+test('resumes settled Engineer edits on the adopted TASK commit through Work admission', async t => {
+  const { resolve, checkout, git, attemptEntry, record, commit, parent, row, run, entries,
+    save, amended, line, writeScope, request } = scopeRecoveryFixture(t);
+  writeFileSync(record, amended);
+  const head = commit('Record approved TASK amendment');
+  writeScope(line(head));
+  const located = await resolve();
+  claimBuild(located.taskDir, parent, run);
+  try {
+    adoptScope(located, (customType, data) => { entries.push({ ...attemptEntry(data), customType }); save(); }, entries);
+    writeFileSync(record, amended.replace('ready-for-agent', 'in-progress'));
+    git('-C', checkout, 'add', record);
+    appendFileSync(record, '\nPending Work notes.\n');
+    writeFileSync(join(checkout, 'draft.mjs'), 'export const unfinished = true;\n');
+    const snapshot = revisionSnapshot(checkout);
+    const model = { provider: 'fixture', id: 'model', reasoning: true };
+    const worker = { ...request(head, 'engineer', { attempt: join(run, '02-work'), repair: false }),
+      provider: model.provider, model: model.id, thinking: 'medium', state: 'completed', upstreamStatus: 'completed',
+      reason: null, settledCandidate: { head, branch: row.branch, edits: snapshot.digest } };
+    mkdirSync(worker.attempt);
+    const receipt = join(worker.attempt, 'sdk-outcome.json');
+    writeFileSync(receipt, JSON.stringify(worker));
+    entries.push(attemptEntry(worker)); save();
+    const scope = entries.at(-2).data;
+    const stage = { ...worker, attempt: join(run, '03-work'), timeout: 10 };
+    mkdirSync(stage.attempt);
+    writeFileSync(join(stage.attempt, 'request.md'), 'Continue remaining Work only.');
+    mkdirSync(taskEvidenceDir(row.base, row.task, run), { recursive: true });
+    const ctx = { cwd: row.base, sessionManager: { getSessionId: () => parent, getEntries: () => entries },
+      getSystemPrompt: () => 'Project rules', modelRegistry: { find: () => model } };
+    let sdk, binding;
+    const registry = { capabilities: { beforeSessionStart: true, boundRootSession: true },
+      hasRunning: () => false, getRecord: id => sdk?.id === id ? sdk : undefined,
+      spawn(_pi, _ctx, profile, prompt, { beforeSessionStart, sessionDir, signal, inheritContext }) {
+        assert.equal(profile, 'fight-engineer');
+        assert.equal(inheritContext, false);
+        assert.ok(prompt.includes(amended.trim()));
+        assert.ok(!prompt.includes('Pending Work notes.'));
+        const id = randomUUID(), session = randomUUID();
+        sdk = { id, rootSessionId: parent, status: 'running', startedAt: 1, abortController: new AbortController() };
+        sdk.promise = Promise.resolve().then(() => {
+          const manager = { getSessionId: () => session, getCwd: () => checkout, getSessionDir: () => sessionDir,
+            getSessionFile: () => join(sessionDir, `${session}.jsonl`), getEntries: () => [] };
+          const child = { sessionManager: manager, messages: [], model, thinkingLevel: 'medium', systemPrompt: 'Project rules', subscribe() {},
+            extensionRunner: { hasHandlers: () => true }, resourceLoader: { getExtensions: () => ({ errors: [], extensions:
+              ['workflow-extension.ts', 'build-stages-extension.ts'].map(path => ({ path: fileURLToPath(new URL(`../src/${path}`, import.meta.url)) })) }) } };
+          beforeSessionStart(child, signal);
+          binding = stageBinding(manager);
+          binding.admitted = true;
+          sdk.session = child;
+          sdk.status = 'completed';
+        });
+        return id;
+      } };
+    for (let i = 0; i < 2; i++) {
+      const recovered = await resolve();
+      assert.deepEqual([recovered.run, recovered.parent, recovered.scope, recovered.needsScopeCheckpoint,
+        recovered.repairsUsed, recovered.limit], [run, parent, scope, false, 0, 5]);
+      adoptScope(recovered, () => assert.fail('no second adoption'), entries);
+      prepareStage(ctx, stage, { registry }).checkScope();
+      assert.deepEqual(revisionSnapshot(checkout), snapshot);
+      assert.deepEqual(JSON.parse(readFileSync(receipt)), worker);
+    }
+    assert.throws(() => checkScopeStage({ ...stage, role: 'reviewer' }, entries), /clean HEAD/);
+    const check = prepareStage(ctx, stage, { registry }).checkScope;
+    const other = attemptEntry({ ...worker, attempt: join(run, 'other-work'), executionSettled: false });
+    entries.push(other); save();
+    await assert.rejects(resolve, /settled/);
+    assert.throws(check, /stage history changed/);
+    entries.pop(); save();
+    writeScope(line(head, { decision: 'Different words, same patch' }));
+    assert.throws(check, /scope decision changed/);
+    await assert.rejects(resolve, /scope decision changed/);
+    writeScope(line(head));
+    appendFileSync(join(checkout, 'draft.mjs'), 'changed after settlement\n');
+    assert.throws(check, /edits differ/);
+    await assert.rejects(resolve, /edits differ/);
+    writeFileSync(join(checkout, 'draft.mjs'), 'export const unfinished = true;\n');
+
+    const { edits: _digest, ...legacyCandidate } = worker.settledCandidate;
+    const legacy = { ...worker, settledCandidate: legacyCandidate };
+    entries.at(-1).data = legacy;
+    save();
+    await assert.rejects(resolve, /saved stage outcomes disagree/);
+    writeFileSync(receipt, JSON.stringify(legacy));
+    const recovered = await resolve();
+    assert.deepEqual(recovered.scopeEdits, { ...snapshot, attempt: worker.attempt, legacy: true });
+    assert.throws(() => prepareStage(ctx, stage, { registry }), /confirm the files with \/skill:build/);
+    confirmedScopeEdits.set(ctx.sessionManager, recovered.scopeEdits);
+    const outcome = await runStage({ events: { on: () => () => {}, emit() {} } }, ctx, stage, { registry,
+      dispatched: identity => { entries.push(attemptEntry({ ...identity, executionSettled: false })); save(); } });
+    assert.deepEqual([outcome.admitted, outcome.executionSettled, outcome.repairsUsed, outcome.repairLimit], [true, true, 0, 5]);
+    assert.deepEqual(outcome.settledCandidate, worker.settledCandidate);
+    assert.deepEqual([binding.parent, binding.head, binding.checkout, binding.attempt], [parent, head, checkout, stage.attempt]);
+    assert.deepEqual(revisionSnapshot(checkout), snapshot);
   } finally { releaseBuilds(parent, located.taskDir); }
 });
 
