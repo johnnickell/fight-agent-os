@@ -616,7 +616,7 @@ final class Installation
     }
 
     /**
-     * Pins the locator and carries the admitted delivery branch across native partial removal
+     * Records the admitted delivery branch for retry after native partial removal
      */
     public function initializeTeardownLocator(bool $delivered = false): void
     {
@@ -650,8 +650,12 @@ final class Installation
         $identity = $this->teardownIdentity['state'] ?? null;
         Native::require($identity !== null, 'Missing teardown locator directory');
         $branch = $this->registration['branch'];
-        $content = $locator === null ? $this->locatorContent($branch, $identity)
-            : Native::json(array_replace($locator, ['branch' => $branch]), JSON_PRETTY_PRINT)."\n";
+        if ($locator === null) {
+            $content = $this->locatorContent($branch, $identity);
+        } else {
+            $locator['branch'] = $branch;
+            $content = Native::json($locator, JSON_PRETTY_PRINT)."\n";
+        }
         Native::writePrivate($path, $content, exclusive: $digest === null);
         $this->teardownIdentity = ['state' => $identity, 'locator' => hash('sha256', $content)];
         $this->verifyTeardownIdentity();
