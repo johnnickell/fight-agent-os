@@ -17,11 +17,12 @@
 The arrows show ordered effects, not necessarily direct calls. This is a source trace, not live readiness
 proof. It omits checkout registration details, the shared HTTPS supplier, and the application request path.
 
-## Ordinary startup and retirement
+## Ordinary startup and retirement (historical)
 
 ![Host settings, startup, teardown and source retirement](host-runtime.png)
 
-**Existing implementation at `d8da0f8b269c22a69305e753420de2a1ec401bdb`.**
+**Historical implementation at `d8da0f8b269c22a69305e753420de2a1ec401bdb`.**
+For current published TASK cleanup, see the [shared command flow](../project-environments/README.md#published-task-cleanup).
 [Editable Python](host-runtime.py) · [Resource procedure](../RESOURCE_LIFECYCLE.md).
 
 | Step | Source trace at that revision |
@@ -54,18 +55,19 @@ supply, main runtime, runtime-free fixtures, and detailed filesystem, publicatio
 This is an ordered source trace, not live verification. It omits main checkout dispatch, application
 preparation, and legacy and interrupted cleanup details.
 
-## Registered cleanup after interruption
+## Registered cleanup after interruption (historical)
 
 ![Private recovery intent, observed Docker resources, and independent output retirement](cleanup-recovery.png)
 
-**Existing implementation at `db1310a1cbceed716b1eddf858d2e4a76568356a`.**
-[Editable Python](cleanup-recovery.py) · [Recovery procedure](../LOCAL_TOOLING.md#resume-interrupted-agent-os-cleanup).
+**Historical implementation at `db1310a1cbceed716b1eddf858d2e4a76568356a`.**
+Retrieve these sources with `git show db1310a1cbceed716b1eddf858d2e4a76568356a:<path>`.
+[Editable Python](cleanup-recovery.py) · [Current recovery procedure](../LOCAL_TOOLING.md#resume-interrupted-agent-os-cleanup).
 
 | Steps | Source trace |
 |---|---|
 | 1–2 | [`Installation::resolve/recoveryIdentity`](../../../scripts/Runtime/Installation.php) verifies the exact Git and runtime paths. [`Recovery::reconcile`](../../../scripts/Runtime/Recovery.php) matches the daemon, allocation and native Docker identities. A container with a new ID must carry the input recorded for the pending Compose command. |
 | 3–4 | `Recovery::cleanup` saves or reuses the original cleanup intent and output identity or absence under a checked lock. It does not use the generated Compose model for deletion. |
-| 5a–5b | [`Teardown::registered`](../../../scripts/Runtime/Teardown.php) removes observed Docker objects and verifies their absence. It retires only the recorded output directory. A replacement or native removal failure holds that effect independently. |
+| 5a–5b | [`Teardown::registered`](../../../scripts/Runtime/Teardown.php) removes observed Docker objects and verifies their absence. It retires only the recorded output directory, and only after checking consumers. A replacement, a live peer or a read-only output parent holds that effect independently. |
 | 6 | `Recovery::cleanup` closes the record only after verified Docker and output cleanup. A later process rereads the saved intent if an effect remains. |
 
 This source trace covers registered down, not legacy Compose cleanup, source/ref removal, or qualification of

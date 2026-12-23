@@ -1,10 +1,31 @@
 # Project TASK startup and retirement
 
-## Pi assignment, retirement and restoration
+## Published TASK cleanup
+
+![Selected Compose teardown, optional route retirement, Worktrunk removal and retry](published-cleanup.png)
+
+**Existing implementation at `527fe79bff375a7b810c762877987301c0776dd3`.**
+[Editable Python](published-cleanup.py) · [Shared runbook](../PROJECT_ENVIRONMENTS.md).
+Use `git show 527fe79bff375a7b810c762877987301c0776dd3:<path>` to retrieve the exact source.
+The arrows show ordered effects, including indirect calls.
+
+| Step | Source and effect |
+|---|---|
+| 1 | [`ProjectEnvironment::run/task`](../../../scripts/Runtime/ProjectEnvironment.php) selects the exact TASK checkout from Git or its saved locator. [`ProjectCompose::run/remainingCompose`](../../../scripts/Runtime/ProjectCompose.php) takes down only the selected allocation, or skips it if absent. Prepared Agent OS allocations go through [`Teardown::down`](../../../scripts/Runtime/Teardown.php). |
+| 2 | [`ProjectRetirement::finish`](../../../scripts/Runtime/ProjectRetirement.php) delegates exact pull request (PR) proof to [`WorktreeRemoval::delivery/publication`](../../../scripts/Runtime/WorktreeRemoval.php). It retires a route only for the exact binding; an unbound checkout needs no route receipt. A teardown or proof failure stops the later effects. |
+| 3 | `WorktreeRemoval::remove` checks the exact local ref and revision, verifies clean source if present, and checks the effective removal hooks. Before native removal, [`Installation::initializeTeardownLocator`](../../../scripts/Runtime/Installation.php) updates the existing locator to the admitted delivery branch if it was renamed. Worktrunk removes the eligible local branch and, if present, the checkout including ignored files. It does not delete the remote branch. |
+| 3a, 4 | `WorktreeRemoval::remove` verifies source, registration and eligible ref absence before `removeSettings`. If only settings remain, it skips Worktrunk. |
+| 4a | `WorktreeRemoval::remove` reports a native Worktrunk failure. On repeat, `ProjectEnvironment::task` can select the surviving branch from the locator even after the checkout is gone. The same publication and local ref checks apply to branch-only removal. |
+
+This is a source trace of published cleanup, not live Docker, ingress or GitHub evidence. It omits startup,
+main, unpublished QA and cancellation, the separate prepared-runtime recovery internals, and Pi's delivery
+admission. Unrelated peer activity does not hold cleanup.
+
+## Pi assignment, retirement and restoration (historical)
 
 ![Pi binds a TASK action, runs the installed project command and checks the result](pi-assignment-flow.png)
 
-**Existing implementation at `9d5b7b9ca7f89a3a2cb81accf0b01c7bdd7ded6e`.**
+**Historical implementation at `9d5b7b9ca7f89a3a2cb81accf0b01c7bdd7ded6e`.**
 [Editable Python](pi-assignment-flow.py) · [Shared runbook](../PROJECT_ENVIRONMENTS.md#use-from-pi).
 Retrieve the exact sources below with `git show 9d5b7b9ca7f89a3a2cb81accf0b01c7bdd7ded6e:<path>`.
 The advancing-base merges and Land closeout preserve the traced lifecycle paths. The later
@@ -14,7 +35,7 @@ TASK-00825 merge updates finding instructions, not the actions or checks shown h
 |---|---|
 | 1 → A/B/C | [`workflow-extension.ts`](../../../harness/pi/src/workflow-extension.ts) binds the selected TASK and role. [`projectLifecycle`](../../../harness/pi/src/workflow/project-command.mjs) distinguishes committed opt-in from registration. [`repair-owner.mjs`](../../../harness/pi/src/build/repair-owner.mjs) carries the original run and validates current continuation evidence. |
 | 2A | [`selectTaskCheckout`](../../../harness/pi/src/workflow/task-checkout.mjs) uses the selected lifecycle to request `worktree` for isolated allocation; Pi checks the returned path. |
-| 2B | `fight_project` in [`workflow-extension.ts`](../../../harness/pi/src/workflow-extension.ts) admits bound Land or a pending retirement in the original Build. `retireDelivery` in [`project-command.mjs`](../../../harness/pi/src/workflow/project-command.mjs) passes the OID, PR and original outside-checkout outcome from delivery to the command. A missing proof can hold source removal independently of teardown. Resume uses the same path, not new Land dispatch or another push. |
+| 2B | `fight_project` in [`workflow-extension.ts`](../../../harness/pi/src/workflow-extension.ts) admits bound Land or a pending retirement in the original Build. `retireDelivery` and `deliveryInputs` in [`project-command.mjs`](../../../harness/pi/src/workflow/project-command.mjs) derive the OID, PR and original outside-checkout outcome from verified evidence. A missing proof can hold source removal independently of teardown. Resume uses the same path, not new Land dispatch or another push. |
 | 2C | `prepareRestoration` and `projectWorktree` in [`repair-owner.mjs`](../../../harness/pi/src/build/repair-owner.mjs) recheck the original Land evidence and exact open PR, then ask the original project command to restore the published head if source is absent. [`observeSync`](../../../harness/pi/src/build/sync.mjs) requires the same open PR and live ref before Sync proceeds. |
 | 3 | `runProject` in [`project-command.mjs`](../../../harness/pi/src/workflow/project-command.mjs) calls the installed command with the bound slug, action and TASK. [`ProjectEnvironment::run` and `task`](../../../scripts/Runtime/ProjectEnvironment.php) select the native action and checkout. The command owns Worktrunk placement and Docker-first guarded retirement; Pi does not duplicate those steps. |
 | 4 | `ProjectEnvironment::run` emits the result. `runProject` checks its subject, action, completion list and status. `retirementComplete` in [`repair-owner.mjs`](../../../harness/pi/src/build/repair-owner.mjs) requires a matched successful result; a hold is not completion. `prepareRestoration` requires the clean registered result at the exact published head before recording it. |
@@ -39,8 +60,8 @@ the links below navigate the maintained files. The arrows show order, not necess
 | 1 | The installed symlink uses [`bin/project`](../../../bin/project) and [`scripts/project.php`](../../../scripts/project.php). [`ProjectEnvironment::run`, `root` and `task`](../../../scripts/Runtime/ProjectEnvironment.php) select the canonical Git root and exact TASK assignment. Only `up` and `worktree` can ask Worktrunk to allocate a vacant source slot. |
 | 2a–3a | [`ProjectCompose::run`, `command` and `start`](../../../scripts/Runtime/ProjectCompose.php) pin the task Docker engine and use the selected Compose project, checkout and files. For enrolled startup, [`DomainBinding::ensure`](../../../scripts/Runtime/DomainBinding.php) establishes the exact binding before Compose starts the services and waits for readiness. |
 | 4a–5a | `ProjectCompose::start` passes the supplier, selected target, binding ID and hostname to [`IngressPreview::start`](../../../scripts/Runtime/IngressPreview.php). Preview rechecks that binding, attaches to the selected Compose services and verifies HTTPS before returning URLs to `ProjectEnvironment::run` for the final JSON result. |
-| 2b–3b | `ProjectEnvironment::run` looks up the selected binding before shutdown. `ProjectCompose::run` removes only the selected Compose allocation, or skips teardown if already down. External storage stays outside disposable teardown. |
-| 4b–5b | [`ProjectRetirement::finish`](../../../scripts/Runtime/ProjectRetirement.php) verifies publication for a delivered task and uses [`DomainCommand`](../../../scripts/Runtime/DomainCommand.php) for any exact binding. [`WorktreeRemoval::remove`](../../../scripts/Runtime/WorktreeRemoval.php) checks the source, ref and hooks and lets Worktrunk remove the checkout, ignored files and eligible local branch. It then removes task settings. Disposable QA uses ordinary non-force branch removal. A source hold can leave runtime and binding retirement complete. |
+| 2b–3b | `ProjectEnvironment::run` looks up any binding before shutdown. `ProjectCompose::run` removes the selected Compose runtime and calls [`Teardown::requireAbsent`](../../../scripts/Runtime/Teardown.php) before `ProjectRetirement::finish` can proceed. Shared resources remain external to disposable teardown. |
+| 4b–5b | [`ProjectRetirement::finish`, `guarded` and `remove`](../../../scripts/Runtime/ProjectRetirement.php) delegate retirement to [`DomainCommand::plan` and `apply`](../../../scripts/Runtime/DomainCommand.php). [`DomainRetirement::guard`](../../../scripts/Runtime/DomainRetirement.php) rechecks the proof and runs the child under the supplier lock. [`WorktreeRemoval::removeSelected`](../../../scripts/Runtime/WorktreeRemoval.php) rechecks runtime absence and qualifies the exact source, ref and removal hooks before invoking Worktrunk. Only verified delivery can pass `--force-delete` for the local branch; disposable QA uses ordinary non-force removal. A source hold can leave runtime and binding retirement complete. |
 
 This trace covers ordinary enrolled TASK `up` and `down`. It omits main, read-only actions, stop and restart,
 Git-only allocations, and the existing prepared application startup and recovery path. It follows source,
