@@ -167,12 +167,17 @@ with the same names. If an input is missing, correct the selected project’s de
 
 For shared HTTPS, declare `https_preview` with a backend `service`, private Compose `network` key and HTTP
 `port`. For a second service in the same checkout, also declare `https_named_app` with those fields and its
-assigned `slug`. Set `https_required: true` if Compose needs an existing binding; the command refuses missing
+assigned `slug`. Set `https_required: true` if startup needs an existing binding. `up` refuses missing
 or mismatched bindings before preparation or Compose interpolation. An unbound optional preview has no route.
-Use `${VARIABLE:-}` for an optional hostname in Compose and don't set that variable in `.env`.
+`status` and `logs` use the selected Compose project without resolving HTTPS bindings or running application
+preparation. Use `${VARIABLE:-}` for hostname inputs so Compose can read the model without a binding, and
+require the hostname at application startup if needed. Don't set those variables in `.env`.
+
 Use the existing [domain registry](LOCAL_DOMAINS.md); this command never enrolls a domain or changes DNS or trust.
-An isolated allocation retains its selected binding for restart. Separate repositories in the same zone retain
-separate Compose projects and lifecycles.
+An isolated allocation retains its selected binding for restart. `stop` and `down` can shut down an allocation
+that was started unbound, even if startup now requires HTTPS. They still check the original allocation and
+honor the existing route and source retirement checks. Separate repositories in the same zone retain separate
+Compose projects and lifecycles.
 
 ### Prepare the application and check readiness
 

@@ -24,9 +24,10 @@ final readonly class ProjectCompose
      * Runs Compose and reports readiness, inspection or completed shutdown
      *
      * @phpstan-param list<string> $completed
+     * @phpstan-param array<string,mixed>|null $binding
      * @return array<string,mixed>
      */
-    public function run(string $supplier, ?string $task, string $action, array &$completed): array
+    public function run(string $supplier, ?string $task, string $action, array &$completed, ?array $binding): array
     {
         $target = $this->target;
         $checkout = $target->checkout;
@@ -63,6 +64,10 @@ final readonly class ProjectCompose
         if ($disposable) {
             $remaining = Teardown::remainingCompose($target);
             if ($remaining === null) {
+                // Once retirement starts, its saved proof takes over from the binding pin.
+                if ($pinned && $target->hasRegisteredSource() && !Native::exists($state.'/domain-retirement.json')) {
+                    $target->verifyComposeBinding($binding);
+                }
                 $completed[] = 'runtime_absent';
 
                 return [];
@@ -87,10 +92,11 @@ final readonly class ProjectCompose
             };
         }
         $output = null;
-        $binding = null;
         $profile = [];
         if (!$prepared && Native::exists($checkout.'/etc/local-tooling.json')) {
             $profile = IngressClient::profile($checkout);
+        }
+        if ($action === 'up') {
             $required = $profile['https_required'] ?? false;
             Native::require(is_bool($required), 'https_required must be true or false');
             if ($required || isset($profile['https_preview'])) {
@@ -105,11 +111,13 @@ final readonly class ProjectCompose
                     'Named HTTPS binding differs from the selected checkout declaration'
                 );
             }
-            $environment = $this->declaredEnvironment($profile, $binding, $output) + $environment;
+        } elseif (!$inspect && $task === null && isset($profile['https_preview'])) {
+            $binding = ProjectRetirement::lookup($supplier, $target, $task)['binding'];
         }
-        if (!$prepared) {
+        if (!$inspect && !$prepared) {
             $target->verifyComposeBinding($binding);
         }
+        $environment = $this->declaredEnvironment($profile, $binding, $output) + $environment;
         if ($inspect) {
             return $this->inspect($base, $environment, $action, $completed);
         }

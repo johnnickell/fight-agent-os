@@ -114,7 +114,8 @@ final class ProjectEnvironment
             if ($task !== null && in_array($action, ['stop', 'down'], true) && $target->hasRegisteredSource()) {
                 $selection = ProjectRetirement::lookup($supplier, $target, $task);
             }
-            $result += (new ProjectCompose($target))->run($supplier, $task, $action, $completed);
+            $binding = $selection['binding'] ?? null;
+            $result += (new ProjectCompose($target))->run($supplier, $task, $action, $completed, $binding);
             if ($action === 'down' && $task !== null) {
                 ProjectRetirement::finish($supplier, $target, $task, $selection, $completed);
             }
