@@ -5,7 +5,7 @@ from diagrams import Cluster, Diagram, Edge, Node
 
 with Diagram(
     "Pi Build publication recovery | Existing implementation\n"
-    "Runtime: 4cee750810b3d405e5a45e2344feee2e450b90b0 | Source trace: README.md\n"
+    "Runtime: f3dfc275d173553780a6d48cd7d5c86aba57eda0 | Source trace: README.md\n"
     "Dotted arrows: runtime calls or results, not static dependencies",
     filename=str(Path(__file__).with_suffix("")), outformat="png", show=False, direction="TB",
     graph_attr={"fontname": "DejaVu Sans", "fontsize": "16", "pad": "0.3", "ranksep": "0.8", "dpi": "120", "splines": "spline"},
@@ -20,7 +20,7 @@ with Diagram(
         present = Node("3a. Present what remains | workflow-extension.ts\nHold, continue the original run, finish only retirement,\nor report verified completion without writing", nodeid="present")
         authorize = Node("3b. Check assignment | repair-owner.mjs\nMatch role, run, checkout, candidate and authority\nA local assessment binding cannot authorize Land", nodeid="authorize")
         decision = Node("2. One read-only decision | repair-owner.mjs\npublicationDecision classifies saved evidence and live state\nOrdinary, draft, reopened and restored delivery", nodeid="decision")
-        reads = Node("publication.mjs | Read GitHub and origin refs\nReuse observations within this decision\nRetained Simplify or restored Build after unchanged Work:\nlist open first; if empty, verify exact merge", nodeid="reads")
+        reads = Node("publication.mjs | Read GitHub and origin refs\nRetained Land: reuse verified merged or closed PR from all-state list\nAfter unchanged Work: list open first; if empty, verify exact merge", nodeid="reads")
     with Cluster("Effect owners"):
         land = Node("Land | Recheck before writes\nPerform only missing authorized publication", nodeid="land")
         project = Node("Installed fight-project | down\nOwns eligible resource and checkout retirement\nA source hold is not proof of retirement", nodeid="project")
