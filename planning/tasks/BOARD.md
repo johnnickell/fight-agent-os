@@ -27,6 +27,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
+| 6 | [TASK-00835](00835-TASK.md) | Release the TASK lock when Sync stops or completes | — (standalone bug) | ready-for-agent | — | — |
 | 7 | [TASK-00773](00773-TASK.md) | Roll out shared cleanup and align the remaining starters on PHP | — (standalone chore) | ready-for-agent | — | — |
 | 8 | [TASK-00086](00086-TASK.md) | Complete Wayfinder decisions and handoff readiness | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
 | 9 | [TASK-00088](00088-TASK.md) | Create and revise EPIC and TICKET artifacts | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
