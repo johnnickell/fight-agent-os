@@ -1,9 +1,8 @@
 # Deterministic Pi tool policy
 
-TASK-00499 removes native `read` interception; TASK-00500 removes native `write` and `edit` interception.
-All three remain visible and use Pi/OS permissions even when policy is missing, invalid, held or omits them.
-This profile governs approved scripts and other tool routes. Historical file-denial qualification describes
-earlier behavior; native file tools are not a protection boundary for the selected policy or script files.
+This profile wraps `bash` to run approved scripts and denies unsupported tool routes. Native `read`,
+`write` and `edit` remain visible and use Pi and OS permissions even when the selected policy is
+missing, invalid, held or omits them.
 
 This opt-in profile is **deterministic protection only**. It needs no Jev credential and performs no semantic
 screening. It is not a managed Workflow grant, qualified sandbox, filesystem/process isolation or autonomous
@@ -101,7 +100,7 @@ Policy and guard bytes, canonical roots/resources and approved script digests re
 execution. Editing a policy or script with a native tool does not authorize its execution: changed policy
 holds the old session; changed script bytes must match the approved digest. Runtime/OS permissions and user
 authorization govern file changes. This profile cannot prevent an agent from altering same-user files and is
-not a sandbox. Retained low-level file-admission helpers are not installed as native file-tool wrappers.
+not a sandbox.
 
 ## Approved bash scripts
 
@@ -179,10 +178,10 @@ launch resources and current inspection before relying on protection; use extern
 
 ## Qualification and verification
 
-Run `./bin/harness-check` for owned policy/effect behavior, then mandatory `./bin/build`; both include the policy
-suite. The focused container deliberately uses `noexec` temporary storage: its process tests inject `/bin/sh`
-only as a test launcher. Production uses direct script spawn, separately exercised in real Pi. These do not substitute
-for real runtime qualification. TASK-00160's retained evidence uses real Pi 1.2.0 SDK tool dispatch, actual hooks,
+The Harness pass in `./bin/verify` includes the policy suite. The test container uses `noexec` temporary
+storage, so its process tests inject `/bin/sh` as a test launcher. Production spawns approved scripts
+directly; that behavior is exercised separately in real Pi. TASK-00160's historical evidence predates native
+file access and uses real Pi 1.2.0 SDK tool dispatch, actual hooks,
 wrapped filesystem/script effects, a late path-mutating hook, actual built-in codemode/tool-search denial,
 controlled helper/MCP-named/child tool and nested denial, script/policy/source drift, actual reload and obsolete
 closures. R1 repair qualification additionally exercises case/Unicode aliases, reserved names, guard resources
