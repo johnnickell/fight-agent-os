@@ -484,7 +484,8 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
     if (adoptedScope?.head === candidate.head) {
       const writer = outstandingAttempt(saved.evidence.filter(entry => attemptEntry(entry) && entry.data.checkout === checkout));
       if (writer) throw unsettledAttempt(writer);
-      scopeEdits = verifyAdoptedScope(adoptedScope, candidate, candidate.head, settledScopeHandoff(related, admissions), ledgerText);
+      scopeEdits = verifyAdoptedScope(adoptedScope, candidate, candidate.head,
+        settledScopeHandoff(related, admissions), saved.evidence, ledgerText);
     }
     if (candidate.head !== expected.head && !proposedAdoption) {
       if (adopting || refusals.length || active || related.some(({ data }) => data.role === 'land' || data.revisionPublication) ||
@@ -689,7 +690,7 @@ function settledScopeHandoff(attempts, admissions) {
   return attempts.findLast(({ data }) => data.executionSettled && !admissions?.noStarts.has(data))?.data;
 }
 
-function verifyAdoptedScope(scope, candidate, expectedHead, engineer, ledger) {
+function verifyAdoptedScope(scope, candidate, expectedHead, engineer, entries, ledger) {
   verifyScope(scope, candidate, expectedHead);
   checkScopeDecision(scope, ledger);
   // Check a stored dirty snapshot even if the edits have since disappeared.
@@ -701,6 +702,11 @@ function verifyAdoptedScope(scope, candidate, expectedHead, engineer, ledger) {
     throw Error('Pending edits do not have a settled Engineer handoff on the adopted scope; preserve them and reconcile the original worker');
   }
   checkOutcomeReceipt(engineer);
+  const dispatches = entries.filter(entry => attemptEntry(entry) && entry.data.attempt === engineer.attempt &&
+    entry.data.executionSettled === false);
+  if (dispatches.length > 1 || dispatches[0] && !matchesDispatch(dispatches[0].data, engineer)) {
+    throw reconcileStage(engineer, 'The saved outcome does not match its dispatch');
+  }
   const snapshot = revisionSnapshot(scope.checkout), recorded = engineer.settledCandidate.edits;
   if (recorded !== undefined && recorded !== snapshot.digest) {
     throw Error('Pending edits differ from the settled Engineer handoff; preserve them and reconcile the checkout');
@@ -802,13 +808,14 @@ export function checkScopeStage(request, entries, manager, admissions) {
         ['checkout', 'context', 'base'].some(key => request[key] !== scope[key]))) {
       throw Error('The stage assignment differs from the adopted TASK scope; reconcile the original Build');
     }
+    const continuingWork = verifyTaskScope && request.role === 'engineer' && !adopting && request.head === scope.head;
+    const handoff = continuingWork ? settledScopeHandoff(attempts, admissions) : undefined;
     const relevant = history => history.filter(entry =>
       (scopeEntry(entry) || candidateAdoptionEntry(entry)) && entry.data.task === request.task ||
       attemptEntry(entry) && entry.data.attempt !== request.attempt &&
-      (entry.data.task === request.task || entry.data.checkout === request.checkout));
+      (entry.data.task === request.task || entry.data.checkout === request.checkout ||
+        handoff && entry.data.attempt === handoff.attempt));
     const history = manager && structuredClone(relevant(entries));
-    const continuingWork = verifyTaskScope && request.role === 'engineer' && !adopting && request.head === scope.head;
-    const handoff = continuingWork ? settledScopeHandoff(attempts, admissions) : undefined;
     const check = () => {
       if (manager && !isDeepStrictEqual(relevant(manager.getEntries()), history)) {
         throw Error('The adopted scope or settled stage history changed after preflight; reconcile the original Build');
@@ -817,7 +824,7 @@ export function checkScopeStage(request, entries, manager, admissions) {
       if (!verifyTaskScope) return;
       if (!continuingWork) requireCleanScope(scope.checkout);
       const pending = verifyAdoptedScope(scope, readCandidate(scope.checkout), request.head,
-        handoff, readDocument(join(dirname(scope.context), 'ledger.md')));
+        handoff, entries, readDocument(join(dirname(scope.context), 'ledger.md')));
       const confirmation = continuingWork && manager && confirmedScopeEdits.get(manager);
       const confirmed = confirmation && confirmation.attempt === handoff?.attempt ? confirmation : undefined;
       if (confirmed && !isDeepStrictEqual(pending, confirmed)) {

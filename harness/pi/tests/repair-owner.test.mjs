@@ -884,6 +884,32 @@ test('resumes settled Engineer edits on the adopted TASK commit through Work adm
     assert.deepEqual(outcome.settledCandidate, worker.settledCandidate);
     assert.deepEqual([binding.parent, binding.head, binding.checkout, binding.attempt], [parent, head, checkout, stage.attempt]);
     assert.deepEqual(revisionSnapshot(checkout), snapshot);
+
+    // A current-format dispatch and its matching receipt support the next restart and Work admission.
+    const dispatched = entries.at(-1);
+    entries.push(attemptEntry(outcome)); save();
+    const next = { ...stage, attempt: join(run, '04-work') };
+    mkdirSync(next.attempt);
+    writeFileSync(join(next.attempt, 'request.md'), 'Continue after the last settled Work.');
+    assert.deepEqual((await resolve()).scopeEdits, { ...snapshot, attempt: stage.attempt, legacy: false });
+    const nextCheck = prepareStage(ctx, next, { registry }).checkScope;
+    nextCheck();
+
+    // Change only the saved dispatch, leaving the settled outcome and its receipt in agreement.
+    dispatched.data = { ...dispatched.data, requestDigest: '0'.repeat(64) };
+    save();
+    const conflict = /outcome does not match its dispatch.*Reconcile the engineer SDK attempt/;
+    await t.test('saved Build lookup refuses conflicting Work history', async () => {
+      await assert.rejects(resolve, conflict);
+    });
+    await t.test('fresh Work refuses before dispatch or SDK binding', async () => {
+      await assert.rejects(runStage({ events: { on: () => () => {}, emit() {} } }, ctx, next, { registry,
+        dispatched: () => assert.fail('Conflicting Work history must not dispatch a worker') }), conflict);
+      assert.throws(nextCheck, /stage history changed after preflight/);
+      assert.equal(binding.attempt, stage.attempt);
+      assert.ok(!existsSync(join(next.attempt, 'sdk-outcome.json')));
+    });
+    assert.deepEqual(revisionSnapshot(checkout), snapshot);
   } finally { releaseBuilds(parent, located.taskDir); }
 });
 
