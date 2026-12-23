@@ -47,7 +47,10 @@ report and publication procedure.
    Both assessors apply [operator-directed local exclusions](../../../docs/engineering/REVIEW.md#local-gate-and-optional-hosted-checks).
    Reassess remaining obligations and prior findings without repeating excluded setup or checks.
    Apply the [finding standard](../../../docs/engineering/REVIEW.md#findings-and-verdict), including the fresh
-   countercheck before a blocker and the focused reassessment procedure on `reviewRetry`. Never fix findings yourself.
+   countercheck before a blocker and focused reassessment on `reviewRetry`.
+   For [avoidable complexity](../../../docs/engineering/STANDARDS.md#module-depth-and-interface-simplicity), show
+   its concrete cost and a simpler alternative that preserves required behavior. Taste, hypothetical load
+   and a `shortcut:` comment alone do not justify a blocker or repair. Never fix findings yourself.
 5. **Submit and stop.** Write and read back the assessment named in the binding's request. The designated
    publisher's submission authorizes Pi to publish the two settled results as one version-3 report at the canonical
    path. An incomplete pair or failed publication is not a chat-only verdict. Spec assesses QA applicability
