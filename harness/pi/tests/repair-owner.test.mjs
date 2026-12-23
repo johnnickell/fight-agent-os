@@ -135,6 +135,7 @@ test('recovers only an incomplete project switch after native Pi reopens the Bui
     return { slug: 'fixture', source, command, installation: base, supplier: null };
   }
   const from = installation('original'), to = installation('successor');
+  mockProjectExecutor(t, new Map([from, to].map(({ command }) => [command, () => assert.fail('Recovery must not launch a command')])));
   mkdirSync(join(base, 'var'));
   writeFileSync(join(base, 'var/projects.json'), JSON.stringify({ fixture: base }));
   for (const mode of ['no write', 'short write', 'late short write', 'complete write', 'corrupt decision',
