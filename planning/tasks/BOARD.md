@@ -28,7 +28,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
 | 5 | [TASK-00832](00832-TASK.md) | Remove global cleanup guards from published task worktrees | — (standalone bug) | ready-for-agent | — | — |
-| 6 | [TASK-00831](00831-TASK.md) | Switch the fight-project installation for an existing Build before runtime allocation | — (standalone chore) | ready-for-agent | — | — |
 | 7 | [TASK-00773](00773-TASK.md) | Roll out shared cleanup and align the remaining starters on PHP | — (standalone chore) | ready-for-agent | — | — |
 | 7 | [TASK-00830](00830-TASK.md) | Use native Pi compaction and remove redundant resume helpers | — (standalone chore) | ready-for-agent | — | — |
 | 8 | [TASK-00086](00086-TASK.md) | Complete Wayfinder decisions and handoff readiness | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
@@ -586,6 +585,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 6 | [TASK-00723](00723-TASK.md) | Use imports instead of inline fully qualified PHP class names | — (standalone chore) | done | — | [PR #502](https://github.com/johnnickell/fight-agent-os/pull/502) |
 | 6 | [TASK-00751](00751-TASK.md) | Make historical run cleanup repeatable across projects | — (standalone chore) | done | — | [PR #535](https://github.com/johnnickell/fight-agent-os/pull/535) |
 | 6 | [TASK-00822](00822-TASK.md) | Use the installed project command and one runbook across Pi roles | — (standalone chore) | done | — | [PR #631](https://github.com/johnnickell/fight-agent-os/pull/631) |
+| 6 | [TASK-00831](00831-TASK.md) | Switch the fight-project installation for an existing Build before runtime allocation | — (standalone chore) | done | — | — |
 | 7 | [TASK-00007](00007-TASK.md) | Adopt and prove the stable dependency graph | [TICKET-00007 — Stabilize application dependencies and smoke baseline](../tickets/00007-TICKET.md) | done | — | — |
 | 7 | [TASK-00227](00227-TASK.md) | Accept the Agent persistence and restoration design | [TICKET-00059 — Persist and fence current Agent credential operations](../tickets/00059-TICKET.md) | done | — | [PR #507](https://github.com/johnnickell/fight-agent-os/pull/507) |
 | 7 | [TASK-00570](00570-TASK.md) | Reconcile execution and delivery-workflow plans | [TICKET-00132 — Reconcile every unfinished product plan](../tickets/00132-TICKET.md) | done | — | [PR #228](https://github.com/johnnickell/fight-agent-os/pull/228) |
