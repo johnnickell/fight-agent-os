@@ -133,9 +133,10 @@ Prefer Compose health checks and dependency ordering. Add only the commands the 
 - `readiness`: optional argument list run after Compose `up --wait`, before shared ingress. Check or initialize
   the running backend here. An error leaves the selected runtime available for inspection and retry.
 
-Both commands inherit the selected environment and receive the exact Compose command prefix as trailing
-arguments. In an executable shell script, `"$@" config` reads that model and `"$@" exec -T …` uses its services.
-Do not allocate another runtime. Use one-shot Compose services and `service_completed_successfully` when an
+Both commands inherit the selected environment and receive the selected Compose command prefix as trailing
+arguments. Compose reads the checkout's optional `.env` on each invocation. If `startup` creates it, the
+hook's next `"$@" config` sees it on the first run. Keep the selected Compose file list unchanged during
+preparation. In `readiness`, `"$@" exec -T …` uses the running services. Do not allocate another runtime. Use one-shot Compose services and `service_completed_successfully` when an
 install or migration must finish before a dependent service starts. Verify the backend in `readiness`, not the
 not-yet-activated shared HTTPS URL. The command verifies and returns that URL afterward.
 

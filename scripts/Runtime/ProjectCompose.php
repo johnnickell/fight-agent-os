@@ -129,8 +129,8 @@ final readonly class ProjectCompose
                     'Selected HTTPS binding changed during preparation'
                 );
             }
-            $base = $this->command(false);
-            Native::require($base !== [], 'Selected Compose model disappeared during preparation');
+            clearstatcache(true);
+            Native::require($this->command(false) === $base, 'Selected Compose files changed during preparation');
             $model = Native::query([...$base, '--profile', '*', 'config', '--format=json'], $checkout, $environment);
             $this->checkResources($model, false);
             if ($target->isolated && !$pinned) {
@@ -289,9 +289,8 @@ final readonly class ProjectCompose
             return [];
         }
         $state = $this->previewState();
-        $env = Native::exists($checkout.'/.env') ? $checkout.'/.env' : '/dev/null';
-        $base = ['docker', 'compose', '--project-name', $target->project, '--project-directory', $checkout,
-            '--env-file', $env];
+        // Let Compose read the checkout's .env on each call, including after startup generates it.
+        $base = ['docker', 'compose', '--project-name', $target->project, '--project-directory', $checkout];
         $layers = [$checkout.'/'.reset($files), $checkout.'/compose.override.yaml', $checkout.'/compose.override.yml'];
         if ($includePreview) {
             array_push($layers, $state.'/ingress-preview/compose.json', $state.'/ingress-preview-app/compose.json');
@@ -302,7 +301,8 @@ final readonly class ProjectCompose
                 array_push($base, '--file', $file);
             }
         }
-        Native::require($env === '/dev/null' || (is_file($env) && realpath($env) === $env), 'Aliased .env');
+        $env = $checkout.'/.env';
+        Native::require(!Native::exists($env) || (is_file($env) && realpath($env) === $env), 'Aliased .env');
 
         return $base;
     }
