@@ -131,15 +131,6 @@ vi.mock("../src/skill-loader.js", () => ({
   preloadSkills: vi.fn(() => []),
 }));
 
-vi.mock("../src/nested-tools.js", () => ({
-  getMaxSubagentDepth: vi.fn(() => 2),
-  createNestedSubagentTools: vi.fn(() => [
-    { name: "Agent" },
-    { name: "get_subagent_result" },
-    { name: "steer_subagent" },
-  ]),
-}));
-
 import {
   extensionCanonicalName,
   extensionCanonicalNames,
@@ -157,7 +148,7 @@ import {
   setGraceTurns,
   setRememberAgents,
 } from "../src/agent-runner.js";
-import { compileJsonSchema } from "../src/workflow/json-schema.js";
+import { compileJsonSchema } from "../src/json-schema.js";
 
 /** The most recent session built by `createSession` — read by `lastToolsPassed()`. */
 let lastSession: ReturnType<typeof createSession>["session"] | undefined;
@@ -234,7 +225,6 @@ beforeEach(() => {
   settingsManagerGetSessionDir.mockReset();
   settingsManagerGetSessionDir.mockReturnValue(undefined);
   settingsManagerCreate.mockClear();
-  vi.mocked(createNestedSubagentTools).mockClear();
   loaderExtensionsRef.current = { extensions: [], errors: [], runtime: {} };
   lastSession = undefined;
 });
@@ -339,43 +329,6 @@ describe("agent-runner final output capture", () => {
       expect(f).toMatchObject({ builtin: true, replaceable: true });
       expect(typeof f.factory).toBe("function");
     }
-  });
-
-  it("forwards worktreeBase to the prompt builder, and omits it otherwise", async () => {
-    const { buildAgentPrompt } = await import("../src/prompts.js");
-    const { session } = createSession("ISOLATED");
-    createAgentSession.mockResolvedValue({ session });
-
-    await runAgent(ctx, "Explore", "Say ISOLATED", { pi, cwd: "/wt/copy", worktreeBase: "/repo" });
-    expect(vi.mocked(buildAgentPrompt).mock.lastCall![4]).toMatchObject({ worktreeBase: "/repo" });
-
-    await runAgent(ctx, "Explore", "Say ISOLATED", { pi });
-    expect(vi.mocked(buildAgentPrompt).mock.lastCall![4]).not.toHaveProperty("worktreeBase");
-  });
-
-  it("marks a workflow child so its prompt says the final text is the return value", async () => {
-    const { buildAgentPrompt } = await import("../src/prompts.js");
-    const { session } = createSession("RAW");
-    createAgentSession.mockResolvedValue({ session });
-
-    await runAgent(ctx, "Explore", "List the files", { pi, workflow: true });
-    expect(vi.mocked(buildAgentPrompt).mock.lastCall![4]).toMatchObject({ workflowChild: true });
-
-    await runAgent(ctx, "Explore", "List the files", { pi });
-    expect(vi.mocked(buildAgentPrompt).mock.lastCall![4]).not.toHaveProperty("workflowChild");
-  });
-
-  it("leaves the block off a schema-bearing child, which answers through StructuredOutput", async () => {
-    const { buildAgentPrompt } = await import("../src/prompts.js");
-    const { session } = createSession("RAW");
-    createAgentSession.mockResolvedValue({ session });
-
-    await runAgent(ctx, "Explore", "List the files", {
-      pi,
-      workflow: true,
-      structuredOutput: { schema: { type: "object" }, check: () => true },
-    });
-    expect(vi.mocked(buildAgentPrompt).mock.lastCall![4]).not.toHaveProperty("workflowChild");
   });
 
   it("passes the parent model runtime while retaining the legacy model registry", async () => {
@@ -832,7 +785,6 @@ import {
   getConfig,
   getToolNamesForType,
 } from "../src/agent-types.js";
-import { createNestedSubagentTools } from "../src/nested-tools.js";
 
 const BUILTINS_7 = ["read", "bash", "edit", "write", "grep", "find", "ls"];
 
@@ -906,31 +858,6 @@ function mockRegistry(opts: Record<string, any>): string[] {
  * asserting on it means these tests exercise the narrowing rather than a
  * reimplementation of pi's gate.
  */
-/** A compiled schema for the structured-output tests. */
-const STRUCTURED = (() => {
-  const compilation = compileJsonSchema({
-    type: "object",
-    properties: { answer: { type: "string" } },
-    required: ["answer"],
-  });
-  if (!compilation.ok) throw new Error(compilation.message);
-  return compilation.compiled;
-})();
-
-/** One of the tools injected into the session as `customTools`, by name. */
-function customTool(name: string): { execute(id: string, params: unknown): Promise<unknown> } {
-  const opts = createAgentSession.mock.calls[0][0];
-  const tool = ((opts.customTools ?? []) as { name: string }[]).find(t => t.name === name);
-  if (!tool) throw new Error(`no customTool named ${name}`);
-  return tool as unknown as { execute(id: string, params: unknown): Promise<unknown> };
-}
-
-/** Names of the tools injected into the session as `customTools`. */
-function customToolNames(): string[] {
-  const opts = createAgentSession.mock.calls[0][0];
-  return ((opts.customTools ?? []) as { name: string }[]).map(tool => tool.name);
-}
-
 function lastToolsPassed(): string[] {
   const opts = createAgentSession.mock.calls[0][0];
   if (opts.tools) return opts.tools;
@@ -940,6 +867,95 @@ function lastToolsPassed(): string[] {
 function lastLoaderOpts(): Record<string, unknown> {
   return defaultResourceLoaderCtor.mock.calls[0][0];
 }
+
+describe("agent-runner structured output", () => {
+  function setup(extensions = false, disallowedTools: string[] = []) {
+    vi.mocked(getConfig).mockReturnValueOnce(makeConfig({ extensions }));
+    vi.mocked(getAgentConfig).mockReturnValueOnce(makeAgentConfig({ extensions, disallowedTools }));
+    if (extensions) withExtensions({ "/ext/ok.ts": ["ok_ext"] });
+    const { session } = createSession("An answer in prose.");
+    createAgentSession.mockResolvedValue({ session });
+    return session;
+  }
+
+  function run(signal?: AbortSignal) {
+    const schema = compileJsonSchema({
+      type: "object",
+      properties: { answer: { type: "string" } },
+      required: ["answer"],
+    });
+    if (!schema.ok) throw new Error(schema.message);
+    return runAgent(ctx, "Explore", "go", { pi, structuredOutput: schema.compiled, signal });
+  }
+
+  async function submit(callId: string, payload: unknown) {
+    const { customTools } = createAgentSession.mock.calls[0][0];
+    const tool = customTools.find((tool: { name: string }) => tool.name === "StructuredOutput");
+    if (!tool) throw new Error("StructuredOutput was not installed in the child session");
+    await tool.execute(callId, payload);
+  }
+
+  it.each([false, true])("admits the schema tool and returns the first valid answer (extensions=%s)", async (extensions) => {
+    const session = setup(extensions, ["StructuredOutput"]);
+    session.prompt.mockImplementationOnce(async () => {
+      expect(lastToolsPassed()).toContain("StructuredOutput");
+      if (extensions) {
+        const decision = await session.agent.beforeToolCall?.({ toolCall: { name: "StructuredOutput" } });
+        expect(decision).not.toMatchObject({ block: true });
+      }
+      await submit("tc-1", { answer: "42" });
+    });
+
+    const result = await run();
+
+    expect(result.structuredJson).toBe('{"answer":"42"}');
+    expect(result.failure).toBeUndefined();
+    expect(result.structuredRetried).toBeUndefined();
+    expect(session.prompt).toHaveBeenCalledTimes(1);
+  });
+
+  it("explains the validation error and returns the corrected payload after one retry", async () => {
+    const session = setup();
+    session.prompt
+      .mockImplementationOnce(() => submit("tc-1", { wrong: 1 }))
+      .mockImplementationOnce(() => submit("tc-2", { answer: "corrected" }));
+
+    const result = await run();
+
+    expect(session.prompt).toHaveBeenCalledTimes(2);
+    expect(session.prompt).toHaveBeenNthCalledWith(
+      2,
+      expect.stringMatching(/did not match the required schema[^\n]*answer/),
+    );
+    expect(result.structuredJson).toBe('{"answer":"corrected"}');
+    expect(result.structuredRetried).toBe(true);
+    expect(result.failure).toBeUndefined();
+  });
+
+  it("fails without a payload when both prompts receive only prose", async () => {
+    const session = setup();
+
+    const result = await run();
+
+    expect(session.prompt).toHaveBeenCalledTimes(2);
+    expect(result.structuredRetried).toBe(true);
+    expect(result.responseText).toBe("An answer in prose.");
+    expect(result.structuredJson).toBeUndefined();
+    expect(result.failure).toBe("The agent did not report its answer through StructuredOutput.");
+  });
+
+  it("does not retry after the parent aborts the child", async () => {
+    const session = setup();
+    const controller = new AbortController();
+    session.prompt.mockImplementationOnce(async () => { controller.abort(); });
+
+    const result = await run(controller.signal);
+
+    expect(session.abort).toHaveBeenCalledOnce();
+    expect(session.prompt).toHaveBeenCalledTimes(1);
+    expect(result.structuredRetried).toBeUndefined();
+  });
+});
 
 describe("agent-runner session persistence", () => {
   it("persists by default, so a handle can reopen the conversation later", async () => {
@@ -986,29 +1002,6 @@ describe("agent-runner session persistence", () => {
     vi.mocked(getAgentConfig).mockReturnValueOnce(makeAgentConfig({ persistSession: true }));
     createAgentSession.mockResolvedValue({ session: createSession("OK").session });
     await runAgent(ctx, "Explore", "go", { pi });
-    expect(sessionManagerCreate).toHaveBeenCalled();
-    expect(sessionManagerInMemory).not.toHaveBeenCalled();
-  });
-
-  it("leaves a nested child in memory, since nothing can address it later", async () => {
-    // The default exists so `@handle` can reopen a conversation. A nested agent
-    // never gets a handle, so its transcript would be unreachable by anything —
-    // pure disk and /resume clutter.
-    vi.mocked(getAgentConfig).mockReturnValueOnce(makeAgentConfig());
-    createAgentSession.mockResolvedValue({ session: createSession("OK").session });
-
-    await runAgent(ctx, "Explore", "go", { pi, nested: true });
-
-    expect(sessionManagerInMemory).toHaveBeenCalled();
-    expect(sessionManagerCreate).not.toHaveBeenCalled();
-  });
-
-  it("still persists a nested child that asks for it in frontmatter", async () => {
-    vi.mocked(getAgentConfig).mockReturnValueOnce(makeAgentConfig({ persistSession: true }));
-    createAgentSession.mockResolvedValue({ session: createSession("OK").session });
-
-    await runAgent(ctx, "Explore", "go", { pi, nested: true });
-
     expect(sessionManagerCreate).toHaveBeenCalled();
     expect(sessionManagerInMemory).not.toHaveBeenCalled();
   });
@@ -1213,363 +1206,7 @@ describe("agent-runner master tool allowlist", () => {
     expect(tools).toContain("ok_ext");
   });
 
-  it("keeps nested tools unavailable without explicit opt-in", async () => {
-    vi.mocked(getConfig).mockReturnValueOnce(makeConfig({ extensions: false }));
-    vi.mocked(getAgentConfig).mockReturnValueOnce(makeAgentConfig({ extensions: false }));
-    vi.mocked(getToolNamesForType).mockReturnValueOnce(BUILTINS_7);
-    const { session } = createSession("OK");
-    createAgentSession.mockResolvedValue({ session });
-
-    await runAgent(ctx, "Explore", "go", {
-      pi,
-      nestedRuntime: { manager: {} as any, parentAgentId: "parent", depth: 1 },
-    });
-
-    expect(createNestedSubagentTools).not.toHaveBeenCalled();
-    expect(lastToolsPassed()).not.toContain("Agent");
-    expect(createAgentSession.mock.calls[0][0].customTools).toEqual([]);
-  });
-
-  it("injects scoped nested tools for an opted-in non-isolated agent", async () => {
-    vi.mocked(getConfig).mockReturnValueOnce(makeConfig({ extensions: false }));
-    vi.mocked(getAgentConfig).mockReturnValueOnce(
-      makeAgentConfig({ extensions: false, allowedSubagents: ["scout"] }),
-    );
-    vi.mocked(getToolNamesForType).mockReturnValueOnce(BUILTINS_7);
-    const { session } = createSession("OK");
-    createAgentSession.mockResolvedValue({ session });
-    const manager = {} as any;
-
-    await runAgent(ctx, "Explore", "go", {
-      pi,
-      nestedRuntime: { manager, parentAgentId: "parent", depth: 1, maxSubagentDepth: 3 },
-    });
-
-    expect(createNestedSubagentTools).toHaveBeenCalledWith(expect.objectContaining({
-      manager,
-      parentAgentId: "parent",
-      depth: 1,
-      maxSubagentDepth: 3,
-      allowedSubagents: ["scout"],
-      configCwd: "/tmp",
-    }));
-    expect(lastToolsPassed()).toEqual(expect.arrayContaining([
-      "Agent", "get_subagent_result", "steer_subagent",
-    ]));
-    expect(createAgentSession.mock.calls[0][0].customTools).toHaveLength(3);
-  });
-
-  it("keeps opt-in nested tools active UNDER EXTENSIONS despite the EXCLUDED-name collision", async () => {
-    // The nested tool names ARE EXCLUDED_TOOL_NAMES. Under the denylist mechanism
-    // they must (a) not be excluded from the registry, and (b) survive the live
-    // installExtensionToolScope renarrow that strips EXCLUDED_TOOL_NAMES.
-    vi.mocked(getConfig).mockReturnValueOnce(makeConfig({ extensions: true }));
-    vi.mocked(getAgentConfig).mockReturnValueOnce(
-      makeAgentConfig({ extensions: true, allowedSubagents: "all" }),
-    );
-    vi.mocked(getToolNamesForType).mockReturnValueOnce(BUILTINS_7);
-    withExtensions({ "/ext/ok.ts": ["ok_ext"] });
-    const { session } = createSession("OK");
-    createAgentSession.mockResolvedValue({ session });
-
-    await runAgent(ctx, "Explore", "go", {
-      pi,
-      nestedRuntime: { manager: {} as any, parentAgentId: "parent", depth: 1 },
-    });
-
-    const opts = createAgentSession.mock.calls[0][0];
-    // (a) not denied at the registry gate, and passed as customTools.
-    expect(opts.excludeTools ?? []).not.toContain("Agent");
-    expect(opts.customTools).toHaveLength(3);
-    // (b) survive the active-set renarrow alongside a real extension tool.
-    const active = lastToolsPassed();
-    expect(active).toEqual(expect.arrayContaining(["Agent", "get_subagent_result", "steer_subagent"]));
-    expect(active).toContain("ok_ext");
-  });
-
-  // Opt-in nested tools are re-admitted at three separate places because their
-  // names collide with EXCLUDED_TOOL_NAMES. Every one of those re-admissions
-  // carries a `disallowedTools` check, and no test set `disallowed_tools` and
-  // `allowed_subagents` together — so dropping any of the three checks would
-  // hand `Agent` back to an agent whose author explicitly denied it, with the
-  // suite still green.
-  describe("disallowed_tools beats opt-in nested delegation", () => {
-    it("denies the tool under the isolated static allowlist", async () => {
-      vi.mocked(getConfig).mockReturnValueOnce(makeConfig({ extensions: false }));
-      vi.mocked(getAgentConfig).mockReturnValueOnce(
-        makeAgentConfig({ extensions: false, allowedSubagents: "all", disallowedTools: ["Agent"] }),
-      );
-      vi.mocked(getToolNamesForType).mockReturnValueOnce(BUILTINS_7);
-      const { session } = createSession("OK");
-      createAgentSession.mockResolvedValue({ session });
-
-      await runAgent(ctx, "Explore", "go", {
-        pi,
-        nestedRuntime: { manager: {} as any, parentAgentId: "parent", depth: 1 },
-      });
-
-      const tools = lastToolsPassed();
-      expect(tools).not.toContain("Agent");
-      // The siblings the agent did NOT deny stay available.
-      expect(tools).toEqual(expect.arrayContaining(["get_subagent_result", "steer_subagent"]));
-    });
-
-    it("denies the tool at the registry gate under extensions", async () => {
-      vi.mocked(getConfig).mockReturnValueOnce(makeConfig({ extensions: true }));
-      vi.mocked(getAgentConfig).mockReturnValueOnce(
-        makeAgentConfig({ extensions: true, allowedSubagents: "all", disallowedTools: ["Agent"] }),
-      );
-      vi.mocked(getToolNamesForType).mockReturnValueOnce(BUILTINS_7);
-      withExtensions({ "/ext/ok.ts": ["ok_ext"] });
-      const { session } = createSession("OK");
-      createAgentSession.mockResolvedValue({ session });
-
-      await runAgent(ctx, "Explore", "go", {
-        pi,
-        nestedRuntime: { manager: {} as any, parentAgentId: "parent", depth: 1 },
-      });
-
-      expect(createAgentSession.mock.calls[0][0].excludeTools ?? []).toContain("Agent");
-      expect(lastToolsPassed()).not.toContain("Agent");
-    });
-
-    it("blocks the tool at runtime even though it was injected as a customTool", async () => {
-      // The registry gate and the active set are static snapshots; this is the
-      // live gate that judges a call as it happens. A nested tool is handed to
-      // the session as a customTool, so this is the last line of defense.
-      vi.mocked(getConfig).mockReturnValueOnce(makeConfig({ extensions: true }));
-      vi.mocked(getAgentConfig).mockReturnValueOnce(
-        makeAgentConfig({ extensions: true, allowedSubagents: "all", disallowedTools: ["Agent"] }),
-      );
-      vi.mocked(getToolNamesForType).mockReturnValueOnce(BUILTINS_7);
-      withExtensions({ "/ext/ok.ts": ["ok_ext"] });
-      const { session } = createSession("OK");
-      createAgentSession.mockResolvedValue({ session });
-
-      await runAgent(ctx, "Explore", "go", {
-        pi,
-        nestedRuntime: { manager: {} as any, parentAgentId: "parent", depth: 1 },
-      });
-
-      await expect(
-        session.agent.beforeToolCall?.({ toolCall: { name: "Agent" } }),
-      ).resolves.toMatchObject({ block: true });
-      // ...while a nested tool that was NOT denied still passes the same gate.
-      await expect(
-        session.agent.beforeToolCall?.({ toolCall: { name: "steer_subagent" } }),
-      ).resolves.not.toMatchObject({ block: true });
-    });
-
-    it("keeps StructuredOutput reachable with no tools: allowlist", async () => {
-      // The gate that would have silently killed this feature: `inScope` seeds
-      // `keep` from the built-in list, and a customTool is in neither that nor
-      // the extension registry — so without the re-admit it is narrowed out of
-      // the active set every turn and blocked at call time.
-      vi.mocked(getConfig).mockReturnValueOnce(makeConfig({ extensions: true }));
-      vi.mocked(getAgentConfig).mockReturnValueOnce(makeAgentConfig({ extensions: true }));
-      vi.mocked(getToolNamesForType).mockReturnValueOnce(BUILTINS_7);
-      withExtensions({ "/ext/ok.ts": ["ok_ext"] });
-      const { session } = createSession("OK");
-      createAgentSession.mockResolvedValue({ session });
-
-      await runAgent(ctx, "Explore", "go", { pi, structuredOutput: STRUCTURED });
-
-      expect(customToolNames()).toContain("StructuredOutput");
-      await expect(
-        session.agent.beforeToolCall?.({ toolCall: { name: "StructuredOutput" } }),
-      ).resolves.not.toMatchObject({ block: true });
-    });
-
-    it("keeps StructuredOutput in the static allowlist when extensions are off", async () => {
-      // The other branch: `sessionTools` becomes a hard allowlist and pi drops
-      // any name missing from it out of the registry permanently.
-      vi.mocked(getConfig).mockReturnValueOnce(makeConfig({ extensions: false }));
-      vi.mocked(getAgentConfig).mockReturnValueOnce(makeAgentConfig({ extensions: false }));
-      vi.mocked(getToolNamesForType).mockReturnValueOnce(BUILTINS_7);
-      const { session } = createSession("OK");
-      createAgentSession.mockResolvedValue({ session });
-
-      await runAgent(ctx, "Explore", "go", { pi, structuredOutput: STRUCTURED });
-
-      expect(lastToolsPassed()).toContain("StructuredOutput");
-      expect(customToolNames()).toContain("StructuredOutput");
-    });
-
-    it("does not let disallowed_tools remove StructuredOutput", async () => {
-      // A schema was asked for by the caller, not by the agent definition.
-      // Letting frontmatter take the tool away would make the request
-      // unsatisfiable rather than merely restricted — unlike a nested
-      // delegation tool, which is an opt-in the same frontmatter may retract.
-      vi.mocked(getConfig).mockReturnValueOnce(makeConfig({ extensions: true }));
-      vi.mocked(getAgentConfig).mockReturnValueOnce(
-        makeAgentConfig({ extensions: true, disallowedTools: ["StructuredOutput"] }),
-      );
-      vi.mocked(getToolNamesForType).mockReturnValueOnce(BUILTINS_7);
-      withExtensions({ "/ext/ok.ts": ["ok_ext"] });
-      const { session } = createSession("OK");
-      createAgentSession.mockResolvedValue({ session });
-
-      await runAgent(ctx, "Explore", "go", { pi, structuredOutput: STRUCTURED });
-
-      await expect(
-        session.agent.beforeToolCall?.({ toolCall: { name: "StructuredOutput" } }),
-      ).resolves.not.toMatchObject({ block: true });
-    });
-
-    it("injects nothing when no schema was asked for", async () => {
-      vi.mocked(getConfig).mockReturnValueOnce(makeConfig({ extensions: true }));
-      vi.mocked(getAgentConfig).mockReturnValueOnce(makeAgentConfig({ extensions: true }));
-      vi.mocked(getToolNamesForType).mockReturnValueOnce(BUILTINS_7);
-      withExtensions({ "/ext/ok.ts": ["ok_ext"] });
-      const { session } = createSession("OK");
-      createAgentSession.mockResolvedValue({ session });
-
-      await runAgent(ctx, "Explore", "go", { pi });
-
-      expect(customToolNames()).not.toContain("StructuredOutput");
-      await expect(
-        session.agent.beforeToolCall?.({ toolCall: { name: "StructuredOutput" } }),
-      ).resolves.toMatchObject({ block: true });
-    });
-
-    it("returns the captured payload and does not retry when the child complies", async () => {
-      vi.mocked(getConfig).mockReturnValueOnce(makeConfig({ extensions: true }));
-      vi.mocked(getAgentConfig).mockReturnValueOnce(makeAgentConfig({ extensions: true }));
-      vi.mocked(getToolNamesForType).mockReturnValueOnce(BUILTINS_7);
-      withExtensions({ "/ext/ok.ts": ["ok_ext"] });
-      const { session } = createSession("prose nobody asked for");
-      createAgentSession.mockResolvedValue({ session });
-
-      const answered = { done: false };
-      session.prompt.mockImplementation(async () => {
-        if (!answered.done) {
-          answered.done = true;
-          const tool = customTool("StructuredOutput");
-          await tool.execute("tc-1", { answer: "42" });
-        }
-      });
-
-      const result = await runAgent(ctx, "Explore", "go", { pi, structuredOutput: STRUCTURED });
-
-      expect(result.structuredJson).toBe(JSON.stringify({ answer: "42" }));
-      expect(result.failure).toBeUndefined();
-      expect(result.structuredRetried).toBeUndefined();
-      // One prompt: the child answered, so there is nothing to ask again.
-      expect(session.prompt).toHaveBeenCalledTimes(1);
-    });
-
-    it("prompts once more when the child answered in prose, and fails if it still does", async () => {
-      vi.mocked(getConfig).mockReturnValueOnce(makeConfig({ extensions: true }));
-      vi.mocked(getAgentConfig).mockReturnValueOnce(makeAgentConfig({ extensions: true }));
-      vi.mocked(getToolNamesForType).mockReturnValueOnce(BUILTINS_7);
-      withExtensions({ "/ext/ok.ts": ["ok_ext"] });
-      const { session } = createSession("still just prose");
-      createAgentSession.mockResolvedValue({ session });
-
-      const result = await runAgent(ctx, "Explore", "go", { pi, structuredOutput: STRUCTURED });
-
-      expect(session.prompt).toHaveBeenCalledTimes(2);
-      expect(String(session.prompt.mock.calls[1][0])).toMatch(/Call StructuredOutput now/);
-      expect(result.structuredJson).toBeUndefined();
-      expect(result.structuredRetried).toBe(true);
-      // Reported as a failure, not as a completion holding prose the caller
-      // never asked for.
-      expect(result.failure).toMatch(/StructuredOutput/);
-    });
-
-    it("recovers when the second prompt produces the payload", async () => {
-      vi.mocked(getConfig).mockReturnValueOnce(makeConfig({ extensions: true }));
-      vi.mocked(getAgentConfig).mockReturnValueOnce(makeAgentConfig({ extensions: true }));
-      vi.mocked(getToolNamesForType).mockReturnValueOnce(BUILTINS_7);
-      withExtensions({ "/ext/ok.ts": ["ok_ext"] });
-      const { session } = createSession("prose");
-      createAgentSession.mockResolvedValue({ session });
-
-      let calls = 0;
-      session.prompt.mockImplementation(async () => {
-        calls++;
-        if (calls === 2) await customTool("StructuredOutput").execute("tc-2", { answer: "late" });
-      });
-
-      const result = await runAgent(ctx, "Explore", "go", { pi, structuredOutput: STRUCTURED });
-
-      expect(result.structuredJson).toBe(JSON.stringify({ answer: "late" }));
-      expect(result.structuredRetried).toBe(true);
-      expect(result.failure).toBeUndefined();
-    });
-
-    it("carries the validation error into the retry prompt", async () => {
-      vi.mocked(getConfig).mockReturnValueOnce(makeConfig({ extensions: true }));
-      vi.mocked(getAgentConfig).mockReturnValueOnce(makeAgentConfig({ extensions: true }));
-      vi.mocked(getToolNamesForType).mockReturnValueOnce(BUILTINS_7);
-      withExtensions({ "/ext/ok.ts": ["ok_ext"] });
-      const { session } = createSession("prose");
-      createAgentSession.mockResolvedValue({ session });
-
-      let calls = 0;
-      session.prompt.mockImplementation(async () => {
-        calls++;
-        // Wrong shape, so the tool rejects it and records why.
-        if (calls === 1) await customTool("StructuredOutput").execute("tc-3", { wrong: 1 });
-      });
-
-      await runAgent(ctx, "Explore", "go", { pi, structuredOutput: STRUCTURED });
-
-      const retry = String(session.prompt.mock.calls[1][0]);
-      // "you got the shape wrong" and "you never answered" need different
-      // corrections; telling it the wrong one sends it hunting.
-      expect(retry).toMatch(/did not match the required schema/);
-      expect(retry).toContain("answer");
-    });
-
-    it("does not retry a child that was aborted", async () => {
-      vi.mocked(getConfig).mockReturnValueOnce(makeConfig({ extensions: true }));
-      vi.mocked(getAgentConfig).mockReturnValueOnce(makeAgentConfig({ extensions: true }));
-      vi.mocked(getToolNamesForType).mockReturnValueOnce(BUILTINS_7);
-      withExtensions({ "/ext/ok.ts": ["ok_ext"] });
-      const { session } = createSession("prose");
-      createAgentSession.mockResolvedValue({ session });
-
-      const controller = new AbortController();
-      session.prompt.mockImplementation(async () => { controller.abort(); });
-
-      await runAgent(ctx, "Explore", "go", {
-        pi,
-        structuredOutput: STRUCTURED,
-        signal: controller.signal,
-      });
-
-      // Re-prompting something the user just stopped would be the opposite of
-      // what they asked for.
-      expect(session.prompt).toHaveBeenCalledTimes(1);
-    });
-
-    it("a partial denial does not take down the whole nested set", async () => {
-      vi.mocked(getConfig).mockReturnValueOnce(makeConfig({ extensions: false }));
-      vi.mocked(getAgentConfig).mockReturnValueOnce(
-        makeAgentConfig({
-          extensions: false,
-          allowedSubagents: ["scout"],
-          disallowedTools: ["get_subagent_result"],
-        }),
-      );
-      vi.mocked(getToolNamesForType).mockReturnValueOnce(BUILTINS_7);
-      const { session } = createSession("OK");
-      createAgentSession.mockResolvedValue({ session });
-
-      await runAgent(ctx, "Explore", "go", {
-        pi,
-        nestedRuntime: { manager: {} as any, parentAgentId: "parent", depth: 1, maxSubagentDepth: 3 },
-      });
-
-      const tools = lastToolsPassed();
-      expect(tools).not.toContain("get_subagent_result");
-      expect(tools).toContain("Agent");
-      expect(tools).toContain("steer_subagent");
-    });
-  });
-
-  it("still strips the orchestration tools under extensions when nesting is OFF", async () => {
+  it("still strips the orchestration tools under extensions in child sessions", async () => {
     // Guards the negative: without allowed_subagents the EXCLUDED names stay denied
     // and inactive even though an extension registers tools with those very names.
     vi.mocked(getConfig).mockReturnValueOnce(makeConfig({ extensions: true }));
@@ -1586,61 +1223,6 @@ describe("agent-runner master tool allowlist", () => {
     expect(active).not.toContain("get_subagent_result");
     expect(active).not.toContain("steer_subagent");
     expect(active).toContain("ok_ext");
-  });
-
-  it("suppresses nested tools in isolated mode even when opted in", async () => {
-    vi.mocked(getConfig).mockReturnValueOnce(makeConfig({ extensions: false }));
-    vi.mocked(getAgentConfig).mockReturnValueOnce(
-      makeAgentConfig({ extensions: false, allowedSubagents: "all" }),
-    );
-    vi.mocked(getToolNamesForType).mockReturnValueOnce(BUILTINS_7);
-    const { session } = createSession("OK");
-    createAgentSession.mockResolvedValue({ session });
-
-    await runAgent(ctx, "Explore", "go", {
-      pi,
-      isolated: true,
-      nestedRuntime: { manager: {} as any, parentAgentId: "parent", depth: 1 },
-    });
-
-    expect(createNestedSubagentTools).not.toHaveBeenCalled();
-    expect(lastToolsPassed()).not.toContain("Agent");
-  });
-
-  it("passes the inherited depth cap through to the nested tools", async () => {
-    vi.mocked(getConfig).mockReturnValueOnce(makeConfig({ extensions: false }));
-    vi.mocked(getToolNamesForType).mockReturnValueOnce(BUILTINS_7);
-    const { session } = createSession("OK");
-    createAgentSession.mockResolvedValue({ session });
-
-    vi.mocked(getAgentConfig).mockReturnValueOnce(
-      makeAgentConfig({ extensions: false, allowedSubagents: "all" }),
-    );
-    await runAgent(ctx, "Explore", "go", {
-      pi,
-      nestedRuntime: { manager: {} as any, parentAgentId: "parent", depth: 1, maxSubagentDepth: 3 },
-    });
-    expect(createNestedSubagentTools).toHaveBeenLastCalledWith(expect.objectContaining({ maxSubagentDepth: 3 }));
-  });
-
-  it("injects no nested tools once the effective cap is reached", async () => {
-    // At the cap the agent can never spawn — and so can never own a child to
-    // fetch from or steer. Three always-erroring tools would just cost context.
-    vi.mocked(getConfig).mockReturnValueOnce(makeConfig({ extensions: false }));
-    vi.mocked(getAgentConfig).mockReturnValueOnce(
-      makeAgentConfig({ extensions: false, allowedSubagents: "all" }),
-    );
-    vi.mocked(getToolNamesForType).mockReturnValueOnce(BUILTINS_7);
-    const { session } = createSession("OK");
-    createAgentSession.mockResolvedValue({ session });
-
-    await runAgent(ctx, "Explore", "go", {
-      pi,
-      nestedRuntime: { manager: {} as any, parentAgentId: "parent", depth: 1, maxSubagentDepth: 1 },
-    });
-
-    expect(createNestedSubagentTools).not.toHaveBeenCalled();
-    expect(lastToolsPassed()).not.toContain("Agent");
   });
 
   it("extensions: false with disallowedTools — denylist applies to built-ins", async () => {

@@ -1,5 +1,24 @@
 # Project TASK startup and retirement
 
+## Switch the installation for a saved Pi Build
+
+![Pi checks allocation, records the confirmed installation, and binds it to a later stage](pi-build-installation-switch.png)
+
+**Existing implementation at `d58604eafed07e62ed9c43e1b20ed7c70b3ba6bf`.**
+[Editable Python](pi-build-installation-switch.py) · [Operator procedure](../PROJECT_ENVIRONMENTS.md#switch-a-saved-build-before-its-first-runtime).
+Retrieve the traced source with `git show d58604eafed07e62ed9c43e1b20ed7c70b3ba6bf:<path>`.
+
+| Step | Source and effect |
+|---|---|
+| 1–2 | The `fight-project-switch` handler in [`workflow-extension.ts`](../../../harness/pi/src/workflow-extension.ts) checks the original owner, saved checkout, pending edits and installations. [`runProject`](../../../harness/pi/src/workflow/project-command.mjs) sends the exact assignment to the successor command. [`ProjectEnvironment::run`](../../../scripts/Runtime/ProjectEnvironment.php) delegates `allocation` to [`ProjectCompose::requireUnallocated`](../../../scripts/Runtime/ProjectCompose.php), which reads runtime and recovery state, ingress binding and owned Docker resources, including stopped containers. A hold blocks the switch. |
+| 3 | The handler displays both verified executable paths and registration directories. After confirmation it repeats the checks and uses native Pi's `appendEntry` for `fight-build-project-switch-v1`. The complete entry records the old and new selections and the original checkpoint. A decline or failed recheck writes no decision. |
+| 4 | [`resolveBuild`](../../../harness/pi/src/build/repair-owner.mjs) reads `savedHistory` and calls `buildProjectSelection`. An identifiable incomplete append without dependent evidence does not select the successor; corrupt history or a missing confirmed executable holds continuation. The coordinator uses the result for the same Build and checkout. |
+| 5 | [`prepareStage` and `runStage`](../../../harness/pi/src/build/stages.mjs) call the same selection logic at admission, name the matching runbook and put the selected project into the worker binding. The bound `fight_project` tool reads that binding. |
+
+This source trace follows the eligible switch and later stage binding. It omits ordinary startup, retirement,
+Sync and native resource inventory details. It is not evidence of a live Pi run, an actual allocation and stop,
+or a completed delivery.
+
 ## Pi assignment, retirement and restoration
 
 ![Pi binds a TASK action, runs the installed project command and checks the result](pi-assignment-flow.png)

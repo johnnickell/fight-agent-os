@@ -163,6 +163,22 @@ final readonly class ProjectCompose
     }
 
     /**
+     * Checks native allocation and recovery evidence without starting or retiring resources
+     */
+    public function requireUnallocated(string $supplier, ?string $task): void
+    {
+        $target = $this->target;
+        Native::require(
+            !Native::exists($target->state()) && !Native::exists($target->cache()),
+            'The original checkout has runtime or recovery state, even if its services are stopped'
+        );
+        $selection = ProjectRetirement::lookup($supplier, $target, $task);
+        Native::require($selection['binding'] === null, 'The original checkout has an ingress binding');
+        Native::require($this->containers() === [], 'The original checkout has Compose containers');
+        Teardown::requireAbsent($target);
+    }
+
+    /**
      * Starts project-owned services and connects only the verified checkout routes
      *
      * @phpstan-param list<string> $base

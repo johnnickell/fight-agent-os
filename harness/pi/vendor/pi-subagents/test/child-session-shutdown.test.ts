@@ -19,15 +19,7 @@ vi.mock("../src/agent-runner.js", () => ({
   resumeAgent: vi.fn(),
 }));
 
-vi.mock("../src/worktree.js", () => ({
-  createWorktree: vi.fn(),
-  cleanupWorktree: vi.fn(() => ({ hasChanges: false })),
-  pruneWorktrees: vi.fn(async () => {}),
-  isWorktreeIsolationEnabled: vi.fn(() => true),
-}));
-
 import { runAgent } from "../src/agent-runner.js";
-import { pruneWorktrees } from "../src/worktree.js";
 
 const mockPi = {} as any;
 const mockCtx = { cwd: "/tmp" } as any;
@@ -124,7 +116,6 @@ describe("child session shutdown (#242)", () => {
 
     expect(session.dispose).toHaveBeenCalledOnce();
     // Teardown continues past the timeout rather than unwinding.
-    expect(pruneWorktrees).toHaveBeenCalled();
   });
 
   it("skips the emit when no extension handles session_shutdown", async () => {

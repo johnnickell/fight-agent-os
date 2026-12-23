@@ -1538,8 +1538,8 @@ const fs = require('node:fs'), pinned = ${JSON.stringify(join(bin, 'published-he
 const args = process.argv.slice(2), command = args.slice(0, 2).join(' ');
 const draft = ${JSON.stringify(join(bin, 'draft'))}, ready = draft + '-ready', tested = draft + '-tested';
 const remoteHead = () => execFileSync('git', ['--git-dir', ${JSON.stringify(remote)}, 'rev-parse', 'refs/heads/${branch}'], {encoding:'utf8'}).trim();
+if (fs.existsSync(draft + '-offline')) process.exit(72);
 if (${draftJourney}) {
-  if (fs.existsSync(draft + '-offline')) process.exit(72);
   if (command === 'pr create' && args.join(' ') === 'pr create --draft --base ${baseBranch} --head ${branch}') {
     fs.writeFileSync(draft, remoteHead(), {flag:'wx'}); console.log('${pr}'); process.exit(0);
   }
@@ -1567,12 +1567,15 @@ if (${mergedJourney} && args.join(' ') === 'pr create --head ${linkedBranch} --b
 const view = args.slice(0, 3).join(' ') === 'pr view ${pr}';
 if (!view && !list('${branch}')) process.exit(70);
 if (${draftJourney} && !fs.existsSync(draft)) { console.log('[]'); process.exit(0); }
+if (${retainNoOp}) fs.appendFileSync(pinned + '-reads', command + '\\n');
+if (view && fs.existsSync(pinned + '-view-offline')) process.exit(72);
 const headRefOid = fs.existsSync(pinned) ? fs.readFileSync(pinned, 'utf8') : ${draftJourney} ? remoteHead() : execFileSync('git', ['rev-parse', 'refs/heads/${branch}'], { encoding:'utf8' }).trim();
 const baseRefName = fs.existsSync(${JSON.stringify(join(bin, 'wrong-base'))}) ? 'other-base' : '${baseBranch}';
-const url = fs.existsSync(draft + '-competing') ? '${pr.replace(/48$/, '49')}' : '${pr}';
+const competing = !view && fs.existsSync(draft + '-competing');
+const url = competing ? '${pr.replace(/48$/, '49')}' : '${pr}';
 const row = {url,state:'OPEN',title:'${task} fixture',isCrossRepository:false,
   baseRefName,headRefName:'${branch}',headRefOid,isDraft:${draftJourney} && (!fs.existsSync(ready) || fs.existsSync(draft + '-regressed'))};
-if (${mergedJourney} && fs.existsSync(mergeFile)) {
+if (${mergedJourney} && fs.existsSync(mergeFile) && !competing) {
   const merge = fs.readFileSync(mergeFile, 'utf8');
   Object.assign(row, merge ? { state: 'MERGED', mergeCommit: { oid: merge } } : { state: 'CLOSED', mergeCommit: null });
 }
@@ -2994,6 +2997,30 @@ console.log(JSON.stringify(view ? row : mode === 'all' || row.state === 'OPEN' ?
         delete process.env.FIGHT_WORKFLOW_PHASE;
         const { session: cleanup } = await create(manager, { mode: 'tui' });
         try {
+          if (retainNoOp) {
+            const reads = join(bin, 'published-head-reads'), viewOffline = join(bin, 'published-head-view-offline');
+            const refs = git(`--git-dir=${remote}`, 'show-ref'), beforeStarts = starts;
+            writeFileSync(mergeFile, head);
+            try {
+              writeFileSync(reads, '');
+              const ended = await recover(cleanup, true);
+              assert.deepEqual(ended.merged, { pr, branch, head, merge: head, baseBranch });
+              assert.equal(readFileSync(reads, 'utf8'), 'pr list\n', 'The all-state list already returned the exact merged PR');
+              writeFileSync(viewOffline, 'Only the redundant view is unavailable');
+              assert.deepEqual((await recover(cleanup, true)).merged, ended.merged);
+              writeFileSync(mergeFile, '');
+              writeFileSync(reads, '');
+              await assert.rejects(recover(cleanup, true), /no verified merge was found/);
+              assert.equal(readFileSync(reads, 'utf8'), 'pr list\n');
+              assert.equal(git(`--git-dir=${remote}`, 'show-ref'), refs);
+              assert.equal(starts, beforeStarts);
+              assert.equal(readFileSync(receipt, 'utf8'), original);
+              console.log('PASS: retained Land resolves merged or closed history without another forge read or write');
+            } finally {
+              if (existsSync(viewOffline)) unlinkSync(viewOffline);
+              unlinkSync(mergeFile);
+            }
+          }
           const discovered = new Set(cleanup.resourceLoader.getSkills().skills.map(skill => skill.name));
           assert.ok(discovered.has('audit-simplify') && discovered.has('simplify'));
           const refs = git(`--git-dir=${remote}`, 'show-ref'), beforeStarts = starts;
@@ -3024,9 +3051,22 @@ console.log(JSON.stringify(view ? row : mode === 'all' || row.state === 'OPEN' ?
           const reopenedManager = sdk.SessionManager.open(manager.getSessionFile(), settingsData.sessionDir);
           const cleanupNotices = [];
           await stop(cleanup); cleanupResume = (await create(reopenedManager, { mode: 'tui', notify: message => cleanupNotices.push(message) })).session;
-          const open = await recover(cleanupResume, true);
-          assert.deepEqual([open.cleanNoOp, open.publication.pr, open.publication.head], [true, pr, head]);
-          assert.equal(open.retirementPending, !retainNoOp);
+          const reads = join(bin, 'published-head-reads');
+          for (const simplify of retainNoOp ? [false, true] : [true]) {
+            if (retainNoOp) writeFileSync(reads, '');
+            const open = await recover(cleanupResume, simplify);
+            assert.deepEqual([open.cleanNoOp, open.publication.pr, open.publication.head], [true, pr, head]);
+            assert.equal(open.retirementPending, !retainNoOp);
+            if (retainNoOp) assert.equal(readFileSync(reads, 'utf8'), 'pr list\n');
+          }
+          if (retainNoOp) {
+            git(`--git-dir=${remote}`, 'update-ref', `refs/heads/${branch}`, a, head);
+            await assert.rejects(recover(cleanupResume, true), /open PR head disagrees with the exact origin branch/);
+            git(`--git-dir=${remote}`, 'update-ref', `refs/heads/${branch}`, head, a);
+            const offline = join(bin, 'draft-offline'); writeFileSync(offline, 'forge unavailable');
+            await assert.rejects(recover(cleanupResume, true), /Publication could not be read from GitHub/);
+            unlinkSync(offline);
+          }
           const dirty = join(restored, 'unrelated-untracked.txt');
           const unrelated = 'Do not change unrelated work.';
           writeFileSync(dirty, unrelated);
@@ -3042,6 +3082,13 @@ console.log(JSON.stringify(view ? row : mode === 'all' || row.state === 'OPEN' ?
           const ledgerBeforeMerge = readFileSync(ledger), localRefs = git('show-ref');
           const mergedRefs = git(`--git-dir=${remote}`, 'show-ref'), startsAfterNoOp = starts;
           const noOpReceipt = join(cleanupAttempt, 'sdk-outcome.json'), noOpBytes = readFileSync(noOpReceipt);
+          if (retainNoOp) {
+            const competing = join(bin, 'draft-competing'); writeFileSync(competing, 'another open PR');
+            writeFileSync(reads, '');
+            await assert.rejects(recover(cleanupResume, true), /competing open PR/);
+            assert.equal(readFileSync(reads, 'utf8'), 'pr list\n');
+            unlinkSync(competing);
+          }
           const wrongBase = join(bin, 'wrong-base'); writeFileSync(wrongBase, 'scripted retarget');
           await assert.rejects(recover(cleanupResume, true), /merged PR.*base/i);
           unlinkSync(wrongBase);
@@ -3050,9 +3097,11 @@ console.log(JSON.stringify(view ? row : mode === 'all' || row.state === 'OPEN' ?
           assert.equal(readFileSync(dirty, 'utf8'), unrelated);
           if (!retainNoOp) assert.match(dirtyMerge.retirementHold, /uncommitted changes/);
           unlinkSync(dirty);
+          if (retainNoOp) writeFileSync(reads, '');
           const merged = await recover(cleanupResume, true);
           assert.deepEqual([merged.merged, merged.cleanNoOp, merged.repairsUsed, merged.limit],
             [{ pr, branch, head, merge: head, baseBranch }, true, 0, 5]);
+          if (retainNoOp) assert.equal(readFileSync(reads, 'utf8'), 'pr list\npr view\n');
           if (!retainNoOp) {
             assert.equal(merged.retirementPending, true);
             assert.equal((await recover(cleanupResume)).retirementPending, true);

@@ -22,10 +22,12 @@ final class ProjectEnvironment
     {
         [$slug, $action, $selector] = array_pad($args, 3, '');
         $main = $selector === '--main';
+        $hasTask = preg_match('/^TASK-\d{5}$/D', $selector) === 1;
         Native::require(
-            count($args) === 3 && in_array($action, ['worktree', 'up', 'status', 'logs', 'stop', 'down'], true)
-            && ($main ? $action !== 'worktree' : preg_match('/^TASK-\d{5}$/D', $selector) === 1),
-            'Use project SLUG {worktree|up|status|logs|stop|down} {TASK-NNNNN|--main}'
+            count($args) === 3
+            && in_array($action, ['worktree', 'up', 'status', 'logs', 'stop', 'down', 'allocation'], true)
+            && ($main ? !in_array($action, ['worktree', 'allocation'], true) : $hasTask),
+            'Use project SLUG {worktree|up|status|logs|stop|down|allocation} {TASK-NNNNN|--main}'
         );
         $task = $main ? null : $selector;
         $result = ['slug' => $slug, 'task' => $task, 'action' => $action];
@@ -41,6 +43,11 @@ final class ProjectEnvironment
             );
             $boundCheckout = getenv('FIGHT_PROJECT_CHECKOUT');
             $boundBranch = getenv('FIGHT_PROJECT_BRANCH');
+            Native::require(
+                $action !== 'allocation'
+                    || ($boundCheckout !== false && $boundBranch !== false && $boundRoot !== false),
+                'Allocation inspection needs the exact registered TASK checkout, branch and project root'
+            );
             if ($action === 'worktree' && $task !== null && getenv('FIGHT_PROJECT_PLAN_REOPENING') === '1') {
                 Native::require(
                     $boundCheckout === false && $boundBranch !== false
@@ -75,6 +82,12 @@ final class ProjectEnvironment
             $result += ['checkout' => $target->checkout, 'compose_project' => $target->project];
             if ($action === 'worktree') {
                 $completed[] = 'checkout_ready';
+
+                return 0;
+            }
+            if ($action === 'allocation') {
+                (new ProjectCompose($target))->requireUnallocated($supplier, $task);
+                $completed[] = 'unallocated';
 
                 return 0;
             }

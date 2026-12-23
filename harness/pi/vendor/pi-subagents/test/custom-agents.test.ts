@@ -112,7 +112,6 @@ max_turns: 30
 persist_session: true
 output_transcript: false
 session_dir: .seams/pi-sessions/seam-plan-reviewer
-allowed_subagents: scout, reviewer
 prompt_mode: replace
 inherit_context: true
 run_in_background: true
@@ -134,7 +133,6 @@ You are a security auditor.`);
     expect(agent.persistSession).toBe(true);
     expect(agent.outputTranscript).toBe(false);
     expect(agent.sessionDir).toBe(".seams/pi-sessions/seam-plan-reviewer");
-    expect(agent.allowedSubagents).toEqual(["scout", "reviewer"]);
     expect(agent.promptMode).toBe("replace");
     expect(agent.inheritContext).toBe(true);
     expect(agent.runInBackground).toBe(true);
@@ -164,7 +162,6 @@ Just a prompt.`);
     expect(agent.persistSession).toBeUndefined();
     expect(agent.outputTranscript).toBeUndefined();
     expect(agent.sessionDir).toBeUndefined();
-    expect(agent.allowedSubagents).toBeUndefined();
     expect(agent.promptMode).toBe("replace");
     expect(agent.inheritContext).toBeUndefined();
     expect(agent.runInBackground).toBeUndefined();
@@ -184,59 +181,6 @@ Just a prompt.`);
     expect(agent.systemPrompt).toBe("Just a system prompt, no frontmatter.");
   });
 
-  it("parses allowed_subagents: off by default, `all` wildcard, csv restriction", () => {
-    writeAgent("omitted", `---
----
-Off.`);
-    writeAgent("unrestricted", `---
-allowed_subagents: all
----
-Unrestricted.`);
-    writeAgent("wildcard", `---
-allowed_subagents: "*"
----
-Unrestricted.`);
-    writeAgent("mixed-case", `---
-allowed_subagents: scout, ALL
----
-Unrestricted.`);
-    writeAgent("none", `---
-allowed_subagents: none
----
-Off.`);
-    writeAgent("blank", `---
-allowed_subagents:
----
-Off.`);
-    writeAgent("restricted", `---
-allowed_subagents: scout, reviewer
----
-Restricted.`);
-
-    const result = loadCustomAgents(tmpDir);
-    expect(result.get("omitted")!.allowedSubagents).toBeUndefined();
-    expect(result.get("unrestricted")!.allowedSubagents).toBe("all");
-    expect(result.get("wildcard")!.allowedSubagents).toBe("all");
-    expect(result.get("mixed-case")!.allowedSubagents).toBe("all");
-    expect(result.get("none")!.allowedSubagents).toBeUndefined();
-    expect(result.get("blank")!.allowedSubagents).toBeUndefined();
-    expect(result.get("restricted")!.allowedSubagents).toEqual(["scout", "reviewer"]);
-  });
-
-  it("accepts booleans like extensions:/skills: do, instead of a type named \"true\"", () => {
-    writeAgent("bool-on", `---
-allowed_subagents: true
----
-On.`);
-    writeAgent("bool-off", `---
-allowed_subagents: false
----
-Off.`);
-
-    const result = loadCustomAgents(tmpDir);
-    expect(result.get("bool-on")!.allowedSubagents).toBe("all");
-    expect(result.get("bool-off")!.allowedSubagents).toBeUndefined();
-  });
 
   it("handles tools: none → empty array", () => {
     writeAgent("notool", `---
@@ -815,72 +759,9 @@ Bad memory.`);
     expect(result.get("bad-mem")!.memory).toBeUndefined();
   });
 
-  it("parses isolation: worktree", () => {
-    writeAgent("isolated-wt", `---
-description: Worktree agent
-isolation: worktree
----
-
-Isolated.`);
-
-    const result = loadCustomAgents(tmpDir);
-    expect(result.get("isolated-wt")!.isolation).toBe("worktree");
-  });
-
-  it("isolation defaults to undefined when omitted", () => {
-    writeAgent("no-isolation", `---
-description: Normal
----
-
-Normal.`);
-
-    const result = loadCustomAgents(tmpDir);
-    expect(result.get("no-isolation")!.isolation).toBeUndefined();
-  });
-
-  it("rejects invalid isolation mode", () => {
-    writeAgent("bad-isolation", `---
-isolation: docker
----
-
-Bad isolation.`);
-
-    const result = loadCustomAgents(tmpDir);
-    expect(result.get("bad-isolation")!.isolation).toBeUndefined();
-  });
-
-  // `isolation: off` is a veto, not a synonym for omitting the field: agent
-  // config outranks tool-call params, so it turns a caller's "worktree" back
-  // off. That is why it must survive parsing as "off" rather than undefined.
-  it("parses isolation: off", () => {
-    writeAgent("no-wt", `---
-description: Never worktree
-isolation: off
----
-
-No worktree.`);
-
-    const result = loadCustomAgents(tmpDir);
-    expect(result.get("no-wt")!.isolation).toBe("off");
-  });
-
   // pi's frontmatter parser is not YAML 1.1, so bare `off`/`no` stay strings
   // and only `false` becomes a boolean — accept the spellings an author is
   // likely to reach for rather than silently dropping them.
-  it.each([
-    ["false", "isolation: false"],
-    ["none", "isolation: none"],
-    ["no", "isolation: no"],
-  ])("accepts %s as a spelling of off", (name, line) => {
-    writeAgent(`off-${name}`, `---
-${line}
----
-
-Off.`);
-
-    const result = loadCustomAgents(tmpDir);
-    expect(result.get(`off-${name}`)!.isolation).toBe("off");
-  });
 
   // A YAML error in one file used to escape loadFromDir and abort the whole
   // extension load — pi exited 1 before the TUI. Regression for #212.
@@ -1172,7 +1053,6 @@ Prompt.`);
         model: "anthropic/claude-haiku-4-5",
         thinking: "low",
         maxTurns: 7,
-        allowedSubagents: ["Explore"],
         excludeExtensions: ["ext-beta"],
         disallowedTools: ["write"],
         inheritContext: true,
@@ -1180,13 +1060,11 @@ Prompt.`);
         outputTranscript: false,
         isolated: true,
         memory: "project",
-        isolation: "worktree",
       });
       expect(loaded.displayName).toBe("RT");
       expect(loaded.model).toBe("anthropic/claude-haiku-4-5");
       expect(loaded.thinking).toBe("low");
       expect(loaded.maxTurns).toBe(7);
-      expect(loaded.allowedSubagents).toEqual(["Explore"]);
       expect(loaded.excludeExtensions).toEqual(["ext-beta"]);
       expect(loaded.disallowedTools).toEqual(["write"]);
       expect(loaded.inheritContext).toBe(true);
@@ -1194,7 +1072,6 @@ Prompt.`);
       expect(loaded.outputTranscript).toBe(false);
       expect(loaded.isolated).toBe(true);
       expect(loaded.memory).toBe("project");
-      expect(loaded.isolation).toBe("worktree");
     });
 
     // The writer used to emit `run_in_background` only when truthy, so an
@@ -1230,12 +1107,6 @@ Prompt.`);
       const off = roundTrip({ extensions: false, skills: false });
       expect(off.extensions).toBe(false);
       expect(off.skills).toBe(false);
-    });
-
-    it("preserves allowed_subagents in both its list and `all` forms", () => {
-      expect(roundTrip({ allowedSubagents: "all" }).allowedSubagents).toBe("all");
-      expect(roundTrip({ allowedSubagents: ["Explore", "Plan"] }).allowedSubagents)
-        .toEqual(["Explore", "Plan"]);
     });
 
     // Eject only ever ran on built-in defaults before package agents became

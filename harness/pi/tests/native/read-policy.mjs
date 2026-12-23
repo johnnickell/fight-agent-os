@@ -48,7 +48,7 @@ for (const mode of ['policy-active', 'policy-missing']) {
   const {session} = await sdk.createAgentSession({cwd:root,agentDir,modelRuntime:runtime,model,settingsManager:settings,resourceLoader:loader,sessionManager:sdk.SessionManager.create(root,join(base,'sessions'))});
   session.agent.streamFunction = async()=>{const stream=createAssistantMessageEventStream();stream.push({type:'done',reason:'stop',message:message()});return stream;};
   let prompts=0;
-  await session.bindExtensions({mode:mode === 'enrolled-json'?'json':'tui',uiContext:mode === 'enrolled-json'?undefined:{setStatus(){},setFooter(){},notify(){},confirm:async()=>{prompts++;return false;},custom:async()=>{prompts++;return false;}},onError:error=>{throw error;}});
+  await session.bindExtensions({mode:mode === 'enrolled-json'?'json':'tui',uiContext:mode === 'enrolled-json'?undefined:{setStatus(){},notify(){},confirm:async()=>{prompts++;return false;},custom:async()=>{prompts++;return false;}},onError:error=>{throw error;}});
   async function call(name,args,allowed=true) {
     const tools=[...new Map([...session.agent.state.tools,...session._getCallableTools()].map(tool=>[tool.name,tool])).values()];
     const result=await runToolCall({type:'toolCall',id:randomUUID(),name,arguments:args},{tools,assistantMessage:message(),context:{messages:session.agent.state.messages,tools},beforeToolCall:ctx=>session.agent.beforeToolCall(ctx),afterToolCall:ctx=>session.agent.afterToolCall(ctx)});

@@ -27,15 +27,14 @@ import { runInChildSessionContext } from "./child-context.js";
 import { buildParentContext, extractText } from "./context.js";
 import { DEFAULT_AGENTS } from "./default-agents.js";
 import { detectEnv } from "./env.js";
+import type { CompiledSchema } from "./json-schema.js";
 import { buildMemoryBlock, buildReadOnlyMemoryBlock } from "./memory.js";
-import { createNestedSubagentTools, getMaxSubagentDepth, type NestedAgentManager } from "./nested-tools.js";
 import { sessionPackages } from "./package-resources.js";
 import { buildAgentPrompt, inheritableParentPrompt, type PromptExtras } from "./prompts.js";
 import { preloadSkills } from "./skill-loader.js";
 import { createStructuredCapture, createStructuredOutputTool, structuredRetryPrompt } from "./structured-output.js";
 import type { SubagentType, ThinkingLevel } from "./types.js";
 import type { LifetimeUsage } from "./usage.js";
-import type { CompiledSchema } from "./workflow/json-schema.js";
 
 /**
  * Tool names registered by THIS extension. Single source of truth so the
@@ -45,7 +44,6 @@ import type { CompiledSchema } from "./workflow/json-schema.js";
  */
 export const SUBAGENT_TOOL_NAMES = {
   AGENT: "Agent",
-  WORKFLOW: "SubagentWorkflow",
   GET_RESULT: "get_subagent_result",
   STEER: "steer_subagent",
 } as const;
@@ -272,20 +270,13 @@ export function installExtensionToolScope(
     narrowing: Map<string, Set<string>>;
     /** Bare `mcp__` entries from `tools:`; undefined leaves MCP tools to the rules above. */
     mcpToolPatterns: string[] | undefined;
-    /**
-     * Injected `customTools` to keep active regardless of the built-in list.
-     *
-     * Two kinds arrive here and they are blocked for different reasons: opt-in
-     * nested-delegation tools share EXCLUDED_TOOL_NAMES' names, and
-     * StructuredOutput is simply not a built-in, so neither survives a `keep`
-     * seeded from `toolNames`.
-     */
+    /** Injected structured output tools are not in the built-in tool list. */
     readmitToolNames: Set<string>;
-    /** Receives the scope check the child's nested-call gate extension applies. */
-    nestedCallGate: NestedCallGate;
+    /** Receives the scope check for calls made through other tools. */
+    toolCallGate: ToolCallGate;
   },
 ): void {
-  const { loader, toolNames, disallowedSet, extNames, narrowing, mcpToolPatterns, readmitToolNames, nestedCallGate } =
+  const { loader, toolNames, disallowedSet, extNames, narrowing, mcpToolPatterns, readmitToolNames, toolCallGate } =
     ctx;
 
   // The names allowed right now. Mirrors the `ext:` opt-in flip: when any `ext:`
@@ -373,7 +364,7 @@ export function installExtensionToolScope(
     if (event.type === "turn_end") renarrow();
   });
 
-  nestedCallGate.allows = (name) => inScope().has(name);
+  toolCallGate.allows = (name) => inScope().has(name);
 
   const priorBeforeToolCall = session.agent.beforeToolCall;
   session.agent.beforeToolCall = async (context, signal) => {
@@ -388,7 +379,7 @@ export function installExtensionToolScope(
 }
 
 /** Set once the child's tool scope is installed; until then the gate admits everything. */
-type NestedCallGate = { allows?: (name: string) => boolean };
+type ToolCallGate = { allows?: (name: string) => boolean };
 
 /**
  * Inline extension that applies the subagent's tool scope to calls a tool makes
@@ -399,7 +390,7 @@ type NestedCallGate = { allows?: (name: string) => boolean };
  */
 const SCOPE_GATE_NAME = "pi-subagents-scope";
 
-function scopeGateExtension(gate: NestedCallGate): InlineExtension {
+function scopeGateExtension(gate: ToolCallGate): InlineExtension {
   return {
     name: SCOPE_GATE_NAME,
     hidden: true,
@@ -522,28 +513,8 @@ export interface RunOptions {
   resumeSessionFile?: string;
   /**
    * True when another agent spawned this one. Only top-level agents get a
-   * handle, so only they can be reopened by name — which is the whole reason
-   * `rememberAgents` persists a session at all. A nested run's transcript would
-   * be unreachable by anything, so it stays in memory unless its own
-   * frontmatter asks otherwise.
-   */
-  nested?: boolean;
-  /**
-   * True when a workflow run spawned this agent. Its final text is the value
-   * `agent()` resolves to rather than a report a person reads, and the prompt
-   * says so — but only when `structuredOutput` is unset, since that child
-   * already has a `StructuredOutput` tool to answer through and two competing
-   * "this is how you return your answer" instructions is worse than one.
-   */
-  workflow?: boolean;
-  /** Override working directory (e.g. for worktree isolation). */
+  /** Working directory selected by the caller. */
   cwd?: string;
-  /**
-   * Directory the worktree copy was created from. Set only when `cwd` points
-   * into a worktree — the prompt then tells the agent to stay in the copy
-   * instead of following the inherited parent prompt back to the main tree.
-   */
-  worktreeBase?: string;
   /**
    * Where .pi config is discovered (project extensions, skills, pi settings,
    * agent memory). Default: same as the working directory. The manager sets
@@ -554,8 +525,6 @@ export interface RunOptions {
    * WARNING for future callers: if you pass `cwd` pointing at a directory the
    * user didn't open, you almost certainly must pass `configCwd` too —
    * omitting it makes the target's `.pi` extensions execute in this process.
-   * (Worktree isolation is the one intentional exception: its copy IS the
-   * parent's repo, so config resolving inside it is correct.)
    */
   configCwd?: string;
   /** Called on tool start/end with activity info. */
@@ -598,13 +567,6 @@ export interface RunOptions {
    * fails at the call that wrote it rather than inside the child.
    */
   structuredOutput?: CompiledSchema;
-  /** Runtime bridge for opt-in child-safe nested delegation. */
-  nestedRuntime?: {
-    manager: NestedAgentManager;
-    parentAgentId: string;
-    depth: number;
-    maxSubagentDepth?: number;
-  };
 }
 
 export interface RunResult {
@@ -628,10 +590,6 @@ export interface RunResult {
    * The validated `StructuredOutput` payload as canonical JSON, when the caller
    * asked for a schema and the child produced one.
    *
-   * Deliberately not folded into {@link responseText}: `record.result` picks up
-   * a worktree branch note on the way out, which would leave the caller with
-   * unparseable JSON, and merging the two would make "produced structured
-   * output" indistinguishable from "happened to answer in JSON".
    */
   structuredJson?: string;
   /** Whether the extra structured-output prompt had to be sent. */
@@ -841,14 +799,14 @@ export async function loadAgentResources(ctx: ExtensionContext, effectiveCwd: st
   // does not grant trust in the child cwd to MCP or other bound extensions.
   const sessionSettingsManager = evidenceOnly || resolve(effectiveCwd) === resolve(configCwd) ? settingsManager :
     Object.assign(sessionPackages(SettingsManager.create(configCwd, agentDir, { projectTrusted })), { isProjectTrusted: () => false });
-  const nestedCallGate: NestedCallGate = {};
+  const toolCallGate: ToolCallGate = {};
   const loader = new DefaultResourceLoader({
     settingsManager,
     extensionFactories: [
       { name: "codemode", factory: createCodemodeExtension(), builtin: true, replaceable: true },
       { name: "tool-search", factory: createToolSearchExtension(), builtin: true, replaceable: true },
       { name: "mcp", factory: createMcpExtension(), builtin: true, replaceable: true },
-      ...(noExtensions ? [] : [scopeGateExtension(nestedCallGate)]),
+      ...(noExtensions ? [] : [scopeGateExtension(toolCallGate)]),
     ],
     disabledBuiltinExtensions: process.argv.some(a => a === "--no-extensions" || a === "-ne")
       ? ["codemode", "tool-search", "mcp"] : process.argv.includes("--no-mcp") ? ["mcp"] : undefined,
@@ -865,7 +823,7 @@ export async function loadAgentResources(ctx: ExtensionContext, effectiveCwd: st
     appendSystemPromptOverride: () => [],
   });
   await runInChildSessionContext(() => loader.reload());
-  return { agentDir, loader, settingsManager, sessionSettingsManager, nestedCallGate, discoveredNames, keepNames, excludeNames, noExtensions };
+  return { agentDir, loader, settingsManager, sessionSettingsManager, toolCallGate, discoveredNames, keepNames, excludeNames, noExtensions };
 }
 
 export async function runAgent(
@@ -877,7 +835,7 @@ export async function runAgent(
   const config = getConfig(type);
   const agentConfig = getAgentConfig(type);
 
-  // Resolve working directory: worktree override > parent cwd
+  // Use the caller-selected directory or the parent cwd.
   const effectiveCwd = options.cwd ?? ctx.cwd;
   // Filesystem work happens in effectiveCwd; config discovery in configCwd.
   // They differ only for SpawnOptions.cwd spawns (config stays with the parent).
@@ -890,8 +848,6 @@ export async function runAgent(
 
   // Build prompt extras (memory, skill preloading)
   const extras: PromptExtras = {};
-  if (options.worktreeBase) extras.worktreeBase = options.worktreeBase;
-  if (options.workflow && !options.structuredOutput) extras.workflowChild = true;
 
   // Resolved here, not by each caller: mention and RPC spawns pass no `isolated`,
   // and the agent file's value must hold on every path.
@@ -967,7 +923,7 @@ export async function runAgent(
   const { extNames, narrowing } = parseExtSelectors(
     isolated ? [] : (agentConfig?.extSelectors ?? []),
   );
-  const { agentDir, loader, settingsManager, sessionSettingsManager, nestedCallGate, discoveredNames, keepNames, excludeNames, noExtensions } =
+  const { agentDir, loader, settingsManager, sessionSettingsManager, toolCallGate, discoveredNames, keepNames, excludeNames, noExtensions } =
     await loadAgentResources(ctx, effectiveCwd, { config, configCwd, isolated, evidenceOnly: options.evidenceOnly, noSkills, systemPrompt });
   const hasExcludes = excludeNames.size > 0;
 
@@ -1058,31 +1014,6 @@ export async function runAgent(
     ? new Set(agentConfig.disallowedTools)
     : undefined;
 
-  // Nested delegation tools (opt-in, ownership-scoped). Empty unless the agent
-  // set `allowed_subagents` and a nestedRuntime was provided — and never when
-  // isolated. Their names collide with EXCLUDED_TOOL_NAMES by design, so the
-  // scoping below re-admits them explicitly (registry deny + active-set narrow).
-  const effectiveMaxDepth = options.nestedRuntime?.maxSubagentDepth ?? getMaxSubagentDepth();
-  // At (or past) the cap this agent can never spawn, so it can never own a child
-  // to fetch from or steer either — inject nothing rather than three tools whose
-  // every call is an error. This is also what makes `maxSubagentDepth` 0/1 mean
-  // "nesting off" instead of "nesting always fails".
-  const nestedRuntime = options.nestedRuntime && options.nestedRuntime.depth < effectiveMaxDepth
-    ? options.nestedRuntime
-    : undefined;
-  const nestedTools = agentConfig?.allowedSubagents && nestedRuntime && !isolated
-    ? createNestedSubagentTools({
-        manager: nestedRuntime.manager,
-        pi: options.pi,
-        parentAgentId: nestedRuntime.parentAgentId,
-        depth: nestedRuntime.depth,
-        maxSubagentDepth: effectiveMaxDepth,
-        allowedSubagents: agentConfig.allowedSubagents,
-        configCwd,
-      })
-    : [];
-  const nestedToolNames = new Set(nestedTools.map(tool => tool.name));
-
   // The `agent({ schema })` contract: this child reports its answer by calling
   // StructuredOutput, and `structuredJson` below is what the caller reads. The
   // schema was already compiled by whoever asked for it, so a bad one failed
@@ -1092,18 +1023,6 @@ export async function runAgent(
     ? [createStructuredOutputTool(options.structuredOutput, structuredCapture)]
     : [];
   const structuredToolNames = new Set(structuredTools.map(tool => tool.name));
-  // Re-admitted together at every gate below. Kept as one set so a new injected
-  // tool cannot be added to some of the three gates and forgotten at the rest.
-  //
-  // `disallowed_tools` is applied HERE rather than at the gates, because the two
-  // kinds answer to it differently: a nested delegation tool is an opt-in the
-  // agent's own frontmatter can take back, while StructuredOutput exists only
-  // because this call asked for a schema — removing it would make the request
-  // unsatisfiable by construction rather than merely restricted.
-  const readmitToolNames = new Set([
-    ...[...nestedToolNames].filter(name => !disallowedSet?.has(name)),
-    ...structuredToolNames,
-  ]);
 
   // As in Claude Code, refuse an agent whose `tools:` list resolved to nothing: with
   // no tool it can only narrate calls it cannot make. Extension tools register after
@@ -1125,7 +1044,7 @@ export async function runAgent(
   if (
     (unrecognized.length > 0 || unmatched.length > 0) &&
     toolNames.every((n) => !BUILTIN_TOOL_NAMES.includes(n) || disallowedSet?.has(n)) &&
-    readmitToolNames.size === 0 &&
+    structuredToolNames.size === 0 &&
     !extensionToolsPossible
   ) {
     const reasons = [
@@ -1172,32 +1091,19 @@ export async function runAgent(
   let sessionTools: string[] | undefined;
   let sessionExcludeTools: string[] | undefined;
   if (noExtensions) {
-    // Strict allowlist: built-ins the agent asked for, plus any opt-in nested
-    // tools (whose names would otherwise be dropped as EXCLUDED_TOOL_NAMES).
     sessionTools = [
       ...toolNames.filter(
         (t) => !EXCLUDED_TOOL_NAMES.includes(t) && !disallowedSet?.has(t),
       ),
-      ...[...nestedToolNames].filter((t) => !disallowedSet?.has(t)),
-      // Not filtered through `disallowedSet`, unlike the nested tools above:
-      // the caller asked for a schema, and removing the only tool that can
-      // satisfy it would make the request unsatisfiable by construction rather
-      // than merely restricted.
       ...structuredToolNames,
     ];
   } else {
-    // Deny the orchestration tools EXCEPT the nested ones this agent opted into —
-    // those are injected as customTools and must survive the registry gate.
-    const denyTools = new Set<string>(
-      EXCLUDED_TOOL_NAMES.filter((t) => !nestedToolNames.has(t)),
-    );
+    const denyTools = new Set<string>(EXCLUDED_TOOL_NAMES);
     // Keep only the built-ins the agent asked for — deny the rest.
     for (const name of BUILTIN_TOOL_NAMES) {
       if (!builtinToolNameSet.has(name)) denyTools.add(name);
     }
     if (disallowedSet) {
-      // disallowed_tools wins even over an opt-in nested tool of the same name.
-      // Not over StructuredOutput, though — see the allowlist branch above.
       for (const name of disallowedSet) {
         if (!structuredToolNames.has(name)) denyTools.add(name);
       }
@@ -1210,7 +1116,7 @@ export async function runAgent(
   // Frontmatter wins when it says anything; otherwise the project default,
   // which `rememberAgents` supplies for top-level agents only. Same precedence
   // as `outputTranscript`.
-  const persistSession = !options.evidenceOnly && (options.sessionDir !== undefined || (agentConfig?.persistSession ?? (!options.nested && rememberAgents)));
+  const persistSession = !options.evidenceOnly && (options.sessionDir !== undefined || (agentConfig?.persistSession ?? rememberAgents));
   const parentSessionFile = ctx.sessionManager?.getSessionFile?.();
   const sessionManager = !options.evidenceOnly && options.resumeSessionFile
     // Reopening an existing conversation: the file already carries its own
@@ -1248,7 +1154,7 @@ export async function runAgent(
     ...(parentModelRuntime !== undefined && { modelRuntime: parentModelRuntime as never }),
     model,
     tools: sessionTools,
-    customTools: [...nestedTools, ...structuredTools],
+    customTools: structuredTools,
     resourceLoader: loader,
   };
   if (sessionExcludeTools) {
@@ -1308,8 +1214,8 @@ export async function runAgent(
       extNames,
       narrowing,
       mcpToolPatterns: isolated ? undefined : agentConfig?.mcpToolPatterns,
-      readmitToolNames,
-      nestedCallGate,
+      readmitToolNames: structuredToolNames,
+      toolCallGate,
     });
   }
 

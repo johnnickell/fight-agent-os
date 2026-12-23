@@ -18,11 +18,8 @@ vi.mock("../src/agent-runner.js", async () => {
 });
 
 import { AgentManager } from "../src/agent-manager.js";
-import { agentRecordEntryData, worktreeLost } from "../src/agent-record-entry.js";
 import { runAgent } from "../src/agent-runner.js";
 import subagentsExtension from "../src/index.js";
-import type { AgentRecord } from "../src/types.js";
-import { createWorkflowHost } from "../src/workflow/host.js";
 import { ctx, type Hermetic, hermeticDir, makePi, textOf } from "./helpers/boot-extension.js";
 
 const MANAGER_KEY = Symbol.for("pi-subagents:manager");
@@ -36,7 +33,7 @@ let sessionFile: string;
 
 beforeEach(() => {
   // No transcripts: they would stream from the stub session's events.
-  hermetic = hermeticDir({ settings: { schedulingEnabled: false, outputTranscript: false } });
+  hermetic = hermeticDir({ settings: { outputTranscript: false } });
   sessionDir = mkdtempSync(join(tmpdir(), "pi-evicted-resume-"));
   sessionFile = join(sessionDir, "child.jsonl");
   writeFileSync(sessionFile, "");
@@ -142,7 +139,7 @@ describe("Agent({ resume }) once the live record is gone", () => {
   });
 
   it("appends to the agent's transcript instead of starting it over", async () => {
-    writeFileSync(join(hermetic!.dir, ".pi", "subagents.json"), JSON.stringify({ schedulingEnabled: false, outputTranscript: true }));
+    writeFileSync(join(hermetic!.dir, ".pi", "subagents.json"), JSON.stringify({ outputTranscript: true }));
     const branch: any[] = [];
     settleWith("FIRST-RUN", sessionFile);
     const first = boot(branch);
@@ -229,18 +226,6 @@ describe("Agent({ resume }) once the live record is gone", () => {
     expect(runAgent).toHaveBeenCalledTimes(1);
   });
 
-  it("still refuses to combine resume with schedule", async () => {
-    const branch: any[] = [];
-    const id = await finishedAgent(branch);
-    writeFileSync(join(hermetic!.dir, ".pi", "subagents.json"), JSON.stringify({ schedulingEnabled: true, outputTranscript: false }));
-
-    const { agent } = boot(branch);
-    const res = await agent({ prompt: "Continue.", resume: id, schedule: "+5m" });
-
-    expect(textOf(res)).toContain("Cannot combine `schedule` with `resume`");
-    expect(runAgent).toHaveBeenCalledTimes(1);
-  });
-
   it("still reports an id with no saved record as not found", async () => {
     const branch: any[] = [];
     await finishedAgent(branch);
@@ -250,24 +235,6 @@ describe("Agent({ resume }) once the live record is gone", () => {
 
     expect(textOf(res)).toContain("Agent not found");
     expect(runAgent).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("worktreeLost", () => {
-  const wt = { path: "/wt/a", branch: "pi-agent-a", baseSha: "abc", workPath: "/wt/a" };
-
-  it("is set only when a worktree held the agent's work", () => {
-    expect(worktreeLost({})).toBe(false);
-    expect(worktreeLost({ worktree: wt, worktreeResult: { hasChanges: false } })).toBe(false);
-    expect(worktreeLost({ worktree: wt, worktreeResult: { hasChanges: true, branch: "pi-agent-a" } })).toBe(true);
-    // Failed before cleanup reported anything: its edits may be anywhere.
-    expect(worktreeLost({ worktree: wt })).toBe(true);
-  });
-
-  it("is saved in the record entry only when set", () => {
-    const base = { id: "a", type: "Explore", description: "d", status: "completed", startedAt: 0 } as AgentRecord;
-    expect(agentRecordEntryData(base)).not.toHaveProperty("worktreeLost", expect.anything());
-    expect(agentRecordEntryData({ ...base, worktree: wt, worktreeResult: { hasChanges: true } }).worktreeLost).toBe(true);
   });
 });
 
@@ -282,83 +249,5 @@ describe("reclaiming an id", () => {
     ).toThrow(id);
     expect(manager.getRecord(id)?.description).toBe("first");
     manager.dispose();
-  });
-});
-
-describe("a workflow's resume once the manager evicted the child", () => {
-  /** A stub manager whose resume finds nothing live, as after eviction. */
-  function evictingManager(file: string | undefined, firstRun: Partial<AgentRecord> = {}) {
-    const settled = (overrides: Partial<AgentRecord> = {}) =>
-      ({
-        id: "child-7",
-        type: "general-purpose",
-        description: "worker",
-        status: "completed",
-        result: "done",
-        toolUses: 0,
-        startedAt: 0,
-        lifetimeUsage: { input: 0, output: 0, cacheWrite: 0 },
-        compactionCount: 0,
-        sessionFile: file,
-        ...overrides,
-      }) as AgentRecord;
-    const spawnAndWait = vi.fn(async (_pi: any, _ctx: any, _type: string, _prompt: string, options: any, onSpawned?: (id: string) => void) => {
-      const record = settled(options.reclaim ? { result: "fixed" } : firstRun);
-      onSpawned?.(record.id);
-      return { id: record.id, record };
-    });
-    const resume = vi.fn(async () => undefined);
-    return { manager: { spawnAndWait, resume, abort: vi.fn() } as unknown as AgentManager, spawnAndWait, resume };
-  }
-
-  const request = { agentId: "wf-agent-0", index: 0, prompt: "build it", label: "worker", agentType: "general-purpose" };
-
-  it("reopens the child's saved session under the same id, still owned by the run", async () => {
-    const stub = evictingManager(sessionFile);
-    const host = createWorkflowHost({ pi: {} as any, ctx: ctx(), manager: stub.manager, workflowId: "wf-1" });
-
-    await host.spawnAgent(request);
-    const resumed = await host.resumeAgent?.("wf-agent-0", "fix the review findings");
-
-    const [, , type, prompt, options] = stub.spawnAndWait.mock.calls[1];
-    expect(type).toBe("general-purpose");
-    expect(prompt).toBe("fix the review findings");
-    expect(options).toMatchObject({ resumeSessionFile: sessionFile, reclaim: { id: "child-7" }, workflowId: "wf-1" });
-    expect(resumed).toMatchObject({ ok: true, text: "fixed" });
-  });
-
-  const wt = { path: "/wt/c", branch: "pi-agent-c", baseSha: "abc", workPath: "/wt/c" };
-
-  it("refuses, starting nothing, when the child's worktree held its work", async () => {
-    const stub = evictingManager(sessionFile, { worktree: wt, worktreeResult: { hasChanges: true, branch: "pi-agent-c" } });
-    const host = createWorkflowHost({ pi: {} as any, ctx: ctx(), manager: stub.manager, workflowId: "wf-1" });
-
-    await host.spawnAgent(request);
-    const resumed = await host.resumeAgent?.("wf-agent-0", "fix it");
-
-    expect(resumed).toEqual({ ok: false, error: "Agent child-7 cannot be resumed — its worktree no longer exists." });
-    expect(stub.spawnAndWait).toHaveBeenCalledTimes(1);
-  });
-
-  it("reopens a child whose worktree was removed clean", async () => {
-    const stub = evictingManager(sessionFile, { worktree: wt, worktreeResult: { hasChanges: false } });
-    const host = createWorkflowHost({ pi: {} as any, ctx: ctx(), manager: stub.manager, workflowId: "wf-1" });
-
-    await host.spawnAgent(request);
-    const resumed = await host.resumeAgent?.("wf-agent-0", "fix it");
-
-    expect(resumed).toMatchObject({ ok: true, text: "fixed" });
-  });
-
-  it("refuses, starting nothing, when the child's session file is gone", async () => {
-    const stub = evictingManager(sessionFile);
-    const host = createWorkflowHost({ pi: {} as any, ctx: ctx(), manager: stub.manager });
-
-    await host.spawnAgent(request);
-    rmSync(sessionFile);
-    const resumed = await host.resumeAgent?.("wf-agent-0", "fix it");
-
-    expect(resumed).toEqual({ ok: false, error: "Agent child-7 cannot be resumed — its session is gone." });
-    expect(stub.spawnAndWait).toHaveBeenCalledTimes(1);
   });
 });

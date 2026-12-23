@@ -13,7 +13,6 @@
  * completion-notification race, and what protocol version 2 does not promise.
  */
 
-import { isTopLevelAgent } from "./agent-manager.js";
 import { type ModelRegistry, resolveModel } from "./model-resolver.js";
 import { checkModelScope } from "./model-scope.js";
 import type { AgentRecord } from "./types.js";
@@ -38,12 +37,7 @@ export interface SpawnCapable {
   /** Resolves once the spawned agent is running; rejects on a startup failure. */
   awaitStartup(id: string): Promise<void>;
   abort(id: string): boolean;
-  /**
-   * The record behind an id, for the stop handler's ownership check. Narrowed
-   * to the two fields `isTopLevelAgent` reads, so the RPC layer keeps its
-   * deliberately shallow view of the manager.
-   */
-  getRecord(id: string): Pick<AgentRecord, "parentAgentId" | "workflowId"> | undefined;
+  getRecord(id: string): AgentRecord | undefined;
   /**
    * Mark a settled agent's result as read by the caller, suppressing the
    * completion notification — what `get_subagent_result` does when it returns
@@ -114,9 +108,7 @@ export function registerRpcHandlers(deps: RpcDeps): RpcHandle {
 
       // Cross-extension RPC callers (e.g. pi-tasks TaskExecute) naturally
       // forward serializable values, so options.model can be a string like
-      // "openai-codex/gpt-5.5". Resolve it to a real Model instance here
-      // — same pattern the scheduler path already uses — so the spawned
-      // agent's auth lookup doesn't crash with "No API key found for
+      // Resolve the ID to a real Model instance so auth does not fail with "No API key found for
       // undefined".
       let normalizedOptions = options ?? {};
       // `!= null` on purpose: a JSON-forwarding caller can serialize an unset
@@ -162,25 +154,14 @@ export function registerRpcHandlers(deps: RpcDeps): RpcHandle {
       }
 
       const id = manager.spawn(pi, ctx, type, prompt, normalizedOptions);
-      // With isolation: "worktree" the agent starts asynchronously — wait for
-      // it, so a strict-isolation failure is still an error envelope rather
-      // than an id for an agent that never ran.
       await manager.awaitStartup(id);
       return { id };
     },
   );
 
-  // Only the session's own agents are this RPC's to stop or steer. A nested
-  // child or a workflow's agent is owned by something that is *waiting on it*,
-  // and aborting or redirecting it out from under that owner turns another
-  // extension's request into a failed step here. Defence in depth rather than
-  // a live hole: no RPC hands out agent ids, so a caller has no ordinary way to
-  // name one it does not own — but the guard is cheap and the id may leak some
-  // other way. Same refuse-what-we-should-not-touch stance as `consume` below.
   const assertOwned = (agentId: string): void => {
     const record = manager.getRecord(agentId);
     if (!record) throw new Error("Agent not found");
-    if (!isTopLevelAgent(record)) throw new Error("Agent is owned by another agent or workflow");
   };
 
   const unsubStop = handleRpc<{ requestId: string; agentId: string }>(

@@ -33,11 +33,6 @@ describe("documented defaults (README:441)", () => {
     expect(getDefaultMaxTurns()).toBeUndefined();
   }, HEAVY_REIMPORT_MS);
 
-  it("nested subagent depth defaults to 2", async () => {
-    const { getMaxSubagentDepth } = await import("../src/nested-tools.js");
-    expect(getMaxSubagentDepth()).toBe(2);
-  });
-
   // Raised from 4 when top-level spawns started defaulting to background:
   // foreground bypasses the pool entirely, so a limit tuned for opt-in
   // background would now queue the tail of ordinary parallel fan-outs.
@@ -64,11 +59,10 @@ describe("documented defaults (README:441)", () => {
     }
   });
 
-  it("top-level spawns default to background, nested spawns to foreground", async () => {
+  it("spawns default to background", async () => {
     const { resolveAgentInvocationConfig } = await import("../src/invocation-config.js");
     // The setting's default (true) is what index.ts passes for top-level calls.
     expect(resolveAgentInvocationConfig(undefined, {}, { defaultRunInBackground: true }).runInBackground).toBe(true);
-    // nested-tools.ts passes false unconditionally.
     expect(resolveAgentInvocationConfig(undefined, {}, { defaultRunInBackground: false }).runInBackground).toBe(false);
     // An explicit param still wins over either default.
     expect(resolveAgentInvocationConfig(undefined, { run_in_background: false }, { defaultRunInBackground: true }).runInBackground).toBe(false);

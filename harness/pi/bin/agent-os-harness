@@ -166,7 +166,7 @@ function qualify(path) {
     const diagnostics = (result.stderr ?? '').replace(
       /^Warning: No models available\. Use \/login to log into a provider via OAuth or API key\. See:\r?\n(?:  [^\r\n]+\/docs\/(?:providers|models)\.md\r?\n){2}/m, '').trim();
     if (result.status !== 0 || diagnostics || !help.includes('--no-approve') ||
-        !help.includes('--fight-header') || !help.includes('--fight-tool-policy')) {
+        !help.includes('--fight-tool-policy')) {
       fail('Pi did not expose the required package and project-scope capabilities.');
     }
     return { pi: version, node: process.versions.node, platform: process.platform, arch: process.arch,

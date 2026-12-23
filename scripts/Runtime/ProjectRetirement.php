@@ -18,12 +18,11 @@ final class ProjectRetirement
      */
     public static function lookup(string $supplier, Installation $target, ?string $task): array
     {
-        $allowMissing = getenv('FIGHT_INGRESS_SUPPLIER') === false;
         $selection = DomainBinding::lookup(
             $supplier,
             $target,
             null,
-            allowMissing: $allowMissing,
+            allowMissing: !self::explicitSupplier(),
             includeInstance: true
         );
         Native::require(($selection['binding']['task'] ?? $task) === $task, 'Binding belongs to another TASK');
@@ -55,7 +54,7 @@ final class ProjectRetirement
                 'QA slot or ref has a registered owner: '.$entry['path']
             );
         }
-        $registry = DomainBinding::inventory($supplier, required: getenv('FIGHT_INGRESS_SUPPLIER') !== false);
+        $registry = DomainBinding::inventory($supplier, required: self::explicitSupplier());
         $bindings = $registry['projects'][$root]['bindings'] ?? [];
         Native::require(!in_array($task, array_column($bindings, 'task'), true), 'Original TASK binding remains');
         foreach ($slots as $checkout) {
@@ -163,6 +162,14 @@ final class ProjectRetirement
         fclose($lock);
 
         return 0;
+    }
+
+    /**
+     * Checks whether the original supplier requires an existing registry
+     */
+    private static function explicitSupplier(): bool
+    {
+        return getenv('FIGHT_INGRESS_SUPPLIER') !== false && getenv('FIGHT_PROJECT_IMPLICIT_SUPPLIER') !== '1';
     }
 
     /**

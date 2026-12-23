@@ -27,7 +27,7 @@ try {
     'docs/audit-runs/README.md', 'docs/audit-runs/audit-report-flow.png',
     'docs/pi-build-publication/README.md', 'docs/pi-build-publication/publication-flow.png', 'docs/pi-build-publication/simplify-flow.png',
     'build-admission-recovery/README.md', 'build-admission-recovery/draft-admission.png', 'build-admission-recovery/refused-stage.png',
-    'COMPACTION.md', 'TOOL_POLICY.md', 'bin/fight-theme', 'agnoster/fight-theme.zsh',
+    'COMPACTION.md', 'TOOL_POLICY.md',
     `${engine}/src/ui/fleet-list.ts`, `${engine}/src/ui/conversation-viewer.ts`,
     `${engine}/README.md`, `${engine}/docs/packages.md`,
   ]) assert.ok(files.includes(path.replace(/^\.\//, '')), `Missing packaged file: ${path}`);
@@ -36,14 +36,15 @@ try {
       `Missing packaged directory: ${directory}`);
   }
   const bundled = files.filter(path => path.startsWith('node_modules/'));
-  assert.deepEqual([...new Set(bundled.map(path => path.split('/')[1]))].sort(), ['croner', 'nanoid']);
-  for (const dep of ['croner', 'nanoid']) {
-    assert.equal(JSON.parse(extract(`node_modules/${dep}/package.json`)).version, manifest.dependencies[dep]);
-  }
+  assert.deepEqual([...new Set(bundled.map(path => path.split('/')[1]))], ['nanoid']);
+  assert.equal(JSON.parse(extract('node_modules/nanoid/package.json')).version, manifest.dependencies.nanoid);
   assert.ok(!files.some(path => !bundled.includes(path) && /(^|\/)(node_modules|tests?|scripts)\//.test(path)),
     'Packaged development files');
   assert.ok(!files.some(path => /(^|\/)(\.npmrc|\.env[^/]*|auth\.json|settings\.json|\.git)(\/|$)/.test(path)),
     'Packaged local configuration');
+  assert.ok(!files.some(path => path.startsWith(`${engine}/`) &&
+    /(?:^|\/)(?:workflows?(?:[\/-]|\.md$)|schedule(?:[-.]|\/)|nested-tools\.ts$|worktree\.ts$)/.test(path)),
+  'Packaged retired worker automation');
   assert.ok(!files.some((path) => path.endsWith('.py')), 'Packaged Python source');
   for (const path of ['LICENSE', `${engine}/LICENSE`]) {
     assert.deepEqual(extract(path), readFileSync(join(root, path)), `Changed packaged license: ${path}`);

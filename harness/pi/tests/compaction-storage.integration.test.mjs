@@ -71,7 +71,7 @@ for (const scenario of ['partial history on reopen', 'non-private session', 'his
       settingsManager, resourceLoader, sessionManager: storage, tools: ['fight_compaction_timing'] });
     t.after(() => session.dispose());
     const errors = [];
-    await session.bindExtensions({ mode: 'tui', uiContext: { setStatus() {}, setFooter() {}, notify() {} }, onError: error => errors.push(error) });
+    await session.bindExtensions({ mode: 'tui', uiContext: { setStatus() {}, notify() {} }, onError: error => errors.push(error) });
     const run = async action => {
       nextAction = action;
       await session.prompt('Synthetic timing action');

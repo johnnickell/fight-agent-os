@@ -10,7 +10,7 @@ require_once __DIR__.'/Runtime/autoload.php';
 umask(0077);
 $args = array_slice($argv ?? [], 1);
 if ($args === ['--help']) {
-    echo "Usage: fight-project SLUG {worktree|up|status|logs|stop|down} {TASK-NNNNN|--main}\n";
+    echo "Usage: fight-project SLUG {worktree|up|status|logs|stop|down|allocation} {TASK-NNNNN|--main}\n";
     exit(0);
 }
 try {

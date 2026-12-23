@@ -5,8 +5,8 @@
 `vendor/pi-subagents/` is the one Fight-maintained MIT-licensed upstream engine, not a submodule, separate
 installation, second scheduler or alternate session engine. Its [README](vendor/pi-subagents/README.md) records
 upstream 0.23.1/base `50460b5df6934c4237983a504808a04ee0f8a0a0`, attribution and maintained hooks. Fight owns
-workflow policy; the engine owns SDK execution and the live Pi view. Automatic worktree management, scheduling,
-workflows and nesting stay disabled in the supported profile.
+workflow policy; the engine owns SDK execution and the live Pi view. It does not ship the upstream scheduler,
+workflow runner, automatic worktree manager or recursive delegation.
 
 TASK-00560's real Engineer/Herdr journey has independent acceptance recorded in its TASK. TASK-00561 extends that
 boundary to all four roles and makes SDK execution the sole fresh Build default after bounded independent
@@ -29,8 +29,7 @@ Before starting a deliberately selected new installation:
    `pi -e` alone does not make package agents discoverable to the engine. Source-local installs need explicit
    `npm --prefix harness/pi ci --ignore-scripts --legacy-peer-deps --no-audit --no-fund`; copied npm installations
    install declared dependencies. Pi is capability-qualified, never version-equality gated.
-3. In upstream `/agents`, confirm worktree isolation/workflows/scheduling/nesting disabled, strict agent files,
-   no fallback/default agents and only Fight package agents. Inspect local agent-definition collisions rather
+3. In `/agents`, confirm strict agent files, no fallback/default agents and only Fight package agents. Inspect local agent-definition collisions rather
    than assuming a package name proves provenance.
 4. Restart only the intended client at a safe boundary. Preserve operator credentials, account settings, existing
    sessions and historical receipts. Applying this candidate to a shared everyday installation is a separate
