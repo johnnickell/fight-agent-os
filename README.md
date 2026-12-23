@@ -6,8 +6,8 @@
 # Fight Agent OS
 
 An open-source software factory: software to build software. Fight brings engineering planning,
-agent-assisted implementation, independent review and delivery into a customized Pi terminal and a
-browser dashboard.
+agent-assisted implementation, independent review and delivery into the Pi terminal and a browser
+dashboard.
 
 ## Project status
 
@@ -29,8 +29,8 @@ React/TypeScript.
   without deleting local files. The [Wayfinder API](docs/engineering/wayfinder-authority/README.md)
   previews, creates and reads Project maps and tickets backed by PostgreSQL event streams. It does not
   switch existing records away from Markdown. Browser Planning and database cutover remain planned.
-- **Agent tooling:** the Pi package provides terminal presentation, workflow roles, local skills and
-  stage coordination. Complete managed execution, isolation, accounting and recovery remain under
+- **Agent tooling:** the Fight package adds workflow roles, local skills and stage coordination to
+  Pi's native terminal interface. Complete managed execution, isolation, accounting and recovery remain under
   development; a worktree or workflow role is not a security sandbox.
 - **Local development:** Docker tooling, HTTPS, isolated worktree runtimes and optional local-domain
   registration are available. Agent OS uses a [versioned PHP tooling provider](docs/engineering/LOCAL_TOOLING.md#shared-php-tooling-api-1)
@@ -293,10 +293,9 @@ work, independent acceptance or source repairs. See the [skill boundary and adop
 
 ## Fight terminal
 
-The optional [Pi package](harness/pi/README.md) adds Fight's terminal interface and workflow tools.
-Follow its prerequisites, installation and profile-migration instructions before enabling it.
-Start `pi` directly in your checkout. [Follow subagents in the same window](harness/pi/README.md#follow-a-subagent-in-pi)
-and [choose a saved Pi and agnoster palette](harness/pi/README.md#save-matching-pi-and-agnoster-themes).
+The optional [Pi package](harness/pi/README.md) adds Fight workflow tools and live subagent conversations
+without replacing Pi's terminal presentation. Follow its installation and profile-migration instructions,
+then start `pi` in your checkout to [follow subagents in the same window](harness/pi/README.md#follow-a-subagent-in-pi).
 
 ## Documentation
 
