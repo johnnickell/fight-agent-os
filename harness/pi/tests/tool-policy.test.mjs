@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync,
-  readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync,
+  readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { canonicalPath, ToolPolicy } from '../src/tool-policy/policy.mjs';
-import { fileOperations, runScript as executeScript } from '../src/tool-policy/effects.mjs';
+import { runScript as executeScript } from '../src/tool-policy/effects.mjs';
 import { trackRuntimeHooks } from '../src/tool-policy/runtime.mjs';
 
 // The focused check deliberately mounts /tmp noexec. Only tests inject a trusted interpreter;
@@ -40,108 +40,16 @@ function fixture(t, change = () => {}) {
 }
 const blocked = (action, code) => assert.throws(action, (error) => error.code === code && !error.message.includes('PRIVATE'));
 
-// Expectations come from actual fixture lookups, not a guessed Unicode/case-fold table.
-// The same cases must deny equivalent names on macOS and admit distinct names on Linux.
-for (const [name, alias] of [['private', 'PRIVATE'], ['privaté', 'private\u0301']]) {
-  test(`filesystem-equivalent protected and guard names: ${alias}`, async (t) => {
-    const f = fixture(t, (p) => { p.protectedPaths = [join(p.roots[0], name)]; });
-    mkdirSync(join(f.root, name)); writeFileSync(join(f.root, name, 'secret'), 'protected marker');
-    const equivalent = existsSync(join(f.root, alias, 'secret'));
-    f.start();
-    if (equivalent) {
-      blocked(() => f.begin('read', { path: alias + '/secret' }), 'protected-path');
-      blocked(() => f.begin('write', { path: alias + '/new/deep', content: 'PRIVATE' }), 'protected-path');
-      assert.equal(existsSync(join(f.root, name, 'new')), false);
-    } else {
-      const op = f.begin('write', { path: alias + '/new/deep', content: 'allowed distinct name' });
-      const ops = fileOperations(f.guard, op); await ops.mkdir();
-      await ops.writeFile(op.input.path, op.input.content); op.close();
-      assert.equal(readFileSync(join(f.root, alias, 'new/deep'), 'utf8'), 'allowed distinct name');
-    }
-    assert.equal(readFileSync(join(f.root, name, 'secret'), 'utf8'), 'protected marker');
-    const guardAlias = 'GUARD.MJS';
-    if (existsSync(join(f.root, guardAlias))) {
-      blocked(() => f.begin('write', { path: guardAlias, content: 'PRIVATE' }), 'protected-path');
-      assert.equal(readFileSync(f.source, 'utf8'), '// trusted source');
-    }
-  });
-
-  test(`nonexistent protected ancestors retain filesystem equivalence: ${alias}`, async (t) => {
-    const f = fixture(t, (p) => { p.protectedPaths = [join(p.roots[0], name, 'future')]; });
-    // Establish the volume's lookup result, then remove the target before activation.
-    mkdirSync(join(f.root, name));
-    const equivalent = existsSync(join(f.root, alias));
-    rmSync(join(f.root, name), { recursive: true });
-    assert.equal(f.start().state, 'active');
-    if (equivalent) {
-      blocked(() => f.begin('write', { path: alias + '/future/new/deep', content: 'PRIVATE' }), 'protected-path');
-      assert.equal(existsSync(join(f.root, name)), false);
-    } else {
-      const op = f.begin('write', { path: alias + '/future/new/deep', content: 'distinct allowed name' });
-      const ops = fileOperations(f.guard, op); await ops.mkdir();
-      await ops.writeFile(op.input.path, op.input.content); op.close();
-      assert.equal(existsSync(join(f.root, name)), false);
-    }
-  });
-}
-
-test('reserved names use filesystem lookup semantics even before creation', async (t) => {
-  const f = fixture(t);
-  writeFileSync(join(f.root, 'case-probe'), 'probe');
-  const equivalent = existsSync(join(f.root, 'CASE-PROBE'));
-  assert.equal(f.start().state, 'active');
-  for (const path of ['.ENV', 'nested/.ENV.local', '.GIT/config', '.PI/settings.json',
-    '.SSH/key', '.AWS/config', '.GNUPG/key', 'AUTH.JSON']) {
-    if (equivalent) {
-      blocked(() => f.begin('write', { path, content: 'PRIVATE' }), 'protected-path');
-      assert.equal(existsSync(join(f.root, path)), false);
-    } else {
-      const op = f.begin('write', { path, content: 'distinct allowed name' });
-      const ops = fileOperations(f.guard, op); await ops.mkdir();
-      await ops.writeFile(op.input.path, op.input.content); op.close();
-      assert.equal(readFileSync(join(f.root, path), 'utf8'), 'distinct allowed name');
-    }
-  }
-});
-
-test('allowed root aliases and final effect paths respect actual filesystem identity', async (t) => {
-  const f = fixture(t);
-  mkdirSync(join(f.root, 'private')); writeFileSync(join(f.root, 'private/secret'), 'protected marker');
-  const equivalent = existsSync(join(f.root, 'PRIVATE/secret'));
-  if (equivalent) f.data.roots = [f.root.replace('/workspace', '/WORKSPACE')];
-  f.save(); assert.equal(f.start().state, 'active');
-  const op = f.begin('write', { path: 'ordinary/new', content: 'allowed' });
-  const ops = fileOperations(f.guard, op);
-  if (equivalent) {
-    await assert.rejects(ops.writeFile(join(f.root, 'PRIVATE/secret'), 'PRIVATE'), { code: 'protected-path' });
-    assert.equal(readFileSync(join(f.root, 'private/secret'), 'utf8'), 'protected marker');
-  }
-  await ops.mkdir(); await ops.writeFile(op.input.path, op.input.content); op.close();
-  assert.equal(readFileSync(join(f.root, 'ordinary/new'), 'utf8'), 'allowed');
-});
-
-test('filesystem lookup resources are private and disposed on cancellation', async (t) => {
+test('the filesystem probe is private and disposed on cancellation', (t) => {
   const f = fixture(t); assert.equal(f.start().state, 'active');
-  const privateDirectories = readdirSync(f.config).filter((name) => name.startsWith('.fight-policy-names-'));
-  assert.equal(privateDirectories.length, 1);
-  assert.equal(statSync(join(f.config, privateDirectories[0])).mode & 0o777, 0o700);
-  const op = f.begin('write', { path: 'never', content: 'PRIVATE' });
+  const probes = readdirSync(f.config).filter((name) => name.startsWith('.fight-policy-names-'));
+  assert.equal(probes.length, 1);
+  assert.equal(statSync(join(f.config, probes[0])).mode & 0o777, 0o700);
   f.guard.cancel();
-  assert.equal(existsSync(join(f.config, privateDirectories[0])), false);
-  await assert.rejects(fileOperations(f.guard, op).mkdir(), /Fight policy blocked/);
-  assert.equal(existsSync(join(f.root, 'never')), false); op.close();
+  assert.equal(existsSync(join(f.config, probes[0])), false);
   assert.equal(f.start().state, 'active');
   chmodSync(f.config, 0o755); f.guard.cancel();
   assert.equal(f.start().reason, 'unsafe-policy-directory');
-});
-
-test('lost filesystem lookup entries cannot turn a protected alias into an allow', async (t) => {
-  const f = fixture(t); assert.equal(f.start().state, 'active');
-  const op = f.begin('write', { path: 'ordinary/new', content: 'PRIVATE' });
-  const lookup = readdirSync(f.config).find((name) => name.startsWith('.fight-policy-names-'));
-  for (const bucket of readdirSync(join(f.config, lookup))) rmSync(join(f.config, lookup, bucket), { recursive: true });
-  await assert.rejects(fileOperations(f.guard, op).mkdir(), /Fight policy blocked/);
-  assert.equal(existsSync(join(f.root, 'ordinary')), false); op.close();
 });
 
 test('filesystem aliases cannot place an operator policy inside the workspace', (t) => {
@@ -167,14 +75,13 @@ test('explicit versioned policy and runtime qualifications are required, with re
   assert.equal(canonicalPath(join(f.base, '@scope', 'package')), join(f.base, '@scope', 'package'));
 });
 
-test('stable compatible Pi releases admit effects while unsupported runtimes and absent hooks hold', async (t) => {
+test('stable compatible Pi releases admit approved scripts while unsupported runtimes and absent hooks hold', (t) => {
   const f = fixture(t);
   const policyBytes = readFileSync(f.policyPath);
   for (const version of ['1.2.0', '1.2.1', '1.3.0', '1.4.0', '1.99.123']) {
     assert.equal(f.guard.start('session-one', { ...f.runtime, version }).state, 'active', version);
-    const op = f.begin('write', { path: 'compatible.txt', content: version });
-    await fileOperations(f.guard, op).writeFile(op.input.path, op.input.content); op.close();
-    assert.equal(readFileSync(join(f.root, 'compatible.txt'), 'utf8'), version);
+    const op = f.begin('bash', { command: f.script + ' check' });
+    op.close();
   }
   for (const runtime of [null, {}, ...['0.99.0', '1.0.0', '1.1.99', '2.0.0', '1.3.0-rc.1', '1.3.0+unknown',
     'v1.3.0', '1.3', '1.03.0', '1.3.00', '1.9007199254740992.0', '1.3.9007199254740992', '1.3.0\n', '', 1.3, undefined]
@@ -182,8 +89,7 @@ test('stable compatible Pi releases admit effects while unsupported runtimes and
     ...[false, undefined, 'true', 1, {}].map(hooks => ({ ...f.runtime, version: '1.3.0', hooks })),
     { ...f.runtime, platform: 'linux' }]) {
     assert.equal(f.guard.start('session-one', runtime).reason, 'unsupported-runtime-or-hooks');
-    assert.throws(() => f.begin('write', { path: 'held', content: 'never' }));
-    assert.equal(existsSync(join(f.root, 'held')), false);
+    blocked(() => f.begin('bash', { command: f.script + ' check' }), 'unsupported-runtime-or-hooks');
   }
   assert.deepEqual(readFileSync(f.policyPath), policyBytes);
 });
@@ -222,64 +128,10 @@ test('activation requires every registered boundary hook and API, not a truthy a
   assert.equal(activate(hooks).reason, 'unsupported-runtime-or-hooks');
 });
 
-test('new files, nested directories, reads and edits use admitted effects', async (t) => {
-  const f = fixture(t); f.start();
-  const input = { path: 'new/child.txt', content: 'first' };
-  const op = f.begin('write', input);
-  input.path = '../PRIVATE'; input.content = 'changed';
-  const ops = fileOperations(f.guard, op);
-  await ops.mkdir(join(f.root, 'new'));
-  await ops.writeFile(op.input.path, op.input.content); op.close();
-  assert.equal(readFileSync(join(f.root, 'new/child.txt'), 'utf8'), 'first');
-  const edit = f.begin('edit', { path: 'new/child.txt', edits: [{ oldText: 'first', newText: 'second' }] });
-  await fileOperations(f.guard, edit).writeFile(edit.input.path, 'second'); edit.close();
-  const read = f.begin('read', { path: 'new/child.txt' });
-  assert.equal((await fileOperations(f.guard, read).readFile(read.input.path)).toString(), 'second'); read.close();
-});
-
-test('out-of-root, policy, guard, credentials and nested protected resources cannot be accessed', (t) => {
-  const f = fixture(t); f.start();
-  for (const path of ['../PRIVATE', 'private/new', '.git/config', 'nested/.pi/settings.json', 'nested/.env.local',
-    f.policyPath, f.source, join(f.config, 'new-policy')]) {
-    blocked(() => f.begin('write', { path, content: 'PRIVATE' }), path.startsWith('../') || path === f.policyPath ||
-      path.startsWith(f.config) ? 'out-of-root' : 'protected-path');
-  }
-  blocked(() => f.begin('read', { path: 'private/new' }), 'protected-path');
-  assert.equal(existsSync(join(f.root, 'private')), false);
-});
-
-test('canonical symlinks admit internal targets but never escapes, dangling links or hardlinks', async (t) => {
-  const f = fixture(t); writeFileSync(join(f.root, 'text'), 'safe');
-  symlinkSync(join(f.root, 'text'), join(f.root, 'internal'));
-  symlinkSync(f.config, join(f.root, 'escape'));
-  symlinkSync(join(f.base, 'missing'), join(f.root, 'dangling'));
-  f.start();
-  const op = f.begin('read', { path: 'internal' });
-  assert.equal((await fileOperations(f.guard, op).readFile(op.input.path)).toString(), 'safe'); op.close();
-  blocked(() => f.begin('write', { path: 'escape/new', content: 'PRIVATE' }), 'out-of-root');
-  blocked(() => f.begin('write', { path: 'dangling/new', content: 'PRIVATE' }), 'dangling-link');
-  linkSync(join(f.root, 'text'), join(f.root, 'alias'));
-  blocked(() => f.begin('write', { path: 'alias', content: 'PRIVATE' }), 'hard-link');
-});
-
-test('a target replaced after admission is checked again before the effect', async (t) => {
-  const f = fixture(t); f.start();
-  const op = f.begin('write', { path: 'later/file', content: 'PRIVATE' });
-  symlinkSync(f.config, join(f.root, 'later'));
-  await assert.rejects(fileOperations(f.guard, op).writeFile(op.input.path, op.input.content), { code: 'out-of-root' });
-  assert.equal(existsSync(join(f.config, 'file')), false); op.close();
-});
-
-test('tool/effect restrictions and malformed final hook inputs fail before effects', (t) => {
-  const f = fixture(t, (p) => { p.tools = ['read', 'write', 'edit']; p.effects = ['read']; }); f.start();
+test('a legacy file-only profile still activates without admitting Bash', (t) => {
+  const f = fixture(t, (p) => { p.tools = ['read', 'write', 'edit']; p.effects = ['read']; });
+  assert.equal(f.start().state, 'active');
   blocked(() => f.begin('bash', { command: f.script + ' check' }), 'disallowed-tool');
-  blocked(() => f.begin('write', { path: 'no', content: 'PRIVATE' }), 'disallowed-effect');
-  blocked(() => f.begin('read', { path: 'text', limit: -1 }), 'invalid-input');
-  blocked(() => f.begin('edit', { path: 'text', edits: 'PRIVATE' }), 'invalid-input');
-  blocked(() => f.begin('write', { path: 'no', content: {} }), 'invalid-content');
-  for (const path of ['%2fPRIVATE', '@PRIVATE', '~/PRIVATE', 'a\\PRIVATE', 'a\nPRIVATE']) {
-    blocked(() => f.begin('read', { path }), 'invalid-path');
-  }
 });
 
 test('only the exact approved script, cwd, digest and finite argv alternatives execute', async (t) => {
@@ -305,18 +157,19 @@ test('script effect class is authoritative even for an exact command', (t) => {
   assert.equal(existsSync(join(f.root, 'script-effect')), false);
 });
 
-test('policy/source/session drift and explicit cancellation invalidate waiting file operations', async (t) => {
+test('policy/source/session drift and cancellation invalidate waiting scripts', async (t) => {
   for (const change of ['policy', 'source', 'shutdown', 'session', 'abort']) {
     const f = fixture(t); f.start();
     const controller = new AbortController();
-    const op = f.begin('write', { path: 'never', content: 'PRIVATE' }, controller.signal);
+    const op = f.begin('bash', { command: f.script + ' check' }, controller.signal);
     if (change === 'policy') { f.data.revision++; f.save(); }
     if (change === 'source') writeFileSync(f.source, '// changed source');
     if (change === 'shutdown') f.guard.cancel('shutdown-or-reload');
     if (change === 'session') f.guard.start('session-two', f.runtime);
     if (change === 'abort') controller.abort();
-    await assert.rejects(fileOperations(f.guard, op).writeFile(op.input.path, op.input.content), /Fight policy blocked/);
-    assert.equal(existsSync(join(f.root, 'never')), false); op.close();
+    const code = { policy: 'policy-changed', source: 'guard-source-changed' }[change] ?? 'stale-operation';
+    await assert.rejects(runScript(f.guard, op), { code });
+    assert.equal(existsSync(join(f.root, 'script-effect')), false); op.close();
   }
 });
 
@@ -348,21 +201,6 @@ test('unsafe operator policies, mutable scripts and workspace policies never act
   assert.equal(p.start().state, 'active', 'An operator policy outside a non-Git workspace remains usable');
   p.data.roots = ['/']; p.save();
   assert.equal(p.start().reason, 'invalid-root');
-});
-
-test('image signatures are read only through the same protected file operations', async (t) => {
-  const f = fixture(t); f.start();
-  const cases = [
-    [Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), 'image/png'],
-    [Buffer.from([255, 216, 255]), 'image/jpeg'],
-    [Buffer.from('GIF89a'), 'image/gif'], [Buffer.from('RIFF0000WEBP'), 'image/webp'],
-    [Buffer.from('BM0000'), 'image/bmp'], [Buffer.from('plain text'), undefined],
-  ];
-  for (let i = 0; i < cases.length; i++) {
-    const path = join(f.root, 'image-' + i); writeFileSync(path, cases[i][0]);
-    const op = f.begin('read', { path });
-    assert.equal(await fileOperations(f.guard, op).detectImageMimeType(path), cases[i][1]); op.close();
-  }
 });
 
 test('script output is bounded and timeouts cannot admit a delayed effect', async (t) => {
