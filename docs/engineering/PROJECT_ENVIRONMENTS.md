@@ -26,6 +26,8 @@ if it uses a separate existing domain supplier, set `FIGHT_INGRESS_SUPPLIER` to 
 | `fight-project project-symfony logs TASK-00040` | Read recent service logs. Handle logs privately. |
 | `fight-project project-symfony stop TASK-00040` | Withdraw live routes; keep the data, binding and checkout for restart. |
 | `fight-project project-symfony down TASK-00040` | Withdraw live routes, remove disposable resources and retire the binding and eligible source. |
+| `fight-project project-symfony exec TASK-00040 api php --version` | Run a command in the selected running service, without a terminal. Pass input, output and exit status through unchanged. |
+| `fight-project project-symfony output TASK-00040` | Report the selected host output directory as `runtime_output` in JSON. Do not create it. |
 
 Report the checkout, Compose project, verified `urls` and `completed` steps from the final JSON line. On failure
 include the native error or hold. Don't probe for another checkout, guess a hostname, or fall back to main.
@@ -47,8 +49,30 @@ a draft for CI is not a cleanup request. For disposable QA, supply only the OID 
 Cancellation does not authorize removing unpublished source.
 
 If a native operation fails, report that operation and repeat the same `down` with the same inputs. It skips
-completed work and never republishes. A checkout that had no route needs no retirement proof, even if the
-parent project is enrolled. If only the unchanged QA ref remains, repeat reports `already_absent`.
+completed work and never republishes. If only the unchanged QA ref remains, repeat reports `already_absent`.
+
+### Execute application checks
+
+Project wrappers use `exec` and `output` with the selected project and TASK (or explicit `--main`). They
+reuse the same Compose files and environment without starting services, running preparation, or moving
+an allocation. Keep application commands in the project. For an older allocation, use a separately
+qualified executable for **only** `exec` and `output` if it works against the unchanged selection; keep
+using the saved executable for lifecycle and recovery. Never retry a lifecycle action with another executable.
+
+### Remove only the disposable runtime
+
+For an isolated Build with settled workers and no pending publication or retirement, its owner can run
+`fight-project SLUG down TASK-NNNNN --runtime-only` with the **saved executable and registration**, from
+outside the checkout. Set `FIGHT_PROJECT_ROOT`, `FIGHT_PROJECT_CHECKOUT` and `FIGHT_PROJECT_BRANCH` to the
+original assignment and keep the saved ingress supplier. Do not supply retirement inputs. Main, QA and
+prepared standalone runtimes do not use this option.
+
+This runs the same scoped Docker teardown. It removes the selected services and live routes, disposable
+storage and generated runtime output, but keeps the existing hostname binding, source, index, local ref,
+and Build evidence. Wait for `unallocated` in the result before resuming. If blocked or interrupted, keep
+this installation and repeat the same operation. If the saved release lacks `--runtime-only`, keep the
+allocation on that release: plain `down` without eligible source evidence is not a substitute, even when
+it reports `runtime_absent`.
 
 ## Use from Pi
 
@@ -133,12 +157,13 @@ state without allocating anything. When eligible it records the command and reas
 and continues the same Build with the same pending files, index, scope and repairs. No switch command or
 confirmation is needed. The next worker receives that command and its matching runbook.
 
-A saved selection, allocated runtime (even with services stopped), or pending delivery and cleanup stays on
-its original installation. Main and standalone Work do not use the pilot selection. If the allocation cannot
-be verified or a required registration or installation is missing, Pi leaves the selection and edits untouched.
-Restore the named installation or reconcile the exact attempt and runtime, then resume the same session. Do not
-tear down to qualify for a new choice. After interrupted decision recording, reopen the exact session: complete
-decisions are retained, and uncertain history must be reconciled, not edited.
+A current allocation (even with services stopped), incomplete operation or pending retirement stays on its
+owning installation. Previous selections and completed runtime operations remain history, not a reason to keep
+using an older installation. After verified [runtime-only teardown](#remove-only-the-disposable-runtime), ordinary
+resume can select the latest qualified installation. An unchanged choice adds no history. Main and standalone
+Work do not use the pilot selection. If allocation, registration or the saved installation cannot be verified,
+restore the missing prerequisite and resume the same session. After an interrupted selection write, reopen the
+exact session: complete decisions are retained, and uncertain history must be reconciled, not edited.
 
 ## Adopt the command in a project
 
