@@ -775,7 +775,7 @@
 | [TASK-00770](00770-TASK.md) | Preserve worktree ownership and recovery across interrupted cleanup | done | — |
 | [TASK-00771](00771-TASK.md) | Supply shared PHP tooling for starter workflows and verified worktree retirement | done | — |
 | [TASK-00772](00772-TASK.md) | Pilot the shared PHP toolchain with Symfony and Laravel | done | — |
-| [TASK-00773](00773-TASK.md) | Roll out shared cleanup and align the remaining starters on PHP | ready-for-agent | — |
+| [TASK-00773](00773-TASK.md) | Roll out shared cleanup and align the remaining starters on PHP | done | — |
 | [TASK-00774](00774-TASK.md) | Evaluate fewer host bind mounts for isolated development | done | — |
 | [TASK-00775](00775-TASK.md) | Route a named local app in the zone owner's checkout | done | — |
 | [TASK-00776](00776-TASK.md) | Let the Build coordinator choose work from verified facts | done | — |

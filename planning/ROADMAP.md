@@ -82,12 +82,12 @@ selection and the original Build for work already underway.
    Keep stable promotion separate.
    [TASK-00822](tasks/00822-TASK.md) qualified Pi's installed command and shared runbook without
    activating the cutover on existing installations.
-3. [TASK-00773](tasks/00773-TASK.md) delivers and qualifies the shared command, managed installation,
-   Pi harness and consumer handoff. The five consumer adoptions do not block that delivery.
+3. [TASK-00773](tasks/00773-TASK.md) qualified the shared command, managed installation, Pi Harness
+   and consumer handoff. The five consumer adoptions remain separate.
    - [Fight Common TASK-00342](https://github.com/johnnickell/fight-common/blob/develop/planning/tasks/00342-TASK.md)
      and [Slim TASK-00066](https://github.com/johnnickell/project-slim/blob/develop/planning/tasks/00066-TASK.md)
-     continue independently on their original allocations. Their owners finish application verification,
-     independent acceptance and publication.
+     continue on their original allocations. Common can finish its own delivery; Slim continues its
+     application verification and independent acceptance before publication.
    - Apply the first-wave findings before releasing CodeIgniter TASK-00043, Yii TASK-00048 and Fight
      AccessControl TASK-00264. Keep the shared cleanup, offline planning and application checks in the
      existing adoption records; reuse supplier proof where the behavior is unchanged.
