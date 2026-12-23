@@ -211,9 +211,19 @@ function readAttemptOutcome(attempt, task, base, sync) {
     return { data, file };
   } catch (error) {
     if (!missing(error)) throw Error(`Build receipt conflicts with ${task}: ${file}. Reconcile that attempt before retrying.`);
-    const markers = readdirSync(attempt);
-    return { uncertain: markers.includes('dispatch.lock') || !!sync && markers.includes('sessions') };
+    const markers = readdirSync(attempt), sessions = markers.includes('sessions');
+    return { uncertain: markers.includes('dispatch.lock') || !!sync && sessions, sessions };
   }
+}
+
+function isSyncPreparation(run) {
+  try {
+    const ledger = readDocument(join(run, 'ledger.md'));
+    const workflows = ledger.match(/^- Workflow: .*$/gm);
+    if (workflows?.length !== 1 || !/^- Workflow: sync(?:$|\.(?: |$))/.test(workflows[0]) || /^- Prepared start:/m.test(ledger)) return false;
+    readDocument(join(run, 'context.md'));
+    return true;
+  } catch { return false; } // Unreadable or incomplete evidence must not hide another possible Build.
 }
 
 const sameSyncPublication = (land, request) => completedLand(land) && land.publication &&
@@ -242,12 +252,12 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
     const run = join(taskDir, dir.name), receipts = [], standalone = [];
     const intake = nativeRunOwner(dir.name);
     const children = await list(run);
-    let uncertain = false;
+    let uncertain = false, sessionsWithoutOutcome = false;
     for (const child of children) {
       if (!child.isDirectory()) continue;
       const attempt = join(run, child.name);
-      const { data, file, uncertain: missingOutcome } = readAttemptOutcome(attempt, task, base, sync);
-      if (!data) { uncertain ||= missingOutcome; continue; }
+      const { data, file, uncertain: missingOutcome, sessions } = readAttemptOutcome(attempt, task, base, sync);
+      if (!data) { uncertain ||= missingOutcome; sessionsWithoutOutcome ||= sessions; continue; }
       if (data.workflow === 'review' && data.role === 'reviewer' && data.context === join(run, 'context.md') &&
           data.route === 'upstream-sdk-stage' && data.executionSettled === true) {
         standalone.push(file);
@@ -274,7 +284,8 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
       }
       if (!receipts.some(row => sameSyncPublication(row, sync))) continue;
     }
-    if (!intake && receipts.length && receipts.every(row => row.workflow === 'sync') && !uncertain) continue;
+    if (!intake && !uncertain && (receipts.length ? receipts.every(row => row.workflow === 'sync') :
+      !sessionsWithoutOutcome && isSyncPreparation(run))) continue;
     if (intake || receipts.length || uncertain || children.some(entry => ['ledger.md', 'context.md'].includes(entry.name))) {
       runs.push({ run, receipts, uncertain, intake, parent: intake ?? receipts[0]?.parent });
     }

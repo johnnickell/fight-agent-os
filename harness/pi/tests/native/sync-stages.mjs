@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
 export async function exerciseSync({ fixture, root, git, start, buildHistory, stop, dispatch, refuse, refuseBinding, respond, shell, done, interrupted, candidateScope, candidateHarness, legacyUnpublished, observeSync, owners }) {
@@ -57,7 +57,7 @@ console.log(JSON.stringify({url:'${repo}/pull/'+number,state:'OPEN',title:'${tas
     const syncContext = name => {
       const run = join(taskDir, name), context = join(run, 'context.md');
       mkdirSync(run); writeFileSync(context, 'Controlled Sync context.');
-      writeFileSync(join(run, 'ledger.md'), 'Same-PR integration only.');
+      writeFileSync(join(run, 'ledger.md'), `# ${task} — Sync ledger\n\n- Workflow: sync. Same-PR integration only.\n`);
       return context;
     };
     let sync, candidate, request, pushes;
@@ -113,9 +113,37 @@ console.log(JSON.stringify({url:'${repo}/pull/'+number,state:'OPEN',title:'${tas
       }
       const originalDigests = originalEvidence.map(digest);
       mkdirSync(taskDir, { recursive: true });
+      session = await start(task);
+      if (!candidateScope && repairsUsed === 0) {
+        const { sessionManager } = session, parent = sessionManager.getSessionId();
+        sessionManager.appendMessage({ role: 'user', content: `/skill:sync ${task}`, timestamp: Date.now() });
+        sessionManager.appendMessage({ role: 'assistant', content: [], provider: 'faux', model: 'coordinator', timestamp: Date.now() });
+        assert.equal(existsSync(sessionManager.getSessionFile()), true);
+        assert.notEqual(parent, originalOwner);
+        const lookup = () => owners.resolveBuild({ cwd: root, task, current: parent, find: (_root, id) => {
+          assert.equal(id, originalOwner);
+          throw Error('Original Build session lookup reached');
+        } });
+        await assert.rejects(lookup(), /Original Build session lookup reached/);
+        const early = dirname(syncContext('sync-before-dispatch'));
+        owners.claimBuild(taskDir, parent, early, 'sync');
+        assert.equal(owners.ownsBuild(taskDir, parent, early), true);
+        await session.extensionRunner.emit({ type: 'agent_settled', aborted: true });
+        assert.equal(existsSync(join(taskDir, 'active')), false);
+        assert.deepEqual(readdirSync(early).sort(), ['context.md', 'ledger.md']);
+        await assert.rejects(lookup(), /Original Build session lookup reached/);
+        const attempt = join(early, 'unknown-worker');
+        mkdirSync(join(attempt, 'sessions'), { recursive: true });
+        await assert.rejects(lookup(), /Multiple Build runs match/, 'worker evidence without an outcome is not preparation');
+        rmdirSync(join(attempt, 'sessions')); rmdirSync(attempt);
+        const reservation = dirname(syncContext(`${randomUUID()}-build`));
+        await assert.rejects(lookup(), /Multiple Build runs match/, 'the Sync bullet cannot hide a native Build reservation');
+        unlinkSync(join(reservation, 'context.md')); unlinkSync(join(reservation, 'ledger.md')); rmdirSync(reservation);
+        assert.equal(remoteHead(branch), publishedHead);
+        console.log('PASS: receipt-free Sync stop in a distinct saved Pi session allows original Build lookup; unresolved evidence and native reservations still hold');
+      }
       const context = syncContext(`sync-${number}`);
       request = (name, role, subject = sync, runContext = context) => ({ ...makeRequest(runContext, name, role), sync: subject });
-      session = await start(task);
       let legacyRefusal;
       if (repairsUsed === 5) {
         legacyRefusal = request('previous-first-refusal', 'engineer');
@@ -374,15 +402,6 @@ console.log(JSON.stringify({url:'${repo}/pull/'+number,state:'OPEN',title:'${tas
         await settle(); locked(); // Another run in the same Pi session must also retain its claim.
         owners.releaseBuilds(owner(), taskDir);
         console.log('PASS: completed Sync released its claim only at coordinator settlement');
-      }
-      if (lockProbe && repairsUsed === 4) {
-        const early = syncContext('sync-before-dispatch');
-        owners.claimBuild(taskDir, owner(), dirname(early), 'sync');
-        locked();
-        await settle(true);
-        claimOriginal();
-        owners.releaseBuilds(originalOwner, taskDir);
-        console.log('PASS: Sync stopped after checkout preparation without dispatching a worker');
       }
       if (lostAck) {
         const verifiedBase = sync.baseHead;
