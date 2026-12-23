@@ -3,7 +3,7 @@ import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { Type } from 'typebox';
 import { SessionManager, type ExtensionAPI, type ExtensionContext } from '@earendil-works/pi-coding-agent';
-import { adoptCandidate, adoptScope, buildCheckpoint, buildProjectSelection, buildResumeHandoffs, buildTaskDir, checkBuildOwner, claimBuild, confirmedScopeEdits, intakeRun, intakeType, ownsBuild, pendingRevision, prepareReopening, prepareRestoration, projectSwitchType, recordedSimplifyLimits, recoveredPublications, releaseBuilds, resolveBuild, revisionEdits, selectBuildProject, workOwner } from './build/repair-owner.mjs';
+import { adoptCandidate, adoptScope, buildCheckpoint, buildProjectSelection, buildResumeHandoffs, buildTaskDir, checkBuildOwner, claimBuild, confirmedScopeEdits, intakeRun, intakeType, ownsBuild, pendingRevision, prepareReopening, prepareRestoration, projectSwitchType, recordedSimplifyLimits, recoveredPublications, releaseBuilds, releaseSettledSyncBuilds, resolveBuild, revisionEdits, selectBuildProject, workOwner } from './build/repair-owner.mjs';
 import { allowanceType, attemptEntry, buildRepairCount, historyCandidate, outstandingAttempt } from './build/history.mjs';
 import { directRepairIncrease, repairApprovalError, saveRepairAllowance } from './build/repair-approval.ts';
 import { activeSimplify, simplifyAttempt, simplifyType } from './build/simplify.mjs';
@@ -899,10 +899,12 @@ export default function installWorkflow(pi: ExtensionAPI) {
   });
   // Native retries precede this boundary; an extension continuation must not inherit approval.
   pi.on('agent_before_settle', () => { candidateInput = undefined; });
-  pi.on('agent_settled', event => {
+  pi.on('agent_settled', (event, ctx) => {
     candidateInput = undefined; // Aborts skip agent_before_settle.
     question = undefined;
     interpretRequest = undefined;
+    const manager = ctx.sessionManager;
+    releaseSettledSyncBuilds(manager.getSessionId(), manager.getEntries());
     if (!pendingBuild?.afterTurn) return;
     if (event.aborted) {
       releaseBuilds(pendingBuild.run.parent, pendingBuild.run.taskDir);

@@ -30,8 +30,9 @@ limits. No replacement PR, new behavior, rebase, force-push, approval, merge or 
 ## Delegate integration, then delivery
 
 Use the [Build pins](../build/SKILL.md#pin-models-then-launch-fresh-roles) and [SDK dispatch](../../../harness/pi/SUBAGENTS.md#dispatch-one-stage).
-Use the same exclusive `.runs/build/<TASK-ID>/active` lock and private ledger/context convention, recording
-workflow `sync` and the actual checkout. Use the matching canonical TASK evidence run. No fallback executor,
+Use the same exclusive `.runs/build/<TASK-ID>/active` lock and private ledger/context convention. Start the
+ledger with a `- Workflow: sync` bullet so Build can distinguish Sync preparation before a worker leaves a
+receipt. Record the actual checkout once verified. Use the matching canonical TASK evidence run. No fallback executor,
 shared host change or nested dispatch; missing support holds delegation, not independently authorized work.
 
 1. Assign fresh `engineer` with the absolute [integration assignment](references/integration.md) and exact

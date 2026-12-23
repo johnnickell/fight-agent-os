@@ -24,6 +24,11 @@ in the same conversation; a bound Engineer returns to the coordinator, never tak
    [finding standard](../../../docs/engineering/REVIEW.md#findings-and-verdict). If the proof does not hold or the
    assignment mixes repair and independent work, return the concrete mismatch to the coordinator before editing.
    Do not change the shared repair count or write independent verdicts.
+   Before editing, ask what is needed now and what can be deleted or reused. Check the standard library, native
+   features and installed dependencies before adding code. Use one line if it is clear; stop at the smallest
+   readable change that meets the contract. Remove superseded code in scope.
+   Follow the [simplicity guidance](../../../docs/engineering/STANDARDS.md#module-depth-and-interface-simplicity):
+   use `shortcut:` only for a deliberate tradeoff with a concrete limit, stating when it matters and how to upgrade.
 3. **Implement and verify.** Use [checks for the deliverable](../../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable)
    and apply the [QA scenario scope](../../../docs/engineering/QA.md#scenario-scope). Follow the target's engineering rules.
    Reproduce confirmed bugs with a failing owning regression before repair.
