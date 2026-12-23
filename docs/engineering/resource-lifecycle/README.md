@@ -17,11 +17,12 @@
 The arrows show ordered effects, not necessarily direct calls. This is a source trace, not live readiness
 proof. It omits checkout registration details, the shared HTTPS supplier, and the application request path.
 
-## Ordinary startup and retirement (historical)
+## Ordinary startup and retirement
+
+**Historical implementation at `d8da0f8b269c22a69305e753420de2a1ec401bdb`.**
 
 ![Host settings, startup, teardown and source retirement](host-runtime.png)
 
-**Historical implementation at `d8da0f8b269c22a69305e753420de2a1ec401bdb`.**
 For current published TASK cleanup, see the [shared command flow](../project-environments/README.md#published-task-cleanup).
 [Editable Python](host-runtime.py) · [Resource procedure](../RESOURCE_LIFECYCLE.md).
 
@@ -55,11 +56,12 @@ supply, main runtime, runtime-free fixtures, and detailed filesystem, publicatio
 This is an ordered source trace, not live verification. It omits main checkout dispatch, application
 preparation, and legacy and interrupted cleanup details.
 
-## Registered cleanup after interruption (historical)
+## Registered cleanup after interruption
+
+**Historical implementation at `db1310a1cbceed716b1eddf858d2e4a76568356a`.**
 
 ![Private recovery intent, observed Docker resources, and independent output retirement](cleanup-recovery.png)
 
-**Historical implementation at `db1310a1cbceed716b1eddf858d2e4a76568356a`.**
 Retrieve these sources with `git show db1310a1cbceed716b1eddf858d2e4a76568356a:<path>`.
 [Editable Python](cleanup-recovery.py) · [Current recovery procedure](../LOCAL_TOOLING.md#resume-interrupted-agent-os-cleanup).
 
@@ -73,11 +75,14 @@ Retrieve these sources with `git show db1310a1cbceed716b1eddf858d2e4a76568356a:<
 This source trace covers registered down, not legacy Compose cleanup, source/ref removal, or qualification of
 live backing mounts whose configured paths have changed.
 
-## Host readers at the removal boundary (historical)
+## Host readers at the removal boundary
+
+**Historical implementation at `015e40baa89ca1df0cb088734b96d7e64eaa9f3f`.**
 
 ![Exact-directory and exact-file calls into the shared host reader check](host-reader-removal.png)
 
-**Historical implementation at `015e40baa89ca1df0cb088734b96d7e64eaa9f3f`.** Private Human QA and existing provider consumers still use the host-reader capability. Delivered cleanup and recovery-record removal no longer do.
+Private Human QA and existing provider consumers still use the host-reader capability. Delivered cleanup and
+recovery-record removal no longer do.
 [Editable Python](host-reader-removal.py) · [Discovery and rollback](../LOCAL_TOOLING.md#check-host-readers-immediately-before-removal).
 
 | Call | Source trace at that revision |
@@ -92,11 +97,12 @@ separate mount. Agent OS owns deletion and recovery; completed effects remain co
 is held. This source trace omits detailed alias, permission, Git and Worktrunk checks and platform-specific
 warning details. It is not proof of a live scan or of which filesystem warned in the Symfony runs.
 
-## Shared tooling at the removal boundary (historical image)
+## Shared tooling at the removal boundary
+
+**Historical diagram at `fe0249565840db109856c6c564455d38543db93c`.** The trace includes the later removal checks in [TASK-00771](../../../planning/tasks/00771-TASK.md#completion-notes).
 
 ![Agent OS recovery and Git authority, shared Docker retirement and final consumer checks](shared-tooling-removal.png)
 
-**Diagram drawn at `fe0249565840db109856c6c564455d38543db93c`; the trace below includes the later removal checks in [TASK-00771](../../../planning/tasks/00771-TASK.md#completion-notes).**
 [Editable Python](shared-tooling-removal.py) · [Provider interface](../LOCAL_TOOLING.md#shared-php-tooling-api-1).
 
 | Step | Source trace |
@@ -167,11 +173,13 @@ See the [layout contract and command](../LOCAL_TOOLING.md#worktree-layout-suppor
 The image shows fresh allocation and ownership. It does not show the still-done recovery return, ingress,
 container startup order, process visibility or proof of retirement.
 
-## Automatic retirement of delivered task dependencies (historical)
+## Automatic retirement of delivered task dependencies
+
+**Historical implementation at `2551dc3078f3f84ebd3e5275226dd6cdb2535fec`.**
 
 ![Checks before and during automatic dependency retirement](empty-dependency-retirement.png)
 
-**Historical implementation at `2551dc3078f3f84ebd3e5275226dd6cdb2535fec`.** [TASK-00832](../../../planning/tasks/00832-TASK.md) replaces this procedure for published worktrees.
+[TASK-00832](../../../planning/tasks/00832-TASK.md) replaces this procedure for published worktrees.
 [Editable Python](empty-dependency-retirement.py).
 
 | Step | Source trace at `2551dc3078f3f84ebd3e5275226dd6cdb2535fec` |

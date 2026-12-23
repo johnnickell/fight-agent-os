@@ -394,7 +394,7 @@ is held, retrying never adopts another directory at that path. Keep a substitute
 original directory only if you can do so without displacing any data. If the record never established its
 identity, leave surviving output for its owner. The first cleanup intent does not require writing generated
 configuration. An existing intent can be replayed while its private slot is read-only, but closing it needs
-write access. See [what down checks and when](resource-lifecycle/README.md#registered-cleanup-after-interruption).
+write access. See the [current teardown and retry procedure](RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task).
 
 An older standalone build can leave an unlabelled tag even though setup never wrote a record or locator.
 Leave it in place and give the resource owner the exact checkout, project, tag and image ID. They must

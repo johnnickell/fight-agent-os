@@ -11,7 +11,7 @@ The arrows show ordered effects, including indirect calls.
 
 | Step | Source and effect |
 |---|---|
-| 1 | [`ProjectEnvironment::run/task`](../../../scripts/Runtime/ProjectEnvironment.php) selects the exact TASK checkout from Git or its saved locator. [`ProjectCompose::run/remainingCompose`](../../../scripts/Runtime/ProjectCompose.php) takes down only the selected allocation, or skips it if absent. Prepared Agent OS allocations go through [`Teardown::down`](../../../scripts/Runtime/Teardown.php). |
+| 1 | [`ProjectEnvironment::run/task`](../../../scripts/Runtime/ProjectEnvironment.php) selects the exact TASK checkout from Git or its saved locator. [`ProjectCompose::run`](../../../scripts/Runtime/ProjectCompose.php) sends prepared Agent OS allocations to [`Teardown::down`](../../../scripts/Runtime/Teardown.php). For other Compose allocations, it calls `Teardown::remainingCompose` to check the selected resources, then skips `down` if none remain. |
 | 2 | [`ProjectRetirement::finish`](../../../scripts/Runtime/ProjectRetirement.php) delegates exact pull request (PR) proof to [`WorktreeRemoval::delivery/publication`](../../../scripts/Runtime/WorktreeRemoval.php). It retires a route only for the exact binding; an unbound checkout needs no route receipt. A teardown or proof failure stops the later effects. |
 | 3 | `WorktreeRemoval::remove` checks the exact local ref and revision, verifies clean source if present, and checks the effective removal hooks. Before native removal, [`Installation::initializeTeardownLocator`](../../../scripts/Runtime/Installation.php) updates the existing locator to the admitted delivery branch if it was renamed. Worktrunk removes the eligible local branch and, if present, the checkout including ignored files. It does not delete the remote branch. |
 | 3a, 4 | `WorktreeRemoval::remove` verifies source, registration and eligible ref absence before `removeSettings`. If only settings remain, it skips Worktrunk. |
@@ -21,11 +21,12 @@ This is a source trace of published cleanup, not live Docker, ingress or GitHub 
 main, unpublished QA and cancellation, the separate prepared-runtime recovery internals, and Pi's delivery
 admission. Unrelated peer activity does not hold cleanup.
 
-## Pi assignment, retirement and restoration (historical)
+## Pi assignment, retirement and restoration
+
+**Historical implementation at `9d5b7b9ca7f89a3a2cb81accf0b01c7bdd7ded6e`.**
 
 ![Pi binds a TASK action, runs the installed project command and checks the result](pi-assignment-flow.png)
 
-**Historical implementation at `9d5b7b9ca7f89a3a2cb81accf0b01c7bdd7ded6e`.**
 [Editable Python](pi-assignment-flow.py) · [Shared runbook](../PROJECT_ENVIRONMENTS.md#use-from-pi).
 Retrieve the exact sources below with `git show 9d5b7b9ca7f89a3a2cb81accf0b01c7bdd7ded6e:<path>`.
 The advancing-base merges and Land closeout preserve the traced lifecycle paths. The later
