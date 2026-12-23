@@ -27,7 +27,7 @@ let credentialReads = 0;
 runtime.getApiKeyForProvider = async () => { credentialReads++; throw new Error('Unexpected credential resolution'); };
 const model = runtime.getModel('openai-codex', 'gpt-6.1-sol'); assert.ok(model);
 const expectedCommands = ['fight-audit-runs', 'fight-build-resume-session',
-  'fight-policy', 'fight-repair-limit', 'fight-workflow'];
+  'fight-policy', 'fight-project-switch', 'fight-repair-limit', 'fight-workflow'];
 const expectedFlags = ['fight-tool-policy'];
 const expectedTools = ['fight_build_adopt_candidate', 'fight_build_continue_stage', 'fight_build_revise', 'fight_build_stage',
   'fight_continue_simplify', 'fight_project', 'fight_sync_checkout', 'fight_workflow_status'];

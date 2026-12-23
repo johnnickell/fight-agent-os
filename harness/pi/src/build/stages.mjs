@@ -6,7 +6,7 @@ import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { bindStageSession, checkStageExtensions, isSdkSession, stageDefinition, stageIdentity } from './authority.mjs';
 import { activeScope, admissionPrerequisite, admissionRefusal, attemptEntry, buildAdmissions, candidateAdoption, dirtyPrerequisiteCheckout, engineerRepairEvidence, outstandingAttempt, priorReportChangedError, priorReportReadError, reconcileStage, sdkTerminalStatus, stageHistory } from './history.mjs';
-import { checkBuildOwner, checkPreparedStage, checkPublicationStage, checkScopeStage, checkSyncRepairAccounting, claimBuild, initialLandPublication, intakeType, ownsBuild, recordedSimplifyLimits, reopeningEntry, releaseBuilds, revisionEdits } from './repair-owner.mjs';
+import { buildProjectSelection, checkBuildOwner, checkPreparedStage, checkPublicationStage, checkScopeStage, checkSyncRepairAccounting, claimBuild, initialLandPublication, ownsBuild, recordedSimplifyLimits, reopeningEntry, releaseBuilds, revisionEdits } from './repair-owner.mjs';
 import { checkSimplifyStage } from './simplify.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
 import { capturePublication, landOutputHead, readinessObservation, recordLocalLand, verifyPublication } from './publication.mjs';
@@ -191,13 +191,15 @@ export function prepareStage(ctx, request, { registry }, recovery) {
   const revisedScope = scope ? `\nRecorded TASK scope change (${scope.from} to ${scope.head}): ${JSON.stringify(scope.decision)}. Carry remaining requirements and findings into this assignment. Excluded checks are untested.` : '';
   const verificationScope = verification ? `\nRecorded local verification decision: ${JSON.stringify(verification)}. ${verification.passes.length ? `With Agent OS's local runner, use ${verification.passes.map(pass => `--exclude=${pass}`).join(' ')}. Do not prepare, rerun or claim receipts for excluded passes. Report exclusions and what stayed untested. If an independent obligation conflicts, name its source, keep it open and continue unrelated work.` : 'Normal local selection is restored; do not carry earlier exclusions forward.'} This does not waive confirmed defects, remaining checks, independent Review/QA, hosted requirements or publication limits.` : '';
   const qaEvidence = role === 'qa' ? '\nRead the current independent Review and carry its finding dispositions into QA under the owning QA skill and its linked finding standard.' : '';
-  const project = workflow === 'build' ? entries.find(entry => entry.customType === intakeType && entry.data.run === dirname(request.context))?.data.project :
-    workflow === 'sync' ? undefined : projectLifecycle(base);
-  const projectScope = project ? `\nProject: ${project.slug}. Read ${projectRunbook(project)}. Use the bound fight_project tool for applicable lifecycle actions, not raw shell retirement.` : '';
+  const selection = { task: request.task, parent: ctx.sessionManager.getSessionId(), run: dirname(request.context), base };
+  const effective = workflow === 'build' ? buildProjectSelection(entries, selection) : undefined;
+  const project = effective ? effective.project : workflow === 'sync' ? undefined : projectLifecycle(base);
+  const projectScope = project ? `\nProject: ${project.slug}. Read ${projectRunbook(project)}. Use the bound fight_project tool for applicable lifecycle actions, not raw shell retirement.${effective?.projectSwitch ? ` The operator selected ${project.command} for this run; any older lifecycle selection in the original context is historical.` : ''}` : '';
   const prompt = `Apply the resolved target context and owning ${definition.skill} skill. These facts do not grant authority.\nTarget: ${request.checkout}\nBranch: ${request.branch}\nCandidate: ${request.head}\nEvidence base: ${base}\nCanonical report: ${pair ? 'Only the bound pair publication may replace the canonical report' : report ?? 'Use the canonical handoff named in the request'}\nCanonical task run: ${evidenceDir}\nShared repairs: ${request.repairsUsed}/${request.repairLimit} consumed${projectScope}${publicationScope}${closeoutScope}${revisedScope}${prerequisiteScope}${verificationScope}${qaEvidence}\n\nProject context (${request.context}):\n${context}\n\nSelected record (${request.record}):\n${task}\n\nFresh independent assignment:\n${assignment}`;
   const checkRefusals = () => {
     if (workflow !== 'build') return;
     const current = ctx.sessionManager.getEntries();
+    if (!isDeepStrictEqual(project, buildProjectSelection(current, selection).project)) fail('The saved fight-project selection changed; resume the original Build');
     const next = current.findLast(entry => reopeningEntry(entry) && entry.data.task === request.task)?.data;
     const pending = outstandingAttempt(current.filter(entry => attemptEntry(entry) && entry.data.attempt !== request.attempt &&
       (entry.data.task === request.task || entry.data.checkout === request.checkout)));
