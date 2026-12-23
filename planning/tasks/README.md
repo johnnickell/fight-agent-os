@@ -835,4 +835,5 @@
 | [TASK-00830](00830-TASK.md) | Use native Pi compaction and remove redundant resume helpers | ready-for-agent | — |
 | [TASK-00831](00831-TASK.md) | Switch the fight-project installation for an existing Build before runtime allocation | done | — |
 | [TASK-00832](00832-TASK.md) | Remove global cleanup guards from published task worktrees | ready-for-agent | — |
+| [TASK-00833](00833-TASK.md) | Resume an adopted Build scope with pending Engineer edits | ready-for-agent | — |
 <!-- /planning:records -->
