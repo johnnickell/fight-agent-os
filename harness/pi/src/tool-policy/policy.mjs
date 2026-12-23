@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { lstatSync, realpathSync, readFileSync, statSync, mkdirSync, mkdtempSync, rmSync, statfsSync } from 'node:fs';
+import { lstatSync, realpathSync, readFileSync, statSync, mkdtempSync, rmSync, statfsSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { supportsRuntime } from './runtime.mjs';
 
@@ -19,32 +19,16 @@ export class PolicyDenied extends Error {
   constructor(code) { super(`Fight policy blocked: ${code}`); this.code = code; }
 }
 
-/** Ask the selected volume about names, including names whose real targets do not exist */
-class PathNames {
-  #path; #identity; #names = new Map();
-  constructor(directory, paths) {
-    // Darwin APFS has volume-wide lookup semantics. Unknown filesystems/devices fail closed;
+/** Check that the policy directory and execution paths stay on the selected volume */
+class PolicyVolume {
+  #path; #identity;
+  constructor(directory) {
     // Linux is used only by the owning tests, never a supported production runtime.
     if (process.platform === 'darwin' && statfsSync(directory).type !== 26) fail('unsupported-filesystem');
     const info = lstatSync(directory);
     if (!info.isDirectory() || (info.mode & 0o077) !== 0 || info.uid !== process.getuid()) fail('unsafe-policy-directory');
     this.#path = mkdtempSync(join(directory, '.fight-policy-names-'));
     this.#identity = lstatSync(this.#path);
-    try {
-      const names = new Set(['.git', '.pi', 'skills', '.ssh', '.aws', '.gnupg', 'auth.json', '.env', '.env.example',
-        ...paths.flatMap((path) => path.split(sep).filter(Boolean))]);
-      this.register([...names]);
-    } catch (error) { this.close(); throw error; }
-  }
-  register(paths) {
-    for (const name of new Set(paths.flatMap(path => path.split(sep).filter(Boolean)))) {
-      if (this.#names.has(name)) continue;
-      if (this.#names.size >= 4096) fail('filesystem-probe-limit');
-      const bucket = join(this.#path, String(this.#names.size));
-      mkdirSync(bucket, { mode: 0o700 });
-      mkdirSync(join(bucket, name), { mode: 0o700 });
-      this.#names.set(name, { bucket, path: join(bucket, name), identity: lstatSync(join(bucket, name)).ino });
-    }
   }
   check(path) {
     let ancestor = path;
@@ -60,31 +44,6 @@ class PathNames {
     const info = lstatSync(this.#path);
     if (!info.isDirectory() || (info.mode & 0o077) !== 0 || info.uid !== process.getuid() ||
         info.dev !== this.#identity.dev || info.ino !== this.#identity.ino) fail('filesystem-probe-changed');
-  }
-  equal(value, reference) {
-    if (value === reference) return true;
-    const entry = this.#names.get(reference);
-    if (!entry) fail('filesystem-probe-unavailable');
-    let referenceInfo;
-    try { referenceInfo = lstatSync(entry.path); } catch { fail('filesystem-probe-unavailable'); }
-    if (!referenceInfo.isDirectory() || referenceInfo.dev !== this.#identity.dev ||
-        referenceInfo.ino !== entry.identity) fail('filesystem-probe-changed');
-    try {
-      const info = lstatSync(join(entry.bucket, value));
-      return info.dev === referenceInfo.dev && info.ino === referenceInfo.ino;
-    } catch (error) { if (error.code === 'ENOENT') return false; fail('filesystem-probe-unavailable'); }
-  }
-  within(path, root) {
-    const parts = path.split(sep).filter(Boolean), roots = root.split(sep).filter(Boolean);
-    return roots.length <= parts.length && roots.every((part, index) => this.equal(parts[index], part));
-  }
-  reserved(path) {
-    return path.split(sep).filter(Boolean).some(part => {
-      const dot = part.indexOf('.', 1);
-      const envName = dot < 0 ? part : part.slice(0, dot);
-      return ['.git', '.ssh', '.aws', '.gnupg', 'auth.json'].some((name) => this.equal(part, name)) ||
-        this.equal(part, '.pi') || this.equal(envName, '.env');
-    });
   }
   close() { rmSync(this.#path, { recursive: true, force: true }); }
 }
@@ -176,7 +135,7 @@ function loadPolicy(path, cwd, resources) {
 
 /** Own fresh admission and cancellation; no reusable allow token escapes this module */
 export class ToolPolicy {
-  #path; #cwd; #resources; #sources; #policy; #names; #session; #epoch = 0; #pending = new Set(); #reason = 'not-started';
+  #path; #cwd; #resources; #sources; #policy; #volume; #session; #epoch = 0; #pending = new Set(); #reason = 'not-started';
   /** @param {{policyPath: string, cwd: string, resources?: string[], sources?: string[]}} options */
   constructor({ policyPath, cwd, resources = [], sources = [] }) {
     this.#path = policyPath;
@@ -190,15 +149,13 @@ export class ToolPolicy {
       if (!supportsRuntime(runtime)) fail('unsupported-runtime-or-hooks');
       if (!isAbsolute(this.#path) || canonicalPath(this.#path) !== this.#path) fail('invalid-policy-location');
       this.#policy = loadPolicy(this.#path, this.#cwd, this.#resources);
-      const paths = [...this.#policy.roots, ...this.#policy.protectedPaths]
-        .flatMap(({ configured, canonical }) => [resolve(configured), canonical]);
-      this.#names = new PathNames(dirname(this.#path), paths);
-      for (const root of this.#policy.roots) this.#names.check(root.canonical);
-      this.#names.check(this.#cwd);
+      this.#volume = new PolicyVolume(dirname(this.#path));
+      for (const root of this.#policy.roots) this.#volume.check(root.canonical);
+      this.#volume.check(this.#cwd);
       this.#session = session;
       this.#reason = undefined;
     } catch (error) {
-      this.#names?.close(); this.#names = undefined;
+      this.#volume?.close(); this.#volume = undefined;
       this.#reason = error instanceof PolicyDenied ? error.code : 'invalid-policy';
     }
     return this.inspect();
@@ -208,7 +165,7 @@ export class ToolPolicy {
     this.#reason = reason;
     for (const controller of this.#pending) controller.abort();
     this.#pending.clear();
-    this.#names?.close(); this.#names = undefined;
+    this.#volume?.close(); this.#volume = undefined;
   }
   inspect() {
     if (!this.#reason) {
@@ -225,7 +182,7 @@ export class ToolPolicy {
   #fresh() {
     if (this.#reason) fail(this.#reason);
     if (canonicalPath(this.#cwd) !== this.#cwd) fail('cwd-changed');
-    this.#names.check(this.#cwd);
+    this.#volume.check(this.#cwd);
     if (fileIdentity(this.#path, true) !== this.#policy.identity) fail('policy-changed');
     for (const source of this.#sources) if (fileIdentity(source.path) !== source.identity) fail('guard-source-changed');
     for (const root of this.#policy.roots) if (canonicalPath(root.configured) !== root.canonical) fail('root-changed');
@@ -240,49 +197,19 @@ export class ToolPolicy {
   begin(tool, input, session, cwd, signal) {
     if (session !== this.#session || realpathSync.native(cwd) !== this.#cwd) fail('session-or-cwd-changed');
     this.#fresh();
-    if (!this.#policy.tools.includes(tool)) fail('disallowed-tool');
+    if (tool !== 'bash' || !this.#policy.tools.includes(tool)) fail('disallowed-tool');
     if (!object(input)) fail('invalid-input');
-    if (tool === 'write' && (typeof input.content !== 'string' || Buffer.byteLength(input.content) > 1048576)) fail('invalid-content');
-    if (tool === 'read' && ['offset', 'limit'].some((key) => input[key] !== undefined &&
-        (!Number.isSafeInteger(input[key]) || input[key] < 1))) fail('invalid-input');
-    if (tool === 'edit' && (!Array.isArray(input.edits) || !input.edits.length || input.edits.length > 128 ||
-        input.edits.some((edit) => !object(edit) || typeof edit.oldText !== 'string' || typeof edit.newText !== 'string') ||
-        Buffer.byteLength(JSON.stringify(input.edits)) > 1048576)) fail('invalid-input');
     const controller = new AbortController();
     const abort = () => controller.abort();
     signal?.addEventListener('abort', abort, { once: true });
     if (signal?.aborted) abort();
-    const operation = { tool, input: structuredClone(input), session, epoch: this.#epoch, controller,
+    const operation = { input: structuredClone(input), session, epoch: this.#epoch, controller,
       close: () => { signal?.removeEventListener('abort', abort); this.#pending.delete(controller); } };
     this.#pending.add(controller);
     try {
-      if (tool === 'bash') this.command(operation);
-      else {
-        if (!object(operation.input) || typeof operation.input.path !== 'string') fail('invalid-input');
-        operation.input.path = this.target(operation, operation.input.path);
-      }
+      this.command(operation);
       return operation;
     } catch (error) { operation.close(); throw error; }
-  }
-  target(operation, path) {
-    this.#live(operation);
-    const effect = operation.tool === 'read' ? 'read' : 'write';
-    if (!this.#policy.effects.includes(effect) ||
-        (operation.tool === 'edit' && !this.#policy.effects.includes('read'))) fail('disallowed-effect');
-    const canonical = canonicalPath(path, this.#cwd);
-    const lexical = resolve(this.#cwd, path);
-    this.#names.check(canonical);
-    if (this.#names.reserved(lexical) || this.#names.reserved(canonical)) fail('protected-path');
-    if (!this.#policy.roots.some(root => within(canonical, root.canonical))) fail('out-of-root');
-    if (this.#policy.protectedPaths.some((root) => this.#names.within(canonical, root.canonical) ||
-        this.#names.within(lexical, resolve(root.configured)))) fail('protected-path');
-    // Never replace a root/ancestor directory as if it were a normal file.
-    try {
-      const info = statSync(canonical);
-      if (!info.isFile()) fail('invalid-target-type');
-      if (info.size > 1048576) fail('file-too-large');
-    } catch (error) { if (error.code !== 'ENOENT') throw error; }
-    return canonical;
   }
   command(operation) {
     this.#live(operation);
