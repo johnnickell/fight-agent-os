@@ -4,9 +4,9 @@
 
 ![Selected Compose teardown, optional route retirement, Worktrunk removal and retry](published-cleanup.png)
 
-**Existing implementation at `527fe79bff375a7b810c762877987301c0776dd3`.**
+**Existing implementation at `860e172125f0e84e22e691c5b232410b51950232`.**
 [Editable Python](published-cleanup.py) · [Shared runbook](../PROJECT_ENVIRONMENTS.md).
-Use `git show 527fe79bff375a7b810c762877987301c0776dd3:<path>` to retrieve the exact source.
+Use `git show 860e172125f0e84e22e691c5b232410b51950232:<path>` to retrieve the exact source.
 The arrows show ordered effects, including indirect calls.
 
 | Step | Source and effect |
