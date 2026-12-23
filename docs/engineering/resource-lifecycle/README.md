@@ -65,17 +65,17 @@ preparation, and legacy and interrupted cleanup details.
 |---|---|
 | 1–2 | [`Installation::resolve/recoveryIdentity`](../../../scripts/Runtime/Installation.php) verifies the exact Git and runtime paths. [`Recovery::reconcile`](../../../scripts/Runtime/Recovery.php) matches the daemon, allocation and native Docker identities. A container with a new ID must carry the input recorded for the pending Compose command. |
 | 3–4 | `Recovery::cleanup` saves or reuses the original cleanup intent and output identity or absence under a checked lock. It does not use the generated Compose model for deletion. |
-| 5a–5b | [`Teardown::registered`](../../../scripts/Runtime/Teardown.php) removes observed Docker objects and verifies their absence. It retires only the recorded output directory, and only after checking consumers. A replacement, a live peer or a read-only output parent holds that effect independently. |
+| 5a–5b | [`Teardown::registered`](../../../scripts/Runtime/Teardown.php) removes observed Docker objects and verifies their absence. It retires only the recorded output directory. A replacement or native removal failure holds that effect independently. |
 | 6 | `Recovery::cleanup` closes the record only after verified Docker and output cleanup. A later process rereads the saved intent if an effect remains. |
 
 This source trace covers registered down, not legacy Compose cleanup, source/ref removal, or qualification of
 live backing mounts whose configured paths have changed.
 
-## Host readers at the removal boundary
+## Host readers at the removal boundary (historical)
 
 ![Exact-directory and exact-file calls into the shared host reader check](host-reader-removal.png)
 
-**Existing implementation at `015e40baa89ca1df0cb088734b96d7e64eaa9f3f`.**
+**Historical implementation at `015e40baa89ca1df0cb088734b96d7e64eaa9f3f`.** Private Human QA and existing provider consumers still use the host-reader capability. Delivered cleanup and recovery-record removal no longer do.
 [Editable Python](host-reader-removal.py) · [Discovery and rollback](../LOCAL_TOOLING.md#check-host-readers-immediately-before-removal).
 
 | Call | Source trace at that revision |
@@ -104,23 +104,15 @@ warning details. It is not proof of a live scan or of which filesystem warned in
 | 3 | [`SourceProtection::checkRoots`](../../../scripts/Runtime/SourceProtection.php) supplies the exact paths and the project’s mount policy. [`MountGuard::check` and `requireIdleHost`](../../../scripts/Tooling/MountGuard.php) share host observation and interpretation between native Docker mount snapshots. The scan must see a read on that exact target; unknown visibility holds it. After both snapshots qualify, Agent OS checks selected Docker absence separately, including unused networks and volumes, reserved builders and task image tags. A returned resource holds removal; the check does not remove it. Both running and stopped configured paths are checked by physical ancestry. An unresolved running path, unknown volume storage, overlap or unqualified parent mount holds deletion. |
 | 4 | Before removing a human QA cache or invoking Worktrunk, `WorktreeRemoval` checks consumers, then rechecks the source, ref, pinned locator and exact finish proof. Before deleting the saved directory, it checks consumers and directory identity, then rechecks source absence, Git outcomes, the locator and the finish proof. A hold preserves the remaining state; it does not undo earlier effects. |
 
-Both output paths recheck directory identity and the locator after the consumer and absence checks. Registered
-output also requires the saved Docker inventory to reconcile. [`Recovery::cleanup`](../../../scripts/Runtime/Recovery.php)
-checks each pending Compose input or recovery record at its own deletion boundary after Docker teardown. A
-repeat with no record or output to remove does not run a host-reader scan. For each install directory, dependency retirement
-rechecks consumers, selected Docker absence and source authority, then compares the current root and its entries
-against the original inventory and checks native protections. It rechecks the locator before calling native
-removal. Publication and hook inspection still precede the final consumer checks. These checks do not lock
-Docker, Git or the filesystem against changes before deletion.
+The consumer scans and separate dependency purge shown above are no longer part of delivered cleanup.
+See the [current project command](../PROJECT_ENVIRONMENTS.md).
 
 ## Guarded finish and retry (historical)
 
 ![Guarded teardown, consumer checks, Worktrunk removal and saved-state retirement](guarded-finish.png)
 
-**Historical source trace at `f1ad08447dad9f13dd929dab1d15d2065383c96b`.** The diagram predates
-[TASK-00779's trusted-local mount contract](../RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task).
-The current guard checks configured host-backed local volumes as well as direct binds; it holds unresolved
-running paths and does not require a live root identity for valid disjoint paths.
+**Historical source trace at `f1ad08447dad9f13dd929dab1d15d2065383c96b`.** For current delivered cleanup,
+see [the project command](../PROJECT_ENVIRONMENTS.md).
 [Editable Python](guarded-finish.py) · [Retirement procedure](../RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task).
 
 | Step | Source trace at that revision |
@@ -173,11 +165,11 @@ See the [layout contract and command](../LOCAL_TOOLING.md#worktree-layout-suppor
 The image shows fresh allocation and ownership. It does not show the still-done recovery return, ingress,
 container startup order, process visibility or proof of retirement.
 
-## Automatic retirement of delivered task dependencies
+## Automatic retirement of delivered task dependencies (historical)
 
 ![Checks before and during automatic dependency retirement](empty-dependency-retirement.png)
 
-**Implementation at `2551dc3078f3f84ebd3e5275226dd6cdb2535fec`.** See [TASK-00632](../../../planning/tasks/00632-TASK.md) for the dependency retirement rules.
+**Historical implementation at `2551dc3078f3f84ebd3e5275226dd6cdb2535fec`.** [TASK-00832](../../../planning/tasks/00832-TASK.md) replaces this procedure for published worktrees.
 [Editable Python](empty-dependency-retirement.py).
 
 | Step | Source trace at `2551dc3078f3f84ebd3e5275226dd6cdb2535fec` |
@@ -194,7 +186,7 @@ removals are not atomic. Source tracing does not prove live retirement.
 
 ![Agent OS inventories one install root at a time, the shared provider accounts for links, and Agent OS rechecks before removal](dependency-hard-links.png)
 
-**Existing implementation at `0c33a9a916716296bca13f38dc888ad4220d0b8b`.**
+**Historical trace at `0c33a9a916716296bca13f38dc888ad4220d0b8b`.** The hard-link check still has private Human QA and provider callers, not published worktree cleanup.
 [Editable Python](dependency-hard-links.py) · [Provider and pin guidance](../LOCAL_TOOLING.md#check-hard-links-before-retiring-a-dependency-install).
 
 | Step | Source trace at that revision |

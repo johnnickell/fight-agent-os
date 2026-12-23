@@ -314,6 +314,17 @@ final class Installation
     }
 
     /**
+     * Identifies a locator created by native application or standalone build recovery
+     */
+    public function hasRecoveryLocator(): bool
+    {
+        $path = $this->state().'/locator.json';
+
+        return Native::exists($path)
+            && (json_decode(self::locatorBytes($path), true, flags: JSON_THROW_ON_ERROR)['recovery'] ?? false) === true;
+    }
+
+    /**
      * Identifies a locator-backed installation without registered-allocation evidence
      *
      * @phpstan-impure
