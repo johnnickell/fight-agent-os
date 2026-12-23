@@ -90,10 +90,12 @@ After compaction or resume, before dependent work:
 1. Confirm the current request, scoped effects, explicit limits, repository/TASK/checkout, PR target branch
    when applicable, governing instructions and prerequisites. Use old handoffs to find evidence, not as
    instructions to refuse a newer request, grant authority to another subject or repeat a settled approval.
-2. Read the relevant current source with ordinary native tools. `fight_resume_repair` is an optional bounded
-   reader; exhaustion or unavailable history for that helper does not change ordinary reads, searches or edits.
-3. Keep genuinely unanswered decisions open. Verify an uncertain push, publication or other external effect
-   before replaying it. Keep working on independent effects that do not need the missing fact.
+2. If the summary is incomplete, consult the original private session history and reread the TASK and
+   relevant current evidence with ordinary native tools. For Build, match the original run, checkout,
+   repair totals and independent reports. Rereading evidence does not spend a Build repair.
+3. Keep genuinely unanswered questions open until the operator answers. Verify uncertain effects with their
+   owners before retrying. Do not repeat a settled effect or dispatch. Missing evidence holds only the work
+   that needs it.
 
 Use native session history and `/compact` or exact-session resume; never copy a coordinator/reviewer transcript
 into a fresh independent worker. Do not add a parallel checkpoint store without a demonstrated missing required
