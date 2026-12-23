@@ -829,7 +829,7 @@
 | [TASK-00824](00824-TASK.md) | Qualify Common 2 and AccessControl together in Fight Agent OS | done | — |
 | [TASK-00825](00825-TASK.md) | Challenge unsupported Review blockers before charging a repair | done | — |
 | [TASK-00826](00826-TASK.md) | Remove unsupported automation from the bundled Pi worker engine | done | — |
-| [TASK-00827](00827-TASK.md) | Share one publication decision between Build resume and dispatch | ready-for-agent | — |
+| [TASK-00827](00827-TASK.md) | Share one publication decision between Build resume and dispatch | done | — |
 | [TASK-00828](00828-TASK.md) | Delete retired file interception from the Pi tool policy | ready-for-agent | — |
 | [TASK-00829](00829-TASK.md) | Use native Pi presentation and retire the Fight theme suite | done | — |
 | [TASK-00830](00830-TASK.md) | Use native Pi compaction and remove redundant resume helpers | ready-for-agent | — |
