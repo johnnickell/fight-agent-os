@@ -398,7 +398,13 @@ test('owning Build confirms a switch with pending edits and keeps them across re
   const index = git(checkout, 'rev-parse', '--git-path', 'index');
   const indexBefore = readFileSync(index), snapshot = revisionSnapshot(checkout);
   pi.ui.confirm = async (_title, description) => {
-    for (const fact of [task, checkout, settled.settledCandidate.head, original.command, executable, 'untracked.txt', build]) {
+    const originalExecutable = join(original.source, 'bin/project');
+    assert.notEqual(original.command, originalExecutable);
+    assert.notEqual(original.installation, original.source);
+    const lines = description.split('\n');
+    assert.ok(lines.includes(`Current: ${originalExecutable} (launcher: ${original.command}) (registration: ${original.installation})`));
+    assert.ok(lines.includes(`Proposed: ${executable} (registration: ${original.installation})`));
+    for (const fact of [task, checkout, settled.settledCandidate.head, 'untracked.txt', build]) {
       assert.ok(description.includes(fact), fact);
     }
     return true;

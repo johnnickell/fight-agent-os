@@ -43,15 +43,23 @@ export const buildCheckpoint = entry => attemptEntry(entry) || scopeEntry(entry)
   [intakeType, 'fight-build-repair-allowance-v1', projectSwitchType].includes(entry.customType);
 
 // Resolve once from the original selection and the owner's append-only Build history.
-export function buildProjectSelection(entries, { task, parent, run, base }) {
+export function buildProjectSelection(entries, { task, parent, run, base, interrupted }) {
   const related = entries.filter(entry => entry.type === 'custom' && entry.data?.task === task &&
     buildCheckpoint(entry) && (!attemptEntry(entry) || entry.data.workflow === 'build'));
   const intake = related.find(entry => entry.customType === intakeType && entry.data.run === run);
   const attempts = related.filter(entry => attemptEntry(entry) && typeof entry.data.context === 'string' && dirname(entry.data.context) === run);
   const original = intake?.data.project ?? attempts.at(-1)?.data.project;
   const switches = related.filter(entry => entry.customType === projectSwitchType && entry.data.run === run);
-  if (!switches.length) return { project: original };
-  const [decision] = switches, index = related.indexOf(decision), data = decision.data;
+  const [decision] = switches, index = related.indexOf(decision);
+  if (interrupted) {
+    const priorSelections = attempts.filter(entry => entry.data.project && (!decision || related.indexOf(entry) < index));
+    const initial = intake?.data.project ?? priorSelections[0]?.data.project;
+    if (priorSelections.some(entry => !isDeepStrictEqual(entry.data.project, initial))) {
+      throw Error(`${task}: a saved stage uses another fight-project selection without a matching decision. Reconcile the original Pi session; do not fall back.`);
+    }
+  }
+  if (!decision) return { project: original };
+  const data = decision.data;
   const prior = related.slice(0, index).filter(entry => attempts.includes(entry)).at(-1);
   const from = intake?.data.project ?? prior?.data.project;
   if (switches.length !== 1 || data.parent !== parent || data.base !== base || data.afterEntry !== related[index - 1]?.id ||
@@ -114,25 +122,47 @@ export function checkPreparedStage(entries, request, parent) {
   }
 }
 
+// Native Pi separates a torn append on reopen but preserves the incomplete bytes.
+const switchRecordPrefix = `{"type":"custom","customType":${JSON.stringify(projectSwitchType)},"data":{`;
+function incompleteSwitch(line, error) {
+  if (!line.includes(projectSwitchType) || !(line.startsWith(switchRecordPrefix) || switchRecordPrefix.startsWith(line))) return false;
+  // Only accept an incomplete JSON prefix, not syntax errors inside the record.
+  return error instanceof SyntaxError && (error.message === 'Unexpected end of JSON input' ||
+    Number(/ in JSON at position (\d+) \(line \d+ column \d+\)$/.exec(error.message)?.[1]) === line.length);
+}
+
 // A run name or receipt locates the native session; neither transfers approval.
 async function savedHistory(file, parent, roots) {
   if (!file || !printable(file) || await realpath(file) !== file) return;
   const handle = await open(file, 'r');
-  const evidence = [], continuations = [];
-  let header;
+  const evidence = [], continuations = [], ids = new Set();
+  let header, interrupted = false;
   try {
     for await (const line of handle.readLines()) {
       if (!header) {
         header = JSON.parse(line);
         if (header.type !== 'session' || header.id !== parent || !roots.includes(header.cwd)) return;
-      } else if (line.includes('fight-build-') || line.includes('fight_project')) {
-        const entry = JSON.parse(line);
-        if (buildCheckpoint(entry) || retiredRepairFormat(entry) || entry.type === 'custom' && entry.customType === simplifyType) evidence.push(entry);
-        else if (entry.type === 'message' && entry.message?.role === 'toolResult' && entry.message.toolName === 'fight_project' &&
-            entry.message.details?.continuation) continuations.push(entry.message.details);
+        continue;
       }
+      const relevant = line.includes('fight-build-') || line.includes('fight_project');
+      let entry;
+      try { entry = JSON.parse(line); }
+      catch (error) {
+        if (!relevant) continue;
+        if (!incompleteSwitch(line, error)) throw new Error('Cannot read prior Build evidence. Reconcile the original Pi session before retrying.', { cause: error });
+        interrupted = true;
+        continue;
+      }
+      if (interrupted && entry?.parentId != null && !ids.has(entry.parentId)) {
+        throw Error('A saved Pi entry depends on missing history after an interrupted fight-project switch. Reconcile the original Pi session before retrying.');
+      }
+      if (entry?.id) ids.add(entry.id);
+      if (!relevant) continue;
+      if (buildCheckpoint(entry) || retiredRepairFormat(entry) || entry.type === 'custom' && entry.customType === simplifyType) evidence.push(entry);
+      else if (entry.type === 'message' && entry.message?.role === 'toolResult' && entry.message.toolName === 'fight_project' &&
+          entry.message.details?.continuation) continuations.push(entry.message.details);
     }
-    return { file, evidence, continuations, cwd: header.cwd };
+    return { file, evidence, continuations, interrupted, cwd: header.cwd };
   } finally { await handle.close(); }
 }
 
@@ -262,7 +292,7 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
   const latest = related.at(-1), previous = latest?.data, ledger = join(run, 'ledger.md');
   const pending = outstandingAttempt(related);
   if (pending) hold(unsettledAttempt(pending).message);
-  const selection = buildProjectSelection(saved.evidence, { task, parent, run, base });
+  const selection = buildProjectSelection(saved.evidence, { task, parent, run, base, interrupted: saved.interrupted });
   if (intake) {
     const entries = saved.evidence.filter(entry => entry.customType === intakeType && entry.data.task === task);
     if (entries.length !== 1 || entries[0].data.run !== run) hold('the native intake does not match the original run');

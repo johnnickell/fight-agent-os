@@ -132,13 +132,17 @@ stopped, must stay on its original installation. Do not run a teardown to try to
    Both maps must identify the same slug and canonical project root. The original ingress supplier stays put.
    Pi asks the lifecycle command to check the exact checkout's native allocation, recovery and Docker evidence
    read-only. Docker and the original ingress registry must be inspectable where applicable.
-4. Check the displayed TASK, checkout, branch, HEAD, both installations and any staged or untracked files. Confirm
-   only if they match the handoff. Pi rechecks after confirmation. The saved choice starts no worker, allocation or
-   publication and leaves files, index, approvals, repairs and prior evidence intact. After Pi confirms it saved the
-   switch, enter `/skill:build TASK-NNNNN` to continue, now or after reopening the same session with the updated Harness.
+4. Check the displayed TASK, checkout, branch, HEAD, resolved executables, registration directories and pending
+   files. Confirm only if they match the handoff. Pi rechecks after confirmation. The saved choice starts no worker,
+   allocation or publication and leaves files, index, approvals, repairs and prior evidence intact. After Pi confirms
+   it saved the switch, enter `/skill:build TASK-NNNNN` to continue, now or after reopening the same session.
 
-Declining or interrupting the confirmation keeps the saved selection unless Pi already recorded the decision.
-A Build can switch once. Repeat the same command to check: a recorded switch to that installation is a no-op. If the corrected installation
+If saving is interrupted, reopen the exact session with the updated Harness before continuing. A complete decision
+selects the corrected command; an incomplete decision with no later entries depending on it keeps the prior selection.
+If Pi cannot verify the saved history, reconcile that original session before retrying. Do not edit the history to
+force a selection.
+
+A Build can switch once. Repeating the same command after a recorded switch is a no-op. If the corrected installation
 later goes missing, restore it at the recorded location before resuming. Do not fall back to PATH, the original
 installation, a new Build, or a new worktree. If Pi refuses before recording a decision, follow its stated hold
 and continue on the saved installation when the original work is safe to resume.

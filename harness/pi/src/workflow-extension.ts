@@ -325,9 +325,11 @@ export default function installWorkflow(pi: ExtensionAPI) {
         };
         const before = await inspect();
         const { files, ...subject } = before.subject;
+        const [current, proposed] = before.installations;
+        const launcher = from.command === current.command ? '' : ` (launcher: ${from.command})`;
         const description = `${task}\nCheckout: ${subject.checkout}\nBranch and HEAD: ${subject.branch} at ${subject.head}\n` +
-          `Current: ${from.command} (registration: ${from.installation})\n` +
-          `Proposed: ${to.command} (registration: ${to.installation})\n` +
+          `Current: ${current.command}${launcher} (registration: ${from.installation})\n` +
+          `Proposed: ${proposed.command} (registration: ${to.installation})\n` +
           `Ingress supplier stays at ${from.supplier ?? from.installation}.\n` +
           `This saves the choice only. Afterward enter ${next} to continue.\n` +
           (files ? `Pending files (confirm they belong to this handoff):\n${files}` : 'No pending source edits.');
@@ -337,7 +339,12 @@ export default function installWorkflow(pi: ExtensionAPI) {
         }
         if (!isDeepStrictEqual(before, await inspect())) throw Error('The confirmed checkout, edits, or installation changed; review the switch again');
         checkOwner();
-        pi.appendEntry(projectSwitchType, { ...subject, parent: run.parent, run: run.run, afterEntry: run.checkpoint, from, to, confirmed: true });
+        try {
+          pi.appendEntry(projectSwitchType, { ...subject, parent: run.parent, run: run.run, afterEntry: run.checkpoint, from, to, confirmed: true });
+        } catch {
+          ctx.ui.notify(`${task}: Pi could not confirm the decision was saved. No work started. Reopen this exact session before retrying or continuing.`, 'warning');
+          return;
+        }
         if (workflow.skill === 'build' && workflow.taskId === task) {
           workflow.project = to;
           publishWorkflow(manager, workflow);

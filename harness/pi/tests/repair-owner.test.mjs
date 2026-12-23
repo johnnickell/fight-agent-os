@@ -3,10 +3,10 @@ import test from 'node:test';
 import childProcess, { execFileSync } from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
 import { randomUUID } from 'node:crypto';
-import { appendFileSync, existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, realpathSync, symlinkSync } from 'node:fs';
+import fs, { appendFileSync, existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, realpathSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { adoptScope, claimBuild, checkBuildOwner, checkPublicationStage, checkScopeStage, intakeRun, pendingRevision, prepareReopening, prepareRestoration, recoveredPublications, releaseBuilds, resolveBuild } from '../src/build/repair-owner.mjs';
+import { adoptScope, claimBuild, checkBuildOwner, checkPublicationStage, checkScopeStage, intakeRun, pendingRevision, prepareReopening, prepareRestoration, projectSwitchType, recoveredPublications, releaseBuilds, resolveBuild } from '../src/build/repair-owner.mjs';
 import { stageHistory } from '../src/build/history.mjs';
 import { prepareStage, runStage } from '../src/build/stages.mjs';
 import { taskEvidenceDir } from '../src/build/target.mjs';
@@ -120,6 +120,86 @@ test('resolves a confirmed project switch on the same saved Build without replac
   assert.equal(recovered.limit, 5);
   rmSync(to.command);
   await assert.rejects(resolve, /confirmed fight-project.*unavailable/i);
+});
+
+test('recovers only an incomplete project switch after native Pi reopens the Build', async t => {
+  const { SessionManager } = await import('../vendor/pi-subagents/node_modules/@earendil-works/pi-coding-agent/dist/index.js');
+  const { checkout, task, taskDir, git, files, resolve } = fixture(t), base = dirname(checkout);
+  const branch = 'feature/disposable', head = git('rev-parse', 'HEAD');
+  function installation(name) {
+    const source = join(base, name), command = join(source, 'bin/project');
+    mkdirSync(dirname(command), { recursive: true });
+    mkdirSync(join(source, 'docs/engineering'), { recursive: true });
+    writeFileSync(join(source, 'docs/engineering/PROJECT_ENVIRONMENTS.md'), name);
+    writeFileSync(command, name, { mode: 0o700 });
+    return { slug: 'fixture', source, command, installation: base, supplier: null };
+  }
+  const from = installation('original'), to = installation('successor');
+  mkdirSync(join(base, 'var'));
+  writeFileSync(join(base, 'var/projects.json'), JSON.stringify({ fixture: base }));
+  for (const mode of ['no write', 'short write', 'late short write', 'complete write', 'corrupt decision',
+    'corrupt prior checkpoint', 'missing parent', 'unexplained stage selection']) {
+    await t.test(mode, async t => {
+      const manager = SessionManager.create(base, join(base, 'sessions'));
+      manager.appendMessage({ role: 'user', content: 'Prepare disposable Build', timestamp: Date.now() });
+      const parent = manager.getSessionId(), file = manager.getSessionFile(), run = intakeRun(taskDir, parent);
+      files.set(parent, file);
+      mkdirSync(run, { recursive: true });
+      t.after(() => rmSync(run, { recursive: true, force: true }));
+      writeFileSync(join(run, 'context.md'), 'Original Build context');
+      writeFileSync(join(run, 'ledger.md'), '- Prepared start: ' + JSON.stringify({ checkout, branch, head, repairsUsed: 0, repairLimit: 5 }));
+      const afterEntry = manager.appendCustomEntry('fight-build-intake-v1', { task, run, project: from });
+      const decision = { base, checkout, task, branch, head, edits: null, parent, run, afterEntry, from, to, confirmed: true };
+      const append = fs.appendFileSync;
+      const seam = t.mock.method(fs, 'appendFileSync', (path, bytes, ...args) => {
+        if (path !== file || !bytes.includes(projectSwitchType) || mode === 'complete write') return append(path, bytes, ...args);
+        const prefix = bytes.slice(0, bytes.indexOf(projectSwitchType) + projectSwitchType.length + 12);
+        if (mode === 'corrupt decision') append(path, prefix + '":!}\n');
+        else if (mode === 'late short write') append(path, bytes.slice(0, -2)); // The whole data object, but not the native entry.
+        else if (mode !== 'no write') append(path, prefix);
+        throw Object.assign(new Error('disposable append fault'), { code: 'ENOSPC' });
+      });
+      syncBuiltinESMExports();
+      try {
+        if (mode === 'complete write') manager.appendCustomEntry(projectSwitchType, decision);
+        else assert.throws(() => manager.appendCustomEntry(projectSwitchType, decision), { code: 'ENOSPC' });
+      } finally {
+        seam.mock.restore();
+        syncBuiltinESMExports();
+      }
+      if (mode === 'corrupt prior checkpoint') {
+        const lines = readFileSync(file, 'utf8').split('\n');
+        lines.splice(-1, 0, '{"type":"custom","customType":"fight-build-sdk-attempt-v1",');
+        writeFileSync(file, lines.join('\n'));
+      }
+      const reopened = SessionManager.open(file);
+      assert.equal(reopened.getSessionId(), parent);
+      assert.equal(reopened.getEntries().some(entry => entry.customType === projectSwitchType), mode === 'complete write');
+      reopened.appendMessage({ role: 'user', content: 'Continue the same Build', timestamp: Date.now() });
+      if (mode === 'missing parent') {
+        appendFileSync(file, JSON.stringify({ type: 'custom', customType: 'fixture', id: randomUUID(), parentId: randomUUID() }) + '\n');
+      }
+      if (mode === 'missing parent') {
+        await assert.rejects(resolve, /depends on missing history/);
+      } else if (mode === 'unexplained stage selection') {
+        reopened.appendCustomEntry('fight-build-sdk-attempt-v1', { task, workflow: 'build', context: join(run, 'context.md'),
+          executionSettled: true, project: to });
+        await assert.rejects(resolve, /without a matching decision/);
+      } else if (mode.startsWith('corrupt')) {
+        await assert.rejects(resolve, /Cannot read prior Build evidence/);
+      } else {
+        const recovered = await resolve();
+        assert.equal(recovered.run, run);
+        assert.equal(recovered.project.command, mode === 'complete write' ? to.command : from.command);
+        assert.equal(recovered.repairsUsed, 0);
+        if (mode === 'short write') {
+          assert.equal(recovered.checkpoint, afterEntry);
+          reopened.appendCustomEntry(projectSwitchType, decision);
+          assert.equal((await resolve()).project.command, to.command);
+        }
+      }
+    });
+  }
 });
 
 test('settled standalone Review leaves Build intake and Sync discovery alone', async t => {

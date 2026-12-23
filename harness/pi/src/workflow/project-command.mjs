@@ -46,10 +46,11 @@ export function validateProjectSelection(project, base) {
     const map = JSON.parse(readFileSync(registration, 'utf8'));
     const slugs = Object.keys(map).filter(slug => map[slug] === base);
     if (slugs.length !== 1 || slugs[0] !== project.slug) throw Error();
-    return [command, guide, registration].map(path => {
+    const files = [command, guide, registration].map(path => {
       const { dev, ino, size, mtimeNs, ctimeNs } = lstatSync(path, { bigint: true });
       return { dev, ino, size, mtimeNs, ctimeNs };
     });
+    return { command, files };
   } catch {
     throw Error(`The fight-project command, matching runbook, or registration is unavailable: ${project.command}. Restore that exact installation before continuing.`);
   }
