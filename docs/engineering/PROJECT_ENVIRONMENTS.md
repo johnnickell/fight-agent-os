@@ -94,8 +94,69 @@ in-flight runs. Never retry a failed command through another executor.
    or operation outcome cannot be verified, hold the affected action; do not start a replacement Build.
 3. For fresh assignments, install the matching new harness and shared skills together in a separate Pi
    profile. Put its installed `fight-project` on that profile's PATH and verify `fight-project --help`
-   and the canonical project registration before starting a new Build. Do not point the new harness at an
-   older session to recover it or migrate any receipt. Changes to workstation defaults are a separate choice.
+   and the canonical project registration before starting a new Build. The only installation switch for
+   an existing Build is the pre-allocation procedure below. Changes to workstation defaults are separate.
+
+### Switch a saved Build before its first runtime
+
+Use this only to keep an existing isolated Build on its original checkout when its `fight-project`
+installation needs a correction. Ordinary `/skill:build TASK-NNNNN` keeps the saved selection, even
+if your PATH changes. A runtime that has already been allocated, including one with all services
+stopped, must stay on its original installation. Do not run a teardown to try to qualify for a switch.
+
+1. In the original Pi terminal, wait for the workers and any publication or recovery effects to settle.
+   Keep the original project registration, command, session file and `.runs` evidence. Note the original
+   Pi working directory, exact session file and TASK. Exit that Pi process before reopening the file;
+   do not copy the conversation into a different session. Keep other writers off that checkout while
+   confirming the switch.
+2. If that session predates this command, use a Harness and matching Build skill that include this procedure.
+   For a reviewed checkout, you can prepare a separate profile and private launcher directory with:
+
+   ```sh
+   private_home=/absolute/private/fight-switch-home
+   mkdir -p "$private_home"
+   (cd /absolute/reviewed/fight-agent-os &&
+     HOME="$private_home" PI_CODING_AGENT_DIR="$private_home/.pi/agent" ./bin/install-harness)
+   ```
+
+   Make the matching Build skill available in that profile from the same reviewed checkout. Do not replace a
+   shared profile or launchers. Use the same supported Pi binary and open the exact saved file from Pi's
+   original working directory. For example:
+
+   ```sh
+   cd /absolute/original/pi-working-directory
+   PI_CODING_AGENT_DIR="$private_home/.pi/agent" /absolute/original/pi \
+     --session /absolute/original/session.jsonl \
+     --skill /absolute/reviewed/fight-agent-os/.pi/skills/build/SKILL.md
+   ```
+
+   Keep the original site/model settings available for normal work; the switch itself needs no model turn.
+   Do not enter the Build skill before switching if you want to continue with the corrected command.
+3. In that session, enter:
+
+   ```text
+   /fight-project-switch TASK-NNNNN "/absolute/corrected/fight-project-source"
+   ```
+
+   The directory must contain the corrected `bin/project` and this matching runbook. The original slug map
+   remains selected unless you add a second absolute directory containing the replacement `var/projects.json`.
+   Both maps must identify the same slug and canonical project root. The original ingress supplier stays put.
+   Pi asks the lifecycle command to check the exact checkout's native allocation, recovery and Docker evidence
+   read-only. Docker and the original ingress registry must be inspectable where applicable.
+4. Check the displayed TASK, checkout, branch, HEAD, resolved executables, registration directories and pending
+   files. Confirm only if they match the handoff. Pi rechecks after confirmation. The saved choice starts no worker,
+   allocation or publication and leaves files, index, approvals, repairs and prior evidence intact. After Pi confirms
+   it saved the switch, enter `/skill:build TASK-NNNNN` to continue, now or after reopening the same session.
+
+If saving is interrupted, reopen the exact session with the updated Harness before continuing. A complete decision
+selects the corrected command; an incomplete decision with no later entries depending on it keeps the prior selection.
+If Pi cannot verify the saved history, reconcile that original session before retrying. Do not edit the history to
+force a selection.
+
+A Build can switch once. Repeating the same command after a recorded switch is a no-op. If the corrected installation
+later goes missing, restore it at the recorded location before resuming. Do not fall back to PATH, the original
+installation, a new Build, or a new worktree. If Pi refuses before recording a decision, follow its stated hold
+and continue on the saved installation when the original work is safe to resume.
 
 Projects supply Compose services and health checks, use external storage and networks for shared or persistent
 worktree data, and declare enrolled endpoints in `etc/local-tooling.json`. Native Compose preserves user overrides.

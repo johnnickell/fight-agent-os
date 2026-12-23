@@ -21,7 +21,7 @@ export async function adapter(cwd, entries = [], sessionId = randomUUID()) {
   const file = join(directory, sessionId + '.jsonl');
   const manager = { getSessionId: () => sessionId, getEntries: () => entries, getBranch: () => entries, getLeafId: () => null, getHeader: () => ({}),
     getSessionDir: () => directory, getSessionFile: () => file };
-  const ctx = { cwd, mode: 'tui', isIdle: () => true, getContextUsage: () => undefined, sessionManager: manager,
+  const ctx = { cwd, mode: 'tui', isIdle: () => true, hasPendingMessages: () => false, getContextUsage: () => undefined, sessionManager: manager,
     ui: { notify: message => notices.push(message), setStatus() {} } };
   runtime.getCommands = () => ['ask', 'what', 'work', 'build', 'writing-for-agents', 'land', 'audit-simplify', 'simplify'].map(skill => ({ source: 'skill', name: `skill:${skill}` }));
   const save = () => {
@@ -55,5 +55,5 @@ export async function adapter(cwd, entries = [], sessionId = randomUUID()) {
     assert.ok(tool, 'Pi exposes a revision operation to the coordinator');
     return (await tool.definition.execute('test', request, undefined, undefined, ctx)).content[0].text;
   };
-  return { invoke, call, status, revise, settleTurn, save, input: text => invoke('input', { source: 'interactive', text }), entries, notices, sessionId, ctx, ui: ctx.ui, append: runtime.appendEntry, close: () => invoke('session_shutdown', { reason: 'quit' }) };
+  return { invoke, call, status, revise, settleTurn, save, command: (name, args) => extension.commands.get(name).handler(args, ctx), input: text => invoke('input', { source: 'interactive', text }), entries, notices, sessionId, ctx, ui: ctx.ui, append: runtime.appendEntry, close: () => invoke('session_shutdown', { reason: 'quit' }) };
 }

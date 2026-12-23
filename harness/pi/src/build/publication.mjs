@@ -109,9 +109,6 @@ export function originalPR(row, head, { input, continuedPR, checkpoints = [], hi
   return pins.values().next().value;
 }
 
-export const publicationDiff = (base, input, head) => git(base, '-c', 'core.quotePath=true', 'diff',
-  '--no-ext-diff', '--no-textconv', '--no-color', '--no-renames', '--stat=90,60,8', input, head, '--') || 'No file changes.';
-
 function observeExactPR(row, expected, allowMissing) {
   if (!expected.pr || !expected.baseBranch || expected.branch !== row.branch || !oid.test(expected.head)) {
     fail('Recorded publication is missing its exact PR, base, branch or head');
@@ -474,7 +471,7 @@ function branchCheckouts(base, ref) {
 
 const branchRegistered = (base, ref) => branchCheckouts(base, ref).length > 0;
 
-export function verifyRestoredPublication(land, replacement, onUnavailable, readRefs) {
+export function verifyRestoredPublication(land, replacement, onUnavailable, readRefs, allowMissing = false) {
   if (!checkoutRemoved(land)) fail('The original checkout is not retired');
   if (!land.publication || land.publicationBase !== undefined && land.publicationBase !== land.publication.baseBranch) {
     fail('The settled Land base does not match its recorded publication');
@@ -483,12 +480,13 @@ export function verifyRestoredPublication(land, replacement, onUnavailable, read
   let publication, unavailable;
   const subject = restored ? { ...land, checkout: replacement } : land;
   if (restored) checkDestination(land, prUrl.exec(land.publication.pr)?.[1], land.base);
-  try { publication = verifyPublication(subject, land.publication, readRefs); }
+  try { publication = requireReadyPublication(observeRecordedPublication(subject, land.publication, allowMissing, undefined, readRefs)); }
   catch (error) {
     if (!(error instanceof ForgeUnavailable) || !onUnavailable || !restored) throw error;
     publication = requireReadyPublication(land.publication);
     unavailable = error;
   }
+  if (!publication) return null;
   verifyPublishedCommit(land, publication);
   verifyPublicationCheckout(land, publication, replacement);
   if (unavailable) {
@@ -498,7 +496,7 @@ export function verifyRestoredPublication(land, replacement, onUnavailable, read
   return publication;
 }
 
-function verifyPublicationCheckout(row, publication, checkout) {
+export function verifyPublicationCheckout(row, publication, checkout) {
   const { base, branch } = row;
   if (!checkout || checkoutRemoved({ base, checkout })) {
     verifyRetiredPublication(row, publication, true);
@@ -534,7 +532,7 @@ function publishedCandidate(row) {
   return candidate.head;
 }
 
-export function observeMerged(row, { exactCheckout } = {}) {
+export function observeMerged(row, { exactCheckout, noOpen = false, ended } = {}) {
   const { base, branch, task } = row, recorded = row.publication;
   const repo = repoFor(base), priorPR = recorded?.pr, requireExact = exactCheckout !== undefined;
   if (!requireExact && recorded === null) return;
@@ -547,6 +545,15 @@ export function observeMerged(row, { exactCheckout } = {}) {
     checkedBase(row, recorded);
     verifyPublishedCommit(row, recorded);
     originalPR(row, recorded.head);
+  }
+  // The all-state closeout list already ruled out competing PRs and validated the branch and TASK.
+  if (!requireExact && ended) {
+    if (ended.state !== 'merged') return;
+    const { pr, prHead: head, merge, baseBranch } = ended;
+    if (pr !== priorPR || baseBranch !== recorded.baseBranch || !oid.test(head)) {
+      throw Error('The merged PR does not match the recorded Land publication');
+    }
+    return { pr, branch, head, merge, baseBranch };
   }
   const options = ['--repo', `github.com/${repo}`, '--json', `${fields},mergeCommit`];
   let pr;
@@ -576,8 +583,10 @@ export function observeMerged(row, { exactCheckout } = {}) {
     catch { throw Error('The merged PR head does not retain the verified Land publication'); }
   }
   // A historical merge does not rule out another delivery on the same branch.
-  const open = observeOpen(row, { repo });
-  if (open) competingOpen(open.pr);
+  if (!noOpen) {
+    const open = observeOpen(row, { repo });
+    if (open) competingOpen(open.pr);
+  }
   return { pr: pr.url, branch, head: pr.headRefOid, merge: pr.mergeCommit.oid, baseBranch: pr.baseRefName };
 }
 
