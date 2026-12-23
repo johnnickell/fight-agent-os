@@ -121,6 +121,11 @@ test('bound QA lifecycle uses only the registered reviewed fixture and its saved
   await assert.rejects(qa.call('fight_project', { action: 'down' }));
   assert.equal(calls.length, 5, 'refused targets never call fight-project');
   assert.equal((await qa.call('fight_project', { action: 'status' })).details.checkout, checkout);
+  git(qaCheckout, 'reset', '--hard', head);
+  git(base, 'worktree', 'remove', qaCheckout);
+  git(base, 'branch', '-d', qaBranch);
+  assert.equal((await qa.call('fight_project', { action: 'down', qaCheckout })).details.ok, true,
+    'Repeat still delegates native absence verification when non-force cleanup removed both source and ref');
 });
 
 function reserveBuild(pi, cwd) {

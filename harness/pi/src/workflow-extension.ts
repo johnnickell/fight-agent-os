@@ -1,5 +1,5 @@
 import { lstatSync, mkdirSync, readFileSync } from 'node:fs';
-import { basename, isAbsolute, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { Type } from 'typebox';
 import { SessionManager, type ExtensionAPI, type ExtensionContext } from '@earendil-works/pi-coding-agent';
@@ -85,8 +85,8 @@ export default function installWorkflow(pi: ExtensionAPI) {
         return { content: [{ type: 'text', text: JSON.stringify(result) }], details: {} };
       }
       if (!binding?.live || !binding.admitted || !binding.project) throw Error('No active adopted project assignment');
-      if (qaCheckout !== undefined && binding.role !== 'qa' ||
-          qaCheckout === undefined && binding.role === 'qa' && action === 'down') {
+      if ((qaCheckout !== undefined && binding.role !== 'qa') ||
+          (qaCheckout === undefined && binding.role === 'qa' && action === 'down')) {
         throw Error('Only bound QA may select its exact disposable checkout; QA retirement requires it');
       }
       const qa = qaCheckout !== undefined;
@@ -98,10 +98,13 @@ export default function installWorkflow(pi: ExtensionAPI) {
         if (!isAbsolute(qaCheckout) || resolve(qaCheckout) !== qaCheckout ||
             qaCheckout === binding.base || qaCheckout === binding.checkout) throw Error('Select the exact disposable QA checkout');
         if (action === 'down' && !lstatSync(qaCheckout, { throwIfNoEntry: false })) {
-          // A stopped retirement can have removed source. Native down still verifies its locator or retained ref.
+          // With no source to verify, accept only the native QA slots (WorktreeLayout::qaSlots).
+          // Native down still verifies any locator, retained ref and runtime absence.
           requireCanonicalDirectories(qaCheckout);
-          if (basename(qaCheckout) !== `qa-${name}-${binding.head}` ||
-              git(binding.base, 'rev-parse', '--verify', `refs/heads/${branch}`) !== binding.head) {
+          const { base, head } = binding, slot = `qa-${name}-${head}`, sibling = join(dirname(base), '.worktrees');
+          const ref = git(base, 'for-each-ref', '--format=%(refname) %(objectname)', `refs/heads/${branch}`);
+          if (![join(base, '.runs/worktrees', slot), join(sibling, slot), join(sibling, basename(base), 'source', slot)].includes(qaCheckout) ||
+              (ref !== '' && ref !== `refs/heads/${branch} ${head}`)) {
             throw Error('Cannot verify the original disposable QA identity');
           }
         } else {
