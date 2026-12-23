@@ -10,7 +10,7 @@ import { boundLand, checkoutRemoved, cleanLandCheckout, completedLand, draftClos
 import { activeRestoration, activeScope, adoptionAnchor, candidateAdoption, candidateAdoptionEntry, candidateAdoptionType, admissionRefusal, approvalAfter, approvalRequiresReview, attemptEntry, boundSettlement, buildAdmissions, buildRepairCount, checkOutcomeReceipt, dirtyPrerequisiteCheckout, dispatchIdentity, historyCandidate, matchesDispatch, outstandingAttempt, reconcileStage, refusedStage, restorationEntry, restorationTransition, restorationType, retiredRepairFormat, scopeAnchor, scopeEntry, scopeType, sdkTerminalStatus, stageHistory, validRestoration } from './history.mjs';
 
 import { observeSync, sameSyncSubject, syncScope } from './sync.mjs';
-import { requireProjectLifecycle, runProject, validateProjectSelection } from '../workflow/project-command.mjs';
+import { managedProjectSelection, projectSelectionFiles, requireProjectLifecycle, requireSameRegistration, runProject } from '../workflow/project-command.mjs';
 
 const sessionId = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const nativeRunOwner = name => {
@@ -62,17 +62,21 @@ export function buildProjectSelection(entries, { task, parent, run, base, interr
   const data = decision.data;
   const prior = related.slice(0, index).filter(entry => attempts.includes(entry)).at(-1);
   const from = intake?.data.project ?? prior?.data.project;
+  const scope = activeScope(related.slice(0, index), task);
+  const candidate = prior && (scope?.afterEntry === prior.id ? scope : historyCandidate(prior.data));
   if (switches.length !== 1 || data.parent !== parent || data.base !== base || data.afterEntry !== related[index - 1]?.id ||
       !from || !isDeepStrictEqual(data.from, from) || !data.to || data.to.slug !== from.slug || data.to.main !== from.main ||
       (data.to.supplier ?? data.to.installation) !== (from.supplier ?? from.installation) ||
-      !!(!data.to.supplier || data.to.supplierOptional) !== !!(!from.supplier || from.supplierOptional) || data.confirmed !== true ||
-      (prior && (prior.data.checkout !== data.checkout || historyCandidate(prior.data).branch !== data.branch ||
-        historyCandidate(prior.data).head !== data.head)) ||
+      !!(!data.to.supplier || data.to.supplierOptional) !== !!(!from.supplier || from.supplierOptional) ||
+      !(data.confirmed === true || ['managed default', `managed pilot for ${from.slug}`].includes(data.reason)) ||
+      (prior && (prior.data.checkout !== data.checkout || candidate.branch !== data.branch || candidate.head !== data.head)) ||
       related.slice(index + 1).some(entry => attempts.includes(entry) && !isDeepStrictEqual(entry.data.project, data.to))) {
     throw Error(`${task}: saved fight-project switch does not match the original Build checkpoint. Reconcile the owning session; do not fall back.`);
   }
-  try { validateProjectSelection(data.to, base); }
-  catch (error) { throw Error(`Confirmed fight-project selection unavailable: ${error.message}`); }
+  try {
+    projectSelectionFiles(data.to);
+    requireSameRegistration(data.to, base, { historical: data.confirmed === true });
+  } catch (error) { throw Error(`Confirmed fight-project selection unavailable: ${error.message}`); }
   return { project: data.to, projectSwitch: decision };
 }
 
@@ -301,12 +305,19 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
     if (entries.length !== 1 || entries[0].data.run !== run) hold('the native intake does not match the original run');
     if (!receipts.length && !previous) {
       if (runs.length === 1 && untouchedReservation(run, entries[0])) {
+        const switched = selection.projectSwitch?.data;
+        if (switched) {
+          try {
+            requireRegisteredCheckout(cwd, switched);
+            if (!isDeepStrictEqual(readCandidate(switched.checkout), { head: switched.head, branch: switched.branch })) throw Error();
+          } catch { hold('the saved installation selection differs from the original reserved checkout'); }
+        }
         if (initialCheckout) {
           try { requireRegisteredCheckout(cwd, { checkout: initialCheckout, base }); }
           catch { hold(`select an exact registered checkout of this repository instead of ${initialCheckout}`); }
         }
-        return { taskDir, run, task, file: saved.file, parent, checkpoint: entries[0].id,
-          reserved: true, base, initialCheckout, originalCwd: saved.cwd, ...(selection.project && {
+        return { taskDir, run, task, file: saved.file, parent, checkpoint: selection.projectSwitch?.id ?? entries[0].id,
+          intake: entries[0].id, reserved: true, base, initialCheckout, originalCwd: saved.cwd, ...(selection.project && {
             ...selection, requestedCheckout: entries[0].data.requestedCheckout,
           }) };
       }
@@ -458,7 +469,7 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
   if (!branch || candidate.branch !== branch || approval?.branch && approval.branch !== branch) {
     hold(`checkout branch or HEAD differs from ${branch ?? 'the recorded branch'} at ${expected.head}; found ${candidate.branch || 'detached HEAD'} at ${candidate.head}`);
   }
-  let scope = adoptedScope, needsScopeCheckpoint = false, proposedAdoption;
+  let scope = adoptedScope, needsScopeCheckpoint = false, proposedAdoption, scopeEdits;
   try {
     if (adoption && adoption.head === candidate.head && !active && !restoration) verifyCandidateAdoption(adoption, candidate);
     if (pendingAdoption && candidate.head !== expected.head) {
@@ -481,7 +492,12 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
         context: previous.context, afterEntry: latest.id };
       verifyCandidateAdoption(proposedAdoption, candidate);
     }
-    if (adoptedScope?.head === candidate.head) verifyScope(adoptedScope, candidate);
+    if (adoptedScope?.head === candidate.head) {
+      const writer = outstandingAttempt(saved.evidence.filter(entry => attemptEntry(entry) && entry.data.checkout === checkout));
+      if (writer) throw unsettledAttempt(writer);
+      scopeEdits = verifyAdoptedScope(adoptedScope, candidate, candidate.head,
+        settledScopeHandoff(related, admissions), saved.evidence, ledgerText);
+    }
     if (candidate.head !== expected.head && !proposedAdoption) {
       if (adopting || refusals.length || active || related.some(({ data }) => data.role === 'land' || data.revisionPublication) ||
           adoptedScope?.head !== expected.head && !knownEngineer) {
@@ -489,7 +505,7 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
       }
       const decision = scopeDecision(ledgerText, expected.head, candidate.head);
       scope = { ...decision, task, parent, checkout, branch, base, context: previous.context, afterEntry: latest.id };
-      verifyScope(scope, candidate);
+      verifyInitialScope(scope, candidate);
       needsScopeCheckpoint = true;
     }
   } catch (error) { hold(error.message); }
@@ -504,23 +520,32 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
     ...(active && { reopening: active.data, originalCwd: saved.cwd }), ...(restoration && { restoration }),
     ...(refusals.length && { refusals }), ...(readinessHold && { readinessHold }), ...(landRefusal && { landRefusal }),
     ...(retryWarning && { retryWarning }), ...(publicationIssue && { publicationIssue }), ...(scope && { scope, needsScopeCheckpoint, latest: latest.id }),
-    ...(adoption && { adoption, pendingAdoption }), ...(proposedAdoption && { proposedAdoption }),
+    ...(adoption && { adoption, pendingAdoption }), ...(proposedAdoption && { proposedAdoption }), ...(scopeEdits && { scopeEdits }),
   });
 }
 
-/** Qualify this checkpoint for a switch, not for a new dispatch or recovery */
-export async function projectSwitchSubject(run, entries, cwd) {
-  if (!run.project || run.reserved || !run.context || !run.ledger) throw Error('The original managed Build has no prepared checkout');
-  if (run.refusals?.length || run.retryWarning || run.reviewHead || run.needsScopeCheckpoint || run.pendingAdoption ||
-      run.publicationIssue || run.publication || run.merged || run.restoration || run.reopening || run.closeout ||
-      run.delivery || run.retirement || run.simplification) {
-    throw Error('The original Build has publication or pending recovery; reconcile it on the saved tools');
+/** Select before first allocation, otherwise keep the original assignment and installation */
+export async function selectBuildProject(run, entries, cwd, target, recheck) {
+  const from = run.project;
+  if (!from || from.main || run.projectSwitch || !target || run.refusals?.length || run.retryWarning || run.reviewHead ||
+      run.needsScopeCheckpoint || run.pendingAdoption || run.publicationIssue || run.publication || run.merged || run.restoration ||
+      run.reopening || run.closeout || run.delivery || run.retirement || run.simplification) return;
+  const selected = managedProjectSelection(from);
+  if (!selected) return;
+  const { project: to, reason } = selected;
+  const history = entries.filter(entry => attemptEntry(entry) && entry.data.task === run.task && entry.data.workflow === 'build' &&
+    entry.data.context === run.context);
+  const pending = outstandingAttempt(history);
+  if (pending) throw unsettledAttempt(pending);
+  for (const [index, { data }] of history.entries()) {
+    if (data.executionSettled !== true && !matchesDispatch(data, history[index + 1]?.data ?? {})) {
+      throw reconcileStage(data, 'The saved outcome does not match its dispatch');
+    }
   }
-  const attempts = entries.filter(entry => attemptEntry(entry) && entry.data.task === run.task && entry.data.workflow === 'build' &&
-    entry.data.context === run.context).map(entry => entry.data);
-  if (attempts.some(row => row.executionSettled !== true || row.role === 'land' || row.revisionPublication || row.deliveryPublication)) {
-    throw Error('The original Build has a running or uncertain attempt, or has entered delivery');
-  }
+  const attempts = history.filter(({ data }) => data.executionSettled === true).map(({ data }) => data);
+  const uncertain = attempts.find(row => row.state === 'uncertain');
+  if (uncertain) throw unsettledAttempt(uncertain);
+  if (attempts.some(row => row.role === 'land' || row.revisionPublication || row.deliveryPublication)) return;
   for (const dir of await list(run.run)) {
     if (!dir.isDirectory()) continue;
     const attempt = join(run.run, dir.name);
@@ -530,9 +555,11 @@ export async function projectSwitchSubject(run, entries, cwd) {
     }
   }
   const subject = () => {
-    const { checkout, head, branch } = run.previous ? { ...historyCandidate(run.previous), checkout: run.previous.checkout } : preparedStart(run.run);
+    const candidate = run.scope?.afterEntry === run.latest ? run.scope : undefined;
+    const { checkout, head, branch } = run.previous ? { ...(candidate ?? historyCandidate(run.previous)), checkout: run.previous.checkout } :
+      run.reserved ? { ...readCandidate(target), checkout: target } : preparedStart(run.run);
     const base = worktreeRoots(cwd)[0];
-    if (base === checkout) throw Error('This check cannot establish first allocation for the persistent main runtime');
+    if (checkout !== target || checkout === base) throw Error('The checkout differs from the original isolated assignment');
     requireRegisteredCheckout(cwd, { checkout, base });
     if (!isDeepStrictEqual(readCandidate(checkout), { head, branch })) throw Error('The checkout differs from the settled handoff');
     const snapshot = revisionSnapshot(checkout), recorded = run.previous?.settledCandidate?.edits;
@@ -545,14 +572,30 @@ export async function projectSwitchSubject(run, entries, cwd) {
     const workers = row.reviewPair ? Object.entries(row.reviewPair.workers ?? {}) : [['', row]];
     if (!workers.length || workers.some(([pass, worker]) => pass ? !['standards', 'spec'].includes(pass) ||
         worker.attempt !== join(row.attempt, pass) : worker !== row)) throw Error('The settled worker history is unavailable');
-    for (const [, worker] of workers) if (worker.admitted) await checkWorkerAllocationHistory(worker, before.checkout);
+    for (const [, worker] of workers) if (worker.admitted && await workerChangedRuntime(worker, before.checkout)) return;
   }
-  const after = subject();
-  if (!isDeepStrictEqual(before, after)) throw Error('The checkout changed while inspecting its history');
-  return after;
+  const files = [projectSelectionFiles(from), projectSelectionFiles(to)];
+  const unallocated = async project => {
+    const result = await runProject(project, before, 'allocation');
+    if (result.ok && result.checkout === target && result.completed.length === 1) {
+      if (result.completed[0] === 'unallocated') return true;
+      if (result.completed[0] === 'allocated') return false;
+    }
+    throw Error(`${result.diagnostic ?? 'fight-project could not verify first allocation'}. Verify the original runtime and recovery state; the saved selection is unchanged.`);
+  };
+  // The qualified command can inspect the original registration even when the saved executable lacks this query.
+  if (!await unallocated({ ...from, source: to.source, command: to.command }) ||
+      to.installation !== from.installation && !await unallocated(to)) return;
+  await recheck();
+  if (!isDeepStrictEqual(before, subject()) || !isDeepStrictEqual(selected, managedProjectSelection(from)) ||
+      !isDeepStrictEqual(files, [projectSelectionFiles(from), projectSelectionFiles(to)])) {
+    throw Error('The checkout, edits or installation changed during inspection. Recheck the original Build before continuing.');
+  }
+  const { files: _files, ...facts } = before;
+  return { ...facts, parent: run.parent, run: run.run, afterEntry: run.checkpoint, from, to, reason };
 }
 
-async function checkWorkerAllocationHistory(worker, checkout) {
+async function workerChangedRuntime(worker, checkout) {
   const dir = join(worker.attempt, 'sessions');
   const files = (await list(dir)).filter(file => file.isFile() && file.name.endsWith(`_${worker.session}.jsonl`));
   if (!sessionId.test(worker.session) || files.length !== 1 || await realpath(dir) !== dir) {
@@ -574,7 +617,7 @@ async function checkWorkerAllocationHistory(worker, checkout) {
         if (call.type === 'toolCall' && call.name === 'fight_project' &&
             !['logs', 'status'].includes(call.arguments?.action) &&
             !(call.arguments?.action === 'down' && call.arguments?.qaCheckout && call.arguments.qaCheckout !== checkout)) {
-          throw Error('The original Build attempted a runtime change. Continue or reconcile it on the saved installation');
+          return true;
         }
       }
     }
@@ -604,8 +647,8 @@ function scopeDecision(ledger, from, head) {
 
 function verifyScope(scope, candidate = readCandidate(scope.checkout), expectedHead = scope.head) {
   const { checkout, from, head, branch, task, decision, edits } = scope, path = scopePath(task);
-  if (candidate.head !== expectedHead || candidate.branch !== branch || revisionEdits(checkout)) {
-    throw Error('The adopted scope requires a clean HEAD on the original branch; preserve pending changes and check for active writers');
+  if (candidate.head !== expectedHead || candidate.branch !== branch) {
+    throw Error('The branch or HEAD differs from the adopted scope candidate; preserve the checkout and verify the original assignment');
   }
   if (expectedHead !== head) {
     try { git(checkout, '--no-replace-objects', 'merge-base', '--is-ancestor', head, expectedHead); }
@@ -652,6 +695,56 @@ function verifyScope(scope, candidate = readCandidate(scope.checkout), expectedH
   }
 }
 
+function requireCleanScope(checkout) {
+  if (revisionEdits(checkout)) {
+    throw Error('The adopted scope requires a clean HEAD on the original branch; preserve pending changes and check for active writers');
+  }
+}
+
+function verifyInitialScope(scope, candidate = readCandidate(scope.checkout)) {
+  requireCleanScope(scope.checkout);
+  verifyScope(scope, candidate);
+}
+
+function checkScopeDecision(scope, ledger) {
+  const { from, head, decision, edits } = scope;
+  if (!isDeepStrictEqual(scopeDecision(ledger, from, head), { from, head, decision, edits })) {
+    throw Error('The recorded scope decision changed; compare it with the original approval before resuming');
+  }
+}
+
+function settledScopeHandoff(attempts, admissions) {
+  // A proven non-start did not touch the checkout or replace the Work handoff.
+  return attempts.findLast(({ data }) => data.executionSettled && !admissions?.noStarts.has(data))?.data;
+}
+
+function verifyAdoptedScope(scope, candidate, expectedHead, engineer, entries, ledger) {
+  verifyScope(scope, candidate, expectedHead);
+  checkScopeDecision(scope, ledger);
+  // Check a stored dirty snapshot even if the edits have since disappeared.
+  if (!revisionEdits(scope.checkout) && !engineer?.settledCandidate?.edits) return;
+  if (!engineer || !scopeAnchor(engineer, scope) || engineer.role !== 'engineer' || engineer.admitted !== true ||
+      engineer.state !== 'completed' || engineer.upstreamStatus !== 'completed' || engineer.reason ||
+      engineer.acceptance !== false || engineer.head !== scope.head || engineer.settledCandidate?.head !== scope.head ||
+      engineer.settledCandidate.branch !== scope.branch) {
+    throw Error('Pending edits do not have a settled Engineer handoff on the adopted scope; preserve them and reconcile the original worker');
+  }
+  checkOutcomeReceipt(engineer);
+  const dispatches = entries.filter(entry => attemptEntry(entry) && entry.data.attempt === engineer.attempt &&
+    entry.data.executionSettled === false);
+  if (dispatches.length > 1 || dispatches[0] && !matchesDispatch(dispatches[0].data, engineer)) {
+    throw reconcileStage(engineer, 'The saved outcome does not match its dispatch');
+  }
+  const snapshot = revisionSnapshot(scope.checkout), recorded = engineer.settledCandidate.edits;
+  if (recorded !== undefined && recorded !== snapshot.digest) {
+    throw Error('Pending edits differ from the settled Engineer handoff; preserve them and reconcile the checkout');
+  }
+  if (snapshot.digest) return { ...snapshot, attempt: engineer.attempt, legacy: recorded === undefined };
+}
+
+// Confirmation of an older handoff is local to the owning Pi session and binds only those exact edits.
+export const confirmedScopeEdits = new WeakMap();
+
 export function adoptScope(run, append, entries) {
   if (!run.needsScopeCheckpoint) return;
   if (!ownsBuild(run.taskDir, run.parent, run.run)) throw Error('The original Build lock is required to adopt the scope commit');
@@ -665,11 +758,8 @@ export function adoptScope(run, append, entries) {
     throw Error('The settled Build candidate changed while adopting the TASK scope');
   }
   requireRegisteredCheckout(scope.base, scope);
-  if (!isDeepStrictEqual(scopeDecision(readDocument(run.ledger), scope.from, scope.head),
-    { from: scope.from, head: scope.head, decision: scope.decision, edits: scope.edits })) {
-    throw Error('The recorded scope decision changed while resuming');
-  }
-  verifyScope(scope);
+  checkScopeDecision(scope, readDocument(run.ledger));
+  verifyInitialScope(scope);
   append(scopeType, scope);
 }
 
@@ -707,7 +797,7 @@ export function adoptCandidate(run, entries, append) {
   append(candidateAdoptionType, adoption);
 }
 
-export function checkScopeStage(request, entries) {
+export function checkScopeStage(request, entries, manager, admissions) {
   if (request.workflow !== 'build') return;
   const attempts = entries.filter(entry => attemptEntry(entry) && entry.data.task === request.task && entry.data.workflow === 'build');
   const latest = attempts.at(-1), scope = activeScope(entries, request.task);
@@ -742,12 +832,41 @@ export function checkScopeStage(request, entries) {
   }
   const verifyTaskScope = scope && (scope.head === request.head || request.role === 'land');
   if (atAdoptedHead || verifyTaskScope) {
+    if (verifyTaskScope && (!scopeAnchor(latest.data, scope) ||
+        ['checkout', 'context', 'base'].some(key => request[key] !== scope[key]))) {
+      throw Error('The stage assignment differs from the adopted TASK scope; reconcile the original Build');
+    }
+    const continuingWork = verifyTaskScope && request.role === 'engineer' && !adopting && request.head === scope.head;
+    const handoff = continuingWork ? settledScopeHandoff(attempts, admissions) : undefined;
+    const relevant = history => history.filter(entry =>
+      (scopeEntry(entry) || candidateAdoptionEntry(entry)) && entry.data.task === request.task ||
+      attemptEntry(entry) && entry.data.attempt !== request.attempt &&
+      (entry.data.task === request.task || entry.data.checkout === request.checkout ||
+        handoff && entry.data.attempt === handoff.attempt));
+    const history = manager && structuredClone(relevant(entries));
     const check = () => {
+      if (manager && !isDeepStrictEqual(relevant(manager.getEntries()), history)) {
+        throw Error('The adopted scope or settled stage history changed after preflight; reconcile the original Build');
+      }
       if (atAdoptedHead) verifyCandidateAdoption(adoption);
-      if (verifyTaskScope) verifyScope(scope, readCandidate(scope.checkout), request.head);
+      if (!verifyTaskScope) return;
+      if (!continuingWork) requireCleanScope(scope.checkout);
+      const pending = verifyAdoptedScope(scope, readCandidate(scope.checkout), request.head,
+        handoff, entries, readDocument(join(dirname(scope.context), 'ledger.md')));
+      const confirmation = continuingWork && manager && confirmedScopeEdits.get(manager);
+      const confirmed = confirmation && confirmation.attempt === handoff?.attempt ? confirmation : undefined;
+      if (confirmed && !isDeepStrictEqual(pending, confirmed)) {
+        throw Error('Pending edits differ from the confirmed Engineer handoff; preserve them and reconcile the checkout');
+      }
+      if (pending?.legacy && !confirmed) {
+        throw Error('The settled Engineer handoff has no recorded edit digest; reconcile and confirm the files with /skill:build in the owning Pi session');
+      }
+      return pending;
     };
-    check();
-    return check;
+    const pending = check();
+    return () => {
+      if (!isDeepStrictEqual(check(), pending)) throw Error('Pending edits changed after preflight; reconcile the settled Engineer handoff');
+    };
   }
 }
 
@@ -2016,7 +2135,10 @@ export function checkPublicationStage(ctx, request, entries, admissions) {
         if (['closed', 'merged'].includes(closeout.state)) throw Error(`The original PR ${closeout.pr} is already ${closeout.state}; no replacement publication`);
         if (request.publicationBase !== closeout.baseBranch) throw Error('The continuation changed the intended PR base');
         const scope = activeScope(entries, request.task);
-        if (scope) verifyScope(scope, { head: closeout.head, branch: closeout.branch }, closeout.head);
+        if (scope) {
+          requireCleanScope(scope.checkout);
+          verifyScope(scope, { head: closeout.head, branch: closeout.branch }, closeout.head);
+        }
       }
       if (closeout.localIssue) throw Error(closeout.localIssue);
       if (request.role === 'engineer' && !request.repair) throw Error('Administrative Land continuation is not an Engineer stage');

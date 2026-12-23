@@ -173,22 +173,16 @@ const compacted = await session.compact();
 assert.ok(compacted.summary.includes(retained));
 assert.ok(session.sessionManager.getBranch().some(entry => entry.type === 'compaction' && entry.summary.includes(retained)));
 await session.reload();
-const native = (name, args) => session.agent.state.tools.find(tool => tool.name === name).execute(randomUUID(), args);
-const evidenceArgs = { question: 'What is the fixture marker?', sources: [{ path: 'created.txt', offset: 1, limit: 1 }] };
-const recovered = await native('fight_resume_repair', evidenceArgs);
-assert.equal(recovered.details.filesAttempted, 1);
-const exhausted = await native('fight_resume_repair', evidenceArgs);
-assert.equal(exhausted.details.reason, 'repair-pass-spent');
 const call = (name, args) => ai.fauxAssistantMessage([ai.fauxToolCall(name, args)], { stopReason: 'toolUse' });
 faux.setResponses([context => {
   assert.match(JSON.stringify(context.messages), /Controlled summary: continue checking the fixture marker/);
   return call('read', { path: join(root, 'created.txt') });
 }, (context) => {
   assert.match(JSON.stringify(context.messages.at(-1)), /after-reload/);
-  return call('edit', { path: join(root, 'created.txt'), edits: [{ oldText: 'after-reload', newText: 'after-helper-exhaustion' }] });
+  return call('edit', { path: join(root, 'created.txt'), edits: [{ oldText: 'after-reload', newText: 'after-compaction' }] });
 }, () => call('fight_workflow_status', { task: 'TASK-00586' }), () => ai.fauxAssistantMessage('Controlled post-compaction turn complete.')]);
 await session.prompt('Read the marker, change it, and report known state about TASK-00586.');
-assert.equal(readFileSync(join(root, 'created.txt'), 'utf8'), 'after-helper-exhaustion');
+assert.equal(readFileSync(join(root, 'created.txt'), 'utf8'), 'after-compaction');
 const observedStatus = session.messages.findLast(message => message.toolName === 'fight_workflow_status');
 assert.deepEqual(JSON.parse(observedStatus.content[0].text).recordedBuild,
   { task: 'TASK-00586', repairs: null, unsettledAttempt: null });
@@ -196,7 +190,7 @@ assert.deepEqual(errors, []);
 await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); session.dispose();
 const summary = { result: 'passed', sdk: sdk.VERSION, fixture, scenarios, sessionRestore: { sessionFile, originalPrefixPreserved: true,
   interactiveSelectionPersists: true, rpcAndExtensionSelection: false, nativeEditsAfterPersistenceFailure: true,
-  nativeReadAndEditAfterHelperExhaustion: true, actualManualCompactionWithScriptedSummary: true }, externalProviderRequests: 0,
+  nativeReadAndEditAfterCompaction: true, actualManualCompactionWithScriptedSummary: true }, externalProviderRequests: 0,
   genuineBuildAuthority: false, visualEvidence: false };
 put(join(evidence, 'summary.json'), summary);
 console.log(JSON.stringify(summary));

@@ -245,9 +245,8 @@ evidence. On Linux, a filesystem-stat warning is separate only if an unchanged k
 one warned mount on a different device, outside the target and its ancestors, with no mount nested in the target.
 Unknown diagnostics, missing target visibility and unproved scope (including macOS filesystem warnings)
 hold the target. The check is a snapshot of native visibility, not a lock or proof about hidden processes on
-an untrusted host. Agent OS keeps its configured mount and alias checks, ownership, hard links, and storage
-rules. It checks directory targets between the two configured-mount snapshots (`consumer-recheck` and
-`configured-mounts`); it does not scan on startup, status, logs, or a stop that has nothing to delete.
+an untrusted host. Private Human QA and provider consumers may use the check for protected files and
+source. The [published cleanup command](PROJECT_ENVIRONMENTS.md) does not use it.
 
 An older provider reports the missing capability and holds the affected deletion, not already-completed
 Docker teardown. Restore access or release the reader and repeat the original command. For new operations,
@@ -266,7 +265,7 @@ for a file does not match its link count, or if the observations disagree. An ol
 missing requirement as an incompatible provider and holds dependency removal. Leave saved settings
 and recovery state in place; select an exact compatible pin explicitly to retry.
 
-Agent OS uses this check for both delivered-worktree finish and human QA down. The caller still owns
+Agent OS uses this check for private Human QA down, not delivered worktrees. The caller still owns
 root eligibility, symlink and special-file restrictions, ownership, mounts, live readers, and deletion.
 Run the check again with the fresh inventory before deleting a root; compare that inventory, including
 link counts, with the original. The provider does not walk or delete files or alter their permissions.
@@ -283,35 +282,16 @@ link counts, with the original. The provider does not walk or delete files or al
 Do not use a capability check as authority. A project passes exact protected paths to `MountGuard` and
 only supplies already-admitted resources to `DockerRetirement`, with a fresh identity callback. Keep
 intent and recovery in the original store and use the existing guarded Worktrunk path for source and refs.
-Prove ownership of selected resources before mutation and inspect actual consumers of protected paths, including
-foreign containers. A known unselected image does not need an ownership proof just because it exists. Retain
-ambiguous selected resources and hold unresolved relevant mounts; names alone do not prove ownership. The
-common retirement code does not grant storage disposal, publication, Git hook or ingress permission.
-After publication and other preparation checks, the final consumer check qualifies two Docker mount inventories
-with host checks between them. A peer can restart if both observations prove separation and agree on the Docker
-endpoint and daemon, container membership, mounts, storage metadata and physical path identities. A missing
-bind still holds removal if its container is running or restarting in either observation. Agent OS then
-checks selected Docker absence, including resources not attached to a container. A remaining resource holds
-removal; it does not authorize another teardown. Agent OS rechecks the source, ref, locator and finish proof
-before deleting a human QA cache or invoking Worktrunk. It
-rechecks the expected Git and filesystem outcomes and both proofs before deleting saved state. Before removing
-each dependency install, it also rechecks that tree's inventory and native protections. These are snapshots,
-not an atomic check and delete. Exact-file checks admit only canonical existing regular files. They hold on a
-configured bind of the file, a detectable hard-link alias, a parent mount or a change observed during the
-check. A proven disjoint sibling mount does not hold the file; do not pass the shared parent as a substitute.
-These checks cannot detect an old object still mounted after its configured path was replaced. Stop affected
-containers before relocating mount sources, as required by the
-[trusted-local contract](../../planning/tasks/00779-TASK.md). See the
-[runtime ownership trace](resource-lifecycle/README.md#shared-tooling-at-the-removal-boundary).
+Prove ownership of selected resources before mutation. Names alone do not prove ownership. The common
+retirement code does not grant storage disposal, publication, Git hook or ingress permission. Existing callers
+of `MountGuard` still qualify their exact protected paths. Do not put that check in front of published cleanup.
 
 The existing wrapper arguments still apply. Runtime usage is in `./bin/runtime --help`; an invalid or
 ambiguous checkout returns nonzero without switching to main. Planning and archive return `2` for invalid
 arguments, `1` for validation or execution failure, and `0` for a successful validation, preview or explicit
 write. Build returns nonzero on a failed phase and cannot reuse stale or altered evidence. Native tooling
-prints diagnostics to stderr; an isolated down or finish can also report structured JSON on stdout. A held
-finish reports Docker, source, Git registration and locator-directory status independently. `unknown` means
-absence was not verified, not that a removal should be retried against a different target. For interrupted,
-held or partly completed effects, follow [the exact-path recovery procedure](#resume-interrupted-agent-os-cleanup).
+prints diagnostics to stderr; an isolated down or finish can report completed effects on stdout. Report the
+failed operation and use [the exact-path recovery procedure](#resume-interrupted-agent-os-cleanup).
 
 ## Worktree layout support
 
@@ -359,8 +339,9 @@ or saved state; independently eligible Docker and ingress cleanup may continue.
 ### Resume interrupted Agent OS cleanup
 
 Keep the original absolute checkout path, Compose project, published OID and PR, and the surviving outcome
-record in the existing handoff. Keep the runtime's `locator.json`, `down.json` and any `finish.json` in their
-original location until cleanup is verified. Record the last command and which effects are still unknown.
+record in the existing handoff. Leave surviving runtime files where they are. Record the last command and
+which effects are still unknown. For managed work, repeat the [original project command](PROJECT_ENVIRONMENTS.md).
+Use the following native procedure only for existing standalone callers.
 
 Use a canonical safe checkout containing the recovery implementation. Inspect the original path and project with
 `./bin/runtime inspect --worktree "$checkout"`; check Git registration, the local ref, and the saved state too.
@@ -413,7 +394,7 @@ is held, retrying never adopts another directory at that path. Keep a substitute
 original directory only if you can do so without displacing any data. If the record never established its
 identity, leave surviving output for its owner. The first cleanup intent does not require writing generated
 configuration. An existing intent can be replayed while its private slot is read-only, but closing it needs
-write access. See [what down checks and when](resource-lifecycle/README.md#registered-cleanup-after-interruption).
+write access. See the [current teardown and retry procedure](RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task).
 
 An older standalone build can leave an unlabelled tag even though setup never wrote a record or locator.
 Leave it in place and give the resource owner the exact checkout, project, tag and image ID. They must
@@ -428,9 +409,7 @@ Docker shutdown when an unsafe store has no evidence of a pending registration a
 independently verified as unversioned. Restore the original store before retrying the retained effects.
 An invalid legacy model keeps holding output even after Docker is empty; restore the original valid model
 before retrying. See [legacy retirement](RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task). Without
-matching evidence, retain surviving objects rather than sweeping by name. Apply the [configured mount checks](RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task)
-for trusted local development. An unresolved running host path holds the affected deletion; still retire eligible
-scoped Docker resources and report the retained paths and what would clear the hold. Verify stopped containers, volumes,
+matching evidence, retain surviving objects rather than sweeping by name. Verify stopped containers, volumes,
 networks, task image tags and builder resources, as well as source, Git registration and saved state. Do not
 stop a peer to clear a hold, recreate source, redirect by branch, prune, or fall back to direct Git removal.
 

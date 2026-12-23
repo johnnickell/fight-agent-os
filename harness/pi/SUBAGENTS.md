@@ -313,15 +313,24 @@ clean checkout, direct parent, exact record path, unchanged frontmatter and exac
 appends the verified adoption once to the original Pi history without a new approval or repair debit. If no
 implementation remains, send the adopted commit straight to fresh independent Review. Otherwise send only
 remaining work to Engineer. Prior report bytes are retained before replacement; the coordinator must still
-read actual current verdicts before advancing. Source edits and publication or cleanup uncertainty do not go
-through this path. For invalid JSON, check the flagged ledger line. For invalid fields or passages, compare
+read actual current verdicts before advancing. Pending files cannot establish a new scope change, and publication
+or cleanup uncertainty uses separate recovery. For invalid JSON, check the flagged ledger line. For invalid fields or passages, compare
 what Pi names with the original approval and the exact TASK diff. Warnings do not quote approval text or
 TASK passages. Reconcile from original evidence; do not rewrite receipts or start a new Build.
+
+If Engineer settles with pending edits on the adopted commit, wait for the worker to stop, then reopen the
+original saved Pi session from its original directory and enter `/skill:build TASK-NNNNN` without checkout or
+scope options. Pi checks the original branch, commit, approval, and settled Work handoff. If an older handoff
+has no edit digest, inspect the listed files and confirm only if they belong to that Work. Continue only
+unfinished Work in place; keep both the files and their staging. No temporary commit, stash, ledger edit,
+or new scope approval is needed. Pi applies the [managed installation selection](../../docs/engineering/PROJECT_ENVIRONMENTS.md#select-the-installation-for-isolated-builds)
+on ordinary resume and supplies the saved command and matching guide to the next worker. It does not apply
+the default to an allocated runtime or pending cleanup. Review, QA and Land still need a clean candidate.
 
 Pi checks adopted scope before dispatch and again before binding the SDK worker. A branch or HEAD mismatch
 at that binding check is a scope refusal, not a new candidate. When a settled refusal proves the worker never
 bound, preserve the attempt and its reservation. Verify the failed prerequisite, including the exact original
-branch and HEAD in the clean checkout, before retrying. Keep the same role, `repair` flag, usage and approved
+branch and HEAD and any settled Work edits, before retrying. Keep the same role, `repair` flag, usage and approved
 total, even at the limit.
 For first Land, these checks stay in place across successive proven non-starts, even if the refusal reason changes.
 Pi checks the earlier Land history and outcome files as well as the latest prerequisite. A later Engineer candidate

@@ -314,6 +314,17 @@ final class Installation
     }
 
     /**
+     * Identifies a locator created by native application or standalone build recovery
+     */
+    public function hasRecoveryLocator(): bool
+    {
+        $path = $this->state().'/locator.json';
+
+        return Native::exists($path)
+            && (json_decode(self::locatorBytes($path), true, flags: JSON_THROW_ON_ERROR)['recovery'] ?? false) === true;
+    }
+
+    /**
      * Identifies a locator-backed installation without registered-allocation evidence
      *
      * @phpstan-impure
@@ -633,20 +644,31 @@ final class Installation
     }
 
     /**
-     * Creates and pins the first locator only for the still-registered checkout
+     * Pins teardown identity and records the admitted delivery branch for retry
      */
-    public function initializeTeardownLocator(): void
+    public function initializeTeardownLocator(bool $delivered = false): void
     {
-        if ($this->verifyTeardownIdentity() !== null) {
-            return;
+        $digest = $this->verifyTeardownIdentity();
+        $state = $this->state();
+        $path = $state.'/locator.json';
+        $locator = null;
+        if ($digest !== null) {
+            if (!$delivered) {
+                return;
+            }
+            $locator = self::locatorEntry(
+                json_decode(self::locatorBytes($path), true, flags: JSON_THROW_ON_ERROR),
+                $path
+            );
+            if ($locator['branch'] === ($this->registration['branch'] ?? null)) {
+                return;
+            }
         }
         Native::require(
             $this->registration !== null && in_array($this->registration, Native::registrations($this->main), true),
-            'First teardown locator requires the original registered checkout'
+            'Teardown locator update requires the original registered checkout'
         );
         $this->verifyLinkedCheckout();
-        $this->verifyTeardownIdentity();
-        $state = $this->state();
         if (!Native::exists($state)) {
             Native::mkdir(dirname($state));
             Native::require(@mkdir($state, 0700), 'Runtime directory appeared during first locator creation');
@@ -654,9 +676,15 @@ final class Installation
         }
         $this->verifyTeardownIdentity();
         $identity = $this->teardownIdentity['state'] ?? null;
-        Native::require($identity !== null, 'Missing first teardown locator directory');
-        $content = $this->locatorContent($this->registration['branch'], $identity);
-        Native::writePrivate($state.'/locator.json', $content, exclusive: true);
+        Native::require($identity !== null, 'Missing teardown locator directory');
+        $branch = $this->registration['branch'];
+        if ($locator === null) {
+            $content = $this->locatorContent($branch, $identity);
+        } else {
+            $locator['branch'] = $branch;
+            $content = Native::json($locator, JSON_PRETTY_PRINT)."\n";
+        }
+        Native::writePrivate($path, $content, exclusive: $digest === null);
         $this->teardownIdentity = ['state' => $identity, 'locator' => hash('sha256', $content)];
         $this->verifyTeardownIdentity();
     }

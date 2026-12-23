@@ -32,21 +32,30 @@ include the native error or hold. Don't probe for another checkout, guess a host
 Use explicit `--main` for main; its `down` keeps persistent data and source. Repeat interrupted work on the same
 assignment, installation, supplier and Docker engine.
 
-Run task `down` from outside its checkout. A program calling the command without Pi supplies the delivered
-full OID, exact ready or merged PR and surviving outcome via `FIGHT_PROJECT_RETIRE_OID`,
-`FIGHT_PROJECT_RETIRE_PR` and `FIGHT_PROJECT_RETIRE_OUTCOME`. For disposable QA it supplies only the OID of the
-existing `qa/task-nnnnn/FULL_OID` ref. A source hold can leave services safely down. Keep the original evidence
-and repeat `down` when the hold clears; don't bypass it. If only the unchanged QA ref remains, the same `down`
-reports `already_absent` and keeps the ref intact. Managed removal checks the effective Worktrunk hooks but
-does not rerun the known legacy `bin/down` hook after verifying that the runtime is absent. An unknown,
-changed or user hook still holds source removal.
+Run task `down` from outside its checkout. It shuts down the selected Compose project first. It withdraws
+only that checkout’s routes, then uses Worktrunk to remove the clean published checkout, including ignored
+files and dependencies, and its local branch. It removes the remaining task settings. It does not wait for
+other projects or scan their mounts or processes. External storage, main and the remote branch stay intact.
+The reviewed legacy down hook has already done its job; the command skips it after checking the effective
+hooks. An unknown, changed or user hook still holds source removal.
+
+For explicit published cleanup outside Pi, supply the exact published OID, open or verified merged PR, and
+an outcome file outside the checkout via `FIGHT_PROJECT_RETIRE_OID`, `FIGHT_PROJECT_RETIRE_PR` and
+`FIGHT_PROJECT_RETIRE_OUTCOME`. An open draft qualifies only when cleanup is explicitly requested; creating
+a draft for CI is not a cleanup request. For disposable QA, supply only the OID of its existing
+`qa/task-nnnnn/FULL_OID` ref. QA uses non-force branch removal and retains unexpected ignored files.
+Cancellation does not authorize removing unpublished source.
+
+If a native operation fails, report that operation and repeat the same `down` with the same inputs. It skips
+completed work and never republishes. A checkout that had no route needs no retirement proof, even if the
+parent project is enrolled. If only the unchanged QA ref remains, repeat reports `already_absent`.
 
 ## Use from Pi
 
 Registration is discovery only. To adopt for new Pi assignments, commit `"project_lifecycle": "fight-project"`
 in the canonical project's `etc/local-tooling.json` alongside its `project` name. Pi reads the committed
-profile, not pending edits, and requires a corresponding slug and installed command. For an adopted Build,
-Pi selects source only and carries the binding through the original run and its workers. Use `fight_project` with the necessary action in a bound worker. The tool invokes the
+profile, not pending edits, and uses the installed command to resolve the canonical root to its slug. For an
+adopted Build, Pi selects source only and carries the binding through the original run and its workers. Use `fight_project` with the necessary action in a bound worker. The tool invokes the
 same installed command without assembling shell commands. Use the `urls` returned by `up` for browser work;
 a missing URL is a hold for that browser scenario, not permission to construct one. Planning-only verification
 uses [Planning](BUILD.md#run-the-local-verification-passes) without application setup, Docker or ingress.
@@ -85,69 +94,51 @@ in-flight runs. Never retry a failed command through another executor.
    or operation outcome cannot be verified, hold the affected action; do not start a replacement Build.
 3. For fresh assignments, install the matching new harness and shared skills together in a separate Pi
    profile. Put its installed `fight-project` on that profile's PATH and verify `fight-project --help`
-   and the canonical project registration before starting a new Build. The only installation switch for
-   an existing Build is the pre-allocation procedure below. Changes to workstation defaults are separate.
+   and the canonical project registration before starting a new Build. Workstation defaults and consumer
+   upgrades are separate decisions.
 
-### Switch a saved Build before its first runtime
+### Select the installation for isolated Builds
 
-Use this only to keep an existing isolated Build on its original checkout when its `fight-project`
-installation needs a correction. Ordinary `/skill:build TASK-NNNNN` keeps the saved selection, even
-if your PATH changes. A runtime that has already been allocated, including one with all services
-stopped, must stay on its original installation. Do not run a teardown to try to qualify for a switch.
+The tooling owner can select a qualified installation once in `var/project-installations.json`, beside the
+existing `var/projects.json` in the launcher’s registration directory. On resume, Pi reads that file from
+**the saved** registration directory, not from PATH. For a pilot only:
 
-1. In the original Pi terminal, wait for the workers and any publication or recovery effects to settle.
-   Keep the original project registration, command, session file and `.runs` evidence. Note the original
-   Pi working directory, exact session file and TASK. Exit that Pi process before reopening the file;
-   do not copy the conversation into a different session. Keep other writers off that checkout while
-   confirming the switch.
-2. If that session predates this command, use a Harness and matching Build skill that include this procedure.
-   For a reviewed checkout, you can prepare a separate profile and private launcher directory with:
+```json
+{
+  "pilots": {
+    "project-symfony": {"source": "/absolute/qualified/fight-agent-os"}
+  }
+}
+```
 
-   ```sh
-   private_home=/absolute/private/fight-switch-home
-   mkdir -p "$private_home"
-   (cd /absolute/reviewed/fight-agent-os &&
-     HOME="$private_home" PI_CODING_AGENT_DIR="$private_home/.pi/agent" ./bin/install-harness)
-   ```
+`source` contains the executable `bin/project` and its matching runbook. To use a separate existing project
+map, add `"registration": "/absolute/registration-directory"` to the same entry. Both maps must resolve the
+same slug and canonical root. The ingress supplier does not move. An optional `"default": {"source": "…"}`
+uses the same fields for isolated Builds without a pilot entry. With neither entry, nothing changes.
+Keep the original launcher on PATH during a pilot, even if it predates `--registration`. The pilot uses the
+candidate's native lookup; non-pilot projects without a managed default, main and standalone Work keep the
+original launcher. A newer directory or changed PATH is not a resume decision.
+Before enabling the candidate, check that it reports the same slug and root with each applicable map:
 
-   Make the matching Build skill available in that profile from the same reviewed checkout. Do not replace a
-   shared profile or launchers. Use the same supported Pi binary and open the exact saved file from Pi's
-   original working directory. For example:
+```sh
+FIGHT_PROJECT_INSTALLATION=/absolute/registration-directory \
+  /absolute/qualified/fight-agent-os/bin/project --registration /absolute/canonical/project
+```
 
-   ```sh
-   cd /absolute/original/pi-working-directory
-   PI_CODING_AGENT_DIR="$private_home/.pi/agent" /absolute/original/pi \
-     --session /absolute/original/session.jsonl \
-     --skill /absolute/reviewed/fight-agent-os/.pi/skills/build/SKILL.md
-   ```
+Wait for an existing Build’s workers to settle. In the exact owning session, enter `/skill:build TASK-NNNNN`
+once. If Pi was closed, reopen its original session file from its original directory, using a matching harness
+and Build skill. Do not change the package of a live host or copy the conversation. Older installed harnesses
+keep their supported procedure until upgraded. Pi checks the saved assignment, settled work and lifecycle
+state without allocating anything. When eligible it records the command and reason in the existing session
+and continues the same Build with the same pending files, index, scope and repairs. No switch command or
+confirmation is needed. The next worker receives that command and its matching runbook.
 
-   Keep the original site/model settings available for normal work; the switch itself needs no model turn.
-   Do not enter the Build skill before switching if you want to continue with the corrected command.
-3. In that session, enter:
-
-   ```text
-   /fight-project-switch TASK-NNNNN "/absolute/corrected/fight-project-source"
-   ```
-
-   The directory must contain the corrected `bin/project` and this matching runbook. The original slug map
-   remains selected unless you add a second absolute directory containing the replacement `var/projects.json`.
-   Both maps must identify the same slug and canonical project root. The original ingress supplier stays put.
-   Pi asks the lifecycle command to check the exact checkout's native allocation, recovery and Docker evidence
-   read-only. Docker and the original ingress registry must be inspectable where applicable.
-4. Check the displayed TASK, checkout, branch, HEAD, resolved executables, registration directories and pending
-   files. Confirm only if they match the handoff. Pi rechecks after confirmation. The saved choice starts no worker,
-   allocation or publication and leaves files, index, approvals, repairs and prior evidence intact. After Pi confirms
-   it saved the switch, enter `/skill:build TASK-NNNNN` to continue, now or after reopening the same session.
-
-If saving is interrupted, reopen the exact session with the updated Harness before continuing. A complete decision
-selects the corrected command; an incomplete decision with no later entries depending on it keeps the prior selection.
-If Pi cannot verify the saved history, reconcile that original session before retrying. Do not edit the history to
-force a selection.
-
-A Build can switch once. Repeating the same command after a recorded switch is a no-op. If the corrected installation
-later goes missing, restore it at the recorded location before resuming. Do not fall back to PATH, the original
-installation, a new Build, or a new worktree. If Pi refuses before recording a decision, follow its stated hold
-and continue on the saved installation when the original work is safe to resume.
+A saved selection, allocated runtime (even with services stopped), or pending delivery and cleanup stays on
+its original installation. Main and standalone Work do not use the pilot selection. If the allocation cannot
+be verified or a required registration or installation is missing, Pi leaves the selection and edits untouched.
+Restore the named installation or reconcile the exact attempt and runtime, then resume the same session. Do not
+tear down to qualify for a new choice. After interrupted decision recording, reopen the exact session: complete
+decisions are retained, and uncertain history must be reconciled, not edited.
 
 ## Adopt the command in a project
 
@@ -201,10 +192,9 @@ preparation. In `readiness`, `"$@" exec -T …` uses the running services. Do no
 install or migration must finish before a dependent service starts. Verify the backend in `readiness`, not the
 not-yet-activated shared HTTPS URL. The command verifies and returns that URL afterward.
 
-Keep disposable generated files in the owned runtime output. QA source removal can retire checkout-local
-`vendor`, `client/node_modules` and the two supported Pi dependency roots using the existing safeguards.
-Other ignored files still hold QA source removal. Use the original tools for existing prepared Agent OS
-[runtimes](RESOURCE_LIFECYCLE.md), legacy allocations and historical database recovery.
+Keep disposable generated files in the owned runtime output. Managed QA retains unexpected ignored source
+files. The separate [private Human QA procedure](RESOURCE_LIFECYCLE.md) owns its dependency retirement.
+Use the original tools for existing prepared Agent OS runtimes, legacy allocations and historical database recovery.
 
 See the [startup and retirement diagram and source trace](project-environments/README.md) for how the command
 hands off to Git, Compose, the domain supplier and Worktrunk.

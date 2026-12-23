@@ -299,10 +299,10 @@ project worktree is still registered.
 ## Retire runtime, then finish the task
 
 For an assignment using the [project command](PROJECT_ENVIRONMENTS.md), use its task `down` with the original
-retirement evidence. It coordinates shutdown, binding retirement and guarded removal; do not run those steps
-again by hand. The procedure below is for existing native callers and saved operations. Agent OS's
-Worktrunk hook still uses scoped `bin/down --worktree SELECTOR`, not the project command. Only explicitly
-owned [runtime-free qualification fixtures](#runtime-free-qualification-fixtures) use native absence checks instead.
+retirement evidence. It owns shutdown, binding retirement and Worktrunk removal; do not replay those steps
+by hand. The procedure below is for existing native callers and saved operations. For manual Worktrunk
+use, Agent OS's pre-remove hook still runs scoped `bin/down --worktree SELECTOR`. Managed cleanup has
+already performed that teardown and does not rerun the hook.
 For a [registered recovery allocation](LOCAL_TOOLING.md#resume-interrupted-agent-os-cleanup), task down saves intent
 outside generated configuration, then stops and removes the exact observed containers and removes their eligible
 project volumes, networks and image tags. A new or changed object from a pending operation needs
@@ -335,87 +335,18 @@ task-exclusive. Separate operator maintenance can inspect `docker system df -v` 
 an explicitly selected builder's `docker buildx prune --builder NAME` after reviewing shared consumers and cache
 policy. This is never invoked by task down/Land. Do not run machine-wide prune/reset or prune foreign projects.
 
-For trusted local development only, Docker's configured mount paths and their currently resolved physical
-filesystem relationships govern cleanup. Developers and agents must stop affected containers before relocating
-mounted directories. A running container can keep an old mount after a rename, replacement, hard-link change
-or other filesystem change that Docker cannot report. Local cleanup accepts that risk; this rule does not apply
-to hosted, production or multi-tenant environments.
+After the Docker sweep, task down removes the selected disposable output. Registered recovery keeps the
+original output identity and retains a replacement or unowned output. The private recovery record survives
+until owned Docker resources and output are gone. The selected `locator.json` stays available until remaining
+runtime settings have been removed. Keep Build evidence outside the checkout. Do not scan peers, look for a
+quiet engine, terminate processes, or infer permission to remove shared resources. The [private Human QA
+procedure](HUMAN_QA.md) has separate requirements for private files and source.
 
-Inspect running and stopped containers. Check direct binds and host-backed local volumes against the exact
-protected directory, including detectable aliases. Ordinary Docker-managed local volumes do not need a host
-path check; unknown storage holds removal. A currently disjoint configured path needs no live mount identity.
-An unresolved running path, ambiguous lookup (such as a dangling alias or unreadable ancestor), an exact or
-child mount, or a parent mount without qualified process visibility holds the affected removal. Allow a stopped
-container's missing path only if lookup proves a component is absent under a readable, searchable resolved
-parent and the path stays outside the protected directory. Still retire independently eligible Docker resources.
-Project labels are not proof of separation. Check host references before retiring source or private runtime files.
-
-From a separate checkout, `./bin/runtime check-consumers --worktree "$checkout"` checks the selected
-registered source against Docker and host consumers. It is read-only and works with ignored output still
-present. A successful check permits inspection of that output. Guarded finish repeats consumer checks
-at removal and also qualifies publication, source, hooks and file protections.
-
-After the Docker sweep, task down removes reserved disposable output only when no remaining mount consumes it.
-Registered cleanup also requires the same physical directory saved in its first cleanup intent; if output was
-absent then, a directory that appears during cleanup is not admitted.
-The shared guard holds a parent mount without entering the container. The earlier parent-only exception
-needed process and namespace inspection inside the peer; configuration or a declared read-only tmpfs alone
-cannot establish that exception. The same check protects output, dependency installs, source and saved runtime
-state. Keep active role evidence only while consumed, then retire its exact execution cache after outcomes reach the existing
-TASK/PR. Legacy cache paths stay in `.runs/compose/<project>/`; the
-[sibling layout](LOCAL_TOOLING.md#worktree-layout-support) keeps its cache under the selected runtime. The small
-`locator.json` and secret-free `down.json` survive outside removable source while source remains registered or
-removal is incomplete. They locate Compose configuration, not admission receipts. The private recovery record
-survives separately until native Docker absence and output retirement have been verified.
-After qualified source/registration/runtime retirement, the shared remover deletes the exact generated
-runtime directory (`var/worktrees/<project>/` or its pinned sibling location), including secret settings—even when Worktrunk intentionally retains the
-exact unchanged unmerged local ref. No configuration is kept merely to wait for human merge.
-No PID/worker/branch/receipt prerequisite governs explicit disposable Docker teardown. Never signal sessions to
-make down succeed. Old `.runs/.../resources.json` remains historical evidence until its consumers finish, not
-an active lifecycle or compatibility system.
-
-`.config/wt.toml` supplies a pre-remove hook that invokes this same command from the canonical main checkout,
-before source/config disappears. Routine owned cleanup includes unattended execution of this exact reviewed
-project hook; do not manufacture a human-approval hold. Land uses [`WorktreeRemoval::remove`](../../scripts/Runtime/WorktreeRemoval.php).
-It runs the same teardown used by `bin/down` before qualifying source/ref removal. Teardown pins existing locator
-bytes and the physical runtime directory before Docker effects. After down succeeds, a still-registered checkout
-with no locator can create and pin its first one for guarded source removal. A change holds remaining effects
-and preserves recovery state. See the
-[guarded finish flow](resource-lifecycle/README.md#guarded-finish-and-retry). Immediately before native removal the
-guarded remover inventories complete effective pre/post-remove
-hooks in canonical AND target contexts, including accumulated system/user/project sources. Only absent hooks or
-project `pre-remove.runtime` with the exact template
-`{{ primary_worktree_path }}/bin/down --worktree {{ worktree_path }}` are admitted. User hooks (even identical),
-unknown names/phases or changed templates refuse source removal without exposing personal command text.
-The installed Worktrunk must support `--foreground --format=json --yes`; `--yes` supplies consent for that
-invocation only. It never adds/clears saved approvals, changes global/user config, hides hooks or skips them.
-Main/current source, unique/dirty work, needed private ignored data, actual source consumers and filesystem
-protections remain independent holds. A source hold cannot block Docker teardown.
-
-On macOS, the three reserved runtime mount targets, `.runs`, `var` and `packages/react/dist` in a registered
-worktree, can retain an owner-only `deny delete` ACL after teardown. Normal guarded source retirement releases
-that exact single rule automatically when the target is an ignored, real directory owned by the invoking user,
-without filesystem flags, files or symlinks. Empty descendant directories are allowed. This happens only after runtime teardown,
-publication/ancestry, clean-source/private-data, live-consumer and effective-hook checks pass. All targets'
-identities, contents and ACLs are rechecked before the first permission change, then again before each change.
-The remover clears only ACL entry zero and verifies its removal; it never uses recursive or blanket ACL removal.
-
-The owner UUID comes from the native macOS account record, whose numeric user ID must match the invoking user.
-Membership lookup can return a synthetic UUID when account access is restricted; it is not ownership proof.
-Unavailable, failed or malformed account lookup holds source removal with an account-access message, separately
-from a genuine ACL mismatch. Retry guarded finish as described below, using the host's normal permission
-mechanism with native macOS account access. This requires neither root nor a manual permission repair.
-Do not guess an owner UUID or bypass the existing publication, consumer, hook, data and source guards.
-Ordinary `bin/down` still runs before any source hold.
-
-Any additional/inherited ACL, another identity or permission, another path (including frontend cache targets),
-nonempty data, symlink, foreign owner or filesystem flag still holds source removal. Runtime-free fixtures do
-not get this exception. A later native removal failure remains incomplete and is reported; this policy does
-not change ordinary startup or strip protections during `bin/down`. For an old blocked checkout such as
-TASK-00576, retire its known disposable output first, then follow the guarded finish procedure below from
-a canonical checkout containing this fix. No separate permission-repair step is needed for qualifying
-`.runs`/`var`/`packages/react/dist` targets. The React build writes to the separate runtime output mounted at
-`packages/react/dist`; any files remaining in the source mount target still hold removal.
+[`WorktreeRemoval`](../../scripts/Runtime/WorktreeRemoval.php) checks effective pre/post-remove hooks in both
+canonical and target contexts. Only absent hooks or the exact project `pre-remove.runtime` template
+`{{ primary_worktree_path }}/bin/down --worktree {{ worktree_path }}` qualify. Unknown or changed hooks
+hold source only. Since teardown has already run, Worktrunk does not invoke the known hook again or change
+saved approvals. A native permissions or filesystem error is reported, not bypassed.
 
 After independent acceptance, final delivery verification and durable outcomes, Land may call the command
 below from the canonical safe checkout for a worktree known not to be enrolled, after scoped down. Neither
@@ -444,42 +375,19 @@ phase; `with-retirement` must recheck it while running the effect. If verificati
 reconcile actual effects before retrying. Keep unverified source, registration and saved state in place.
 Other consumers must supply their own guarded command; this procedure does not change Yii tooling.
 
-For an explicitly selected, published `feature/*` worktree, including a branch without a TASK number,
-finish verifies delivery and automatically retires its Git-ignored
-`client/node_modules`, `harness/pi/node_modules`, `harness/pi/vendor/pi-subagents/node_modules` and `vendor`
-installs, including local edits inside them. Missing roots are harmless. Finish does not install dependencies
-or read their file contents for comparison. Tracked pi-subagents source is outside the selected install root.
-This retirement does not apply to main, QA or runtime-free fixtures.
-
-After task down and publication and hook checks, finish rejects tracked install entries, nested Git metadata,
-aliased roots or ancestors, foreign filesystems and unsupported entries. It checks native protections on each
-present install and its ancestors within the checkout, then rechecks consumers, source, inventory and those
-protections before removing each eligible install directory.
-Finish runs one native `rm -rf` per verified root, with filesystem crossing disabled, and checks that the root
-is gone. PHP does not remove the entries one by one; native removal does not follow symlinks to their targets.
-These checks are snapshots, not locks. A hold stops the remaining removals and reports how many install roots
-were removed and whether the current root may be partially removed. After those installs retire, the guarded worktree removal also disposes of all other
-ignored contents in the delivered checkout. This applies to published task branches including release
-branches. Save durable evidence outside the disposable checkout before invoking finish. Uncommitted
-tracked changes, ordinary untracked files, nested checkouts, mounts and active consumers hold removal.
-
-Finish checks publication, the exact local ref and source cleanliness. An open PR qualifies once it is ready for review and its exact head is published. Check status
-does not affect cleanup. A verified merged PR also qualifies. Worktrunk removes the delivered local branch
-with `--force-delete` while its ordinary clean-worktree and approved-hook checks remain active.
-The remote PR branch survives. Verify local branch, registration, checkout, runtime and config absence.
-Fixtures retain the existing non-force branch policy and may report `retained_unmerged`.
+Finish checks the exact local ref, clean source and published PR. An explicitly requested cleanup may
+use a draft at the exact published head; publishing for CI does not request cleanup. A verified merged PR
+also qualifies. Worktrunk removes ignored files and dependencies with the checkout, without a separate
+purge, and uses `--force-delete` only for the published local branch. It never uses `--force` on the worktree
+or removes the remote branch. Save evidence outside source. Main, QA and fixtures keep their own policies.
 
 If source is already gone but configuration remains, repeat through the exact original path. Down can reconcile
 recorded Docker resources through a verified recovery allocation, or use a valid legacy `locator.json` for the
 old project. A new directory at the original path is not the original allocation. Down reports a source or
 registration mismatch and retains the affected paths. Startup and source removal still require their own checks.
-Just before invoking Worktrunk, guarded removal writes `finish.json` beside the locator, with
-its qualified branch, expected revision and removal mode. The original locator is not rewritten after a rename.
-On retry, Worktrunk can handle that exact surviving branch under the usual delivery, QA or fixture checks.
-Without exact finish proof, retain ref and config rather than guessing from the preparation branch. Older QA
-sessions can still use the validated, fixed QA-purpose ref and full OID. If the proven source, ref and
-registration are all absent, the guard completes public down and retires the remaining config without requiring
-publication again.
+On retry, use the exact original locator and current Git state. A surviving delivered ref still needs
+live publication proof and its exact local OID. If source, ref and registration are gone, finish removes
+only remaining settings. A previously unbound worktree does not need a domain receipt.
 After configuration retirement, repeat public down/finish with the **exact original absolute path**. Native
 inventory must verify absence without writing replacement configuration. A deterministic project name alone
 does not authorize removing surviving resources without matching recovery or legacy locator evidence. Only an absent original
@@ -510,7 +418,7 @@ public down first, including when later source or publication qualification fail
 Exact registration/path/ref/OID and canonical ancestry, tracked/untracked/ignored cleanliness, actual consumers,
 filesystem protections, installed Worktrunk capabilities and structured native postconditions still apply.
 Complete effective pre/post-remove hooks must be absent in both contexts: even an application down hook is not
-a runtime-free fixture hook. Runtime absence is checked again before native removal and after it. Only the
+a runtime-free fixture hook. Only the
 qualified linked checkout/ref is removed; its generated standalone primary and surrounding temporary material
 need separate ownership/consumer qualification. Repeating a completed removal uses its original absolute path,
 never a branch-based redirect. Preserve unknown/changed/active fixture data and failure evidence.

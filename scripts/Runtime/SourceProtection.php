@@ -86,18 +86,6 @@ final class SourceProtection
     }
 
     /**
-     * Qualifies Docker and host consumers of the exact checkout
-     */
-    public static function checkConsumers(Installation $installation): void
-    {
-        $roots = ['source' => $installation->checkout];
-        if (WorktreeLayout::directoryIdentity($installation->state(), 'Runtime configuration') !== null) {
-            $roots['generated settings'] = $installation->state();
-        }
-        self::checkRoots($installation->main, 'check-consumers', $roots);
-    }
-
-    /**
      * Qualifies only the selected removal targets before rechecking Docker resources
      *
      * @phpstan-param non-empty-array<string,string> $roots

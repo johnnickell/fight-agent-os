@@ -179,19 +179,6 @@ final class Teardown
         $output = $state.'/output';
         if ($failures === [] && Native::exists($output)) {
             try {
-                $identity = WorktreeLayout::directoryIdentity($output, 'Runtime output');
-                $installation->verifyTeardownIdentity();
-                SourceProtection::checkRoots(
-                    $main,
-                    'down',
-                    ['runtime output' => $output],
-                    static fn () => self::requireAbsent($installation)
-                );
-                Native::require(
-                    $identity !== null && WorktreeLayout::directoryIdentity($output, 'Runtime output') === $identity,
-                    'Runtime output changed before removal'
-                );
-                $installation->verifyTeardownIdentity();
                 Native::removeDirectory($output);
             } catch (RuntimeException $error) {
                 $failures[] = 'Task output retained: '.$error->getMessage();
@@ -214,14 +201,26 @@ final class Teardown
      */
     public static function requireAbsent(Installation $installation): void
     {
-        foreach (['containers', 'volumes', 'networks'] as $kind) {
-            $ids = Native::ids($installation->main, $kind, $installation->project);
-            Native::require($ids === [], 'Remaining project '.$kind.': '.implode(', ', $ids));
-        }
-        $tags = self::tags($installation);
-        Native::require($tags === [], 'Remaining task image tags: '.implode(', ', $tags));
+        $remaining = self::remainingCompose($installation);
+        Native::require($remaining === null, $remaining ?? '');
         Native::require(!self::hasBuilder($installation), 'Remaining project builder');
         Native::require(!self::hasBuilderCache($installation), 'Remaining project builder backing volume');
+    }
+
+    /**
+     * Reports a remaining resource in the selected stock Compose allocation
+     */
+    public static function remainingCompose(Installation $installation): ?string
+    {
+        foreach (['containers', 'volumes', 'networks'] as $kind) {
+            $ids = Native::ids($installation->main, $kind, $installation->project);
+            if ($ids !== []) {
+                return 'Remaining project '.$kind.': '.implode(', ', $ids);
+            }
+        }
+        $tags = self::tags($installation);
+
+        return $tags === [] ? null : 'Remaining task image tags: '.implode(', ', $tags);
     }
 
     /**
@@ -243,6 +242,8 @@ final class Teardown
             'docker',
             'image',
             'ls',
+            '--filter',
+            'reference='.$installation->project.'-*',
             '--format',
             '{{.Repository}}:{{.Tag}}'
         ], $installation->main));
@@ -322,7 +323,6 @@ final class Teardown
         array|false|null $originalOutput
     ): array {
         [$removed, $failures] = self::removeObserved($installation, $resources, $verify);
-        $main = $installation->main;
         try {
             self::requireAbsent($installation);
             Native::require(
@@ -335,24 +335,6 @@ final class Teardown
                 Native::require(
                     $current === $originalOutput,
                     'Output identity not established or changed; retain it and recover the original output'
-                );
-                $installation->verifyTeardownIdentity();
-                SourceProtection::checkRoots(
-                    $main,
-                    'down',
-                    ['runtime output' => $output],
-                    static function () use ($installation, $verify): void {
-                        Native::require($verify() === [], 'Docker resources reappeared before output retirement');
-                        self::requireAbsent($installation);
-                    }
-                );
-                Native::require(
-                    is_writable(dirname($output)),
-                    'Runtime output parent is read-only; restore access and retry'
-                );
-                Native::require(
-                    WorktreeLayout::directoryIdentity($output, 'Recovery output') === $originalOutput,
-                    'Output identity changed during cleanup; retain it and recover the original output'
                 );
                 $installation->verifyTeardownIdentity();
                 Native::removeDirectory($output);
