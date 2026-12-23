@@ -3891,6 +3891,7 @@ async function syncProbe() {
     fixture, root, git, refuse: refused, candidateScope, candidateHarness,
     legacyUnpublished: process.argv[7] === '--legacy-unpublished',
     observeSync: candidateScope ?? (await load(join(harness, 'src/build/sync.mjs'))).syncScope,
+    owners: await load(join(harness, 'src/build/repair-owner.mjs')),
     buildHistory: () => sdk.SessionManager.create(root, settingsData.sessionDir),
     async start(task, packagePath = harness) {
       settingsData.packages = [packagePath];

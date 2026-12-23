@@ -5,7 +5,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
-export async function exerciseSync({ fixture, root, git, start, buildHistory, stop, dispatch, refuse, refuseBinding, respond, shell, done, interrupted, candidateScope, candidateHarness, legacyUnpublished, observeSync }) {
+export async function exerciseSync({ fixture, root, git, start, buildHistory, stop, dispatch, refuse, refuseBinding, respond, shell, done, interrupted, candidateScope, candidateHarness, legacyUnpublished, observeSync, owners }) {
   const task = 'TASK-00562', branch = 'topic/controlled-consumer', repo = 'https://github.com/fight-fixtures/target';
   const remote = join(fixture, 'remote.git'), bin = join(fixture, 'bin');
   const actualGit = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
@@ -78,11 +78,13 @@ console.log(JSON.stringify({url:'${repo}/pull/'+number,state:'OPEN',title:'${tas
           provider: 'faux', model: role, thinking: 'high', timeout: 20, repair: false, repairsUsed, repairLimit };
       };
       const originalEvidence = [];
+      let originalOwner, originalRun;
       if (!candidateScope || legacyUnpublished) {
         // Store a known historical Build and approval with the real Pi session format.
         // Seed only the history; the Sync workers, merges and pushes below are actual effects.
         const history = buildHistory(), parent = history.getSessionId();
         const original = join(taskDir, parent + '-build'), context = join(original, 'context.md');
+        originalOwner = parent; originalRun = original;
         mkdirSync(original, { recursive: true }); writeFileSync(context, 'Original controlled Build context.');
         const ledger = join(original, 'ledger.md');
         writeFileSync(ledger, `- Prepared start: ${JSON.stringify({ checkout: root, branch, head: publishedHead, repairsUsed: 0, repairLimit: 5 })}\n`);
@@ -131,6 +133,13 @@ console.log(JSON.stringify({url:'${repo}/pull/'+number,state:'OPEN',title:'${tas
           'a dispatch marker without a saved outcome holds another worker');
         unlinkSync(lock);
       }
+      const owner = () => session.sessionManager.getSessionId();
+      const claimSync = () => owners.claimBuild(taskDir, owner(), dirname(context), 'sync');
+      const claimOriginal = () => owners.claimBuild(taskDir, originalOwner, originalRun);
+      const locked = () => assert.throws(claimOriginal, /Active Build owner/);
+      const settle = (aborted = false) => session.extensionRunner.emit({ type: 'agent_settled', aborted });
+      const lockProbe = !candidateScope && (repairsUsed === 0 || repairsUsed === 4);
+      if (lockProbe) claimSync();
       const engineer = request('sync-integrate', 'engineer');
       const merge = advancing ? `git merge --no-edit develop || (test -n "$(git ls-files --unmerged policy)" && printf '%s\\n' 'retain upstream policy' 'accepted policy ${number}' > policy && git add policy && git commit --no-edit)` : 'git merge --no-edit develop';
       respond([shell(`${merge} && git diff --check ${publishedHead} HEAD && git diff --check ${baseHead} HEAD`), done()]);
@@ -139,6 +148,28 @@ console.log(JSON.stringify({url:'${repo}/pull/'+number,state:'OPEN',title:'${tas
       const carried = row => assert.deepEqual([row.repairsUsed, row.repairLimit, row.repair], [repairsUsed, repairLimit, false]);
       carried(integration);
       assert.deepEqual(JSON.parse(readFileSync(join(engineer.attempt, 'sdk-outcome.json'))), integration);
+      if (lockProbe) {
+        await session.extensionRunner.emit({ type: 'agent_end', messages: [] });
+        locked(); // A low-level run can end before the coordinator continues to Land.
+      }
+      if (lockProbe && repairsUsed === 4) {
+        const pending = request('sync-unknown-worker', 'land');
+        const marker = join(pending.attempt, 'dispatch.lock');
+        writeFileSync(marker, 'Controlled uncertain dispatch before a saved outcome.');
+        await settle(true); locked();
+        const { sessionManager } = session;
+        const dispatchRecord = { ...pending, parent: owner(), workflow: 'sync', executionSettled: false };
+        sessionManager.appendCustomEntry('fight-build-sdk-attempt-v1', dispatchRecord);
+        unlinkSync(marker);
+        await settle(true); locked(); // Session history alone still records an unresolved dispatch.
+        sessionManager.appendCustomEntry('fight-build-sdk-attempt-v1', { ...dispatchRecord, admitted: false, executionSettled: true });
+        await settle();
+        claimOriginal(); // Same terminal, no reset or manual unlock of the settled Sync owner.
+        assert.equal(remoteHead(branch), publishedHead);
+        owners.releaseBuilds(originalOwner, taskDir);
+        claimSync(); // An explicitly resumed Sync reclaims custody before continuing to Land.
+        console.log('PASS: settled Sync stop allowed the original Build claim without dispatch or publication replay');
+      }
       if (legacyRefusal) assert.deepEqual(readdirSync(legacyRefusal.attempt), ['request.md']);
       candidate = git('rev-parse', 'HEAD');
       if (repairsUsed === 4) assert.equal(candidate, baseHead, 'ordinary integration can fast-forward');
@@ -326,11 +357,33 @@ console.log(JSON.stringify({url:'${repo}/pull/'+number,state:'OPEN',title:'${tas
       const recheck = (ref, sha) => `test "$(git ls-remote --heads origin refs/heads/${ref})" = "$(printf '${sha}\\trefs/heads/${ref}')"`;
       respond([shell(`${recheck(sync.baseBranch, sync.baseHead)} && ${recheck(branch, publishedHead)} && git push fixture HEAD:refs/heads/${branch} && echo push >> ${JSON.stringify(pushes)}`),
         lostAck ? interrupted() : done()]);
+      if (lockProbe) locked();
       const land = await dispatch(session, publish, lostAck);
       carried(land);
       assert.deepEqual(JSON.parse(readFileSync(join(publish.attempt, 'sdk-outcome.json'))), land);
       assert.equal(land.sync.action, 'update-pr'); assert.equal(land.executionSettled, true);
       assert.equal(remoteHead(branch), candidate);
+      if (lockProbe) {
+        locked(); // The coordinator still owns its final handoff and checks after Land.
+        await settle();
+        claimOriginal();
+        await settle();
+        assert.throws(claimSync, /Active Build owner/);
+        owners.releaseBuilds(originalOwner, taskDir);
+        owners.claimBuild(taskDir, owner(), originalRun);
+        await settle(); locked(); // Another run in the same Pi session must also retain its claim.
+        owners.releaseBuilds(owner(), taskDir);
+        console.log('PASS: completed Sync released its claim only at coordinator settlement');
+      }
+      if (lockProbe && repairsUsed === 4) {
+        const early = syncContext('sync-before-dispatch');
+        owners.claimBuild(taskDir, owner(), dirname(early), 'sync');
+        locked();
+        await settle(true);
+        claimOriginal();
+        owners.releaseBuilds(originalOwner, taskDir);
+        console.log('PASS: Sync stopped after checkout preparation without dispatching a worker');
+      }
       if (lostAck) {
         const verifiedBase = sync.baseHead;
         const disposable = join(fixture, 'cleanup-checkout');

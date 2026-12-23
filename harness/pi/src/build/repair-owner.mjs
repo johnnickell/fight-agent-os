@@ -201,6 +201,21 @@ function retirementComplete(row, publication, continuations) {
     observed.completed.some(step => step === 'source_retired' || step === 'already_absent');
 }
 
+function readAttemptOutcome(attempt, task, base, sync) {
+  const file = join(attempt, 'sdk-outcome.json');
+  try {
+    const data = JSON.parse(readDocument(file));
+    if (data.task !== task || data.base !== base || data.attempt !== attempt || !sessionId.test(data.parent)) {
+      throw Error('wrong receipt subject');
+    }
+    return { data, file };
+  } catch (error) {
+    if (!missing(error)) throw Error(`Build receipt conflicts with ${task}: ${file}. Reconcile that attempt before retrying.`);
+    const markers = readdirSync(attempt);
+    return { uncertain: markers.includes('dispatch.lock') || !!sync && markers.includes('sessions') };
+  }
+}
+
 const sameSyncPublication = (land, request) => completedLand(land) && land.publication &&
   land.branch === request.branch && land.publication.branch === request.branch &&
   ['pr', 'baseBranch'].every(key => land.publication[key] === request.sync[key]);
@@ -230,22 +245,15 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
     let uncertain = false;
     for (const child of children) {
       if (!child.isDirectory()) continue;
-      const attempt = join(run, child.name), file = join(attempt, 'sdk-outcome.json');
-      try {
-        const data = JSON.parse(readDocument(file));
-        if (data.task !== task || data.base !== base || data.attempt !== attempt || !sessionId.test(data.parent)) {
-          throw new Error('wrong receipt subject');
-        }
-        if (data.workflow === 'review' && data.role === 'reviewer' && data.context === join(run, 'context.md') &&
-            data.route === 'upstream-sdk-stage' && data.executionSettled === true) {
-          standalone.push(file);
-        } else if (['build', 'sync'].includes(data.workflow)) {
-          receipts.push(data);
-        } else throw new Error('wrong receipt subject');
-      } catch (error) {
-        if (!missing(error)) throw new Error(`Build receipt conflicts with ${task}: ${file}. Reconcile that attempt before retrying.`);
-        if ((await list(attempt)).some(entry => entry.name === 'dispatch.lock' || sync && entry.name === 'sessions')) uncertain = true;
-      }
+      const attempt = join(run, child.name);
+      const { data, file, uncertain: missingOutcome } = readAttemptOutcome(attempt, task, base, sync);
+      if (!data) { uncertain ||= missingOutcome; continue; }
+      if (data.workflow === 'review' && data.role === 'reviewer' && data.context === join(run, 'context.md') &&
+          data.route === 'upstream-sdk-stage' && data.executionSettled === true) {
+        standalone.push(file);
+      } else if (['build', 'sync'].includes(data.workflow)) {
+        receipts.push(data);
+      } else throw Error(`Build receipt conflicts with ${task}: ${file}. Reconcile that attempt before retrying.`);
     }
     // Settled standalone Review shares the evidence tree, not Build/Sync ownership.
     if (standalone.length) {
@@ -1635,7 +1643,7 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt, simplify,
   return { publication: publication && { ...publication, removed }, revisionReady: !!publication };
 }
 
-export async function prepareSyncCheckout({ cwd, task, branch, context, sync, checkout, parent, find }) {
+export async function prepareSyncCheckout({ cwd, task, branch, context, sync, checkout, parent, find, signal }) {
   const base = worktreeRoots(cwd)[0], taskDir = buildTaskDir(base, task), run = dirname(context);
   if (dirname(run) !== taskDir || basename(context) !== 'context.md') throw Error('Select the canonical Sync run');
   readDocument(context);
@@ -1657,7 +1665,8 @@ export async function prepareSyncCheckout({ cwd, task, branch, context, sync, ch
       syncScope({ ...request, role: 'land' }, taskEvidenceDir(base, task, run)).action !== 'verify-published')) {
     throw Error('Sync cannot verify the published candidate from this run');
   }
-  claimBuild(taskDir, parent, run);
+  signal?.throwIfAborted();
+  claimBuild(taskDir, parent, run, 'sync');
   if (!resumed) checkout = projectWorktree(original.project, { base, task, branch, checkout }, sync.publishedHead);
   return { lifecycle: 'fight-project', checkout, ...readCandidate(checkout), repairsUsed: original.repairsUsed, repairLimit: original.limit,
     ...(resumed && { action: 'verify-published' }) };
@@ -2251,11 +2260,11 @@ function activeOwner(lock, file) {
   throw new Error(`Active Build owner: ${identity}. Coordinate the affected write with that owner, or verify it and its SDK attempt have stopped before clearing ${lock}.`);
 }
 
-export function claimBuild(taskDir, session, run = undefined) {
+export function claimBuild(taskDir, session, run = undefined, workflow = undefined) {
   if (ownsBuild(taskDir, session)) {
     if (run !== undefined && !ownsBuild(taskDir, session, run)) {
       if (!ownsBuild(taskDir, session, workOwner(taskDir))) throw new Error('The native Build lock is bound to another run.');
-      owners.get(taskDir).run = run;
+      Object.assign(owners.get(taskDir), { run, workflow });
     }
     return;
   }
@@ -2269,12 +2278,30 @@ export function claimBuild(taskDir, session, run = undefined) {
   }
   try { writeFileSync(file, JSON.stringify({ session, pid: process.pid }) + '\n', { flag: 'wx', mode: 0o600 }); }
   catch (error) { rmdirSync(lock); throw error; }
-  owners.set(taskDir, { session, run, release() { unlinkSync(file); rmdirSync(lock); } });
+  owners.set(taskDir, { session, run, workflow, release() { unlinkSync(file); rmdirSync(lock); } });
 }
 
-export function releaseBuilds(session, taskDir, canRelease = () => true) {
+export function releaseSettledSyncBuilds(session, entries) {
+  releaseBuilds(session, undefined, (dir, owner) => owner.workflow === 'sync' &&
+    !outstandingAttempt(entries.filter(entry => attemptEntry(entry) && entry.data.context === join(owner.run, 'context.md'))));
+}
+
+function syncRunSettled(taskDir, run) {
+  // Dispatch can reserve an attempt before Pi saves it in the session history.
+  try {
+    const base = dirname(dirname(dirname(taskDir))), task = basename(taskDir);
+    return readdirSync(run, { withFileTypes: true }).every(child => {
+      if (!child.isDirectory()) return !child.isSymbolicLink();
+      const { data, uncertain } = readAttemptOutcome(join(run, child.name), task, base, true);
+      return !uncertain && (!data || data.workflow === 'sync' && data.context === join(run, 'context.md') && data.executionSettled === true);
+    });
+  } catch { return false; }
+}
+
+export function releaseBuilds(session, taskDir, canRelease = (_dir, _owner) => true) {
   for (const [dir, owner] of owners) {
-    if (owner.session !== session || taskDir && dir !== taskDir || !canRelease(dir)) continue;
+    if (owner.session !== session || taskDir && dir !== taskDir || !canRelease(dir, owner) ||
+        owner.workflow === 'sync' && !syncRunSettled(dir, owner.run)) continue;
     owner.release(); owners.delete(dir);
   }
 }

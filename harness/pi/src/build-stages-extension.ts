@@ -66,7 +66,7 @@ export default function installBuildStages(pi: ExtensionAPI) {
     description: 'After verifying original acceptance, select or restore the original open PR source. On same-run recovery, verify the exact already-published integration without repeating allocation or push.',
     parameters: Type.Object({ branch: Type.String(), context: Type.String(), sync: syncSubject }, { additionalProperties: false }),
     executionMode: 'sequential',
-    async execute(_id, request, _signal, _update, ctx) {
+    async execute(_id, request, signal, _update, ctx) {
       const manager = ctx.sessionManager, selection = sessionWorkflow(manager);
       if (running || isSdkSession(manager) || selection?.launcher !== null || selection.skill !== 'sync' || !selection.taskId) {
         throw Error('Select the Sync TASK with the interactive Sync skill first');
@@ -75,7 +75,7 @@ export default function installBuildStages(pi: ExtensionAPI) {
       try {
         const directory = manager.getSessionDir();
         const result = await prepareSyncCheckout({ ...request, cwd: ctx.cwd, task: selection.taskId,
-          checkout: selection.checkout ?? undefined, parent: manager.getSessionId(),
+          checkout: selection.checkout ?? undefined, parent: manager.getSessionId(), signal,
           find: (cwd: string, id: string) => SessionManager.findById(cwd, id, directory) ?? SessionManager.findById(cwd, id) });
         return { content: [{ type: 'text', text: JSON.stringify(result) }], details: result };
       } finally { running = false; }
