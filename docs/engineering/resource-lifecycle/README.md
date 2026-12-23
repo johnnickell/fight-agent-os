@@ -19,9 +19,11 @@ proof. It omits checkout registration details, the shared HTTPS supplier, and th
 
 ## Ordinary startup and retirement
 
+**Historical implementation at `d8da0f8b269c22a69305e753420de2a1ec401bdb`.**
+
 ![Host settings, startup, teardown and source retirement](host-runtime.png)
 
-**Existing implementation at `d8da0f8b269c22a69305e753420de2a1ec401bdb`.**
+For current published TASK cleanup, see the [shared command flow](../project-environments/README.md#published-task-cleanup).
 [Editable Python](host-runtime.py) · [Resource procedure](../RESOURCE_LIFECYCLE.md).
 
 | Step | Source trace at that revision |
@@ -56,10 +58,12 @@ preparation, and legacy and interrupted cleanup details.
 
 ## Registered cleanup after interruption
 
+**Historical implementation at `db1310a1cbceed716b1eddf858d2e4a76568356a`.**
+
 ![Private recovery intent, observed Docker resources, and independent output retirement](cleanup-recovery.png)
 
-**Existing implementation at `db1310a1cbceed716b1eddf858d2e4a76568356a`.**
-[Editable Python](cleanup-recovery.py) · [Recovery procedure](../LOCAL_TOOLING.md#resume-interrupted-agent-os-cleanup).
+Retrieve these sources with `git show db1310a1cbceed716b1eddf858d2e4a76568356a:<path>`.
+[Editable Python](cleanup-recovery.py) · [Current recovery procedure](../LOCAL_TOOLING.md#resume-interrupted-agent-os-cleanup).
 
 | Steps | Source trace |
 |---|---|
@@ -73,9 +77,12 @@ live backing mounts whose configured paths have changed.
 
 ## Host readers at the removal boundary
 
+**Historical implementation at `015e40baa89ca1df0cb088734b96d7e64eaa9f3f`.**
+
 ![Exact-directory and exact-file calls into the shared host reader check](host-reader-removal.png)
 
-**Existing implementation at `015e40baa89ca1df0cb088734b96d7e64eaa9f3f`.**
+Private Human QA and existing provider consumers still use the host-reader capability. Delivered cleanup and
+recovery-record removal no longer do.
 [Editable Python](host-reader-removal.py) · [Discovery and rollback](../LOCAL_TOOLING.md#check-host-readers-immediately-before-removal).
 
 | Call | Source trace at that revision |
@@ -90,11 +97,12 @@ separate mount. Agent OS owns deletion and recovery; completed effects remain co
 is held. This source trace omits detailed alias, permission, Git and Worktrunk checks and platform-specific
 warning details. It is not proof of a live scan or of which filesystem warned in the Symfony runs.
 
-## Shared tooling at the removal boundary (historical image)
+## Shared tooling at the removal boundary
+
+**Historical diagram at `fe0249565840db109856c6c564455d38543db93c`.** The trace includes the later removal checks in [TASK-00771](../../../planning/tasks/00771-TASK.md#completion-notes).
 
 ![Agent OS recovery and Git authority, shared Docker retirement and final consumer checks](shared-tooling-removal.png)
 
-**Diagram drawn at `fe0249565840db109856c6c564455d38543db93c`; the trace below includes the later removal checks in [TASK-00771](../../../planning/tasks/00771-TASK.md#completion-notes).**
 [Editable Python](shared-tooling-removal.py) · [Provider interface](../LOCAL_TOOLING.md#shared-php-tooling-api-1).
 
 | Step | Source trace |
@@ -104,23 +112,15 @@ warning details. It is not proof of a live scan or of which filesystem warned in
 | 3 | [`SourceProtection::checkRoots`](../../../scripts/Runtime/SourceProtection.php) supplies the exact paths and the project’s mount policy. [`MountGuard::check` and `requireIdleHost`](../../../scripts/Tooling/MountGuard.php) share host observation and interpretation between native Docker mount snapshots. The scan must see a read on that exact target; unknown visibility holds it. After both snapshots qualify, Agent OS checks selected Docker absence separately, including unused networks and volumes, reserved builders and task image tags. A returned resource holds removal; the check does not remove it. Both running and stopped configured paths are checked by physical ancestry. An unresolved running path, unknown volume storage, overlap or unqualified parent mount holds deletion. |
 | 4 | Before removing a human QA cache or invoking Worktrunk, `WorktreeRemoval` checks consumers, then rechecks the source, ref, pinned locator and exact finish proof. Before deleting the saved directory, it checks consumers and directory identity, then rechecks source absence, Git outcomes, the locator and the finish proof. A hold preserves the remaining state; it does not undo earlier effects. |
 
-Both output paths recheck directory identity and the locator after the consumer and absence checks. Registered
-output also requires the saved Docker inventory to reconcile. [`Recovery::cleanup`](../../../scripts/Runtime/Recovery.php)
-checks each pending Compose input or recovery record at its own deletion boundary after Docker teardown. A
-repeat with no record or output to remove does not run a host-reader scan. For each install directory, dependency retirement
-rechecks consumers, selected Docker absence and source authority, then compares the current root and its entries
-against the original inventory and checks native protections. It rechecks the locator before calling native
-removal. Publication and hook inspection still precede the final consumer checks. These checks do not lock
-Docker, Git or the filesystem against changes before deletion.
+The consumer scans and separate dependency purge shown above are no longer part of delivered cleanup.
+See the [current project command](../PROJECT_ENVIRONMENTS.md).
 
 ## Guarded finish and retry (historical)
 
 ![Guarded teardown, consumer checks, Worktrunk removal and saved-state retirement](guarded-finish.png)
 
-**Historical source trace at `f1ad08447dad9f13dd929dab1d15d2065383c96b`.** The diagram predates
-[TASK-00779's trusted-local mount contract](../RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task).
-The current guard checks configured host-backed local volumes as well as direct binds; it holds unresolved
-running paths and does not require a live root identity for valid disjoint paths.
+**Historical source trace at `f1ad08447dad9f13dd929dab1d15d2065383c96b`.** For current delivered cleanup,
+see [the project command](../PROJECT_ENVIRONMENTS.md).
 [Editable Python](guarded-finish.py) · [Retirement procedure](../RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task).
 
 | Step | Source trace at that revision |
@@ -175,9 +175,11 @@ container startup order, process visibility or proof of retirement.
 
 ## Automatic retirement of delivered task dependencies
 
+**Historical implementation at `2551dc3078f3f84ebd3e5275226dd6cdb2535fec`.**
+
 ![Checks before and during automatic dependency retirement](empty-dependency-retirement.png)
 
-**Implementation at `2551dc3078f3f84ebd3e5275226dd6cdb2535fec`.** See [TASK-00632](../../../planning/tasks/00632-TASK.md) for the dependency retirement rules.
+[TASK-00832](../../../planning/tasks/00832-TASK.md) replaces this procedure for published worktrees.
 [Editable Python](empty-dependency-retirement.py).
 
 | Step | Source trace at `2551dc3078f3f84ebd3e5275226dd6cdb2535fec` |
@@ -194,7 +196,7 @@ removals are not atomic. Source tracing does not prove live retirement.
 
 ![Agent OS inventories one install root at a time, the shared provider accounts for links, and Agent OS rechecks before removal](dependency-hard-links.png)
 
-**Existing implementation at `0c33a9a916716296bca13f38dc888ad4220d0b8b`.**
+**Historical trace at `0c33a9a916716296bca13f38dc888ad4220d0b8b`.** The hard-link check still has private Human QA and provider callers, not published worktree cleanup.
 [Editable Python](dependency-hard-links.py) · [Provider and pin guidance](../LOCAL_TOOLING.md#check-hard-links-before-retiring-a-dependency-install).
 
 | Step | Source trace at that revision |

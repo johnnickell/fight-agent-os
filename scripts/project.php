@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use Fight\Runtime\ProjectEnvironment;
-use Fight\Runtime\ProjectRetirement;
 
 require_once __DIR__.'/Runtime/autoload.php';
 
@@ -17,13 +16,6 @@ if ($args === ['--help']) {
 try {
     if (count($args) === 2 && $args[0] === '--registration') {
         exit(ProjectEnvironment::registration(dirname(__DIR__), $args[1]));
-    }
-    if (count($args) === 5 && $args[0] === '--finish-guarded') {
-        exit(ProjectRetirement::guarded($args[1], $args[2], $args[3], json_decode(
-            $args[4],
-            true,
-            flags: JSON_THROW_ON_ERROR
-        )));
     }
     exit(ProjectEnvironment::run(dirname(__DIR__), $args));
 } catch (RuntimeException $error) {

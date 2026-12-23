@@ -111,19 +111,13 @@ export function requireProjectLifecycle(project) {
   return project;
 }
 
-function deliveryInputs(publication, evidenceDir, checkout) {
-  if (!publication?.pr || publication.draft || !/^[a-f0-9]{40}$/.test(publication.head)) throw Error('No verified ready publication for retirement');
-  const outcome = join(evidenceDir, 'land.md');
-  if (!isAbsolute(outcome) || outcome.startsWith(`${checkout}/`) || !lstatSync(outcome, { throwIfNoEntry: false })?.isFile() ||
-      realpathSync(outcome) !== outcome) throw Error('The original delivery outcome is missing or not outside the retiring checkout');
-  return { oid: publication.head, pr: publication.pr, outcome };
-}
-
 export async function retireDelivery(subject, evidenceDir, verifyPublication) {
-  let inputs, hold;
-  try { inputs = deliveryInputs(verifyPublication(), evidenceDir, subject.checkout); }
+  let publication, hold;
+  try { publication = verifyPublication(); }
   catch (error) { hold = error instanceof Error ? error.message : 'Delivery evidence is unavailable'; }
-  const result = await runProject(subject.project, subject, 'down', inputs);
+  const result = await runProject(subject.project, subject, 'down', publication && {
+    oid: publication.head, pr: publication.pr, outcome: join(evidenceDir, 'land.md'),
+  });
   return { result, hold };
 }
 

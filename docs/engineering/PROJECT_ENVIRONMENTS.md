@@ -32,12 +32,23 @@ include the native error or hold. Don't probe for another checkout, guess a host
 Use explicit `--main` for main; its `down` keeps persistent data and source. Repeat interrupted work on the same
 assignment, installation, supplier and Docker engine.
 
-Run task `down` from outside its checkout. A program calling the command without Pi supplies the delivered
-full OID, exact ready or merged PR and surviving outcome via `FIGHT_PROJECT_RETIRE_OID`,
-`FIGHT_PROJECT_RETIRE_PR` and `FIGHT_PROJECT_RETIRE_OUTCOME`. For disposable QA it supplies only the OID of the
-existing `qa/task-nnnnn/FULL_OID` ref. A source hold can leave services safely down. Keep the original evidence
-and repeat `down` when the hold clears; don't bypass it. If only the unchanged QA ref remains, the same `down`
-reports `already_absent` and keeps the ref intact.
+Run task `down` from outside its checkout. It shuts down the selected Compose project first. It withdraws
+only that checkout’s routes, then uses Worktrunk to remove the clean published checkout, including ignored
+files and dependencies, and its local branch. It removes the remaining task settings. It does not wait for
+other projects or scan their mounts or processes. External storage, main and the remote branch stay intact.
+The reviewed legacy down hook has already done its job; the command skips it after checking the effective
+hooks. An unknown, changed or user hook still holds source removal.
+
+For explicit published cleanup outside Pi, supply the exact published OID, open or verified merged PR, and
+an outcome file outside the checkout via `FIGHT_PROJECT_RETIRE_OID`, `FIGHT_PROJECT_RETIRE_PR` and
+`FIGHT_PROJECT_RETIRE_OUTCOME`. An open draft qualifies only when cleanup is explicitly requested; creating
+a draft for CI is not a cleanup request. For disposable QA, supply only the OID of its existing
+`qa/task-nnnnn/FULL_OID` ref. QA uses non-force branch removal and retains unexpected ignored files.
+Cancellation does not authorize removing unpublished source.
+
+If a native operation fails, report that operation and repeat the same `down` with the same inputs. It skips
+completed work and never republishes. A checkout that had no route needs no retirement proof, even if the
+parent project is enrolled. If only the unchanged QA ref remains, repeat reports `already_absent`.
 
 ## Use from Pi
 

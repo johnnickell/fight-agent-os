@@ -1,5 +1,26 @@
 # Project TASK startup and retirement
 
+## Published TASK cleanup
+
+![Selected Compose teardown, optional route retirement, Worktrunk removal and retry](published-cleanup.png)
+
+**Existing implementation at `860e172125f0e84e22e691c5b232410b51950232`.**
+[Editable Python](published-cleanup.py) · [Shared runbook](../PROJECT_ENVIRONMENTS.md).
+Use `git show 860e172125f0e84e22e691c5b232410b51950232:<path>` to retrieve the exact source.
+The arrows show ordered effects, including indirect calls.
+
+| Step | Source and effect |
+|---|---|
+| 1 | [`ProjectEnvironment::run/task`](../../../scripts/Runtime/ProjectEnvironment.php) selects the exact TASK checkout from Git or its saved locator. [`ProjectCompose::run`](../../../scripts/Runtime/ProjectCompose.php) sends prepared Agent OS allocations to [`Teardown::down`](../../../scripts/Runtime/Teardown.php). For other Compose allocations, it calls `Teardown::remainingCompose` to check the selected resources, then skips `down` if none remain. |
+| 2 | [`ProjectRetirement::finish`](../../../scripts/Runtime/ProjectRetirement.php) delegates exact pull request (PR) proof to [`WorktreeRemoval::delivery/publication`](../../../scripts/Runtime/WorktreeRemoval.php). It retires a route only for the exact binding; an unbound checkout needs no route receipt. A teardown or proof failure stops the later effects. |
+| 3 | `WorktreeRemoval::remove` checks the exact local ref and revision, verifies clean source if present, and checks the effective removal hooks. Before native removal, [`Installation::initializeTeardownLocator`](../../../scripts/Runtime/Installation.php) updates the existing locator to the admitted delivery branch if it was renamed. Worktrunk removes the eligible local branch and, if present, the checkout including ignored files. It does not delete the remote branch. |
+| 3a, 4 | `WorktreeRemoval::remove` verifies source, registration and eligible ref absence before `removeSettings`. If only settings remain, it skips Worktrunk. |
+| 4a | `WorktreeRemoval::remove` reports a native Worktrunk failure. On repeat, `ProjectEnvironment::task` can select the surviving branch from the locator even after the checkout is gone. The same publication and local ref checks apply to branch-only removal. |
+
+This is a source trace of published cleanup, not live Docker, ingress or GitHub evidence. It omits startup,
+main, unpublished QA and cancellation, the separate prepared-runtime recovery internals, and Pi's delivery
+admission. Unrelated peer activity does not hold cleanup.
+
 ## Select the installation on Build resume
 
 ![Ordinary Build resume checks allocation and passes the saved installation to the next worker](pi-build-installation-switch.png)
@@ -8,6 +29,8 @@
 [Editable Python](pi-build-installation-switch.py) · [Operator procedure](../PROJECT_ENVIRONMENTS.md#select-the-installation-for-isolated-builds).
 Retrieve the traced source with `git show d67980882d9fdf94eea44000ae649f4187cbb1a8:<path>`.
 Later corrections kept this interaction and made the native command the sole registration check for managed resume.
+The allocation query checks both the exact checkout label and the Compose project label. A disagreement
+holds the switch without adding checks to published cleanup.
 
 | Step | Source and effect |
 |---|---|
@@ -20,9 +43,10 @@ This trace shows selection and worker binding, not startup, teardown, Sync, or a
 
 ## Pi assignment, retirement and restoration
 
+**Historical implementation at `9d5b7b9ca7f89a3a2cb81accf0b01c7bdd7ded6e`.**
+
 ![Pi binds a TASK action, runs the installed project command and checks the result](pi-assignment-flow.png)
 
-**Existing implementation at `9d5b7b9ca7f89a3a2cb81accf0b01c7bdd7ded6e`.**
 [Editable Python](pi-assignment-flow.py) · [Shared runbook](../PROJECT_ENVIRONMENTS.md#use-from-pi).
 Retrieve the exact sources below with `git show 9d5b7b9ca7f89a3a2cb81accf0b01c7bdd7ded6e:<path>`.
 The advancing-base merges and Land closeout preserve the traced lifecycle paths. The later

@@ -834,7 +834,7 @@
 | [TASK-00829](00829-TASK.md) | Use native Pi presentation and retire the Fight theme suite | done | — |
 | [TASK-00830](00830-TASK.md) | Use native Pi compaction and remove redundant resume helpers | done | — |
 | [TASK-00831](00831-TASK.md) | Switch the fight-project installation for an existing Build before runtime allocation | done | — |
-| [TASK-00832](00832-TASK.md) | Remove global cleanup guards from published task worktrees | ready-for-agent | — |
+| [TASK-00832](00832-TASK.md) | Remove global cleanup guards from published task worktrees | done | — |
 | [TASK-00833](00833-TASK.md) | Resume an adopted Build scope with pending Engineer edits | done | — |
-| [TASK-00834](00834-TASK.md) | Select the qualified fight-project installation automatically on Build resume | done | — |
+| [TASK-00834](00834-TASK.md) | Select the qualified fight-project installation automatically on Build resume | in-progress | — |
 <!-- /planning:records -->
