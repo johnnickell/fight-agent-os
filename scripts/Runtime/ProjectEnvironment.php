@@ -14,6 +14,24 @@ use Fight\Tooling\CheckoutSelection;
 final class ProjectEnvironment
 {
     /**
+     * Resolves a canonical project root to its one registered slug without allocating anything
+     */
+    public static function registration(string $source, string $root): int
+    {
+        $installation = self::installation($source);
+        $slug = array_search($root, self::projects($installation), true);
+        Native::require($slug !== false, 'Project root is not registered in '.$installation.'/var/projects.json');
+        echo Native::json(['root' => $root, 'slug' => $slug, 'installation' => $installation])."\n";
+
+        return 0;
+    }
+
+    private static function installation(string $source): string
+    {
+        return getenv('FIGHT_PROJECT_INSTALLATION') ?: Native::registrations($source)[0]['path'];
+    }
+
+    /**
      * Runs one action and reports its exact target and completed effects
      *
      * @phpstan-param list<string> $args
@@ -33,7 +51,7 @@ final class ProjectEnvironment
         $result = ['slug' => $slug, 'task' => $task, 'action' => $action];
         $completed = [];
         try {
-            $installation = getenv('FIGHT_PROJECT_INSTALLATION') ?: Native::registrations($source)[0]['path'];
+            $installation = self::installation($source);
             $supplier = getenv('FIGHT_INGRESS_SUPPLIER') ?: $installation;
             $root = self::root($installation, $slug);
             $boundRoot = getenv('FIGHT_PROJECT_ROOT');
@@ -86,8 +104,7 @@ final class ProjectEnvironment
                 return 0;
             }
             if ($action === 'allocation') {
-                (new ProjectCompose($target))->requireUnallocated($supplier, $task);
-                $completed[] = 'unallocated';
+                $completed[] = (new ProjectCompose($target))->allocated($supplier, $task) ? 'allocated' : 'unallocated';
 
                 return 0;
             }
@@ -114,9 +131,11 @@ final class ProjectEnvironment
     }
 
     /**
-     * Reads the machine-local slug map and qualifies a single canonical Git registration
+     * Reads and validates the machine-local map of slugs and canonical Git registrations
+     *
+     * @return array<string, string>
      */
-    private static function root(string $installation, string $slug): string
+    private static function projects(string $installation): array
     {
         $file = $installation.'/var/projects.json';
         Native::require(realpath($file) === $file && is_file($file), 'Missing or aliased project map: '.$file);
@@ -143,7 +162,13 @@ final class ProjectEnvironment
             );
             $roots[$name] = $path;
         }
-        $root = $roots[$slug] ?? null;
+
+        return $roots;
+    }
+
+    private static function root(string $installation, string $slug): string
+    {
+        $root = self::projects($installation)[$slug] ?? null;
         Native::require($root !== null, 'Unregistered project slug: '.$slug);
 
         return CheckoutSelection::main($root, $root);

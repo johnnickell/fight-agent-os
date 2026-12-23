@@ -17,6 +17,12 @@ const git = (path, ...args) => execFileSync('git', ['-C', path, '-c', 'core.hook
   '-c', 'commit.gpgSign=false', ...args], { encoding: 'utf8' }).trim();
 const task = 'TASK-79111', branch = 'feature/task-79111-test';
 const work = `/skill:work ${task}`;
+const registration = (root, { env }) => {
+  const installation = env.FIGHT_PROJECT_INSTALLATION;
+  const map = JSON.parse(readFileSync(join(installation, 'var/projects.json'), 'utf8'));
+  const entry = Object.entries(map).find(([, path]) => path === root);
+  return { status: entry ? 0 : 1, stderr: '', stdout: JSON.stringify({ root, installation, slug: entry?.[0] }) };
+};
 const gitFixture = (t, adopt = true) => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'fight-work-intake-'))), cwd = join(root, 'target');
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -47,6 +53,7 @@ const gitFixture = (t, adopt = true) => {
     process.env.FIGHT_PROJECT_INSTALLATION = root;
     const spawn = childProcess.spawnSync;
     const mock = t.mock.method(childProcess, 'spawnSync', (file, args, options) => {
+      if (file.startsWith(`${root}/`) && args?.[0] === '--registration') return registration(args[1], options);
       if (file !== command) return spawn(file, args, options);
       assert.deepEqual(args, ['target', 'worktree', task]);
       const { FIGHT_PROJECT_CHECKOUT: selected, FIGHT_PROJECT_BASE_OID: onto } = options.env;
@@ -98,6 +105,7 @@ test('Registration is discovery; Work and Build pin the installed path before al
   let calls = 0;
   const mock = t.mock.method(childProcess, 'spawnSync', (file, args, options) => {
     if (file !== command) return spawn(file, args, options);
+    if (args[0] === '--registration') return registration(args[1], options);
     calls++;
     assert.deepEqual(args, ['target', 'worktree', task]);
     assert.equal(options.env.FIGHT_PROJECT_ROOT, cwd);
@@ -321,7 +329,7 @@ test('TASK-only recovery continues an untouched reservation after shell inspecti
   await pi.close();
 });
 
-test('owning Build confirms a switch after settled dispatches and keeps pending adopted Work across restart', async t => {
+test('owning Build selects a managed pilot after settled dispatches and keeps pending adopted Work across restart', async t => {
   const cwd = gitFixture(t), build = `/skill:build ${task}`;
   const initial = await adapter(cwd);
   assert.equal((await initial.input(build)).action, 'transform');
@@ -386,101 +394,107 @@ test('owning Build confirms a switch after settled dispatches and keeps pending 
     mkdirSync(join(source, 'bin'), { recursive: true });
     writeFileSync(join(source, 'docs/engineering/PROJECT_ENVIRONMENTS.md'), source);
   }
-  const executable = join(corrected, 'bin/project'), marker = join(corrected, 'allocated');
+  const executable = join(corrected, 'bin/project'), registry = join(corrected, 'var/projects.json');
   writeFileSync(join(original.source, 'bin/project'), '#!/bin/sh\nexit 3\n');
   chmodSync(join(original.source, 'bin/project'), 0o700);
   writeFileSync(executable, 'Controlled corrected command', { mode: 0o700 });
-  const originalMustNotRun = () => assert.fail('The original command must not handle the probe');
+  mkdirSync(dirname(registry));
+  writeFileSync(registry, JSON.stringify({ target: cwd }));
+  const config = join(original.installation, 'var/project-installations.json');
+  writeFileSync(config, JSON.stringify({ pilots: { target: { source: corrected, registration: corrected } } }));
+  assert.equal(projectLifecycle(cwd, { isolatedBuild: true }).command, executable);
+  assert.equal(projectLifecycle(cwd).command, original.command, 'Standalone Work stays on A');
+  writeFileSync(config, JSON.stringify({ pilots: { 'other-project': { source: corrected } } }));
+  assert.equal(projectLifecycle(cwd, { isolatedBuild: true }).command, original.command, 'Only the named pilot uses B');
+  writeFileSync(config, JSON.stringify({ pilots: { target: { source: corrected, registration: corrected } } }));
+  let allocation = 'unallocated';
+  const probes = [];
+  const originalMustNotRun = () => assert.fail('The legacy command cannot handle the allocation probe');
   mockProjectExecutor(t, new Map([[original.command, originalMustNotRun], [realpathSync(original.command), originalMustNotRun],
     [executable, (args, { env }) => {
       assert.deepEqual(args, ['target', 'allocation', task]);
       assert.equal(env.FIGHT_PROJECT_ROOT, cwd);
       assert.equal(env.FIGHT_PROJECT_CHECKOUT, checkout);
-      assert.equal(env.FIGHT_PROJECT_INSTALLATION, original.installation);
-      const allocated = existsSync(marker);
-      return { code: allocated ? 1 : 0, diagnostic: allocated ? 'Runtime allocated even though stopped' : '',
-        report: { slug: 'target', task, action: 'allocation', checkout, completed: allocated ? [] : ['unallocated'] } };
+      assert.equal(env.FIGHT_PROJECT_BRANCH, branch);
+      const installation = env.FIGHT_PROJECT_INSTALLATION;
+      probes.push(installation);
+      assert.ok([original.installation, corrected].includes(installation));
+      assert.equal(env.FIGHT_INGRESS_SUPPLIER ?? installation, original.installation);
+      const uncertain = allocation === 'uncertain';
+      return { code: uncertain ? 1 : 0, diagnostic: uncertain ? 'Cannot inspect the original Docker engine' : '',
+        report: { slug: 'target', task, action: 'allocation', checkout, completed: uncertain ? [] : [allocation] } };
     }]]));
-  const switchArgs = `${task} "${corrected}"`, before = [...initial.entries];
-  const stranger = await adapter(cwd);
-  await stranger.command('fight-project-switch', switchArgs);
-  assert.match(stranger.notices.at(-1), /exact owning Build session/);
-  await stranger.close();
-  const pi = await adapter(cwd, initial.entries, initial.sessionId);
-  pi.ui.confirm = async () => false;
-  await pi.command('fight-project-switch', switchArgs);
-  assert.match(pi.notices.at(-1), /declined/);
-  assert.deepEqual(pi.entries, before);
-
-  pi.ui.confirm = async () => assert.fail('No confirmation for an ineligible switch');
-  writeFileSync(logged, header + inspected('up'));
-  await pi.command('fight-project-switch', switchArgs);
-  assert.match(pi.notices.at(-1), /attempted a runtime change/);
+  const before = [...initial.entries], decisionType = 'fight-build-project-switch-v1';
+  const reopen = async (entries = before) => {
+    const pi = await adapter(cwd, entries, initial.sessionId);
+    pi.ui.confirm = async () => assert.fail('Ordinary resume does not confirm installation selection');
+    return pi;
+  };
+  const retained = async () => {
+    const pi = await reopen();
+    assert.equal((await pi.input(build)).action, 'transform', pi.notices.at(-1));
+    assert.equal(pi.entries.at(-1).data.project.command, original.command);
+    assert.equal(pi.entries.some(entry => entry.customType === decisionType), false);
+    await pi.close();
+  };
+  writeFileSync(logged, header + inspected('down'));
+  await retained();
+  assert.deepEqual(probes, [], 'An interrupted runtime effect stays bound without a new probe');
   writeFileSync(logged, header + inspected('status'));
-  writeFileSync(marker, 'stopped after allocation');
-  await pi.command('fight-project-switch', switchArgs);
-  assert.match(pi.notices.at(-1), /allocated even though stopped/);
-  rmSync(marker);
+  allocation = 'allocated';
+  await retained();
+  assert.deepEqual(probes.splice(0), [original.installation], 'Stopped or recovering native allocation pins A');
+
+  const pi = await reopen();
+  allocation = 'uncertain';
+  assert.equal((await pi.input(build)).action, 'handled');
+  assert.match(pi.notices.at(-1), /Cannot inspect the original Docker engine.*saved selection is unchanged/);
+  allocation = 'unallocated';
+  writeFileSync(registry, JSON.stringify({ different: cwd }));
+  assert.equal((await pi.input(build)).action, 'handled');
+  assert.match(pi.notices.at(-1), /registration differs/);
+  writeFileSync(registry, JSON.stringify({ target: cwd }));
 
   pi.append(attemptType, { ...dispatch, attempt: join(run, 'engineer-03') });
-  await pi.command('fight-project-switch', switchArgs);
+  await pi.input(build);
   assert.match(pi.notices.at(-1), /Cannot verify that the engineer attempt .*engineer-03 settled/);
   pi.entries.pop();
   const receipt = join(settled.attempt, 'sdk-outcome.json');
-  writeFileSync(receipt, JSON.stringify({ ...settled, executionSettled: false }));
-  pi.save();
-  await pi.command('fight-project-switch', switchArgs);
-  assert.match(pi.notices.at(-1), /Cannot verify that the engineer attempt .*engineer-02 settled/);
   writeFileSync(receipt, JSON.stringify({ ...settled, id: randomUUID() }));
-  await pi.command('fight-project-switch', switchArgs);
+  pi.save();
+  await pi.input(build);
   assert.match(pi.notices.at(-1), /saved stage outcomes disagree with Pi history/);
   writeFileSync(receipt, JSON.stringify(settled));
   const dispatched = pi.entries.find(entry => entry.data === dispatch);
   dispatched.data = { ...dispatch, requestDigest: '0'.repeat(64) };
   pi.save();
-  await pi.command('fight-project-switch', switchArgs);
+  await pi.input(build);
   assert.match(pi.notices.at(-1), /outcome does not match its dispatch/);
   dispatched.data = dispatch;
   pi.save();
   assert.deepEqual(pi.entries, before);
 
-  pi.ui.confirm = async () => { writeFileSync(pending, 'changed while confirming'); return true; };
-  await pi.command('fight-project-switch', switchArgs);
-  assert.match(pi.notices.at(-1), /Pending edits differ from the settled Engineer handoff/);
-  assert.deepEqual(pi.entries, before);
-  writeFileSync(pending, 'pending');
-
   const index = git(checkout, 'rev-parse', '--git-path', 'index');
   const indexBefore = readFileSync(index), snapshot = revisionSnapshot(checkout);
-  pi.ui.confirm = async (_title, description) => {
-    const originalExecutable = join(original.source, 'bin/project');
-    assert.notEqual(original.command, originalExecutable);
-    assert.notEqual(original.installation, original.source);
-    const lines = description.split('\n');
-    assert.ok(lines.includes(`Current: ${originalExecutable} (launcher: ${original.command}) (registration: ${original.installation})`));
-    assert.ok(lines.includes(`Proposed: ${executable} (registration: ${original.installation})`));
-    for (const fact of [task, checkout, settled.settledCandidate.head, 'untracked.txt', build]) {
-      assert.ok(description.includes(fact), fact);
-    }
-    return true;
-  };
-  await pi.command('fight-project-switch', switchArgs);
-  assert.match(pi.notices.at(-1), /saved .*No work started/);
-  const saved = pi.entries.at(-1);
-  assert.equal(saved.customType, 'fight-build-project-switch-v1');
+  probes.length = 0;
+  const selected = await pi.input(build);
+  assert.equal(selected.action, 'transform', pi.notices.at(-1));
+  assert.deepEqual(probes, [original.installation, corrected]);
+  const saved = pi.entries.find(entry => entry.customType === decisionType);
   assert.equal(saved.data.edits, snapshot.digest);
   assert.equal(saved.data.to.command, executable);
-  assert.deepEqual(pi.entries.slice(0, -1), before);
+  assert.equal(saved.data.reason, 'managed pilot for target');
+  assert.equal(pi.entries.at(-1).data.project.command, executable);
+  assert.deepEqual(pi.entries.slice(0, before.length), before);
   assert.deepEqual(readFileSync(index), indexBefore);
   assert.deepEqual(revisionSnapshot(checkout), snapshot);
   await pi.close();
 
-  const resumed = await adapter(cwd, pi.entries, pi.sessionId);
-  await resumed.command('fight-project-switch', switchArgs);
-  assert.match(resumed.notices.at(-1), /already selected/);
-  assert.equal(resumed.entries.at(-1), saved);
+  rmSync(config);
+  const resumed = await reopen(pi.entries);
   const recovery = await resumed.input(build);
   assert.equal(recovery.action, 'transform', resumed.notices.at(-1));
+  assert.equal((await resumed.input(build)).action, 'transform');
   assert.match(recovery.text, /0 used, 5 approved/);
   assert.ok(recovery.text.includes(executable));
   assert.ok(recovery.text.includes(adopted));

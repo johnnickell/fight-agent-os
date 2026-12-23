@@ -6,7 +6,7 @@ import { git, worktreeRoots } from '../build/target.mjs';
 export const projectRunbook = project => join(project.source ?? project.installation, 'docs/engineering/PROJECT_ENVIRONMENTS.md');
 
 // The committed profile selects the lifecycle; the machine map only resolves its slug.
-export function projectLifecycle(root) {
+export function projectLifecycle(root, { isolatedBuild = false } = {}) {
   const profile = 'etc/local-tooling.json';
   if (!/^100(?:644|755) blob /.test(git(root, 'ls-tree', 'HEAD', '--', profile))) return;
   if (JSON.parse(git(root, 'show', `HEAD:${profile}`)).project_lifecycle !== 'fight-project') return;
@@ -15,24 +15,59 @@ export function projectLifecycle(root) {
   });
   const source = command && dirname(dirname(realpathSync(command)));
   const installation = process.env.FIGHT_PROJECT_INSTALLATION ?? (source && worktreeRoots(source)[0]);
-  if (!installation) throw Error('Verify the installed fight-project and its project registration');
-  const map = JSON.parse(readFileSync(join(installation, 'var/projects.json'), 'utf8'));
-  const slugs = Object.keys(map).filter(slug => map[slug] === root);
-  if (!command || slugs.length !== 1 || !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(slugs[0])) throw Error('Verify the installed fight-project and its project registration');
-  return { slug: slugs[0], installation: realpathSync(installation), command, source,
+  if (!command || !installation) throw Error('Verify the installed fight-project and its project registration');
+  const project = { installation: realpathSync(installation), command, source,
     supplier: process.env.FIGHT_INGRESS_SUPPLIER ? realpathSync(process.env.FIGHT_INGRESS_SUPPLIER) : null };
+  project.slug = registeredSlug(project, root);
+  const selected = isolatedBuild && managedProjectSelection(project);
+  if (!selected) return project;
+  validateProjectSelection(selected.project, root);
+  requireSameRegistration(selected.project, root);
+  return { ...selected.project, selectionReason: selected.reason };
 }
 
-// The corrected command and its guide stay paired; the saved ingress supplier does not move.
-export function proposedProjectSelection(from, source, installation) {
-  if (![source, installation].every(isAbsolute)) throw Error('Use absolute command source and registration directories');
-  source = realpathSync(source);
-  installation = realpathSync(installation);
-  return { ...from, source, installation, command: join(source, 'bin/project'),
-    ...(installation !== from.installation && !from.supplier && { supplier: from.installation, supplierOptional: true }) };
+function registeredSlug(project, root) {
+  const result = spawnSync(project.command, ['--registration', root], { cwd: root, encoding: 'utf8', timeout: 30_000,
+    env: { ...process.env, FIGHT_PROJECT_INSTALLATION: project.installation } });
+  let registration;
+  try { registration = JSON.parse(result.stdout); } catch { /* Report the native failure below. */ }
+  if (result.status !== 0 || registration?.root !== root || registration.installation !== project.installation ||
+      !/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(registration.slug)) {
+    throw Error(`Cannot verify project registration using ${project.command}. ${result.stderr?.trim() || 'Restore the matching launcher and project map.'}`);
+  }
+  return registration.slug;
+}
+
+export function requireSameRegistration(project, root) {
+  if (registeredSlug(project, root) !== project.slug) throw Error('The selected project registration differs from the saved slug. Restore the original registration.');
+}
+
+// Only explicit owner-managed selections can replace a saved command; PATH is not consulted here.
+export function managedProjectSelection(from) {
+  const file = join(from.installation, 'var/project-installations.json');
+  let choices;
+  try { choices = JSON.parse(readFileSync(file, 'utf8')); }
+  catch (error) {
+    if (error.code === 'ENOENT') return;
+    throw Error(`Cannot read managed fight-project selection: ${file}. Correct it before continuing.`);
+  }
+  const pilot = Object.hasOwn(choices?.pilots ?? {}, from.slug);
+  const choice = pilot ? choices.pilots[from.slug] : choices?.default;
+  if (choice === undefined) return;
+  const { source, registration = from.installation } = choice ?? {};
+  if (![source, registration].every(path => typeof path === 'string' && isAbsolute(path))) {
+    throw Error(`Use absolute source and registration directories in ${file}.`);
+  }
+  if (source === from.source && registration === from.installation) return;
+  const command = join(source, 'bin/project');
+  return { reason: pilot ? `managed pilot for ${from.slug}` : 'managed default', project: {
+    ...from, source, installation: registration, command,
+    ...(registration !== from.installation && !from.supplier && { supplier: from.installation, supplierOptional: true }),
+  } };
 }
 
 export function validateProjectSelection(project, base) {
+  let map, files;
   try {
     const command = realpathSync(project.command);
     const source = project.source ?? dirname(dirname(command));
@@ -43,17 +78,18 @@ export function validateProjectSelection(project, base) {
         realpathSync(guide) !== guide || !lstatSync(guide).isFile() ||
         realpathSync(registration) !== registration || !lstatSync(registration).isFile() ||
         project.supplier && realpathSync(project.supplier) !== project.supplier) throw Error();
-    const map = JSON.parse(readFileSync(registration, 'utf8'));
-    const slugs = Object.keys(map).filter(slug => map[slug] === base);
-    if (slugs.length !== 1 || slugs[0] !== project.slug) throw Error();
-    const files = [command, guide, registration].map(path => {
+    map = JSON.parse(readFileSync(registration, 'utf8'));
+    files = [command, guide, registration].map(path => {
       const { dev, ino, size, mtimeNs, ctimeNs } = lstatSync(path, { bigint: true });
       return { dev, ino, size, mtimeNs, ctimeNs };
     });
-    return { command, files };
-  } catch {
-    throw Error(`The fight-project command, matching runbook, or registration is unavailable: ${project.command}. Restore that exact installation before continuing.`);
+  } catch (error) {
+    throw Error(`The fight-project command, matching runbook, or registration is unavailable: ${project.command}. Restore that exact installation before continuing.`, { cause: error });
   }
+  if (map?.[project.slug] !== base || Object.values(map).filter(root => root === base).length !== 1) {
+    throw Error(`Project registration differs from the saved slug and canonical root. Restore ${project.installation}/var/projects.json.`);
+  }
+  return files;
 }
 
 export function requireProjectLifecycle(project) {

@@ -10,7 +10,7 @@ import { boundLand, checkoutRemoved, cleanLandCheckout, completedLand, draftClos
 import { activeRestoration, activeScope, adoptionAnchor, candidateAdoption, candidateAdoptionEntry, candidateAdoptionType, admissionRefusal, approvalAfter, approvalRequiresReview, attemptEntry, boundSettlement, buildAdmissions, buildRepairCount, checkOutcomeReceipt, dirtyPrerequisiteCheckout, dispatchIdentity, historyCandidate, matchesDispatch, outstandingAttempt, reconcileStage, refusedStage, restorationEntry, restorationTransition, restorationType, retiredRepairFormat, scopeAnchor, scopeEntry, scopeType, sdkTerminalStatus, stageHistory, validRestoration } from './history.mjs';
 
 import { observeSync, sameSyncSubject, syncScope } from './sync.mjs';
-import { requireProjectLifecycle, runProject, validateProjectSelection } from '../workflow/project-command.mjs';
+import { managedProjectSelection, requireProjectLifecycle, requireSameRegistration, runProject, validateProjectSelection } from '../workflow/project-command.mjs';
 
 const sessionId = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const nativeRunOwner = name => {
@@ -62,12 +62,14 @@ export function buildProjectSelection(entries, { task, parent, run, base, interr
   const data = decision.data;
   const prior = related.slice(0, index).filter(entry => attempts.includes(entry)).at(-1);
   const from = intake?.data.project ?? prior?.data.project;
+  const scope = activeScope(related.slice(0, index), task);
+  const candidate = prior && (scope?.afterEntry === prior.id ? scope : historyCandidate(prior.data));
   if (switches.length !== 1 || data.parent !== parent || data.base !== base || data.afterEntry !== related[index - 1]?.id ||
       !from || !isDeepStrictEqual(data.from, from) || !data.to || data.to.slug !== from.slug || data.to.main !== from.main ||
       (data.to.supplier ?? data.to.installation) !== (from.supplier ?? from.installation) ||
-      !!(!data.to.supplier || data.to.supplierOptional) !== !!(!from.supplier || from.supplierOptional) || data.confirmed !== true ||
-      (prior && (prior.data.checkout !== data.checkout || historyCandidate(prior.data).branch !== data.branch ||
-        historyCandidate(prior.data).head !== data.head)) ||
+      !!(!data.to.supplier || data.to.supplierOptional) !== !!(!from.supplier || from.supplierOptional) ||
+      !(data.confirmed === true || ['managed default', `managed pilot for ${from.slug}`].includes(data.reason)) ||
+      (prior && (prior.data.checkout !== data.checkout || candidate.branch !== data.branch || candidate.head !== data.head)) ||
       related.slice(index + 1).some(entry => attempts.includes(entry) && !isDeepStrictEqual(entry.data.project, data.to))) {
     throw Error(`${task}: saved fight-project switch does not match the original Build checkpoint. Reconcile the owning session; do not fall back.`);
   }
@@ -301,12 +303,19 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
     if (entries.length !== 1 || entries[0].data.run !== run) hold('the native intake does not match the original run');
     if (!receipts.length && !previous) {
       if (runs.length === 1 && untouchedReservation(run, entries[0])) {
+        const switched = selection.projectSwitch?.data;
+        if (switched) {
+          try {
+            requireRegisteredCheckout(cwd, switched);
+            if (!isDeepStrictEqual(readCandidate(switched.checkout), { head: switched.head, branch: switched.branch })) throw Error();
+          } catch { hold('the saved installation selection differs from the original reserved checkout'); }
+        }
         if (initialCheckout) {
           try { requireRegisteredCheckout(cwd, { checkout: initialCheckout, base }); }
           catch { hold(`select an exact registered checkout of this repository instead of ${initialCheckout}`); }
         }
-        return { taskDir, run, task, file: saved.file, parent, checkpoint: entries[0].id,
-          reserved: true, base, initialCheckout, originalCwd: saved.cwd, ...(selection.project && {
+        return { taskDir, run, task, file: saved.file, parent, checkpoint: selection.projectSwitch?.id ?? entries[0].id,
+          intake: entries[0].id, reserved: true, base, initialCheckout, originalCwd: saved.cwd, ...(selection.project && {
             ...selection, requestedCheckout: entries[0].data.requestedCheckout,
           }) };
       }
@@ -513,14 +522,15 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
   });
 }
 
-/** Qualify this checkpoint for a switch, not for a new dispatch or recovery */
-export async function projectSwitchSubject(run, entries, cwd) {
-  if (!run.project || run.reserved || !run.context || !run.ledger) throw Error('The original managed Build has no prepared checkout');
-  if (run.refusals?.length || run.retryWarning || run.reviewHead || run.needsScopeCheckpoint || run.pendingAdoption ||
-      run.publicationIssue || run.publication || run.merged || run.restoration || run.reopening || run.closeout ||
-      run.delivery || run.retirement || run.simplification) {
-    throw Error('The original Build has publication or pending recovery; reconcile it on the saved tools');
-  }
+/** Select before first allocation, otherwise keep the original assignment and installation */
+export async function selectBuildProject(run, entries, cwd, target, recheck) {
+  const from = run.project;
+  if (!from || from.main || run.projectSwitch || !target || run.refusals?.length || run.retryWarning || run.reviewHead ||
+      run.needsScopeCheckpoint || run.pendingAdoption || run.publicationIssue || run.publication || run.merged || run.restoration ||
+      run.reopening || run.closeout || run.delivery || run.retirement || run.simplification) return;
+  const selected = managedProjectSelection(from);
+  if (!selected) return;
+  const { project: to, reason } = selected;
   const history = entries.filter(entry => attemptEntry(entry) && entry.data.task === run.task && entry.data.workflow === 'build' &&
     entry.data.context === run.context);
   const pending = outstandingAttempt(history);
@@ -533,9 +543,7 @@ export async function projectSwitchSubject(run, entries, cwd) {
   const attempts = history.filter(({ data }) => data.executionSettled === true).map(({ data }) => data);
   const uncertain = attempts.find(row => row.state === 'uncertain');
   if (uncertain) throw unsettledAttempt(uncertain);
-  if (attempts.some(row => row.role === 'land' || row.revisionPublication || row.deliveryPublication)) {
-    throw Error('The original Build has entered delivery');
-  }
+  if (attempts.some(row => row.role === 'land' || row.revisionPublication || row.deliveryPublication)) return;
   for (const dir of await list(run.run)) {
     if (!dir.isDirectory()) continue;
     const attempt = join(run.run, dir.name);
@@ -545,9 +553,11 @@ export async function projectSwitchSubject(run, entries, cwd) {
     }
   }
   const subject = () => {
-    const { checkout, head, branch } = run.previous ? { ...historyCandidate(run.previous), checkout: run.previous.checkout } : preparedStart(run.run);
+    const candidate = run.scope?.afterEntry === run.latest ? run.scope : undefined;
+    const { checkout, head, branch } = run.previous ? { ...(candidate ?? historyCandidate(run.previous)), checkout: run.previous.checkout } :
+      run.reserved ? { ...readCandidate(target), checkout: target } : preparedStart(run.run);
     const base = worktreeRoots(cwd)[0];
-    if (base === checkout) throw Error('This check cannot establish first allocation for the persistent main runtime');
+    if (checkout !== target || checkout === base) throw Error('The checkout differs from the original isolated assignment');
     requireRegisteredCheckout(cwd, { checkout, base });
     if (!isDeepStrictEqual(readCandidate(checkout), { head, branch })) throw Error('The checkout differs from the settled handoff');
     const snapshot = revisionSnapshot(checkout), recorded = run.previous?.settledCandidate?.edits;
@@ -560,14 +570,32 @@ export async function projectSwitchSubject(run, entries, cwd) {
     const workers = row.reviewPair ? Object.entries(row.reviewPair.workers ?? {}) : [['', row]];
     if (!workers.length || workers.some(([pass, worker]) => pass ? !['standards', 'spec'].includes(pass) ||
         worker.attempt !== join(row.attempt, pass) : worker !== row)) throw Error('The settled worker history is unavailable');
-    for (const [, worker] of workers) if (worker.admitted) await checkWorkerAllocationHistory(worker, before.checkout);
+    for (const [, worker] of workers) if (worker.admitted && await workerChangedRuntime(worker, before.checkout)) return;
   }
-  const after = subject();
-  if (!isDeepStrictEqual(before, after)) throw Error('The checkout changed while inspecting its history');
-  return after;
+  const { base } = before;
+  const files = [validateProjectSelection(from, base), validateProjectSelection(to, base)];
+  requireSameRegistration(to, base);
+  const unallocated = async project => {
+    const result = await runProject(project, before, 'allocation');
+    if (result.ok && result.checkout === target && result.completed.length === 1) {
+      if (result.completed[0] === 'unallocated') return true;
+      if (result.completed[0] === 'allocated') return false;
+    }
+    throw Error(`${result.diagnostic ?? 'fight-project could not verify first allocation'}. Verify the original runtime and recovery state; the saved selection is unchanged.`);
+  };
+  // The qualified command can inspect the original registration even when the saved executable lacks this query.
+  if (!await unallocated({ ...from, source: to.source, command: to.command }) ||
+      to.installation !== from.installation && !await unallocated(to)) return;
+  await recheck();
+  if (!isDeepStrictEqual(before, subject()) || !isDeepStrictEqual(selected, managedProjectSelection(from)) ||
+      !isDeepStrictEqual(files, [validateProjectSelection(from, base), validateProjectSelection(to, base)])) {
+    throw Error('The checkout, edits or installation changed during inspection. Recheck the original Build before continuing.');
+  }
+  const { files: _files, ...facts } = before;
+  return { ...facts, parent: run.parent, run: run.run, afterEntry: run.checkpoint, from, to, reason };
 }
 
-async function checkWorkerAllocationHistory(worker, checkout) {
+async function workerChangedRuntime(worker, checkout) {
   const dir = join(worker.attempt, 'sessions');
   const files = (await list(dir)).filter(file => file.isFile() && file.name.endsWith(`_${worker.session}.jsonl`));
   if (!sessionId.test(worker.session) || files.length !== 1 || await realpath(dir) !== dir) {
@@ -589,7 +617,7 @@ async function checkWorkerAllocationHistory(worker, checkout) {
         if (call.type === 'toolCall' && call.name === 'fight_project' &&
             !['logs', 'status'].includes(call.arguments?.action) &&
             !(call.arguments?.action === 'down' && call.arguments?.qaCheckout && call.arguments.qaCheckout !== checkout)) {
-          throw Error('The original Build attempted a runtime change. Continue or reconcile it on the saved installation');
+          return true;
         }
       }
     }
