@@ -471,7 +471,7 @@ function branchCheckouts(base, ref) {
 
 const branchRegistered = (base, ref) => branchCheckouts(base, ref).length > 0;
 
-export function verifyRestoredPublication(land, replacement, onUnavailable, readRefs) {
+export function verifyRestoredPublication(land, replacement, onUnavailable, readRefs, allowMissing = false) {
   if (!checkoutRemoved(land)) fail('The original checkout is not retired');
   if (!land.publication || land.publicationBase !== undefined && land.publicationBase !== land.publication.baseBranch) {
     fail('The settled Land base does not match its recorded publication');
@@ -480,12 +480,13 @@ export function verifyRestoredPublication(land, replacement, onUnavailable, read
   let publication, unavailable;
   const subject = restored ? { ...land, checkout: replacement } : land;
   if (restored) checkDestination(land, prUrl.exec(land.publication.pr)?.[1], land.base);
-  try { publication = verifyPublication(subject, land.publication, readRefs); }
+  try { publication = requireReadyPublication(observeRecordedPublication(subject, land.publication, allowMissing, undefined, readRefs)); }
   catch (error) {
     if (!(error instanceof ForgeUnavailable) || !onUnavailable || !restored) throw error;
     publication = requireReadyPublication(land.publication);
     unavailable = error;
   }
+  if (!publication) return null;
   verifyPublishedCommit(land, publication);
   verifyPublicationCheckout(land, publication, replacement);
   if (unavailable) {

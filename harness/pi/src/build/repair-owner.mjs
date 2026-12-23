@@ -1250,10 +1250,13 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt, simplify,
           attempts.slice(anchor + 1).some(({ data }) => data.repair || data.role === 'land' || historicalNoOp && data.role !== 'engineer')) throw mismatch();
       checkReceipt(land);
       if (historicalNoOp) {
-        if (!checkoutRemoved(land)) throw Error('The original checkout is not retired');
-        const merged = observeMerged(land, { exactCheckout: restoration.checkout });
-        if (merged) return { merged };
-        const open = verifyRestoration();
+        // An empty branch listing also rules out a competing open delivery in this decision.
+        const open = verifyRestoration(true);
+        if (!open) {
+          const merged = observeMerged(land, { exactCheckout: restoration.checkout, noOpen: true });
+          if (merged) return { merged };
+          throw Error('The original PR is no longer the open PR and no verified merge was found');
+        }
         if (!isDeepStrictEqual(open, publication)) throw mismatch();
       }
     }
@@ -1797,7 +1800,8 @@ function publicationDecision(attempts, entries, cwd, { reopening, admissions, si
   const retiredNoOp = !!(settledNoOp && restoration && checkoutRemoved({ base: previous.base, checkout: restoration.checkout }));
   const retirementPending = !!(settledNoOp && restoration && !retiredNoOp && simplification.scope.restoredForCleanup);
   const restored = restoration && !settledNoOp && restoredCheckpoint(attempts, retiredLand, restoration, admissions, origin?.read);
-  const verifyRestoration = () => restored?.publication ?? (restoration && verifyRestoredPublication(retiredLand, restoration.checkout, undefined, origin?.read));
+  const verifyRestoration = allowMissing => restored?.publication ?? (restoration &&
+    verifyRestoredPublication(retiredLand, restoration.checkout, undefined, origin?.read, allowMissing));
   const decision = publicationCheckpoint(attempts, entries, cwd, { checkReceipt: checkOutcomeReceipt, firstDraft,
     simplify, restoration, verifyRestoration, retiredNoOp, retirementPending, settledNoOp, admissions,
     cleanupRecovery, historicalObservation, readRefs: origin?.read });
