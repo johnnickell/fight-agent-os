@@ -12,7 +12,8 @@ import tempfile
 
 SOURCE = Path(__file__).resolve().parents[1]
 TASK = 'TASK-99991'
-BRANCH = 'feature/task-99991'
+INITIAL_BRANCH = 'feature/task-99991'
+BRANCH = f'{INITIAL_BRANCH}-reviewed'
 PR = 'https://github.com/fight-fixtures/retirement/pull/1'
 
 
@@ -32,10 +33,19 @@ def native_fixture(tool, args):
     elif tool == 'wt':
         actual = os.environ['FIXTURE_WT']
         if args[:1] == ['remove'] and os.environ.get('FIXTURE_INTERRUPT'):
-            result = subprocess.run([actual, *args], check=False)
-            if not result.returncode:
-                print('fixture: lost native completion after removal', file=sys.stderr)
-                return 17
+            ref = f'refs/heads/{BRANCH}'
+            oid = os.environ['FIGHT_PROJECT_RETIRE_OID']
+            # Lock the real ref without changing it, so only branch deletion fails.
+            with subprocess.Popen([os.environ['FIXTURE_GIT'], 'update-ref', '--stdin'],
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as lock:
+                lock.stdin.write(f'start\nverify {ref} {oid}\nprepare\n')
+                lock.stdin.flush()
+                assert lock.stdout.readline().strip() == 'start: ok'
+                assert lock.stdout.readline().strip() == 'prepare: ok'
+                result = subprocess.run([actual, *args], check=False)
+                lock.stdin.write('abort\n')
+                lock.stdin.flush()
+                assert lock.stdout.readline().strip() == 'abort: ok'
             return result.returncode
         os.execv(actual, ['wt', *args])
     else:
@@ -88,7 +98,7 @@ def docker_fixture(base, args):
     return 0
 
 
-def qualify(base):
+def qualify(base, bound):
     root, checkout, tools = (base / part for part in ('project', 'task-99991', 'tools'))
     for path in [root / 'planning/tasks', root / 'var/local-ingress', root / '.config', root / 'bin', tools]:
         path.mkdir(parents=True)
@@ -109,7 +119,7 @@ def qualify(base):
            'XDG_CONFIG_HOME': str(base), 'PATH': f'{tools}:{os.environ["PATH"]}',
            'FIXTURE_GIT': shutil.which('git'), 'FIXTURE_WT': shutil.which('wt'),
            'RETIREMENT_FIXTURE': str(base), 'FIGHT_PROJECT_INSTALLATION': str(root),
-           'FIGHT_PROJECT_CHECKOUT': str(checkout), 'FIGHT_PROJECT_BRANCH': BRANCH}
+           'FIGHT_PROJECT_CHECKOUT': str(checkout), 'FIGHT_PROJECT_BRANCH': INITIAL_BRANCH}
     for key in ('DOCKER_HOST', 'GIT_CONFIG_GLOBAL', 'FIGHT_INGRESS_SUPPLIER', 'FIGHT_PROJECT_ROOT',
                 'FIGHT_PROJECT_RETIRE_OID', 'FIGHT_PROJECT_RETIRE_PR', 'FIGHT_PROJECT_RETIRE_OUTCOME'):
         env.pop(key, None)
@@ -129,13 +139,18 @@ def qualify(base):
     run('git', 'add', '.')
     run('git', '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'Fixture')
     oid = run('git', 'rev-parse', 'HEAD').stdout.strip()
-    run('git', 'worktree', 'add', '-q', '-b', BRANCH, checkout)
+    run('git', 'worktree', 'add', '-q', '-b', INITIAL_BRANCH, checkout)
     (checkout / 'vendor').mkdir()
     (checkout / 'vendor/autoload.php').write_text('<?php\n')
     (checkout / 'var').mkdir()
     (checkout / 'var/generated').write_text('disposable\n')
     launcher = (str(SOURCE / 'bin/project'), 'fixture')
     project = json.loads(run(*launcher, 'up', TASK).stdout.splitlines()[-1])['compose_project']
+    run('git', '-C', checkout, 'branch', '-m', BRANCH)
+    if bound:
+        env['FIGHT_PROJECT_BRANCH'] = BRANCH
+    else:
+        del env['FIGHT_PROJECT_BRANCH'], env['FIGHT_PROJECT_CHECKOUT']
     command = (*launcher, 'down', TASK)
     registry.write_text(json.dumps(dict(version=1, projects={str(root): dict(namespace='local.fixture.example', bindings={})})))
     original = registry.read_bytes()
@@ -153,27 +168,31 @@ def qualify(base):
     assert 'Dirty/unique source retained' in denied.stderr and (checkout / 'unpublished.txt').is_file(), denied.stderr
     (checkout / 'unpublished.txt').unlink()
     interrupted = run(*command, expected=1, FIXTURE_INTERRUPT='1')
-    assert 'Worktrunk removal failed (exit 17)' in interrupted.stderr, interrupted.stderr
+    assert 'Worktrunk removal failed' in interrupted.stderr and '.lock' in interrupted.stderr, interrupted.stderr
     assert not checkout.exists()
-    assert run('git', 'for-each-ref', f'refs/heads/{BRANCH}').stdout == ''
+    ref = f'refs/heads/{BRANCH}'
+    assert run('git', 'rev-parse', '--verify', ref).stdout.strip() == oid
     remaining = list(base.rglob('locator.json'))
     assert len(remaining) == 1 and not (remaining[0].parent / 'domain-retirement.json').exists(), remaining
     for completion in ('source_retired', 'already_absent'):
         result = run(*command)
         assert completion in json.loads(result.stdout.splitlines()[-1])['completed'], result.stdout
+        assert run('git', 'for-each-ref', '--format=%(refname)', ref).stdout == '', result.stdout
         assert not remaining[0].parent.exists()
     assert (base / 'compose-down').read_text().splitlines() == [project, project]
     assert not (base / 'inventory-reads').exists(), 'Unrelated Docker inventory was read'
     assert registry.read_bytes() == original and peer.read_text() == 'unrelated peer data' and root.is_dir()
     print('PASS: selected Compose failure and retry, unpublished and dirty source holds, explicit draft cleanup,')
-    print('      native Worktrunk removal, unbound settings resume, repeat and no unscoped inventory')
+    print(f'      {"bound" if bound else "standalone"} retry after native partial removal of renamed branch,')
+    print('      unbound settings cleanup, harmless repeat and no unscoped inventory')
 
 
 if __name__ == '__main__':
     if len(sys.argv) > 1:
         sys.exit(native_fixture(sys.argv[1], sys.argv[2:]))
     # Satisfy the old mount guard without ever connecting to a real Docker engine.
-    with tempfile.TemporaryDirectory(prefix='fight-retire-', dir='/tmp') as directory, socket.socket(socket.AF_UNIX) as sock:
-        path = Path(directory).resolve()
-        sock.bind(str(path / 's'))
-        qualify(path)
+    for bound in (True, False):
+        with tempfile.TemporaryDirectory(prefix='fight-retire-', dir='/tmp') as directory, socket.socket(socket.AF_UNIX) as sock:
+            path = Path(directory).resolve()
+            sock.bind(str(path / 's'))
+            qualify(path, bound)

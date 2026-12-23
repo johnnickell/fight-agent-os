@@ -138,7 +138,7 @@ final class WorktreeRemoval
             }
         }
         if ($present && !$runtimeFreeFixture) {
-            $target->initializeTeardownLocator();
+            $target->initializeTeardownLocator(delivered: $delivered);
         }
         if ($present && ($runtimeFreeFixture || $prepareQaSource !== null)) {
             // The separately invoked fixture and Human QA commands still qualify their private source.
