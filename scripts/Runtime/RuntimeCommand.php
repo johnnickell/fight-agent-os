@@ -38,7 +38,7 @@ final class RuntimeCommand
         if ($action === '-h' || $action === '--help') {
             printf(
                 "Usage: bin/runtime [--worktree SELECTOR] {%s}\n",
-                'up|down|inspect|check-consumers|setup|docker|roots|paths|storage-admit|project-name|image-name|finish'
+                'up|down|inspect|setup|docker|roots|paths|storage-admit|project-name|image-name|finish'
             );
 
             return 0;
@@ -54,7 +54,7 @@ final class RuntimeCommand
             default => [],
         };
         $values = match ($action) {
-            'setup', 'down', 'inspect', 'check-consumers' => ['--worktree'],
+            'setup', 'down', 'inspect' => ['--worktree'],
             'up' => ['--worktree', '--task'],
             'finish' => ['--worktree', '--outcome', '--published-oid', '--pr'],
             'roots' => ['--apply', '--access'],
@@ -81,9 +81,6 @@ final class RuntimeCommand
                         $value !== null && $value !== '' && !str_starts_with($value, '--'),
                         'Missing value for '.$key
                     );
-                    if ($action === 'check-consumers') {
-                        Native::require($selector === null && !isset($options[$key]), 'Select the worktree only once');
-                    }
                     $options[$key] = $value;
                 } elseif ($value === null && in_array($key, $flags, true)) {
                     $options[$key] = true;
@@ -98,7 +95,6 @@ final class RuntimeCommand
             'up',
             'down',
             'inspect',
-            'check-consumers',
             'setup',
             'docker',
             'roots',
@@ -151,15 +147,6 @@ final class RuntimeCommand
                 );
             case 'docker':
                 return self::docker($installation, $positionals);
-            case 'check-consumers':
-                Native::require(
-                    $installation->isolated && $selector === $installation->checkout,
-                    'Select the absolute path of a registered isolated checkout with --worktree'
-                );
-                $installation->verifyLinkedCheckout();
-                SourceProtection::checkConsumers($installation);
-                echo Native::json(['checkout' => $selector, 'consumers_absent' => true])."\n";
-                break;
             case 'inspect':
                 $report = RuntimeWorkflow::inspect(
                     $installation->main,

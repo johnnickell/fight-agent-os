@@ -480,25 +480,12 @@ TASK, original removal path, published head/PR, surviving outcome record and rem
 handoff. The safe execution checkout is distinct from the worktree being removed. Reconcile current native
 state and publication proof under [cleanup-only intake](#cleanup-only-intake); never republish for cleanup.
 
-If the Land worker consumes the removal candidate, it records remaining effects and exits. Its coordinator
-observes actual settled exit and continues from the canonical safe checkout. Where the target supports it,
-run `./bin/runtime check-consumers --worktree "$checkout"` after task down and before disposing of ignored
-output. A writable parent bind calls for this check. Retain the checkout on an observed consumer or
-incomplete inspection and record the diagnostic. For other targets follow [live consumer qualification](#qualify-live-consumers).
-Follow the [resource procedure](RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task) before invoking
-its guarded finish command. For an enrolled worktree, [retire the exact binding](LOCAL_DOMAINS.md#retire-a-worktree-binding)
-after down and while the checkout is registered. Save the proof outside disposable source and use the
-original supplier's `with-retirement` around the **actual guarded finish**. Use `registered` for source
-removal or `removed` to resume cleanup of saved state after source and registration are gone. A retirement
-query followed by plain `finish` is not enough. If proof is unavailable, stale or foreign, keep the affected
-source and registration or saved state. Independently eligible Docker and ingress cleanup can still proceed.
-Record required outcomes outside the disposable checkout before retiring source. Keep every ownership, hook
-and data guard.
-
-In managed Pi delivery use the [installed project runbook](PROJECT_ENVIRONMENTS.md#use-from-pi) instead of
-assembling these repository commands. After verified publication, resume any pending `down` in the original
-Build without launching another Land worker. A dispatch refusal does not authorize changing the target or
-switching executors. Keep affected resources when the original assignment or guard cannot be verified.
+If the Land worker uses the removal candidate, it records remaining effects and exits. Its coordinator
+observes the exit and continues from the safe checkout. Use the [installed project runbook](PROJECT_ENVIRONMENTS.md#use-from-pi)
+for managed delivery. Repeat the same `down` in the original Build after interruption; do not launch another
+Land worker, change the executor or publish again. The command checks selected resources, not peer inventory,
+and owns binding retirement, Worktrunk removal and remaining settings. Record outcomes outside disposable source.
+For existing native callers, follow the [resource procedure](RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task).
 
 Verify the applicable binding retirement result and the filesystem, worktree registration, runtime/config
 and deleted-or-retained ref postconditions before reporting completion. Preserve dependency-warning scope in the existing handoff: temporary minimum-lane
@@ -525,41 +512,16 @@ remove/retain/hold disposition and reason, command/result and postcondition:
   unknown or unavailable; missing inventory is not proof of absence. Active coordinators and child sessions
   retain their checkout/branch/mount dependencies; ask their owner for an authorized later retirement, not kill.
 
-Before checkout removal inspect tracked, untracked **and ignored** data. Move genuine needed private/durable
-material to its owner and verify bytes/permissions; keep active-role reports outside disposable source. After
-outcomes reach TASK/PR, dispose owned temporary artifacts, not source copies/archives. Unknown/private source
-data or a live source consumer holds checkout removal ONLY. Explicit task down uses `--volumes --remove-orphans`:
-task DB/storage is disposable, while main and foreign/shared projects remain protected. Preserve genuine protections.
-The shared remover may retire only the exact owner delete ACL on otherwise empty reserved `.runs`/`var`
-mount targets after all source/delivery/hook checks, as specified in
-[local resource retirement](RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task). Never strip other ACLs
-or filesystem flags, or apply this exception to unknown/private data.
+Keep durable material and role reports outside disposable source. In delivered task worktrees, Worktrunk
+removes ignored and generated files with the checkout. Do not inventory those files as a cleanup gate.
+Task volumes are disposable; main and external storage stay protected. Preserve genuine native protections.
 
 ### Qualify live consumers
 
-A task session/coordinator cwd, writer, active Docker bind mount or other actual dependency holds its checkout.
-Recheck exited worker PIDs by identity/liveness, not a historical receipt. Do not kill an unrequested session or
-stop a shared VM. A generic virtualization process's read-only descriptors are **not alone** an active-task proof,
-nor is their read-only mode alone permission to delete. Qualify them from a separate safe checkout:
-
-1. Identify the live process, owner, executable and descriptor access modes. Establish it is the local Docker
-   file-sharing/virtualization service using local runtime/process evidence, not a similar name or old PID.
-2. Successfully inspect **all** containers, including stopped ones, for source mounts into the candidate and
-   parent mounts exposing it, plus host sessions/process cwd, write-capable descriptors and known non-Docker
-   consumers. Retire qualified task containers first, independently of source LINK/ACL/copy eligibility. An explicit candidate mount/session/writer, incomplete
-   visibility or unknown consumer holds the affected checkout. A parent-only shared repository mount is not by
-   itself a task dependency: inspect that container's configured source, processes/cwd and actual candidate use;
-   positively establish unrelated use or hold it. Never stop a shared stack to clear general path exposure,
-   infer absence from an inspection error, or kill an unknown consumer to proceed.
-3. Preserve genuine needed private/durable data outside the checkout, verifying bytes/permissions. Keep required
-   role evidence while active; after its outcome is recorded, dispose owned temporary output instead of copying
-   the whole source tree. Unknown data or changed source holds checkout deletion only.
-4. When only positively qualified read-only file-sharing handles remain, record that evidence and proceed with
-   normal non-force Git cleanup. Handles need not reach zero; do not demand VM shutdown to clear file-sharing
-   cache descriptors. Any new actual dependency or removal failure stops the affected effect without force.
-
-This exception is bounded to qualified read-only runtime file sharing, not arbitrary readers or an exclusion for
-all VM processes. Preserve the observation and postconditions in the existing receipt.
+For unpublished or uncertain work, preserve known active writers and needed private data. Follow the
+owning cancellation or QA procedure; publication is not replaceable by an idle check. For published
+cleanup, leave any worker that actually uses the checkout to finish before its coordinator removes source.
+Do not scan unrelated processes or mounts, kill sessions, or stop a shared VM.
 
 ### Qualify local Git cleanup
 
@@ -582,28 +544,11 @@ there must be zero local-only commits and the tips must match, not merely share 
 metadata commit is still unpublished work. If the remote advanced, reconcile provenance/delivery first; do not
 quietly delete the older branch. Keep publication proof separate from merge proof and timestamp both observations.
 
-From a separate verified safe checkout, recheck registered worktrees, status, branch/OID, sessions and mounts
-under [consumer qualification](#qualify-live-consumers). If the Land worker itself uses the candidate, return its
-exact remaining effects to the owning coordinator. After observing worker exit, that coordinator must follow
-[automatic cleanup continuation](#automatic-cleanup-continuation) from the canonical safe checkout within
-existing authority. Do not dispatch that continuation from the removal candidate, terminate the active
-coordinator, or return an already-ended worker-cwd hold as a human prerequisite.
-Record exact publication/cancellation disposition in the existing TASK/PR and handoff, not a lifecycle ledger.
-Use the [shared resource procedure](RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task): verify task
-down before source or Git removal, then retire an enrolled binding while source is registered and run the
-source-qualified Worktrunk removal inside `with-retirement` from the safe checkout. Failed or interrupted
-teardown is incomplete even for cancellation. [Resume with the original identity](LOCAL_TOOLING.md#resume-interrupted-agent-os-cleanup);
-never substitute direct Git removal. There is no resource `complete` receipt.
-Only Worktrunk removes the qualified isolated checkout/local ref: the owning command uses explicit-target
-`wt remove --foreground --format=json --yes` with closed stdin ONLY through the shared guarded remover.
-Immediately before the effect it inspects complete effective pre/post-remove hooks in canonical AND target
-contexts, including system/user/project sources. Only absent hooks or the exact reviewed project
-`pre-remove.runtime` down template are admitted; unqualified/user/changed hooks refuse source removal.
-Per-invocation `--yes` is qualified not to persist approval. Never add/clear saved approvals, alter global trust,
-hide real hooks, force, reap or skip hooks.
-Recheck exact ref/OID, registration, clean source, ignored/private data and consumers before removal; an OID change,
-competing activity or unavailable visibility holds the affected effect. Never switch or remove the selected
-main/current checkout merely to make its branch eligible, or delete a ref checked out in another worktree.
+From the safe checkout, delegate native source, ref and hook checks to the owning command. It removes only
+an exact clean checkout and eligible local ref after teardown. It does not rerun the reviewed legacy down
+hook, change trust, force dirty worktree removal, or substitute direct Git removal. Follow [automatic cleanup
+continuation](#automatic-cleanup-continuation) for pending work and record publication or cancellation in the
+existing TASK/PR and handoff.
 
 Publication/cancellation proof does not override Worktrunk's integration or hook requirements. Missing/unsupported
 `wt`, additional unqualified removal hooks and unknown/checked-out/raced/failed native outcomes are specific

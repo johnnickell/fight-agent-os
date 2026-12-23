@@ -52,13 +52,23 @@ final readonly class ProjectCompose
                 return ['urls' => $urls];
             }
         }
-        if ($action === 'down' && $prepared && $target->isolated) {
+        if ($action === 'down' && $target->isolated && ($prepared || $target->hasRecoveryLocator())) {
             Native::require(Teardown::down($target) === 0, 'Prepared runtime teardown incomplete');
             $completed[] = 'runtime_absent';
 
             return [];
         }
         $pinned = $target->verifyComposeDaemon();
+        $disposable = $action === 'down' && $target->isolated;
+        if ($disposable) {
+            $remaining = Teardown::remainingCompose($target);
+            if ($remaining === null) {
+                $completed[] = 'runtime_absent';
+
+                return [];
+            }
+            Native::require($pinned, 'Original Compose allocation missing; '.$remaining);
+        }
         $environment = Installation::environment($prepared && $target->isolated) + [
             'COMPOSE_IGNORE_ORPHANS' => 'false', 'COMPOSE_REMOVE_ORPHANS' => 'false'
         ];
@@ -66,16 +76,9 @@ final readonly class ProjectCompose
         $base = $prepared ? $target->compose($shared) : $this->command($action !== 'up');
         $inspect = $action === 'status' || $action === 'logs';
         $running = $this->containers(servicesOnly: $inspect);
-        $disposable = $action === 'down' && $target->isolated;
-        if ($disposable) {
-            $target->verifyTeardownIdentity();
-        }
-        if ($base === [] || ($disposable && !$pinned)) {
-            Native::require($running === [], 'Original Compose model or allocation missing; services retained');
-            if ($disposable) {
-                Teardown::requireAbsent($target);
-            }
-            $completed[] = $disposable ? 'runtime_absent' : 'source_only';
+        if ($base === []) {
+            Native::require(!$disposable && $running === [], 'Original Compose model missing; resources retained');
+            $completed[] = 'source_only';
 
             return match ($action) {
                 'up'     => ['urls' => []],
@@ -109,7 +112,8 @@ final readonly class ProjectCompose
             Native::require($this->containers(running: true) === [], 'Project containers still running');
             $completed[] = 'services_stopped';
         } elseif ($disposable) {
-            Teardown::requireAbsent($target);
+            $remaining = Teardown::remainingCompose($target);
+            Native::require($remaining === null, $remaining ?? '');
             $completed[] = 'runtime_absent';
         } else {
             Native::require($this->containers() === [], 'Project containers still present');
@@ -285,7 +289,7 @@ final readonly class ProjectCompose
         $target = $this->target;
         $label = 'com.docker.compose.project';
         $rows = Native::lines(Native::text([
-            'docker', 'ps', ...($running ? [] : ['--all']), '--filter', 'label='.$label,
+            'docker', 'ps', ...($running ? [] : ['--all']), '--filter', 'label='.$label.'='.$target->project,
             ...($servicesOnly ? ['--filter', 'label=com.docker.compose.service'] : []),
             '--format', '{{.ID}}\t{{.Label "'.$label.'"}}\t{{.Label "'.$label.'.working_dir"}}'
         ], $target->main));
@@ -324,7 +328,8 @@ final readonly class ProjectCompose
                 }
             }
             $rows = Native::lines(Native::text([
-                'docker', $kind, 'ls', '--format',
+                'docker', $kind, 'ls',
+                ...($target->isolated ? ['--filter', 'name=^'.$target->project.'_'] : []), '--format',
                 '{{.Name}}\t{{.Label "com.docker.compose.project"}}\t{{.Label "com.docker.compose.'.$kind.'"}}'
             ], $target->main));
             foreach ($rows as $row) {
