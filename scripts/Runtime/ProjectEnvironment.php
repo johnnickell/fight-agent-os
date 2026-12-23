@@ -38,11 +38,14 @@ final class ProjectEnvironment
         $runtimeOnly = $action === 'down' && $command === ['--runtime-only'];
         $main = $selector === '--main';
         $hasTask = preg_match('/^TASK-\d{5}$/D', $selector) === 1;
+        $validCommand = $action === 'exec' ? count($command) >= 2
+            && preg_match('/^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$/D', $command[0]) === 1 : ($command === [] || $runtimeOnly);
         Native::require(
-            ($action === 'exec' ? count($command) >= 2 && preg_match('/^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$/D', $command[0]) === 1
-                : ($command === [] || $runtimeOnly)
-                    && in_array($action, ['worktree', 'up', 'status', 'logs', 'stop', 'down', 'allocation', 'output'], true))
-            && ($main ? !$runtimeOnly && !in_array($action, ['worktree', 'allocation'], true) : $hasTask),
+            $validCommand && in_array(
+                $action,
+                ['worktree', 'up', 'status', 'logs', 'stop', 'down', 'allocation', 'output', 'exec'],
+                true
+            ) && ($main ? !$runtimeOnly && !in_array($action, ['worktree', 'allocation'], true) : $hasTask),
             'Invalid lifecycle arguments; see fight-project --help'
         );
         $task = $main ? null : $selector;
@@ -66,8 +69,9 @@ final class ProjectEnvironment
             );
             if ($runtimeOnly) {
                 Native::require(
-                    str_starts_with((string) $boundBranch, 'feature/') && getenv('FIGHT_PROJECT_RETIRE_OID') === false
-                        && getenv('FIGHT_PROJECT_RETIRE_PR') === false && getenv('FIGHT_PROJECT_RETIRE_OUTCOME') === false,
+                    str_starts_with((string) $boundBranch, 'feature/')
+                        && getenv('FIGHT_PROJECT_RETIRE_OID') === false && getenv('FIGHT_PROJECT_RETIRE_PR') === false
+                        && getenv('FIGHT_PROJECT_RETIRE_OUTCOME') === false,
                     'Runtime-only teardown needs the original isolated Build, not delivery or disposable QA evidence'
                 );
             }

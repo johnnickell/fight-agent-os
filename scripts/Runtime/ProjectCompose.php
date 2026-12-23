@@ -78,7 +78,8 @@ final readonly class ProjectCompose
         }
         if ($runtimeOnly) {
             Native::require(
-                $target->hasRegisteredSource() && ($pinned || !$target->hasLocator()) && !Teardown::hasReservedBuilder($target),
+                $target->hasRegisteredSource() && ($pinned || !$target->hasLocator())
+                    && !Teardown::hasReservedBuilder($target),
                 'Runtime-only teardown requires the original registered managed Compose assignment'
             );
             $this->containers(byCheckout: true);
@@ -146,7 +147,12 @@ final readonly class ProjectCompose
         }
         $command = [...$base, '--profile', '*'];
         if ($action === 'exec') {
-            [$exit] = Native::process([...$command, 'exec', '-T', '--', ...$arguments], $checkout, $environment, timeout: null);
+            [$exit] = Native::process(
+                [...$command, 'exec', '-T', '--', ...$arguments],
+                $checkout,
+                $environment,
+                timeout: null
+            );
 
             return ['exit' => $exit];
         }

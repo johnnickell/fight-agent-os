@@ -74,7 +74,7 @@ rollout in [TASK-00773](../../../planning/tasks/00773-TASK.md#coordination).
 ![The shared command resolves existing bindings, runs project preparation and readiness around Compose, and verifies HTTPS](managed-startup.png)
 
 **Existing implementation at `d04469425584be4c8967e0fc6b2cd65feab8a520`.**
-[Editable Python](managed-startup.py) · [Project runbook](../PROJECT_ENVIRONMENTS.md#prepare-the-application-and-check-readiness).
+[Editable Python](managed-startup.py) · [Project runbook](../PROJECT_ENVIRONMENTS.md#use-from-pi).
 Use `git show d04469425584be4c8967e0fc6b2cd65feab8a520:<path>` to read the exact source.
 
 | Step | Source and effect |

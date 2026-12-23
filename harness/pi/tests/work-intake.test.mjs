@@ -479,7 +479,7 @@ test('owning Build selects a managed pilot after settled dispatches and keeps pe
     assert.equal(pi.entries.some(entry => entry.customType === decisionType), false);
     await pi.close();
   };
-  writeFileSync(logged, header + inspected('down'));
+  writeFileSync(logged, header + inspected('up'));
   await retained();
   assert.deepEqual(probes, [], 'An interrupted runtime effect stays bound without a new probe');
   writeFileSync(logged, header + inspected('status'));
@@ -575,7 +575,7 @@ test('owning Build selects a managed pilot after settled dispatches and keeps pe
   writeFileSync(logged, header + started);
   assert.equal((await continued.input(build)).action, 'transform', continued.notices.at(-1));
   assert.deepEqual(continued.entries.filter(entry => entry.customType === decisionType), [saved], 'An unconfirmed effect keeps B');
-  writeFileSync(logged, header + started + settledUp);
+  writeFileSync(logged, header + started + settledUp + inspected('stop'));
   assert.equal((await continued.input(build)).action, 'transform', continued.notices.at(-1));
   const choices = continued.entries.filter(entry => entry.customType === decisionType);
   assert.equal(choices.length, 2, 'Verified absence after settled runtime work does not pin B');

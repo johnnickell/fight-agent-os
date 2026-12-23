@@ -624,12 +624,12 @@ async function workerRuntimeUnsettled(worker, checkout) {
           typeof message.details.ok === 'boolean') pending.delete(message.toolCallId);
       if (message?.role !== 'assistant' || !Array.isArray(message.content)) continue;
       for (const call of message.content) {
-        if (call.type === 'toolCall' && call.name === 'fight_project' &&
-            !['logs', 'status'].includes(call.arguments?.action) &&
-            !(call.arguments?.action === 'down' && call.arguments?.qaCheckout && call.arguments.qaCheckout !== checkout)) {
-          if (typeof call.id !== 'string' || pending.has(call.id)) return true;
-          pending.set(call.id, call.arguments?.action);
-        }
+        if (call.type !== 'toolCall' || call.name !== 'fight_project') continue;
+        const { action, qaCheckout } = call.arguments ?? {};
+        // Delivery was excluded above. A non-delivery worker can start the runtime or retire exact QA source.
+        if (action !== 'up' && !(action === 'down' && qaCheckout === checkout)) continue;
+        if (typeof call.id !== 'string' || pending.has(call.id)) return true;
+        pending.set(call.id, action);
       }
     }
     if (!header) throw Error('Worker session is empty');
