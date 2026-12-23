@@ -25,6 +25,25 @@ navigation to its returned URLs over enrolled HTTPS) was not run by operator dir
 URL transfer and native HTTPS were observed separately; the combined check belongs to the Slim
 rollout in [TASK-00773](../../../planning/tasks/00773-TASK.md#coordination).
 
+## Managed project startup
+
+![The shared command resolves existing bindings, runs project preparation and readiness around Compose, and verifies HTTPS](managed-startup.png)
+
+**Existing implementation at `d04469425584be4c8967e0fc6b2cd65feab8a520`.**
+[Editable Python](managed-startup.py) · [Project runbook](../PROJECT_ENVIRONMENTS.md#prepare-the-application-and-check-readiness).
+Use `git show d04469425584be4c8967e0fc6b2cd65feab8a520:<path>` to read the exact source.
+
+| Step | Source and effect |
+|---|---|
+| 1–2 | [`ProjectEnvironment::run`](../../../scripts/Runtime/ProjectEnvironment.php) selects the checkout. [`ProjectCompose::run`](../../../scripts/Runtime/ProjectCompose.php) checks any declared HTTPS selection through [`ProjectRetirement::lookup`](../../../scripts/Runtime/ProjectRetirement.php) before preparation and supplies the verified hostnames as declared inputs. A required binding must already exist. |
+| 3 | `ProjectCompose::command` fixes the native Compose project, directory and files. The optional `startup` command receives that selection. Native Compose reads the checkout's `.env` when invoked, even if that hook just created it. `run` rechecks the binding and the file selection before validating the model. |
+| 4 | `ProjectCompose::start` starts the selected services with `up --wait` and runs the optional `readiness` hook. A readiness failure reports that the services started and leaves them available for recovery. |
+| 5–6 | With a binding, [`IngressPreview::start`](../../../scripts/Runtime/IngressPreview.php) rechecks it and verifies the exact HTTPS routes. `ProjectEnvironment::run` reports verified URLs, or an empty list when no binding is selected. |
+
+This view covers managed Compose startup only. It omits already-prepared Agent OS runtimes, engine and
+resource checks, shutdown and retirement. The historical view below explains the original retirement
+flow. These are source traces, not runtime results or independent acceptance.
+
 ## Native supplier view (historical)
 
 ![Ordered startup and retirement for one enrolled TASK checkout](task-lifecycle.png)
