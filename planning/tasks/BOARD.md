@@ -29,6 +29,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 |---|---|---|---|---|---|---|
 | 5 | [TASK-00832](00832-TASK.md) | Remove global cleanup guards from published task worktrees | — (standalone bug) | ready-for-agent | — | — |
 | 6 | [TASK-00833](00833-TASK.md) | Resume an adopted Build scope with pending Engineer edits | — (standalone bug) | ready-for-agent | — | — |
+| 6 | [TASK-00834](00834-TASK.md) | Select the qualified fight-project installation automatically on Build resume | — (standalone chore) | ready-for-agent | — | — |
 | 7 | [TASK-00773](00773-TASK.md) | Roll out shared cleanup and align the remaining starters on PHP | — (standalone chore) | ready-for-agent | — | — |
 | 8 | [TASK-00086](00086-TASK.md) | Complete Wayfinder decisions and handoff readiness | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
 | 9 | [TASK-00088](00088-TASK.md) | Create and revise EPIC and TICKET artifacts | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
