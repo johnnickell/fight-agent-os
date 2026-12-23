@@ -120,13 +120,16 @@ export function prepareStage(ctx, request, { registry }, recovery) {
   };
   const simplification = checkSimplify();
   const separatePublication = publicationStage?.publication || publicationStage?.reopening || publicationStage?.closeout;
-  const checkScope = separatePublication ? undefined : checkScopeStage(request, entries);
+  const checkScope = separatePublication ? undefined : checkScopeStage(request, entries, ctx.sessionManager, admissions);
   if (!checkScope) {
     if (admissionPrerequisite(refusal) === 'scope') throw reconcileStage(refusal);
     if (scope && role === 'land' && !separatePublication) fail('stage-task-scope-unverified');
   }
   checkPreparedStage(entries, request, ctx.sessionManager.getSessionId());
-  const context = document(request.context), contextDigest = digest(context), task = document(request.record);
+  const context = document(request.context), contextDigest = digest(context);
+  // Pending TASK progress is Work, not a new assignment or approval.
+  const task = scope?.head === request.head && role === 'engineer' && checkScope ?
+    git(request.checkout, '--no-replace-objects', 'show', `${request.head}:${relative(request.checkout, request.record)}`) : document(request.record);
   if (git(dirname(request.context), 'rev-parse', '--show-toplevel') !== base ||
       git(dirname(request.record), 'rev-parse', '--show-toplevel') !== request.checkout) fail('stage-target-context-mismatch');
   if (!new RegExp(`\\b${request.task}\\b`).test(task)) fail('stage-task-identity-mismatch');
@@ -211,7 +214,7 @@ export function prepareStage(ctx, request, { registry }, recovery) {
     if (refusal) checkReportRecovery(current, refusal);
     checkReview?.(current, facts);
   };
-  const prepared = { workflow, sync, project, evidenceDir, publication, checkScope, checkSimplify, simplification, verification, retainReport, initial, expectedPublication, model, prompt, instructions, requiredExtensions, base, role,
+  const prepared = { workflow, sync, project, evidenceDir, publication, checkScope, adoptedScopeHead: scope?.head, checkSimplify, simplification, verification, retainReport, initial, expectedPublication, model, prompt, instructions, requiredExtensions, base, role,
     definition, report, reportBefore, reportEvidence, pair, refusal, checkRefusals, checkPrerequisiteCheckout, sameHeadPrerequisite,
     requestDigest, repairEvidence, checkRecoverySubject, assignmentBytes, contextDigest };
   if (lstatSync(join(request.attempt, 'dispatch.lock'), { throwIfNoEntry: false })) {
@@ -264,7 +267,7 @@ function preserveReport(prepared, attempt, bytes) {
 function refusalHold(row, prerequisite) {
   const subject = `Hold ${row.role} on ${row.head} (${row.attempt})`;
   if (prerequisite === 'scope') {
-    return `${subject}: ${row.scopeAdmissionError}. Preserve pending work. Retry only after Pi verifies the adopted revision on the original clean checkout.`;
+    return `${subject}: ${row.scopeAdmissionError}. Preserve pending work. Retry only after Pi verifies the adopted revision and the original checkout.`;
   }
   if (prerequisite === 'extensions') {
     return `${subject}: the current Pi process has not verified the Fight workflow and Build stage extensions for this role. The Pi operator must check extension loading and use safe-boundary adoption if the required extensions are missing.`;
@@ -670,8 +673,20 @@ async function runWorker(pi, ctx, request, options, prepared, assignment, identi
             scopeAdmissionError = 'The branch or HEAD changed after preflight';
             fail('stage-task-scope-changed');
           }
-          try { prepared.checkScope?.(); }
-          catch (error) { scopeAdmissionError = error.message; fail('stage-task-scope-changed'); }
+          try {
+            if (prepared.checkScope) {
+              const run = dirname(request.context);
+              if (!ownsBuild(dirname(run), parent, run) || ctx.sessionManager.getSessionId() !== parent) {
+                fail('The original Build owner changed; verify the owning Pi session');
+              }
+              requireRegisteredCheckout(ctx.cwd, request);
+              if (digest(document(request.context)) !== prepared.contextDigest ||
+                  digest(document(join(request.attempt, 'request.md'))) !== prepared.requestDigest) {
+                fail('The context or stage assignment changed after preflight; reconcile the original assignment');
+              }
+              prepared.checkScope();
+            }
+          } catch (error) { scopeAdmissionError = error.message; fail('stage-task-scope-changed'); }
           if (prepared.checkSimplify() !== prepared.simplification) fail('stage-simplify-scope-changed');
           prepared.checkRefusals();
           prepared.checkRecoverySubject();
@@ -757,6 +772,7 @@ async function runWorker(pi, ctx, request, options, prepared, assignment, identi
       prepared.checkPrerequisiteCheckout();
       settledCandidate = { head: candidateHead(request), branch: request.branch };
       if (identity.revisionPublication?.head === settledCandidate.head ||
+          prepared.adoptedScopeHead === settledCandidate.head ||
           (prepared.simplification && request.head === settledCandidate.head)) {
         // Null records a clean checkout. Only older outcomes omit this field.
         try { settledCandidate.edits = revisionSnapshot(request.checkout).digest; }
