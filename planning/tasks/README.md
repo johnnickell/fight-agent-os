@@ -833,4 +833,5 @@
 | [TASK-00828](00828-TASK.md) | Delete retired file interception from the Pi tool policy | ready-for-agent | — |
 | [TASK-00829](00829-TASK.md) | Use native Pi presentation and retire the Fight theme suite | ready-for-agent | — |
 | [TASK-00830](00830-TASK.md) | Use native Pi compaction and remove redundant resume helpers | ready-for-agent | — |
+| [TASK-00831](00831-TASK.md) | Switch the fight-project installation for an existing Build before runtime allocation | ready-for-agent | — |
 <!-- /planning:records -->
