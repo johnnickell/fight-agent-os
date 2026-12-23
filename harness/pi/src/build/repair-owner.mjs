@@ -924,7 +924,7 @@ function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt, recheckReadi
       const live = observeCloseout({ ...land, publicationBase: baseBranch, closeoutRemoteHead: history.remoteHead }, repo, publishedHead,
         { continuedPR: history.pr ?? pr, historicalPR, settled: removed, ...(observingHistorical && { exactHead: publishedHead }), readRefs: origin?.read });
       if (observingHistorical && ['closed', 'merged'].includes(live.state)) {
-        onHistorical(null);
+        onHistorical(live);
         return;
       }
       if (live.state !== 'open' || live.pr !== pr || live.prHead !== publishedHead) {
@@ -1807,9 +1807,10 @@ function publicationDecision(attempts, entries, cwd, { reopening, admissions, si
   const restored = restoration && !settledNoOp && restoredCheckpoint(attempts, retiredLand, restoration, admissions, origin?.read);
   const verifyRestoration = allowMissing => restored?.publication ?? (restoration &&
     verifyRestoredPublication(retiredLand, restoration.checkout, undefined, origin?.read, allowMissing));
+  const ended = historicalObservation?.state ? historicalObservation : undefined;
   const decision = publicationCheckpoint(attempts, entries, cwd, { checkReceipt: checkOutcomeReceipt, firstDraft,
     simplify, restoration, verifyRestoration, retiredNoOp, retirementPending, settledNoOp, admissions,
-    cleanupRecovery, historicalObservation, readRefs: origin?.read });
+    cleanupRecovery, historicalObservation: ended ? null : historicalObservation, readRefs: origin?.read });
   if (decision.merged) return { ...decision, cleanNoOp: true, retirementPending };
   const observed = decision.closeout?.publication ?? decision.publication;
   let publicationIssue = decision.publicationIssue ?? restored?.issue;
@@ -1823,7 +1824,7 @@ function publicationDecision(attempts, entries, cwd, { reopening, admissions, si
     verifyReplacement(old, reopening, replacementProgress(stages, reopening));
   }
   if (!observed && completedLand(previous) && (checkoutRemoved(previous) || simplify && previous.publication)) {
-    const merged = observeMerged(previous, { noOpen: true });
+    const merged = observeMerged(previous, { noOpen: true, ended });
     if (merged) return { merged };
     if (previous.publication) throw Error('The original PR is no longer the open PR and no verified merge was found');
   }

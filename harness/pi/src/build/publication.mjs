@@ -532,7 +532,7 @@ function publishedCandidate(row) {
   return candidate.head;
 }
 
-export function observeMerged(row, { exactCheckout, noOpen = false } = {}) {
+export function observeMerged(row, { exactCheckout, noOpen = false, ended } = {}) {
   const { base, branch, task } = row, recorded = row.publication;
   const repo = repoFor(base), priorPR = recorded?.pr, requireExact = exactCheckout !== undefined;
   if (!requireExact && recorded === null) return;
@@ -545,6 +545,15 @@ export function observeMerged(row, { exactCheckout, noOpen = false } = {}) {
     checkedBase(row, recorded);
     verifyPublishedCommit(row, recorded);
     originalPR(row, recorded.head);
+  }
+  // The all-state closeout list already ruled out competing PRs and validated the branch and TASK.
+  if (!requireExact && ended) {
+    if (ended.state !== 'merged') return;
+    const { pr, prHead: head, merge, baseBranch } = ended;
+    if (pr !== priorPR || baseBranch !== recorded.baseBranch || !oid.test(head)) {
+      throw Error('The merged PR does not match the recorded Land publication');
+    }
+    return { pr, branch, head, merge, baseBranch };
   }
   const options = ['--repo', `github.com/${repo}`, '--json', `${fields},mergeCommit`];
   let pr;

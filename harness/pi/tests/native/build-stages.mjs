@@ -1568,6 +1568,7 @@ const view = args.slice(0, 3).join(' ') === 'pr view ${pr}';
 if (!view && !list('${branch}')) process.exit(70);
 if (${draftJourney} && !fs.existsSync(draft)) { console.log('[]'); process.exit(0); }
 if (${retainNoOp}) fs.appendFileSync(pinned + '-reads', command + '\\n');
+if (view && fs.existsSync(pinned + '-view-offline')) process.exit(72);
 const headRefOid = fs.existsSync(pinned) ? fs.readFileSync(pinned, 'utf8') : ${draftJourney} ? remoteHead() : execFileSync('git', ['rev-parse', 'refs/heads/${branch}'], { encoding:'utf8' }).trim();
 const baseRefName = fs.existsSync(${JSON.stringify(join(bin, 'wrong-base'))}) ? 'other-base' : '${baseBranch}';
 const competing = !view && fs.existsSync(draft + '-competing');
@@ -2996,6 +2997,30 @@ console.log(JSON.stringify(view ? row : mode === 'all' || row.state === 'OPEN' ?
         delete process.env.FIGHT_WORKFLOW_PHASE;
         const { session: cleanup } = await create(manager, { mode: 'tui' });
         try {
+          if (retainNoOp) {
+            const reads = join(bin, 'published-head-reads'), viewOffline = join(bin, 'published-head-view-offline');
+            const refs = git(`--git-dir=${remote}`, 'show-ref'), beforeStarts = starts;
+            writeFileSync(mergeFile, head);
+            try {
+              writeFileSync(reads, '');
+              const ended = await recover(cleanup, true);
+              assert.deepEqual(ended.merged, { pr, branch, head, merge: head, baseBranch });
+              assert.equal(readFileSync(reads, 'utf8'), 'pr list\n', 'The all-state list already returned the exact merged PR');
+              writeFileSync(viewOffline, 'Only the redundant view is unavailable');
+              assert.deepEqual((await recover(cleanup, true)).merged, ended.merged);
+              writeFileSync(mergeFile, '');
+              writeFileSync(reads, '');
+              await assert.rejects(recover(cleanup, true), /no verified merge was found/);
+              assert.equal(readFileSync(reads, 'utf8'), 'pr list\n');
+              assert.equal(git(`--git-dir=${remote}`, 'show-ref'), refs);
+              assert.equal(starts, beforeStarts);
+              assert.equal(readFileSync(receipt, 'utf8'), original);
+              console.log('PASS: retained Land resolves merged or closed history without another forge read or write');
+            } finally {
+              if (existsSync(viewOffline)) unlinkSync(viewOffline);
+              unlinkSync(mergeFile);
+            }
+          }
           const discovered = new Set(cleanup.resourceLoader.getSkills().skills.map(skill => skill.name));
           assert.ok(discovered.has('audit-simplify') && discovered.has('simplify'));
           const refs = git(`--git-dir=${remote}`, 'show-ref'), beforeStarts = starts;
