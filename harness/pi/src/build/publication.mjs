@@ -496,7 +496,7 @@ export function verifyRestoredPublication(land, replacement, onUnavailable, read
   return publication;
 }
 
-function verifyPublicationCheckout(row, publication, checkout) {
+export function verifyPublicationCheckout(row, publication, checkout) {
   const { base, branch } = row;
   if (!checkout || checkoutRemoved({ base, checkout })) {
     verifyRetiredPublication(row, publication, true);

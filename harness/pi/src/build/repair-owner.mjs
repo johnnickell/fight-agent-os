@@ -6,7 +6,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { git, gitOutput, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, taskEvidenceDir, worktreeRoots } from './target.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
 import { activeSimplify, simplifyLimits, simplifyType } from './simplify.mjs';
-import { boundLand, checkoutRemoved, cleanLandCheckout, completedLand, draftCloseoutHead, draftReadinessHold, ForgeUnavailable, githubOriginRepo, initialPublication, interruptedLand, landCheckout, observeCloseout, observeMerged, originalPR, publicationBinding, readOriginRefs, reconcileDraft, recoverDraftDelivery, recoverPublication, recoverRecordedPublication, recoverableCloseout, reopenedTask, requireReadyPublication, retainedReadinessEvidence, retainedSourceHold, settledLand, unverifiedLand, verifyOriginHead, verifyPublication, verifyRecordedLandOutput, verifyRestoredPublication, verifyRetainedCloseoutReady } from './publication.mjs';
+import { boundLand, checkoutRemoved, cleanLandCheckout, completedLand, draftCloseoutHead, draftReadinessHold, ForgeUnavailable, githubOriginRepo, initialPublication, interruptedLand, landCheckout, observeCloseout, observeMerged, originalPR, publicationBinding, readOriginRefs, reconcileDraft, recoverDraftDelivery, recoverPublication, recoverRecordedPublication, recoverableCloseout, reopenedTask, requireReadyPublication, retainedReadinessEvidence, retainedSourceHold, settledLand, unverifiedLand, verifyOriginHead, verifyPublication, verifyPublicationCheckout, verifyRecordedLandOutput, verifyRestoredPublication, verifyRetainedCloseoutReady } from './publication.mjs';
 import { activeRestoration, activeScope, adoptionAnchor, candidateAdoption, candidateAdoptionEntry, candidateAdoptionType, admissionRefusal, approvalAfter, approvalRequiresReview, attemptEntry, boundSettlement, buildAdmissions, buildRepairCount, checkOutcomeReceipt, dirtyPrerequisiteCheckout, dispatchIdentity, historyCandidate, matchesDispatch, outstandingAttempt, reconcileStage, refusedStage, restorationEntry, restorationTransition, restorationType, retiredRepairFormat, scopeAnchor, scopeEntry, scopeType, sdkTerminalStatus, stageHistory, validRestoration } from './history.mjs';
 
 import { observeSync, sameSyncSubject, syncScope } from './sync.mjs';
@@ -1347,17 +1347,15 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt, simplify,
   const matchesPublication = publication => !!publication && retries.every(({ row }) =>
     row.head === publication.head && isDeepStrictEqual(row.revisionPublication, publication));
   // A new request can outlive the PR, whether the no-op left source behind or not.
-  if (simplify && settledNoOp && retries.length && matchesPublication(land.publication) &&
-      (removed || candidate.head === land.publication.head)) {
-    if (restoration && !checkoutRemoved(land)) throw Error('The original checkout is not retired');
-    const merged = observeMerged(land, { exactCheckout: target.checkout });
-    if (merged) return { merged };
+  const mergeAfterNoOp = !restoration && simplify && settledNoOp && retries.length && matchesPublication(land.publication) &&
+    (removed || candidate.head === land.publication.head);
+  if (mergeAfterNoOp && land.publication.baseBranch !== 'develop') {
+    throw Error('Recorded Land publication does not match this repository, branch and develop');
   }
   const restoredPublication = verifyRestoration();
-  if (removed) {
-    if (retries.length && !retiredNoOp) throw new Error('The original revision checkout is unavailable');
-    if (!land.publication) return {};
-  }
+  const revisionUnavailable = removed && retries.length && !retiredNoOp;
+  if (revisionUnavailable && !mergeAfterNoOp) throw Error('The original revision checkout is unavailable');
+  if (removed && !land.publication) return {};
   if (cleanupRecovery && !restoration && !removed && !retries.length && land.publication &&
       candidate.head !== land.publication.head) {
     // Only the coordinator's cleanup continuation can use the ready publication independently of source eligibility.
@@ -1392,6 +1390,13 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt, simplify,
     verifyRetainedLocal(land, saved, cwd, saved.head, readRefs);
     return { publication: { ...saved, removed }, closeoutHead: saved.head, publicationIssue: error.message };
   }
+  if (mergeAfterNoOp && !publication) {
+    const merged = observeMerged(land, { exactCheckout: target.checkout, noOpen: true });
+    if (merged) return { merged };
+    throw Error('The original PR is no longer the open PR and no verified merge was found');
+  }
+  if (revisionUnavailable) throw Error('The original revision checkout is unavailable');
+  if (mergeAfterNoOp) verifyPublicationCheckout(land, publication, target.checkout);
   if (retries.length && !matchesPublication(publication)) {
     throw new Error('The revision attempt disagrees with the original publication');
   }
