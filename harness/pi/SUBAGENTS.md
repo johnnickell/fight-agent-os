@@ -323,7 +323,9 @@ original saved Pi session from its original directory and enter `/skill:build TA
 scope options. Pi checks the original branch, commit, approval, and settled Work handoff. If an older handoff
 has no edit digest, inspect the listed files and confirm only if they belong to that Work. Continue only
 unfinished Work in place; keep both the files and their staging. No temporary commit, stash, ledger edit,
-new scope approval or installation switch is needed. Review, QA and Land still need a clean candidate.
+or new scope approval is needed. Pi applies the [managed installation selection](../../docs/engineering/PROJECT_ENVIRONMENTS.md#select-the-installation-for-isolated-builds)
+on ordinary resume and supplies the saved command and matching guide to the next worker. It does not apply
+the default to an allocated runtime or pending cleanup. Review, QA and Land still need a clean candidate.
 
 Pi checks adopted scope before dispatch and again before binding the SDK worker. A branch or HEAD mismatch
 at that binding check is a scope refusal, not a new candidate. When a settled refusal proves the worker never

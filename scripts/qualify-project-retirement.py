@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise task down with native Git and Worktrunk and controlled Docker and PR inputs."""
+"""Exercise allocation and task down with native Git and Worktrunk and controlled Docker and PR inputs."""
 
 import json
 import os
@@ -89,10 +89,16 @@ def docker_fixture(base, args):
                 return 18
             active.unlink()
     elif args[:1] == ['ps']:
-        if active.exists():
-            name = active.read_text()
-            if f'label=com.docker.compose.project={name}' in args:
-                print(f'owned\t{name}\t{base / "task-99991"}' if '--format' in args else 'owned')
+        container = base / 'allocation-container'
+        if container.exists():
+            name, checkout = json.loads(container.read_text())
+        elif active.exists():
+            name, checkout = active.read_text(), str(base / 'task-99991')
+        else:
+            return 0
+        label = 'com.docker.compose.project'
+        if any(f'label={value}' in args for value in (label, f'{label}={name}', f'{label}.working_dir={checkout}')):
+            print(f'owned\t{name}\t{checkout}' if '--format' in args else 'owned')
     elif args[:2] not in (['image', 'ls'], ['volume', 'ls'], ['network', 'ls'], ['buildx', 'ls']):
         raise AssertionError(args)
     return 0
@@ -145,6 +151,30 @@ def qualify(base, bound):
     (checkout / 'var').mkdir()
     (checkout / 'var/generated').write_text('disposable\n')
     launcher = (str(SOURCE / 'bin/project'), 'fixture')
+    if bound:
+        def allocation(expected=0):
+            result = run(*launcher, 'allocation', TASK, expected=expected, FIGHT_PROJECT_ROOT=str(root))
+            return json.loads(result.stdout.splitlines()[-1]), result.stderr
+
+        absent, _ = allocation()
+        assert absent['completed'] == ['unallocated'], absent
+        name = absent['compose_project']
+        container = base / 'allocation-container'
+        # All rows represent stopped containers: an idle service is still evidence of allocation.
+        for project_label, working_dir, expected in (
+            ('different-project', checkout, 'conflict'),
+            (name, base / 'other-checkout', 'conflict'),
+            (name, checkout, 'allocated'),
+            ('different-project', base / 'other-checkout', 'unallocated'),
+        ):
+            container.write_text(json.dumps([project_label, str(working_dir)]))
+            result, error = allocation(expected=1 if expected == 'conflict' else 0)
+            if expected == 'conflict':
+                assert result['completed'] == [] and 'Container conflicts with selected checkout' in error, (result, error)
+            else:
+                assert result['completed'] == [expected], result
+        container.unlink()
+        print('PASS: allocation rejects either label mismatch, retains matching allocation and ignores a peer')
     project = json.loads(run(*launcher, 'up', TASK).stdout.splitlines()[-1])['compose_project']
     run('git', '-C', checkout, 'branch', '-m', BRANCH)
     if bound:
