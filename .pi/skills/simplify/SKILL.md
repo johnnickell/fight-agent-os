@@ -18,12 +18,15 @@ Use the [Build cleanup intake](../build/references/exceptions.md#simplify-a-comp
 for another command, run an automatic cleanup after ordinary Build, or start a second delivery workflow.
 
 Assign fresh Engineer to read the **whole change** against its verified base, including earlier attempts,
-callers and tests. Remove dead code, stale fallbacks and scaffolding. Finish shortcuts within accepted behavior.
-Share logic where callers share a rule; inline one-use helpers or remove generality where clearer. Remove a
-check only when every caller already gets the guarantee or the ordinary downstream error meets the contract.
-Preserve trust boundaries, permissions, useful errors and public behavior. Before consolidating tests, identify
-what still catches each distinct failure and meets the [quality and coverage rules](../../../docs/engineering/QUALITY.md).
-Aim for less code without a deletion quota.
+callers and tests. Remove dead code, stale fallbacks and scaffolding. Share logic where callers share a rule;
+inline helpers or remove generality where clearer. Remove a check only if every supported caller already has the
+guarantee or the downstream error meets the contract. Preserve trust boundaries, permissions, useful errors and
+public behavior. Consolidate tests only if the remaining ones catch each distinct failure and meet the
+[quality and coverage rules](../../../docs/engineering/QUALITY.md).
+
+Revisit [deliberate tradeoffs](../../../docs/engineering/STANDARDS.md#module-depth-and-interface-simplicity):
+keep justified shortcuts, remove stale `shortcut:` comments and address limits that now matter within scope.
+Flag fixes outside the assignment instead of widening it.
 
 If nothing warrants changing, report why and stop: no empty commit, repair, Review, QA or PR. Otherwise report
 what changed and why, production and test line deltas separately, verification and actual PR outcome. Use fresh
