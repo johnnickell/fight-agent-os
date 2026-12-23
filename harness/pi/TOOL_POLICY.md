@@ -14,11 +14,11 @@ Supported runtime: **stable Pi 1.x from 1.2.0 onward, macOS APFS** (case-sensiti
 with the [required runtime capabilities](#runtime-compatibility). Minor/patch upgrades do not require an allowlist
 edit or reenrollment. Earlier versions, prereleases, noncanonical version strings, other major versions/platforms
 and unqualified filesystems refuse activation. The policy directory, working directory
-and all allowed roots must share one filesystem device; targets crossing a nested mount to another device are
-also refused. Keep a private operator directory on that volume, outside the repository and allowed roots. The package
-uses Pi's exported tool-definition factories and execution wrappers, not a patched Pi installation. Review and
-trust every loaded extension; they run as your OS user. Do not activate this profile in coordinator/delivery
-sessions that require unsupported tools, unrestricted shell or child launch.
+and all allowed roots must share one filesystem device. Keep a private operator directory on that volume,
+outside the repository and allowed roots. The package uses Pi's exported tool-definition factories and execution
+wrappers, not a patched Pi installation. Review and trust every loaded extension; they run as your OS user.
+Do not activate this profile in coordinator/delivery sessions that require unsupported tools, unrestricted shell
+or child launch.
 
 1. Outside the repository and all allowed roots, create an operator-owned directory (`0700`) and a JSON file
    (`0600`, owned by the launching user, regular file, no symlinks or hardlinks). A suitable location is
