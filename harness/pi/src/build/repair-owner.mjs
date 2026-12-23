@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { open, readdir, realpath } from 'node:fs/promises';
-import { basename, dirname, isAbsolute, join } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { git, gitOutput, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, taskEvidenceDir, worktreeRoots } from './target.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
@@ -619,17 +619,22 @@ async function workerRuntimeUnsettled(worker, checkout) {
       const entry = JSON.parse(line);
       if (entry.type !== 'message') continue;
       const message = entry.message;
-      if (message?.role === 'toolResult' && message.toolName === 'fight_project' && message.isError === false &&
-          message.details?.checkout === checkout && message.details.action === pending.get(message.toolCallId) &&
-          typeof message.details.ok === 'boolean') pending.delete(message.toolCallId);
+      if (message?.role === 'toolResult' && message.toolName === 'fight_project' && message.isError === false) {
+        const call = pending.get(message.toolCallId), details = message.details;
+        if (call && details?.action === call.action && typeof details.ok === 'boolean' &&
+            (details.checkout === call.checkout || call.qa && call.action === 'down' && details.checkout === null &&
+              details.ok && details.completed?.includes('already_absent'))) pending.delete(message.toolCallId);
+      }
       if (message?.role !== 'assistant' || !Array.isArray(message.content)) continue;
       for (const call of message.content) {
         if (call.type !== 'toolCall' || call.name !== 'fight_project') continue;
         const { action, qaCheckout } = call.arguments ?? {};
-        // Delivery was excluded above. A non-delivery worker can start the runtime or retire exact QA source.
-        if (action !== 'up' && !(action === 'down' && qaCheckout === checkout)) continue;
+        const qa = worker.role === 'qa' && typeof qaCheckout === 'string' && isAbsolute(qaCheckout) &&
+          resolve(qaCheckout) === qaCheckout && qaCheckout !== checkout && qaCheckout !== worker.base;
+        // Delivery was excluded above. Only QA can pause or retire a distinct disposable subject.
+        if (action !== 'up' && !(action === 'stop' && qa) && !(action === 'down' && (qa || qaCheckout === checkout))) continue;
         if (typeof call.id !== 'string' || pending.has(call.id)) return true;
-        pending.set(call.id, action);
+        pending.set(call.id, { action, checkout: qa ? qaCheckout : checkout, qa });
       }
     }
     if (!header) throw Error('Worker session is empty');

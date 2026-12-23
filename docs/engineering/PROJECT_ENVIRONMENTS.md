@@ -90,10 +90,15 @@ For same-PR Sync, verify the original acceptance and use `fight_sync_checkout` b
 the original Build's lifecycle and verifies the live PR and branch before the command restores source.
 
 Land records the verified delivery outcome in the original handoff outside source, then calls `down` once.
-For a bound disposable QA checkout, QA calls `down` with its exact existing `qaCheckout`. Pi supplies any
-retirement inputs; do not set them by hand. Report the command result and any held step. On explicit Build
-resume, use the original assignment and finish only the outstanding action. Do not probe or use a second finish
-command. Keep evidence for unfinished work in the original handoff. Do not repeat a verified publication.
+Bound QA passes the absolute `qaCheckout` for `up`, `status`, `logs`, `stop` and `down` on its disposable
+registered `qa/task-nnnnn/FULL_OID` checkout at the reviewed commit. Supply that path for every fixture call;
+without it, ordinary inspection still selects the original assignment. Pi checks the registered source and
+supplies retirement inputs for `down`; do not set them by hand. Repeat interrupted teardown on the same
+checkout and saved installation. Report the command result and any held step.
+
+On explicit Build resume, use the original assignment and finish only the outstanding action. Do not probe
+or use a second finish command. Keep evidence for unfinished work in the original handoff. Do not repeat a
+verified publication.
 
 A registered project without the declaration keeps its own repository commands. Pi holds managed lifecycle
 until the project commits the declaration and has a working registered `fight-project` installation.

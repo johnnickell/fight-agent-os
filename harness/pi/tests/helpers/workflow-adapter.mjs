@@ -39,7 +39,7 @@ export async function adapter(cwd, entries = [], sessionId = randomUUID()) {
     }
   };
   await invoke('session_start', { reason: 'startup' });
-  const call = name => extension.tools.get(name).definition.execute('test', {}, undefined, undefined, ctx);
+  const call = (name, args = {}) => extension.tools.get(name).definition.execute('test', args, undefined, undefined, ctx);
   const status = async () => (await call('fight_workflow_status')).details;
   let commandResult;
   runtime.sendUserMessage = (text, { expandPromptTemplates }) => {

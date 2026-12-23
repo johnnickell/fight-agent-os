@@ -73,6 +73,56 @@ const gitFixture = (t, adopt = true) => {
   return cwd;
 };
 
+test('bound QA lifecycle uses only the registered reviewed fixture and its saved command', async t => {
+  const { bindStageSession, stageDefinitions } = await import('../src/build/authority.mjs');
+  const base = gitFixture(t), project = projectLifecycle(base);
+  const checkout = selectTaskCheckout(base, task, null, false, project).checkout;
+  const head = git(checkout, 'rev-parse', 'HEAD'), qaBranch = `qa/${task.toLowerCase()}/${head}`;
+  const qaCheckout = join(dirname(checkout), `qa-${task.toLowerCase()}-${head}`);
+  git(base, 'worktree', 'add', '-b', qaBranch, qaCheckout, head);
+  const calls = [];
+  mockProjectExecutor(t, new Map([[project.command, ([slug, action, task], { env }) => {
+    calls.push({ action, env });
+    return { report: { slug, action, task, checkout: env.FIGHT_PROJECT_CHECKOUT, completed: [] } };
+  }]]));
+  const bind = async role => {
+    const pi = await adapter(checkout), manager = pi.ctx.sessionManager;
+    manager.getCwd = () => checkout;
+    const { skill, effects } = stageDefinitions[role];
+    bindStageSession({ sessionManager: manager, messages: [], model: { provider: 'fixture', id: 'local' }, thinkingLevel: 'medium',
+      subscribe() {}, resourceLoader: { getExtensions: () => ({ errors: [], extensions: [] }) },
+      extensionRunner: { hasHandlers: () => true }, systemPrompt: 'Fixture instructions' },
+    { task, role, skill, effects, base, checkout, branch, head, project, parent: randomUUID(),
+      sessionDir: manager.getSessionDir(), provider: 'fixture', model: 'local', thinking: 'medium',
+      requiredExtensions: [], instructions: ['Fixture instructions'] }).admitted = true;
+    return pi;
+  };
+  const qa = await bind('qa'), engineer = await bind('engineer');
+  for (const action of ['up', 'status', 'logs', 'stop', 'down']) {
+    assert.equal((await qa.call('fight_project', { action, qaCheckout })).details.checkout, qaCheckout);
+    const { env } = calls.at(-1);
+    assert.equal(env.FIGHT_PROJECT_CHECKOUT, qaCheckout);
+    assert.equal(env.FIGHT_PROJECT_ROOT, base);
+    assert.equal(env.FIGHT_PROJECT_BRANCH, qaBranch);
+    assert.equal(env.FIGHT_PROJECT_INSTALLATION, project.installation);
+    assert.equal(env.FIGHT_PROJECT_RETIRE_OID, action === 'down' ? head : undefined);
+  }
+  const alias = join(dirname(checkout), 'alias');
+  symlinkSync(qaCheckout, alias);
+  const unrelated = join(dirname(checkout), 'other');
+  git(base, 'worktree', 'add', '-b', 'other', unrelated, head);
+  for (const path of [base, checkout, alias, unrelated, join(dirname(checkout), 'missing')]) {
+    for (const action of ['up', 'down']) await assert.rejects(qa.call('fight_project', { action, qaCheckout: path }));
+  }
+  git(qaCheckout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--allow-empty', '-m', 'Advance QA ref');
+  await assert.rejects(qa.call('fight_project', { action: 'up', qaCheckout }), /reviewed ref and commit/);
+  await assert.rejects(qa.call('fight_project', { action: 'down', qaCheckout }), /reviewed ref and commit/);
+  await assert.rejects(engineer.call('fight_project', { action: 'up', qaCheckout }));
+  await assert.rejects(qa.call('fight_project', { action: 'down' }));
+  assert.equal(calls.length, 5, 'refused targets never call fight-project');
+  assert.equal((await qa.call('fight_project', { action: 'status' })).details.checkout, checkout);
+});
+
 function reserveBuild(pi, cwd) {
   const run = join(cwd, '.runs/build', task, `${pi.sessionId}-build`);
   mkdirSync(run, { recursive: true });
@@ -386,10 +436,10 @@ test('owning Build selects a managed pilot after settled dispatches and keeps pe
   const inspected = action => JSON.stringify({ type: 'message', message: { role: 'assistant',
     content: [{ type: 'toolCall', name: 'fight_project', arguments: { action } }] } }) + '\n';
   const attemptType = 'fight-build-sdk-attempt-v1';
-  const settle = (name, input, settledCandidate) => {
+  const settle = (name, input, settledCandidate, role = 'engineer') => {
     const attempt = join(run, name), sessions = join(attempt, 'sessions'), session = randomUUID();
     const worker = { provider: 'fixture', model: 'model', thinking: 'medium' };
-    const dispatch = { ...start, ...worker, head: input, role: 'engineer', repair: false,
+    const dispatch = { ...start, ...worker, head: input, role, repair: false,
       route: 'upstream-sdk-stage', workflow: 'build', task, base: cwd, context, attempt, parent: initial.sessionId,
       project: original, requestDigest: createHash('sha256').update(name).digest('hex'), executionSettled: false };
     const settled = { ...dispatch, id: randomUUID(), session, effective: worker, reason: null, acceptance: false,
@@ -423,6 +473,13 @@ test('owning Build selects a managed pilot after settled dispatches and keeps pe
   writeFileSync(staged, 'updated index'); git(checkout, 'add', 'staged.txt');
   writeFileSync(staged, 'working file after staging');
   writeFileSync(pending, 'pending');
+  const qaWorker = settle('qa-01', adopted, { branch, head: adopted }, 'qa');
+  const qaCheckout = join(dirname(checkout), `qa-${task.toLowerCase()}-${adopted}`);
+  const qaUp = JSON.stringify({ type: 'message', message: { role: 'assistant', content: [
+    { type: 'toolCall', name: 'fight_project', id: 'qa-up', arguments: { action: 'up', qaCheckout } }] } }) + '\n';
+  const qaResult = path => JSON.stringify({ type: 'message', message: { role: 'toolResult', toolName: 'fight_project',
+    toolCallId: 'qa-up', isError: false, details: { ok: true, checkout: path, action: 'up' } } }) + '\n';
+  writeFileSync(qaWorker.logged, qaWorker.header + qaUp + qaResult(qaCheckout));
   const { dispatch, settled } = settle('engineer-02', adopted, { branch, head: adopted, edits: revisionSnapshot(checkout).digest });
   await initial.close();
 
@@ -483,6 +540,10 @@ test('owning Build selects a managed pilot after settled dispatches and keeps pe
   await retained();
   assert.deepEqual(probes, [], 'An interrupted runtime effect stays bound without a new probe');
   writeFileSync(logged, header + inspected('status'));
+  writeFileSync(qaWorker.logged, qaWorker.header + qaUp + qaResult(checkout));
+  await retained();
+  assert.deepEqual(probes, [], 'A mismatched result does not settle a QA lifecycle call');
+  writeFileSync(qaWorker.logged, qaWorker.header + qaUp + qaResult(qaCheckout));
   allocation = 'allocated';
   await retained();
   assert.deepEqual(probes.splice(0), [original.installation], 'Stopped or recovering native allocation pins A');
