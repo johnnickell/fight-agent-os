@@ -14,7 +14,7 @@ import { publishWorkflow, stageBinding } from '../src/build/authority.mjs';
 import { revisionSnapshot } from '../src/build/revision-edits.mjs';
 import { mockProjectExecutor } from './helpers/project-executor.mjs';
 import { fileURLToPath } from 'node:url';
-import { capturePublication, initialPublication, landOutputHead, publicationDiff, recordLocalLand, recoverPublication, reopenedTask } from '../src/build/publication.mjs';
+import { capturePublication, initialPublication, landOutputHead, recordLocalLand, recoverPublication, reopenedTask } from '../src/build/publication.mjs';
 
 const readiness = (attempt, { pr, baseBranch, head }) => ({ attempt, pr, baseBranch, head,
   action: 'mark-ready-attempted', hosted: { status: 'passed', runs: [{ url: 'https://github.com/fixture/target/actions/runs/1', head }] } });
@@ -946,12 +946,16 @@ test('uses the exact recorded publication for revision without changing evidence
   for (const path of paths) appendFileSync(join(checkout, path), 'Pending edit\n');
   const edits = () => paths.map(path => readFileSync(join(checkout, path), 'utf8'));
   const original = [readFileSync(file, 'utf8'), readFileSync(receipt, 'utf8'), edits()];
+  publicationReads = [];
   const recovered = await resolve();
   assert.deepEqual([recovered.previous.head, recovered.publication.head, recovered.repairsUsed, recovered.limit], [a, b, 1, 5]);
-  for (const path of paths) assert.ok(publicationDiff(row.base, a, b).includes(path));
+  assert.deepEqual(publicationReads, ['open', 'ref']);
   const ctx = { cwd: row.base, sessionManager: { getSessionId: () => row.parent } };
   const request = { ...row, role: 'engineer', head: b, repair: false };
+  publicationReads = [];
   assert.throws(() => checkPublicationStage(ctx, request, [entry]), /pending edits/i);
+  assert.deepEqual(publicationReads, ['open', 'ref']);
+  publicationReads = undefined;
   assert.throws(() => checkPublicationStage(ctx, { ...request, role: 'land' }, [entry]), /Only a fresh Engineer/);
   assert.throws(() => checkPublicationStage(ctx, { ...request, repair: true }, [entry]), /without a repair debit/);
   const native = { ...ctx, mode: 'tui' };
@@ -1009,7 +1013,8 @@ test('uses the exact recorded publication for revision without changing evidence
     git('push', remote, `+${wrongDelta}:${ref}`); // Only the disposable test remote.
     setPR({ headRefOid: wrongDelta });
     await assert.rejects(resolve, /retained Land checkout does not contain the published head/);
-    assert.throws(() => checkPublicationStage(ctx, { ...request, head: wrongDelta }, [entry]), /exact open PR head changed/);
+    assert.throws(() => checkPublicationStage(ctx, { ...request, head: wrongDelta }, [entry]),
+      /retained Land checkout does not contain the published head/);
   } finally { setRemoteHead(b); git('-C', checkout, 'update-ref', 'HEAD', b, wrongDelta); }
   setPR();
   assert.deepEqual([readFileSync(file, 'utf8'), readFileSync(receipt, 'utf8'), edits()], original);

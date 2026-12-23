@@ -15,7 +15,6 @@ import { requireCanonicalRunRoot, selectTaskCheckout } from './workflow/task-che
 import { projectRunbook, projectLifecycle, proposedProjectSelection, requireProjectLifecycle, retireDelivery, runProject, validateProjectSelection } from './workflow/project-command.mjs';
 import { inChildSessionContext } from '../vendor/pi-subagents/src/child-context.ts';
 import { closeWorkflow, stageIdentity, isSdkSession, publishWorkflow, rememberSdkSession, sessionWorkflow, stageBinding } from './build/authority.mjs';
-import { installStatusFooter } from './status-footer.ts';
 import { installResumeRepair } from './workflow/resume-repair.ts';
 import { installCompactionStatus } from './workflow/compaction-status.ts';
 import { installCompactionQuestions } from './workflow/compaction-questions.ts';
@@ -45,7 +44,6 @@ function instruction(path: string | URL, optional = false) {
 
 /** Preserve session-local workflow authority independently of providers and file tools */
 export default function installWorkflow(pi: ExtensionAPI) {
-  installStatusFooter(pi);
   const childFactory = inChildSessionContext();
   let workflow = new WorkflowAccess();
   let sessionId = '', failure: string | undefined, question: string | undefined;
