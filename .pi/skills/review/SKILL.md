@@ -26,12 +26,10 @@ report and publication procedure.
    cwd/origin/base/head/branch/status and full effective diff, including any reconciliation bridge. Disclose
    implementation/evidence contributions: a contributor cannot independently accept. Review is read-only over
    source/planning. A bound pass writes only to its assigned private evidence directory and assessment file.
-2. **Reuse, don't multiply.** Check the [selection for the complete change](../../../docs/engineering/BUILD.md#select-affected-verification-passes).
-   A planning-only change has no application prerequisites. When a selected probe needs a runtime, follow the
-   [installed project runbook](../../../docs/engineering/PROJECT_ENVIRONMENTS.md#use-from-pi) and reuse Work's
-   assigned runtime. Missing identity or readiness is Unverified, not another setup stack. Keep private
-   smoke and shared routing evidence separate. Retire only your own disposable probes and retain required
-   evidence outside their source.
+2. **Check gate selection.** Use the [complete change](../../../docs/engineering/BUILD.md#select-affected-verification-passes).
+   If a probe needs a runtime, [reuse Work's assignment](../../../docs/engineering/PROJECT_ENVIRONMENTS.md#use-from-pi).
+   Missing identity or readiness is Unverified. Separate private smoke from shared routing. Retire only your
+   own disposable probes and keep required evidence outside their source.
 3. **Challenge your assigned pass.** [Match verification to the deliverable](../../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable),
    separating the current change from future work. For compatibility findings, identify the continuing
    consumer or binding contract and show the impact. Spec maps every TASK criterion to evidence and
@@ -39,13 +37,9 @@ report and publication procedure.
    Apply your
    [pass's responsibilities](../../../docs/engineering/REVIEW.md#two-named-passes) and record Pass/Fail/Unverified/justified
    N/A per applicable ID, exact evidence and limits. Builder self-checks do not replace independent judgment.
-4. **Verify and judge.** Apply [Execution's verification decision](../../../docs/engineering/EXECUTION.md#gate-evidence-reuse)
-   to Work's handoff. Run only the missing focused checks your pass needs; coordinate any needed gate
-   invocation rather than having both passes run it. Own [interactive probes](../qa/SKILL.md#interactive-evidence)
-   and report missing prerequisites without asking the operator to run checks. Missing optional CI is not a blocker.
-   Required hosted-only gaps route to their authorized evidence owner, not manufactured code edits.
-   Both assessors apply [operator-directed local exclusions](../../../docs/engineering/REVIEW.md#local-gate-and-optional-hosted-checks).
-   Reassess remaining obligations and prior findings without repeating excluded setup or checks.
+4. **Verify and judge.** [Qualify Work's gate evidence](../../../docs/engineering/EXECUTION.md#gate-evidence-reuse).
+   When asking for more evidence, explain the outstanding risk and what the smallest check would establish.
+   Own any [interactive probes](../qa/SKILL.md#interactive-evidence). Follow the [Review rules for exclusions and hosted gaps](../../../docs/engineering/REVIEW.md#local-gate-and-optional-hosted-checks).
    Apply the [finding standard](../../../docs/engineering/REVIEW.md#findings-and-verdict), including the fresh
    countercheck before a blocker and focused reassessment on `reviewRetry`.
    For [avoidable complexity](../../../docs/engineering/STANDARDS.md#module-depth-and-interface-simplicity), show

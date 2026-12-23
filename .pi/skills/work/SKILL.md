@@ -29,9 +29,8 @@ in the same conversation; a bound Engineer returns to the coordinator, never tak
    readable change that meets the contract. Remove superseded code in scope.
    Follow the [simplicity guidance](../../../docs/engineering/STANDARDS.md#module-depth-and-interface-simplicity):
    use `shortcut:` only for a deliberate tradeoff with a concrete limit, stating when it matters and how to upgrade.
-3. **Implement and verify.** Use [checks for the deliverable](../../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable)
-   and apply the [QA scenario scope](../../../docs/engineering/QA.md#scenario-scope). Follow the target's engineering rules.
-   Reproduce confirmed bugs with a failing owning regression before repair.
+3. **Implement and verify.** [Reuse applicable evidence and check consequential gaps](../../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable).
+   Follow the target's engineering rules and reproduce confirmed bugs with a failing owning regression before repair.
    Load [PHP](../php-backend-engineering/SKILL.md), [React](../react-ui-engineering/SKILL.md) or
    [writing](../writing-for-agents/SKILL.md) guidance only when relevant. For material architecture changes,
    prepare and inspect [the applicable PR diagram](../../../docs/engineering/LANDING.md#architecture-diagrams-in-pr-descriptions).

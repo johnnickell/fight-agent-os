@@ -58,10 +58,17 @@ own repaired behavior independently passed. Mechanical changes may reuse evidenc
 
 ### Choose checks for the deliverable
 
-At authoring and intake, identify what the TASK changes and which observations the current acceptance criteria
-require. Check each part of a mixed change, including behavior changed by executable Markdown instructions.
-Apply the [QA scenario scope](QA.md#scenario-scope) when defining checks. Carry the distinction, any approved
-adversarial scope and the evidence into Review, QA and Land.
+At authoring and intake, match checks to what the TASK changes, including each part of a mixed change.
+Before adding a criterion or check, identify a realistic failure, its consequence and what the check would
+establish beyond the available evidence. If it adds no meaningful assurance, leave it out. Choose the
+smallest check that answers the open question. Apply the [QA scenario scope](QA.md#scenario-scope).
+
+Reuse applicable observations at their actual scope. Separate results may cover separate requirements without
+proving a combined run. Check changed inputs that invalidate evidence or an untested interaction with a concrete
+consequence. State what remains untested. An optional suggestion stays advisory across roles; missing proof
+alone is not a defect or a repair. Keep required gates, regression coverage and explicit criteria. Challenge a
+disproportionate criterion through [Review](REVIEW.md#challenge-acceptance-criteria); it remains required until
+an authorized amendment. Report demonstrated defects under the [finding standard](REVIEW.md#findings-and-verdict).
 
 | Deliverable | What the team verifies |
 |---|---|
