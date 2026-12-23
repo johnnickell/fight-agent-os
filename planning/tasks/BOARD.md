@@ -27,9 +27,9 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
+| 5 | [TASK-00832](00832-TASK.md) | Remove global cleanup guards from published task worktrees | — (standalone bug) | ready-for-agent | — | — |
 | 6 | [TASK-00831](00831-TASK.md) | Switch the fight-project installation for an existing Build before runtime allocation | — (standalone chore) | ready-for-agent | — | — |
 | 7 | [TASK-00773](00773-TASK.md) | Roll out shared cleanup and align the remaining starters on PHP | — (standalone chore) | ready-for-agent | — | — |
-| 7 | [TASK-00827](00827-TASK.md) | Share one publication decision between Build resume and dispatch | — (standalone chore) | ready-for-agent | — | — |
 | 7 | [TASK-00828](00828-TASK.md) | Delete retired file interception from the Pi tool policy | — (standalone chore) | ready-for-agent | — | — |
 | 7 | [TASK-00830](00830-TASK.md) | Use native Pi compaction and remove redundant resume helpers | — (standalone chore) | ready-for-agent | — | — |
 | 8 | [TASK-00086](00086-TASK.md) | Complete Wayfinder decisions and handoff readiness | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
@@ -598,6 +598,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 7 | [TASK-00823](00823-TASK.md) | Find repeatable work in successful runs and measure what software takes over | — (standalone chore) | done | — | [PR #620](https://github.com/johnnickell/fight-agent-os/pull/620) |
 | 7 | [TASK-00825](00825-TASK.md) | Challenge unsupported Review blockers before charging a repair | — (standalone chore) | done | — | [PR #630](https://github.com/johnnickell/fight-agent-os/pull/630) |
 | 7 | [TASK-00826](00826-TASK.md) | Remove unsupported automation from the bundled Pi worker engine | — (standalone chore) | done | — | [PR #634](https://github.com/johnnickell/fight-agent-os/pull/634) |
+| 7 | [TASK-00827](00827-TASK.md) | Share one publication decision between Build resume and dispatch | — (standalone chore) | done | — | [PR #638](https://github.com/johnnickell/fight-agent-os/pull/638) |
 | 7 | [TASK-00829](00829-TASK.md) | Use native Pi presentation and retire the Fight theme suite | — (standalone chore) | done | — | [PR #636](https://github.com/johnnickell/fight-agent-os/pull/636) |
 | 8 | [TASK-00008](00008-TASK.md) | Replace inherited receipts with the Agent OS smoke baseline | [TICKET-00007 — Stabilize application dependencies and smoke baseline](../tickets/00007-TICKET.md) | done | — | [PR #12](https://github.com/johnnickell/fight-agent-os/pull/12) |
 | 8 | [TASK-00571](00571-TASK.md) | Reconcile operations and architecture plans and close portfolio coverage | [TICKET-00132 — Reconcile every unfinished product plan](../tickets/00132-TICKET.md) | done | — | [PR #230](https://github.com/johnnickell/fight-agent-os/pull/230) |

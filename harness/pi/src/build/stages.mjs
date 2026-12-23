@@ -286,8 +286,7 @@ function admissionNext(row, prerequisite) {
       `${hold} The coordinator can use fight_build_continue_stage on this refusal to check the correction and continue in the original Build.` : hold;
 }
 
-const retentionCollision = row => row.reportRetentionCode === 'EEXIST' ||
-  !row.reportRetentionCode && /^EEXIST:/.test(row.reportRetentionError);
+const retentionCollision = row => row.reportRetentionCode === 'EEXIST';
 
 function checkReportRecovery(entries, row) {
   let prerequisite = admissionPrerequisite(row);
@@ -298,20 +297,8 @@ function checkReportRecovery(entries, row) {
     const expected = owner?.reportObservation, before = row.priorReportExpected ?? expected;
     if (prerequisite === 'retention') {
       if (row.state === 'not-started' || retentionCollision(row)) requireVacantRetention(row.attempt);
-      else {
-        let backupDigest = row.priorReportExpected?.digest;
-        // Only older write failures omitted the expected snapshot. Use the original bound owner's evidence, not the refusal's observation.
-        if (row.reason === 'stage-prior-report-unverified' && !Object.hasOwn(row, 'priorReportExpected')) {
-          prerequisite = 'report';
-          if (!report || !owner || owner.workflow !== row.workflow || owner.base !== row.base || owner.route !== row.route ||
-              typeof owner.session !== 'string' || !owner.session || expected.ownerSession !== owner.session ||
-              !/^[a-f0-9]{40}$/.test(owner.head) || expected.candidate !== owner.head || !/^[a-f0-9]{64}$/.test(expected.digest)) {
-            fail('stage-prior-report-identity-unverified');
-          }
-          backupDigest = expected.digest;
-          prerequisite = 'retention';
-        }
-        if (digest(documentBytes(retainedReportPath(row.attempt))) !== backupDigest) fail('stage-report-retention-unverified');
+      else if (digest(documentBytes(retainedReportPath(row.attempt))) !== row.priorReportExpected?.digest) {
+        fail('stage-report-retention-unverified');
       }
       prerequisite = 'report';
     }

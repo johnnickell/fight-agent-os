@@ -1607,8 +1607,8 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     assert.ok(!heldSource.revisionReady && !heldSource.closeout.removed);
 
     freshLand('held-source-must-not-dispatch', unique);
-    assert.throws(() => prepareStage(ctx, request, f.options), /checkout and published PR head disagree/i);
-    assert.throws(() => prepareStage(ctx, { ...request, role: 'engineer' }, f.options), /checkout and published PR head disagree/i);
+    assert.throws(() => prepareStage(ctx, request, f.options), /already verified.*eligible cleanup/i);
+    assert.throws(() => prepareStage(ctx, { ...request, role: 'engineer' }, f.options), /local HEAD differs from the published head/i);
     const live = prs.pop();
     await assert.rejects(resume, /no longer the open PR/i);
     prs.push(live);
