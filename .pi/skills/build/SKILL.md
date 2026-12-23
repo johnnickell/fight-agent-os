@@ -16,7 +16,9 @@ Use explicit [Sync](../sync/SKILL.md) for accepted-work integration, not an abbr
 
 Resolve [target context](../../../docs/engineering/PROJECT_CONTEXT.md#execution-and-substantive-planning-context),
 verify the exact approved TASK and blockers (a TICKET alone cannot start work). Use the assigned checkout and
-[installed project runbook](../../../docs/engineering/PROJECT_ENVIRONMENTS.md#use-from-pi).
+[installed project runbook](../../../docs/engineering/PROJECT_ENVIRONMENTS.md#use-from-pi). On ordinary resume,
+use the command and matching runbook Pi resolves from the [saved installation decision](../../../docs/engineering/PROJECT_ENVIRONMENTS.md#select-the-installation-for-isolated-builds),
+not a new choice from PATH or the historical intake context.
 For an unregistered project, use [its checkout rules](../../../docs/engineering/EXECUTION.md#branches-and-commits).
 Identify the [current deliverable and checks](../../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable).
 Give Work the comparison ref and verification goal; it resolves prerequisites, not a default application setup.

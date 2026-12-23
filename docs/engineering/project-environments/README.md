@@ -21,24 +21,25 @@ This is a source trace of published cleanup, not live Docker, ingress or GitHub 
 main, unpublished QA and cancellation, the separate prepared-runtime recovery internals, and Pi's delivery
 admission. Unrelated peer activity does not hold cleanup.
 
-## Switch the installation for a saved Pi Build
+## Select the installation on Build resume
 
-![Pi checks allocation, records the confirmed installation, and binds it to a later stage](pi-build-installation-switch.png)
+![Ordinary Build resume checks allocation and passes the saved installation to the next worker](pi-build-installation-switch.png)
 
-**Existing implementation at `d58604eafed07e62ed9c43e1b20ed7c70b3ba6bf`.**
-[Editable Python](pi-build-installation-switch.py) · [Operator procedure](../PROJECT_ENVIRONMENTS.md#switch-a-saved-build-before-its-first-runtime).
-Retrieve the traced source with `git show d58604eafed07e62ed9c43e1b20ed7c70b3ba6bf:<path>`.
+**Existing implementation at `d67980882d9fdf94eea44000ae649f4187cbb1a8`.**
+[Editable Python](pi-build-installation-switch.py) · [Operator procedure](../PROJECT_ENVIRONMENTS.md#select-the-installation-for-isolated-builds).
+Retrieve the traced source with `git show d67980882d9fdf94eea44000ae649f4187cbb1a8:<path>`.
+Later corrections kept this interaction and made the native command the sole registration check for managed resume.
+The allocation query checks both the exact checkout label and the Compose project label. A disagreement
+holds the switch without adding checks to published cleanup.
 
 | Step | Source and effect |
 |---|---|
-| 1–2 | The `fight-project-switch` handler in [`workflow-extension.ts`](../../../harness/pi/src/workflow-extension.ts) checks the original owner, saved checkout, pending edits and installations. [`runProject`](../../../harness/pi/src/workflow/project-command.mjs) sends the exact assignment to the successor command. [`ProjectEnvironment::run`](../../../scripts/Runtime/ProjectEnvironment.php) delegates `allocation` to [`ProjectCompose::requireUnallocated`](../../../scripts/Runtime/ProjectCompose.php), which reads runtime and recovery state, ingress binding and owned Docker resources, including stopped containers. A hold blocks the switch. |
-| 3 | The handler displays both verified executable paths and registration directories. After confirmation it repeats the checks and uses native Pi's `appendEntry` for `fight-build-project-switch-v1`. The complete entry records the old and new selections and the original checkpoint. A decline or failed recheck writes no decision. |
-| 4 | [`resolveBuild`](../../../harness/pi/src/build/repair-owner.mjs) reads `savedHistory` and calls `buildProjectSelection`. An identifiable incomplete append without dependent evidence does not select the successor; corrupt history or a missing confirmed executable holds continuation. The coordinator uses the result for the same Build and checkout. |
-| 5 | [`prepareStage` and `runStage`](../../../harness/pi/src/build/stages.mjs) call the same selection logic at admission, name the matching runbook and put the selected project into the worker binding. The bound `fight_project` tool reads that binding. |
+| 1 | `selectRecovered` in [`workflow-extension.ts`](../../../harness/pi/src/workflow-extension.ts) checks the owning session and original checkpoint. [`selectBuildProject`](../../../harness/pi/src/build/repair-owner.mjs) uses the managed choice only when the saved project, checkout and Work history permit it. |
+| 2 | [`project-command.mjs`](../../../harness/pi/src/workflow/project-command.mjs) resolves the managed choice and passes the original assignment to [`ProjectEnvironment`](../../../scripts/Runtime/ProjectEnvironment.php). The native allocation query validates the bound registration, then [`ProjectCompose::allocated`](../../../scripts/Runtime/ProjectCompose.php) checks runtime state, ingress and Docker without allocating resources. |
+| 3a–3b | If unallocated, Pi rechecks the evidence and records the command and reason with `appendEntry`. An allocated or recovering Build keeps the original command. An uncertain result holds the change. A complete saved decision is reused on reopen. |
+| 4 | [`prepareStage` and `runStage`](../../../harness/pi/src/build/stages.mjs) read the same saved selection at admission. Pi verifies the managed selection's registration natively and binds its command and matching guide. The worker's `fight_project` uses that binding. |
 
-This source trace follows the eligible switch and later stage binding. It omits ordinary startup, retirement,
-Sync and native resource inventory details. It is not evidence of a live Pi run, an actual allocation and stop,
-or a completed delivery.
+This trace shows selection and worker binding, not startup, teardown, Sync, or a live runtime observation.
 
 ## Pi assignment, retirement and restoration
 
@@ -49,7 +50,8 @@ or a completed delivery.
 [Editable Python](pi-assignment-flow.py) · [Shared runbook](../PROJECT_ENVIRONMENTS.md#use-from-pi).
 Retrieve the exact sources below with `git show 9d5b7b9ca7f89a3a2cb81accf0b01c7bdd7ded6e:<path>`.
 The advancing-base merges and Land closeout preserve the traced lifecycle paths. The later
-TASK-00825 merge updates finding instructions, not the actions or checks shown here.
+TASK-00825 merge updates finding instructions, not the actions or checks shown here. The current installation
+choice is described in the [resume view above](#select-the-installation-on-build-resume).
 
 | Arrow | Source and effect |
 |---|---|

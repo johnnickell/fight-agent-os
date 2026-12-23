@@ -126,17 +126,25 @@ final readonly class ProjectCompose
     /**
      * Checks native allocation and recovery evidence without starting or retiring resources
      */
-    public function requireUnallocated(string $supplier, ?string $task): void
+    public function allocated(string $supplier, ?string $task): bool
     {
         $target = $this->target;
-        Native::require(
-            !Native::exists($target->state()) && !Native::exists($target->cache()),
-            'The original checkout has runtime or recovery state, even if its services are stopped'
-        );
+        if (Native::exists($target->state()) || Native::exists($target->cache())) {
+            return true;
+        }
         $selection = ProjectRetirement::lookup($supplier, $target, $task);
-        Native::require($selection['binding'] === null, 'The original checkout has an ingress binding');
-        Native::require($this->containers() === [], 'The original checkout has Compose containers');
+        if ($selection['binding'] !== null) {
+            return true;
+        }
+        // Either label alone can reveal a conflict, even if another container matches both.
+        $byProject = $this->containers();
+        $byCheckout = $this->containers(byCheckout: true);
+        if ($byProject !== [] || $byCheckout !== []) {
+            return true;
+        }
         Teardown::requireAbsent($target);
+
+        return false;
     }
 
     /**
@@ -284,12 +292,13 @@ final readonly class ProjectCompose
      *
      * @return list<string>
      */
-    private function containers(bool $running = false, bool $servicesOnly = false): array
+    private function containers(bool $running = false, bool $servicesOnly = false, bool $byCheckout = false): array
     {
         $target = $this->target;
         $label = 'com.docker.compose.project';
+        $filter = $byCheckout ? $label.'.working_dir='.$target->checkout : $label.'='.$target->project;
         $rows = Native::lines(Native::text([
-            'docker', 'ps', ...($running ? [] : ['--all']), '--filter', 'label='.$label.'='.$target->project,
+            'docker', 'ps', ...($running ? [] : ['--all']), '--filter', 'label='.$filter,
             ...($servicesOnly ? ['--filter', 'label=com.docker.compose.service'] : []),
             '--format', '{{.ID}}\t{{.Label "'.$label.'"}}\t{{.Label "'.$label.'.working_dir"}}'
         ], $target->main));
