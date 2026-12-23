@@ -837,6 +837,6 @@
 | [TASK-00832](00832-TASK.md) | Remove global cleanup guards from published task worktrees | done | — |
 | [TASK-00833](00833-TASK.md) | Resume an adopted Build scope with pending Engineer edits | done | — |
 | [TASK-00834](00834-TASK.md) | Select the qualified fight-project installation automatically on Build resume | done | — |
-| [TASK-00835](00835-TASK.md) | Release the TASK lock when Sync stops or completes | ready-for-agent | — |
+| [TASK-00835](00835-TASK.md) | Release the TASK lock when Sync stops or completes | done | — |
 | [TASK-00836](00836-TASK.md) | Make simplicity the default in Work, Review and Simplify | done | — |
 <!-- /planning:records -->
