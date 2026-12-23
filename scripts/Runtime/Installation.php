@@ -644,7 +644,7 @@ final class Installation
     }
 
     /**
-     * Pins teardown identity and records the admitted delivery branch for retry
+     * Records the admitted delivery branch for retry and pins teardown identity
      */
     public function initializeTeardownLocator(bool $delivered = false): void
     {
