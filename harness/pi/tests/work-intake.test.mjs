@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import childProcess, { execFileSync } from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -321,33 +321,63 @@ test('TASK-only recovery continues an untouched reservation after shell inspecti
   await pi.close();
 });
 
-test('owning Build confirms a switch with pending edits and keeps them across restart and resume', async t => {
+test('owning Build confirms a switch after settled dispatches and keeps pending adopted Work across restart', async t => {
   const cwd = gitFixture(t), build = `/skill:build ${task}`;
   const initial = await adapter(cwd);
   assert.equal((await initial.input(build)).action, 'transform');
   const { run, project: original } = initial.entries.find(entry => entry.customType === 'fight-build-intake-v1').data;
   const { checkout } = initial.entries.at(-1).data;
-  const context = join(run, 'context.md'), attempt = join(run, 'engineer-01');
-  const start = { branch, checkout, head: git(checkout, 'rev-parse', 'HEAD'), repairsUsed: 0, repairLimit: 5 };
-  writeFileSync(join(run, 'ledger.md'), `- Prepared start: ${JSON.stringify(start)}\n`);
+  const context = join(run, 'context.md'), ledger = join(run, 'ledger.md');
+  const head = () => git(checkout, 'rev-parse', 'HEAD');
+  const commit = (path, message) => {
+    git(checkout, 'add', path);
+    git(checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', message);
+  };
+  const start = { branch, checkout, head: head(), repairsUsed: 0, repairLimit: 5 };
+  const prepared = `- Prepared start: ${JSON.stringify(start)}\n`;
+  writeFileSync(ledger, prepared);
   writeFileSync(context, 'The original Task context');
-  const sessions = join(attempt, 'sessions'), session = randomUUID();
-  mkdirSync(sessions, { recursive: true });
-  const logged = join(sessions, `fixture_${session}.jsonl`);
-  const header = JSON.stringify({ type: 'session', id: session, cwd: checkout }) + '\n';
   const inspected = action => JSON.stringify({ type: 'message', message: { role: 'assistant',
     content: [{ type: 'toolCall', name: 'fight_project', arguments: { action } }] } }) + '\n';
-  writeFileSync(logged, header + inspected('status'));
+  const attemptType = 'fight-build-sdk-attempt-v1';
+  const settle = (name, input, settledCandidate) => {
+    const attempt = join(run, name), sessions = join(attempt, 'sessions'), session = randomUUID();
+    const worker = { provider: 'fixture', model: 'model', thinking: 'medium' };
+    const dispatch = { ...start, ...worker, head: input, role: 'engineer', repair: false,
+      route: 'upstream-sdk-stage', workflow: 'build', task, base: cwd, context, attempt, parent: initial.sessionId,
+      project: original, requestDigest: createHash('sha256').update(name).digest('hex'), executionSettled: false };
+    const settled = { ...dispatch, id: randomUUID(), session, effective: worker, reason: null, acceptance: false,
+      state: 'completed', upstreamStatus: 'completed', executionSettled: true, admitted: true, settledCandidate };
+    mkdirSync(sessions, { recursive: true });
+    const logged = join(sessions, `fixture_${session}.jsonl`);
+    const header = JSON.stringify({ type: 'session', id: session, cwd: checkout }) + '\n';
+    writeFileSync(logged, header + inspected('status'));
+    writeFileSync(join(attempt, 'sdk-outcome.json'), JSON.stringify(settled));
+    initial.append(attemptType, dispatch);
+    initial.append(attemptType, settled);
+    return { dispatch, settled, logged, header };
+  };
   const staged = join(checkout, 'staged.txt'), pending = join(checkout, 'untracked.txt');
-  writeFileSync(staged, 'index'); git(checkout, 'add', 'staged.txt');
-  git(checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'Work candidate');
+  const record = join(checkout, 'planning/tasks/79111-TASK.md');
+  const originalTask = readFileSync(record, 'utf8') + '\nContinue unfinished Work.\n';
+  writeFileSync(record, originalTask);
+  git(checkout, 'add', record);
+  writeFileSync(staged, 'index');
+  commit(staged, 'Work candidate');
+  const from = head();
+  const { logged, header } = settle('engineer-01', start.head, { branch, head: from });
+  const edits = [{ before: 'Continue unfinished Work.', after: 'Continue unfinished Work under the approved amendment.' }];
+  writeFileSync(record, originalTask.replace(edits[0].before, edits[0].after));
+  commit(record, 'Approve scope amendment');
+  const adopted = head();
+  writeFileSync(ledger, `${prepared}- Scope decision: ${JSON.stringify({ from, head: adopted, decision: 'Approve the amendment.', edits })}\n`);
+  assert.equal((await initial.input(build)).action, 'transform', initial.notices.at(-1));
+  const scope = initial.entries.find(entry => entry.customType === 'fight-build-task-scope-v1');
+  assert.equal(scope.data.head, adopted);
   writeFileSync(staged, 'updated index'); git(checkout, 'add', 'staged.txt');
+  writeFileSync(staged, 'working file after staging');
   writeFileSync(pending, 'pending');
-  const settled = { ...start, route: 'upstream-sdk-stage', workflow: 'build', task, base: cwd, context, attempt, role: 'engineer',
-    parent: initial.sessionId, session, project: original, state: 'completed', executionSettled: true, admitted: true,
-    settledCandidate: { branch, head: git(checkout, 'rev-parse', 'HEAD') } };
-  writeFileSync(join(attempt, 'sdk-outcome.json'), JSON.stringify(settled));
-  initial.append('fight-build-sdk-attempt-v1', settled);
+  const { dispatch, settled } = settle('engineer-02', adopted, { branch, head: adopted, edits: revisionSnapshot(checkout).digest });
   await initial.close();
 
   const corrected = join(dirname(cwd), 'corrected install');
@@ -377,6 +407,11 @@ test('owning Build confirms a switch with pending edits and keeps them across re
   assert.match(stranger.notices.at(-1), /exact owning Build session/);
   await stranger.close();
   const pi = await adapter(cwd, initial.entries, initial.sessionId);
+  pi.ui.confirm = async () => false;
+  await pi.command('fight-project-switch', switchArgs);
+  assert.match(pi.notices.at(-1), /declined/);
+  assert.deepEqual(pi.entries, before);
+
   pi.ui.confirm = async () => assert.fail('No confirmation for an ineligible switch');
   writeFileSync(logged, header + inspected('up'));
   await pi.command('fight-project-switch', switchArgs);
@@ -386,14 +421,34 @@ test('owning Build confirms a switch with pending edits and keeps them across re
   await pi.command('fight-project-switch', switchArgs);
   assert.match(pi.notices.at(-1), /allocated even though stopped/);
   rmSync(marker);
-  pi.ui.confirm = async () => false;
+
+  pi.append(attemptType, { ...dispatch, attempt: join(run, 'engineer-03') });
   await pi.command('fight-project-switch', switchArgs);
-  assert.match(pi.notices.at(-1), /declined/);
+  assert.match(pi.notices.at(-1), /Cannot verify that the engineer attempt .*engineer-03 settled/);
+  pi.entries.pop();
+  const receipt = join(settled.attempt, 'sdk-outcome.json');
+  writeFileSync(receipt, JSON.stringify({ ...settled, executionSettled: false }));
+  pi.save();
+  await pi.command('fight-project-switch', switchArgs);
+  assert.match(pi.notices.at(-1), /Cannot verify that the engineer attempt .*engineer-02 settled/);
+  writeFileSync(receipt, JSON.stringify({ ...settled, id: randomUUID() }));
+  await pi.command('fight-project-switch', switchArgs);
+  assert.match(pi.notices.at(-1), /saved stage outcomes disagree with Pi history/);
+  writeFileSync(receipt, JSON.stringify(settled));
+  const dispatched = pi.entries.find(entry => entry.data === dispatch);
+  dispatched.data = { ...dispatch, requestDigest: '0'.repeat(64) };
+  pi.save();
+  await pi.command('fight-project-switch', switchArgs);
+  assert.match(pi.notices.at(-1), /outcome does not match its dispatch/);
+  dispatched.data = dispatch;
+  pi.save();
   assert.deepEqual(pi.entries, before);
+
   pi.ui.confirm = async () => { writeFileSync(pending, 'changed while confirming'); return true; };
   await pi.command('fight-project-switch', switchArgs);
-  assert.match(pi.notices.at(-1), /confirmed checkout, edits, or installation changed/);
+  assert.match(pi.notices.at(-1), /Pending edits differ from the settled Engineer handoff/);
   assert.deepEqual(pi.entries, before);
+  writeFileSync(pending, 'pending');
 
   const index = git(checkout, 'rev-parse', '--git-path', 'index');
   const indexBefore = readFileSync(index), snapshot = revisionSnapshot(checkout);
@@ -428,6 +483,11 @@ test('owning Build confirms a switch with pending edits and keeps them across re
   assert.equal(recovery.action, 'transform', resumed.notices.at(-1));
   assert.match(recovery.text, /0 used, 5 approved/);
   assert.ok(recovery.text.includes(executable));
+  assert.ok(recovery.text.includes(adopted));
+  assert.deepEqual(resumed.entries.filter(entry => entry.customType === attemptType), before.filter(entry => entry.customType === attemptType));
+  assert.deepEqual(resumed.entries.filter(entry => entry.customType === scope.customType), [scope]);
+  assert.deepEqual(resumed.entries.filter(entry => entry.customType === saved.customType), [saved]);
+  assert.deepEqual(readFileSync(index), indexBefore);
   assert.deepEqual(revisionSnapshot(checkout), snapshot);
   await resumed.close();
 });

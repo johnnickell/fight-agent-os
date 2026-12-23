@@ -520,10 +520,20 @@ export async function projectSwitchSubject(run, entries, cwd) {
       run.delivery || run.retirement || run.simplification) {
     throw Error('The original Build has publication or pending recovery; reconcile it on the saved tools');
   }
-  const attempts = entries.filter(entry => attemptEntry(entry) && entry.data.task === run.task && entry.data.workflow === 'build' &&
-    entry.data.context === run.context).map(entry => entry.data);
-  if (attempts.some(row => row.executionSettled !== true || row.role === 'land' || row.revisionPublication || row.deliveryPublication)) {
-    throw Error('The original Build has a running or uncertain attempt, or has entered delivery');
+  const history = entries.filter(entry => attemptEntry(entry) && entry.data.task === run.task && entry.data.workflow === 'build' &&
+    entry.data.context === run.context);
+  const pending = outstandingAttempt(history);
+  if (pending) throw unsettledAttempt(pending);
+  for (const [index, { data }] of history.entries()) {
+    if (data.executionSettled !== true && !matchesDispatch(data, history[index + 1]?.data ?? {})) {
+      throw reconcileStage(data, 'The saved outcome does not match its dispatch');
+    }
+  }
+  const attempts = history.filter(({ data }) => data.executionSettled === true).map(({ data }) => data);
+  const uncertain = attempts.find(row => row.state === 'uncertain');
+  if (uncertain) throw unsettledAttempt(uncertain);
+  if (attempts.some(row => row.role === 'land' || row.revisionPublication || row.deliveryPublication)) {
+    throw Error('The original Build has entered delivery');
   }
   for (const dir of await list(run.run)) {
     if (!dir.isDirectory()) continue;
