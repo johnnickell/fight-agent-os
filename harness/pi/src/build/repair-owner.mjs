@@ -48,36 +48,39 @@ export function buildProjectSelection(entries, { task, parent, run, base, interr
     buildCheckpoint(entry) && (!attemptEntry(entry) || entry.data.workflow === 'build'));
   const intake = related.find(entry => entry.customType === intakeType && entry.data.run === run);
   const attempts = related.filter(entry => attemptEntry(entry) && typeof entry.data.context === 'string' && dirname(entry.data.context) === run);
-  const original = intake?.data.project ?? attempts.at(-1)?.data.project;
   const switches = related.filter(entry => entry.customType === projectSwitchType && entry.data.run === run);
-  const [decision] = switches, index = related.indexOf(decision);
-  if (interrupted) {
-    const priorSelections = attempts.filter(entry => entry.data.project && (!decision || related.indexOf(entry) < index));
-    const initial = intake?.data.project ?? priorSelections[0]?.data.project;
-    if (priorSelections.some(entry => !isDeepStrictEqual(entry.data.project, initial))) {
-      throw Error(`${task}: a saved stage uses another fight-project selection without a matching decision. Reconcile the original Pi session; do not fall back.`);
+  if (!switches.length && !interrupted) return { project: intake?.data.project ?? attempts.at(-1)?.data.project };
+  const original = intake?.data.project ?? attempts.find(entry => entry.data.project)?.data.project;
+  let project = original, prior, decision;
+  for (const [index, entry] of related.entries()) {
+    if (attempts.includes(entry)) {
+      if ((decision || entry.data.project || switches.length) && !isDeepStrictEqual(entry.data.project, project)) {
+        throw Error(`${task}: a saved stage uses another fight-project selection without a matching decision. Reconcile the original Pi session; do not fall back.`);
+      }
+      prior = entry;
     }
+    if (!switches.includes(entry)) continue;
+    const { data } = entry, from = project;
+    const scope = activeScope(related.slice(0, index), task);
+    const subject = prior?.data ?? decision?.data;
+    const candidate = prior ? (scope?.afterEntry === prior.id ? scope : historyCandidate(prior.data)) : subject;
+    if (data.parent !== parent || data.base !== base || data.afterEntry !== related[index - 1]?.id ||
+        !from || !isDeepStrictEqual(data.from, from) || !data.to || data.to.slug !== from.slug || data.to.main !== from.main ||
+        (data.to.supplier ?? data.to.installation) !== (from.supplier ?? from.installation) ||
+        !!(!data.to.supplier || data.to.supplierOptional) !== !!(!from.supplier || from.supplierOptional) ||
+        !(data.confirmed === true || ['managed default', `managed pilot for ${from.slug}`].includes(data.reason)) ||
+        (subject && (subject.checkout !== data.checkout || candidate.branch !== data.branch || candidate.head !== data.head))) {
+      throw Error(`${task}: saved fight-project switch does not match the original Build checkpoint. Reconcile the owning session; do not fall back.`);
+    }
+    project = data.to;
+    decision = entry;
   }
-  if (!decision) return { project: original };
-  const data = decision.data;
-  const prior = related.slice(0, index).filter(entry => attempts.includes(entry)).at(-1);
-  const from = intake?.data.project ?? prior?.data.project;
-  const scope = activeScope(related.slice(0, index), task);
-  const candidate = prior && (scope?.afterEntry === prior.id ? scope : historyCandidate(prior.data));
-  if (switches.length !== 1 || data.parent !== parent || data.base !== base || data.afterEntry !== related[index - 1]?.id ||
-      !from || !isDeepStrictEqual(data.from, from) || !data.to || data.to.slug !== from.slug || data.to.main !== from.main ||
-      (data.to.supplier ?? data.to.installation) !== (from.supplier ?? from.installation) ||
-      !!(!data.to.supplier || data.to.supplierOptional) !== !!(!from.supplier || from.supplierOptional) ||
-      !(data.confirmed === true || ['managed default', `managed pilot for ${from.slug}`].includes(data.reason)) ||
-      (prior && (prior.data.checkout !== data.checkout || candidate.branch !== data.branch || candidate.head !== data.head)) ||
-      related.slice(index + 1).some(entry => attempts.includes(entry) && !isDeepStrictEqual(entry.data.project, data.to))) {
-    throw Error(`${task}: saved fight-project switch does not match the original Build checkpoint. Reconcile the owning session; do not fall back.`);
-  }
+  if (!decision) return { project };
   try {
-    projectSelectionFiles(data.to);
-    requireSameRegistration(data.to, base, { historical: data.confirmed === true });
+    projectSelectionFiles(project);
+    requireSameRegistration(project, base, { historical: decision.data.confirmed === true });
   } catch (error) { throw Error(`Confirmed fight-project selection unavailable: ${error.message}`); }
-  return { project: data.to, projectSwitch: decision };
+  return { project, projectSwitch: decision, projectRegistration: original.installation };
 }
 
 function preparedStart(run) {
@@ -524,13 +527,14 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
   });
 }
 
-/** Select before first allocation, otherwise keep the original assignment and installation */
+/** Select for a settled unallocated assignment, otherwise keep its owning installation */
 export async function selectBuildProject(run, entries, cwd, target, recheck) {
   const from = run.project;
-  if (!from || from.main || run.projectSwitch || !target || run.refusals?.length || run.retryWarning || run.reviewHead ||
+  if (!from || from.main || !target || run.refusals?.length || run.retryWarning || run.reviewHead ||
       run.needsScopeCheckpoint || run.pendingAdoption || run.publicationIssue || run.publication || run.merged || run.restoration ||
-      run.reopening || run.closeout || run.delivery || run.retirement || run.simplification) return;
-  const selected = managedProjectSelection(from);
+      run.reopening || run.closeout || run.delivery || run.retirement || run.retirementPending || run.simplification) return;
+  const managed = () => managedProjectSelection(from, run.projectRegistration);
+  const selected = managed();
   if (!selected) return;
   const { project: to, reason } = selected;
   const history = entries.filter(entry => attemptEntry(entry) && entry.data.task === run.task && entry.data.workflow === 'build' &&
@@ -572,7 +576,7 @@ export async function selectBuildProject(run, entries, cwd, target, recheck) {
     const workers = row.reviewPair ? Object.entries(row.reviewPair.workers ?? {}) : [['', row]];
     if (!workers.length || workers.some(([pass, worker]) => pass ? !['standards', 'spec'].includes(pass) ||
         worker.attempt !== join(row.attempt, pass) : worker !== row)) throw Error('The settled worker history is unavailable');
-    for (const [, worker] of workers) if (worker.admitted && await workerChangedRuntime(worker, before.checkout)) return;
+    for (const [, worker] of workers) if (worker.admitted && await workerRuntimeUnsettled(worker, before.checkout)) return;
   }
   const files = [projectSelectionFiles(from), projectSelectionFiles(to)];
   const unallocated = async project => {
@@ -581,13 +585,13 @@ export async function selectBuildProject(run, entries, cwd, target, recheck) {
       if (result.completed[0] === 'unallocated') return true;
       if (result.completed[0] === 'allocated') return false;
     }
-    throw Error(`${result.diagnostic ?? 'fight-project could not verify first allocation'}. Verify the original runtime and recovery state; the saved selection is unchanged.`);
+    throw Error(`${result.diagnostic ?? 'fight-project could not verify current allocation'}. Verify the original runtime and recovery state; the saved selection is unchanged.`);
   };
   // The qualified command can inspect the original registration even when the saved executable lacks this query.
   if (!await unallocated({ ...from, source: to.source, command: to.command }) ||
       to.installation !== from.installation && !await unallocated(to)) return;
   await recheck();
-  if (!isDeepStrictEqual(before, subject()) || !isDeepStrictEqual(selected, managedProjectSelection(from)) ||
+  if (!isDeepStrictEqual(before, subject()) || !isDeepStrictEqual(selected, managed()) ||
       !isDeepStrictEqual(files, [projectSelectionFiles(from), projectSelectionFiles(to)])) {
     throw Error('The checkout, edits or installation changed during inspection. Recheck the original Build before continuing.');
   }
@@ -595,15 +599,16 @@ export async function selectBuildProject(run, entries, cwd, target, recheck) {
   return { ...facts, parent: run.parent, run: run.run, afterEntry: run.checkpoint, from, to, reason };
 }
 
-async function workerChangedRuntime(worker, checkout) {
+async function workerRuntimeUnsettled(worker, checkout) {
   const dir = join(worker.attempt, 'sessions');
   const files = (await list(dir)).filter(file => file.isFile() && file.name.endsWith(`_${worker.session}.jsonl`));
   if (!sessionId.test(worker.session) || files.length !== 1 || await realpath(dir) !== dir) {
-    throw Error('The settled worker history is unavailable; first allocation cannot be verified');
+    throw Error('The settled worker history is unavailable; current allocation cannot be verified');
   }
   const file = await open(join(dir, files[0].name), 'r');
   try {
     let header;
+    const pending = new Map();
     for await (const line of file.readLines()) {
       if (!header) {
         header = JSON.parse(line);
@@ -612,16 +617,23 @@ async function workerChangedRuntime(worker, checkout) {
       }
       if (!line.includes('fight_project')) continue;
       const entry = JSON.parse(line);
-      if (entry.type !== 'message' || entry.message?.role !== 'assistant' || !Array.isArray(entry.message.content)) continue;
-      for (const call of entry.message.content) {
+      if (entry.type !== 'message') continue;
+      const message = entry.message;
+      if (message?.role === 'toolResult' && message.toolName === 'fight_project' && message.isError === false &&
+          message.details?.checkout === checkout && message.details.action === pending.get(message.toolCallId) &&
+          typeof message.details.ok === 'boolean') pending.delete(message.toolCallId);
+      if (message?.role !== 'assistant' || !Array.isArray(message.content)) continue;
+      for (const call of message.content) {
         if (call.type === 'toolCall' && call.name === 'fight_project' &&
             !['logs', 'status'].includes(call.arguments?.action) &&
             !(call.arguments?.action === 'down' && call.arguments?.qaCheckout && call.arguments.qaCheckout !== checkout)) {
-          return true;
+          if (typeof call.id !== 'string' || pending.has(call.id)) return true;
+          pending.set(call.id, call.arguments?.action);
         }
       }
     }
     if (!header) throw Error('Worker session is empty');
+    return pending.size > 0;
   } finally { await file.close(); }
 }
 

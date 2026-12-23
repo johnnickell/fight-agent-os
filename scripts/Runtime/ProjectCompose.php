@@ -25,10 +25,18 @@ final readonly class ProjectCompose
      *
      * @phpstan-param list<string> $completed
      * @phpstan-param array<string,mixed>|null $binding
+     * @phpstan-param list<string> $arguments
      * @return array<string,mixed>
      */
-    public function run(string $supplier, ?string $task, string $action, array &$completed, ?array $binding): array
-    {
+    public function run(
+        string $supplier,
+        ?string $task,
+        string $action,
+        array &$completed,
+        ?array $binding,
+        array $arguments,
+        bool $runtimeOnly
+    ): array {
         $target = $this->target;
         $checkout = $target->checkout;
         $state = $target->state();
@@ -36,11 +44,16 @@ final readonly class ProjectCompose
         $prepared = $target->isolated ? (
             Native::exists($state.'/task.env') || Native::exists($state.'/down.json')
         ) : Native::exists($state.'/secrets/tooling.json');
-        if ($action === 'up') {
+        if ($action === 'up' || $action === 'exec' || $runtimeOnly) {
             Native::require(
                 !Native::exists($state.'/domain-retirement.json') && !Native::exists($state.'/finish.json'),
                 'Retirement is pending; repeat down on the original checkout'
             );
+        }
+        if ($action === 'exec' || $runtimeOnly) {
+            Native::require(!$prepared && !$target->hasRecoveryLocator(), 'Use the original prepared runtime tools');
+        }
+        if ($action === 'up') {
             if ($prepared) {
                 Native::require($supplier === $target->main, 'Use the prepared runtime’s original ingress supplier');
                 $urls = [];
@@ -60,6 +73,16 @@ final readonly class ProjectCompose
             return [];
         }
         $pinned = $target->verifyComposeDaemon();
+        if ($action === 'exec' && $target->isolated) {
+            Native::require($pinned, 'No managed Compose allocation; use up on its owning installation');
+        }
+        if ($runtimeOnly) {
+            Native::require(
+                $target->hasRegisteredSource() && ($pinned || !$target->hasLocator()) && !Teardown::hasReservedBuilder($target),
+                'Runtime-only teardown requires the original registered managed Compose assignment'
+            );
+            $this->containers(byCheckout: true);
+        }
         $disposable = $action === 'down' && $target->isolated;
         if ($disposable) {
             $remaining = Teardown::remainingCompose($target);
@@ -82,7 +105,7 @@ final readonly class ProjectCompose
         $inspect = $action === 'status' || $action === 'logs';
         $running = $this->containers(servicesOnly: $inspect);
         if ($base === []) {
-            Native::require(!$disposable && $running === [], 'Original Compose model missing; resources retained');
+            Native::require($action !== 'exec' && !$disposable && $running === [], 'Original Compose model missing');
             $completed[] = 'source_only';
 
             return match ($action) {
@@ -111,7 +134,7 @@ final readonly class ProjectCompose
                     'Named HTTPS binding differs from the selected checkout declaration'
                 );
             }
-        } elseif (!$inspect && $task === null && isset($profile['https_preview'])) {
+        } elseif ($action === 'exec' || (!$inspect && $task === null && isset($profile['https_preview']))) {
             $binding = ProjectRetirement::lookup($supplier, $target, $task)['binding'];
         }
         if (!$inspect && !$prepared) {
@@ -122,6 +145,11 @@ final readonly class ProjectCompose
             return $this->inspect($base, $environment, $action, $completed);
         }
         $command = [...$base, '--profile', '*'];
+        if ($action === 'exec') {
+            [$exit] = Native::process([...$command, 'exec', '-T', '--', ...$arguments], $checkout, $environment, timeout: null);
+
+            return ['exit' => $exit];
+        }
         if ($action === 'up') {
             if ($target->isolated && !$pinned) {
                 Native::require(!$target->hasLocator(), 'Resume the original checkout runtime or retirement tools');
@@ -180,10 +208,8 @@ final readonly class ProjectCompose
         if (Native::exists($target->state()) || Native::exists($target->cache())) {
             return true;
         }
-        $selection = ProjectRetirement::lookup($supplier, $target, $task);
-        if ($selection['binding'] !== null) {
-            return true;
-        }
+        // An enrolled name can outlive its containers; still verify its original registry.
+        ProjectRetirement::lookup($supplier, $target, $task);
         // Either label alone can reveal a conflict, even if another container matches both.
         $byProject = $this->containers();
         $byCheckout = $this->containers(byCheckout: true);

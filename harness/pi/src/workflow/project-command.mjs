@@ -63,8 +63,8 @@ export function requireSameRegistration(project, root, { historical = false } = 
 }
 
 // Only explicit owner-managed selections can replace a saved command; PATH is not consulted here.
-export function managedProjectSelection(from) {
-  const file = join(from.installation, 'var/project-installations.json');
+export function managedProjectSelection(from, originalRegistration = from.installation) {
+  const file = join(originalRegistration, 'var/project-installations.json');
   let choices;
   try { choices = JSON.parse(readFileSync(file, 'utf8')); }
   catch (error) {
@@ -74,7 +74,7 @@ export function managedProjectSelection(from) {
   const pilot = Object.hasOwn(choices?.pilots ?? {}, from.slug);
   const choice = pilot ? choices.pilots[from.slug] : choices?.default;
   if (choice === undefined) return;
-  const { source, registration = from.installation } = choice ?? {};
+  const { source, registration = originalRegistration } = choice ?? {};
   if (![source, registration].every(path => typeof path === 'string' && isAbsolute(path))) {
     throw Error(`Use absolute source and registration directories in ${file}.`);
   }

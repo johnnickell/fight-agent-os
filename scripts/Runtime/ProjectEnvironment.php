@@ -34,13 +34,16 @@ final class ProjectEnvironment
     public static function run(string $source, array $args): int
     {
         [$slug, $action, $selector] = array_pad($args, 3, '');
+        $command = array_slice($args, 3);
+        $runtimeOnly = $action === 'down' && $command === ['--runtime-only'];
         $main = $selector === '--main';
         $hasTask = preg_match('/^TASK-\d{5}$/D', $selector) === 1;
         Native::require(
-            count($args) === 3
-            && in_array($action, ['worktree', 'up', 'status', 'logs', 'stop', 'down', 'allocation'], true)
-            && ($main ? !in_array($action, ['worktree', 'allocation'], true) : $hasTask),
-            'Use project SLUG {worktree|up|status|logs|stop|down|allocation} {TASK-NNNNN|--main}'
+            ($action === 'exec' ? count($command) >= 2 && preg_match('/^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$/D', $command[0]) === 1
+                : ($command === [] || $runtimeOnly)
+                    && in_array($action, ['worktree', 'up', 'status', 'logs', 'stop', 'down', 'allocation', 'output'], true))
+            && ($main ? !$runtimeOnly && !in_array($action, ['worktree', 'allocation'], true) : $hasTask),
+            'Invalid lifecycle arguments; see fight-project --help'
         );
         $task = $main ? null : $selector;
         $result = ['slug' => $slug, 'task' => $task, 'action' => $action];
@@ -57,10 +60,17 @@ final class ProjectEnvironment
             $boundCheckout = getenv('FIGHT_PROJECT_CHECKOUT');
             $boundBranch = getenv('FIGHT_PROJECT_BRANCH');
             Native::require(
-                $action !== 'allocation'
+                ($action !== 'allocation' && !$runtimeOnly)
                     || ($boundCheckout !== false && $boundBranch !== false && $boundRoot !== false),
-                'Allocation inspection needs the exact registered TASK checkout, branch and project root'
+                'This action needs the exact registered TASK checkout, branch and project root'
             );
+            if ($runtimeOnly) {
+                Native::require(
+                    str_starts_with((string) $boundBranch, 'feature/') && getenv('FIGHT_PROJECT_RETIRE_OID') === false
+                        && getenv('FIGHT_PROJECT_RETIRE_PR') === false && getenv('FIGHT_PROJECT_RETIRE_OUTCOME') === false,
+                    'Runtime-only teardown needs the original isolated Build, not delivery or disposable QA evidence'
+                );
+            }
             if ($action === 'worktree' && $task !== null && getenv('FIGHT_PROJECT_PLAN_REOPENING') === '1') {
                 Native::require(
                     $boundCheckout === false && $boundBranch !== false
@@ -103,6 +113,13 @@ final class ProjectEnvironment
 
                 return 0;
             }
+            if ($action === 'output') {
+                $output = $target->outputPath($target->checkout.'/var');
+                WorktreeLayout::check($output);
+                $result += ['runtime_output' => $output];
+
+                return 0;
+            }
             if ($action === 'down' && $task !== null) {
                 $caller = getenv('FIGHT_PROJECT_CALLER') ?: getcwd();
                 Native::require(
@@ -114,15 +131,25 @@ final class ProjectEnvironment
             if ($task !== null && in_array($action, ['stop', 'down'], true) && $target->hasRegisteredSource()) {
                 $selection = ProjectRetirement::lookup($supplier, $target, $task);
             }
+            $compose = new ProjectCompose($target);
             $binding = $selection['binding'] ?? null;
-            $result += (new ProjectCompose($target))->run($supplier, $task, $action, $completed, $binding);
-            if ($action === 'down' && $task !== null) {
+            $result += $compose->run($supplier, $task, $action, $completed, $binding, $command, $runtimeOnly);
+            if ($action === 'exec') {
+                return (int) $result['exit'];
+            }
+            if ($runtimeOnly) {
+                WorktreeRemoval::removeSettings($target);
+                Native::require(!$compose->allocated($supplier, $task), 'Runtime teardown is not complete');
+                $completed[] = 'unallocated';
+            } elseif ($action === 'down' && $task !== null) {
                 ProjectRetirement::finish($supplier, $target, $task, $selection, $completed);
             }
         } catch (\RuntimeException $error) {
             throw new \RuntimeException($slug.' '.$action.': '.$error->getMessage(), previous: $error);
         } finally {
-            echo Native::json($result + ['completed' => $completed])."\n";
+            if ($action !== 'exec') {
+                echo Native::json($result + ['completed' => $completed])."\n";
+            }
         }
 
         return 0;

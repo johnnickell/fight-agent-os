@@ -426,8 +426,8 @@ test('owning Build selects a managed pilot after settled dispatches and keeps pe
   const { dispatch, settled } = settle('engineer-02', adopted, { branch, head: adopted, edits: revisionSnapshot(checkout).digest });
   await initial.close();
 
-  const corrected = join(dirname(cwd), 'corrected install');
-  for (const source of [original.source, corrected]) {
+  const corrected = join(dirname(cwd), 'corrected install'), latest = join(dirname(cwd), 'latest install');
+  for (const source of [original.source, corrected, latest]) {
     mkdirSync(join(source, 'docs/engineering'), { recursive: true });
     mkdirSync(join(source, 'bin'), { recursive: true });
     writeFileSync(join(source, 'docs/engineering/PROJECT_ENVIRONMENTS.md'), source);
@@ -435,28 +435,31 @@ test('owning Build selects a managed pilot after settled dispatches and keeps pe
   const executable = join(corrected, 'bin/project'), registry = join(corrected, 'var/projects.json');
   writeFileSync(join(original.source, 'bin/project'), '#!/bin/sh\nexit 3\n');
   chmodSync(join(original.source, 'bin/project'), 0o700);
+  const latestCommand = join(latest, 'bin/project');
   writeFileSync(executable, 'Controlled corrected command', { mode: 0o700 });
+  writeFileSync(latestCommand, 'Controlled latest command', { mode: 0o700 });
   mkdirSync(dirname(registry));
   writeFileSync(registry, JSON.stringify({ target: cwd }));
   let allocation = 'unallocated';
   const probes = [];
   const originalMustNotRun = () => assert.fail('The legacy command cannot handle the allocation probe');
+  const inspectAllocation = (args, { env }) => {
+    assert.deepEqual(args, ['target', 'allocation', task]);
+    assert.equal(env.FIGHT_PROJECT_ROOT, cwd);
+    assert.equal(env.FIGHT_PROJECT_CHECKOUT, checkout);
+    assert.equal(env.FIGHT_PROJECT_BRANCH, branch);
+    const installation = env.FIGHT_PROJECT_INSTALLATION;
+    probes.push(installation);
+    assert.ok([original.installation, corrected].includes(installation));
+    assert.equal(env.FIGHT_INGRESS_SUPPLIER ?? installation, original.installation);
+    const resolved = JSON.parse(registration(cwd, { env }).stdout);
+    const diagnostic = resolved.slug !== 'target' ? 'Project registration differs from the original assignment' :
+      allocation === 'uncertain' ? 'Cannot inspect the original Docker engine' : '';
+    return { code: diagnostic ? 1 : 0, diagnostic,
+      report: { slug: 'target', task, action: 'allocation', checkout, completed: diagnostic ? [] : [allocation] } };
+  };
   mockProjectExecutor(t, new Map([[original.command, originalMustNotRun], [realpathSync(original.command), originalMustNotRun],
-    [executable, (args, { env }) => {
-      assert.deepEqual(args, ['target', 'allocation', task]);
-      assert.equal(env.FIGHT_PROJECT_ROOT, cwd);
-      assert.equal(env.FIGHT_PROJECT_CHECKOUT, checkout);
-      assert.equal(env.FIGHT_PROJECT_BRANCH, branch);
-      const installation = env.FIGHT_PROJECT_INSTALLATION;
-      probes.push(installation);
-      assert.ok([original.installation, corrected].includes(installation));
-      assert.equal(env.FIGHT_INGRESS_SUPPLIER ?? installation, original.installation);
-      const resolved = JSON.parse(registration(cwd, { env }).stdout);
-      const diagnostic = resolved.slug !== 'target' ? 'Project registration differs from the original assignment' :
-        allocation === 'uncertain' ? 'Cannot inspect the original Docker engine' : '';
-      return { code: diagnostic ? 1 : 0, diagnostic,
-        report: { slug: 'target', task, action: 'allocation', checkout, completed: diagnostic ? [] : [allocation] } };
-    }]]));
+    [executable, inspectAllocation], [latestCommand, inspectAllocation]]));
   const config = join(original.installation, 'var/project-installations.json');
   writeFileSync(config, JSON.stringify({ pilots: { 'other-project': { source: corrected } } }));
   assert.equal(projectLifecycle(cwd, { isolatedBuild: true }).command, original.command, 'Only the named pilot uses B');
@@ -552,6 +555,40 @@ test('owning Build selects a managed pilot after settled dispatches and keeps pe
     assert.deepEqual(resumed.entries.filter(entry => entry.customType === saved.customType), [saved]);
   } finally { native.mock.restore(); syncBuiltinESMExports(); }
   await resumed.close();
+
+  writeFileSync(config, JSON.stringify({ pilots: { target: { source: latest, registration: corrected } } }));
+  const neverAllocated = await reopen([...resumed.entries]);
+  assert.equal((await neverAllocated.input(build)).action, 'transform', neverAllocated.notices.at(-1));
+  assert.deepEqual(neverAllocated.entries.filter(entry => entry.customType === decisionType).map(entry => entry.data.to.command),
+    [executable, latestCommand]);
+  await neverAllocated.close();
+  const continued = await reopen(resumed.entries);
+  continued.save();
+  const settledUp = JSON.stringify({ type: 'message', message: { role: 'toolResult', toolName: 'fight_project',
+    toolCallId: 'up-1', isError: false, details: { ok: true, checkout, action: 'up' } } }) + '\n';
+  const started = inspected('up').replace('"type":"toolCall"', '"type":"toolCall","id":"up-1"');
+  writeFileSync(logged, header + started + settledUp);
+  allocation = 'allocated';
+  assert.equal((await continued.input(build)).action, 'transform', continued.notices.at(-1));
+  assert.deepEqual(continued.entries.filter(entry => entry.customType === decisionType), [saved]);
+  allocation = 'unallocated';
+  writeFileSync(logged, header + started);
+  assert.equal((await continued.input(build)).action, 'transform', continued.notices.at(-1));
+  assert.deepEqual(continued.entries.filter(entry => entry.customType === decisionType), [saved], 'An unconfirmed effect keeps B');
+  writeFileSync(logged, header + started + settledUp);
+  assert.equal((await continued.input(build)).action, 'transform', continued.notices.at(-1));
+  const choices = continued.entries.filter(entry => entry.customType === decisionType);
+  assert.equal(choices.length, 2, 'Verified absence after settled runtime work does not pin B');
+  assert.deepEqual(choices[0], saved);
+  assert.deepEqual(choices[1].data.from, saved.data.to);
+  assert.equal(choices[1].data.to.command, latestCommand);
+  assert.deepEqual(readFileSync(index), indexBefore);
+  assert.deepEqual(revisionSnapshot(checkout), snapshot);
+  await continued.close();
+  const repeated = await reopen(continued.entries);
+  assert.equal((await repeated.input(build)).action, 'transform', repeated.notices.at(-1));
+  assert.deepEqual(repeated.entries.filter(entry => entry.customType === decisionType), choices);
+  await repeated.close();
 });
 
 test('Build binds main only when selected explicitly and preserves it on resume', async t => {
