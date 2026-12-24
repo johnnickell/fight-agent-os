@@ -181,12 +181,13 @@ final class IngressControl
         $hosts = array_values(array_unique($matches[1]));
         sort($hosts);
         $preview = [];
-        $ids = [];
-        foreach (['fight-https-preview', 'fight-https-preview-app'] as $service) {
-            array_push($ids, ...Native::lines(Native::text(['docker', 'ps', '-q', '--filter',
-                'label=com.docker.compose.service='.$service], $supplier)));
-        }
+        $ids = Native::lines(Native::text(['docker', 'ps', '-q', '--filter',
+            'label=com.docker.compose.project', '--filter', 'network='.Ingress::PROJECT], $supplier));
         foreach ($ids === [] ? [] : Native::query(['docker', 'inspect', ...$ids], $supplier) as $item) {
+            $service = $item['Config']['Labels']['com.docker.compose.service'] ?? '';
+            if (!preg_match('/^fight-https-preview(?:-|$)/D', $service)) {
+                continue;
+            }
             foreach ($item['Config']['Env'] ?? [] as $value) {
                 if (str_starts_with($value, 'VIRTUAL_HOST=')) {
                     $preview[substr($value, strlen('VIRTUAL_HOST='))] = true;
@@ -232,9 +233,7 @@ final class IngressControl
             $target = IngressClient::target($root, $path === $root ? null : $path);
             $binding = DomainBinding::current($target, $supplier);
             $bound = $binding['host'] ?? null;
-            if (isset($binding['named_app'])) {
-                $hosts[] = $binding['named_app']['host'];
-            }
+            array_push($hosts, ...array_values($binding['named_apps'] ?? []));
             if (($binding['mailpit'] ?? false) === $target->project && $bound !== null) {
                 $inbox = DomainBinding::mailHost($bound);
                 Native::require($inbox !== null, 'Invalid derived Mailpit inbox name');

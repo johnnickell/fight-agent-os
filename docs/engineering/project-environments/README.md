@@ -87,6 +87,24 @@ navigation to its returned URLs over enrolled HTTPS) was not run by operator dir
 URL transfer and native HTTPS were observed separately; the combined check belongs to the Slim
 rollout in [TASK-00773](../../../planning/tasks/00773-TASK.md#coordination).
 
+## Managed HTTPS routes
+
+![Managed startup selects and withdraws routes; the supplier forwards an admitted hostname to its gateway, private relay and backend](managed-routes.png)
+
+**Existing implementation at `045eb10c99ab93b6345e6169ffc602ece68ad6de`.**
+[Editable Python](managed-routes.py) · [Project declarations](../PROJECT_ENVIRONMENTS.md#supply-selected-inputs-to-compose).
+Retrieve exact source with `git show 045eb10c99ab93b6345e6169ffc602ece68ad6de:<path>`.
+
+| Arrow | Source and effect |
+|---|---|
+| 1 | [`ProjectCompose::start`](../../../scripts/Runtime/ProjectCompose.php) calls [`IngressPreview::routes`](../../../scripts/Runtime/IngressPreview.php) with the exact checkout binding. Every assigned app must match a declared backend by slug. A private tool needs its own declared endpoint and a grant for this checkout. |
+| 2–3 | `IngressPreview::withdraw` removes saved gateway/relay pairs no longer selected. `ProjectCompose::start` starts services and checks readiness before `IngressPreview::start` rechecks the binding. |
+| 4 | `IngressPreview::deploy` offers a gateway/relay pair per route. The suffix is empty for the site, `-app-SLUG` for an app and `-tool-NAME` for a tool. The supplier's [`routes.tmpl`](../../../etc/docker/ingress/routes.tmpl) compares the offer to the exact host and binding; a managed tool also needs the checkout and Compose grant to match. |
+| A–C | The supplier fronts TLS for the admitted hostname and forwards to its gateway. The gateway uses a route-specific Unix socket to reach the relay. The relay forwards to the fixed service endpoint on the declared private network. `IngressPreview::start` returns a URL only after `Ingress::live` verifies it. |
+
+This is a source trace for managed startup and restart, not a live observation. It omits registry upgrades,
+standalone legacy refresh, HTTP and WebSocket header checks, and full `stop` and `down` teardown.
+
 ## Managed project startup
 
 ![The shared command resolves existing bindings, runs project preparation and readiness around Compose, and verifies HTTPS](managed-startup.png)

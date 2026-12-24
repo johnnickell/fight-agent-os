@@ -496,7 +496,7 @@
 | [TASK-00837](00837-TASK.md) | Require additional verification to address a concrete risk | done | — |
 | [TASK-00838](00838-TASK.md) | Expose verified relay identity for managed HTTPS previews | ready-for-agent | — |
 | [TASK-00839](00839-TASK.md) | Make QA responsible for preparing and retiring disposable fixtures | done | — |
-| [TASK-00840](00840-TASK.md) | Support private HTTPS tools and multiple named apps per project | ready-for-agent | — |
+| [TASK-00840](00840-TASK.md) | Support private HTTPS tools and multiple named apps per project | done | — |
 | [TASK-00841](00841-TASK.md) | Isolate ingress fixtures in Work and QA | done | — |
 | [TASK-00843](00843-TASK.md) | Extract six provider-independent delivery skills | ready-for-agent | — |
 | [TASK-00844](00844-TASK.md) | Keep selected planning, design, engineering and delivery skills portable | ready-for-agent | — |

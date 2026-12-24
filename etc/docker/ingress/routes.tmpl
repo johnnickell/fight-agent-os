@@ -2,7 +2,7 @@
 {{ $registry := fromJson (include "/run/fight-ingress/hosts.json") }}
 {{ $zonePattern := "local\\.([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}" }}
 {{ $label := "[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?" }}
-{{ $knownRegistry := and (kindIs "map" $registry) (has (toString $registry.version) (list "1" "2" "3")) (kindIs "map" $registry.projects) }}
+{{ $knownRegistry := and (kindIs "map" $registry) (has (toString $registry.version) (list "1" "2" "3" "4")) (kindIs "map" $registry.projects) }}
 {{ $claims := groupBy (where $ "Env.FIGHT_LOCAL_INGRESS" "1") "Env.VIRTUAL_HOST" }}
 {{ $toolRoutes := dict }}{{ $toolCounts := dict }}
 {{ range $host, $containers := $claims }}
@@ -16,7 +16,7 @@
 {{ $gateway := index $containers 0 }}
 {{ if and $gateway.State.Running (or (eq $gateway.State.Health.Status "") (eq $gateway.State.Health.Status "healthy")) (eq $gateway.Env.VIRTUAL_PROTO "https") (eq $gateway.Env.VIRTUAL_PORT "8443") (exists (printf "/etc/nginx/certs/%s/localhost.pem" $certHost)) (exists (printf "/etc/nginx/certs/%s/localhost-key.pem" $certHost)) (exists "/etc/nginx/certs/rootCA.pem") }}
 {{ $shared := false }}{{ $allowed := false }}{{ $inbox := false }}{{ $matches := 0 }}
-{{ $tools := dict }}
+{{ $tools := dict }}{{ $privateRoute := false }}{{ $privateInbox := false }}
 {{ $compose := index $gateway.Labels "com.docker.compose.project" }}
 {{ $service := index $gateway.Labels "com.docker.compose.service" }}
 {{ if and $localDomain $knownRegistry }}
@@ -27,13 +27,15 @@
 {{ if and (kindIs "map" $project) (eq $project.namespace $certHost) }}
 {{ $suffix := "" }}
 {{ $primary := $certHost }}
-{{ $named := "" }}
-{{ if and (eq (toString $registry.version) "3") (not (hasKey $project "app")) (kindIs "string" $project.named_app)
-    (regexMatch "^[a-z0-9]([a-z0-9-]{0,39}[a-z0-9])?$" $project.named_app)
-    (not (regexMatch "^(local$|mail(-|$)|task-[0-9]{5}-[a-f0-9]{10}(-|$))" $project.named_app)) }}
-{{ $named = $project.named_app }}
+{{ $named := list }}
+{{ if not (hasKey $project "app") }}
+{{ if and (eq (toString $registry.version) "3") (kindIs "string" $project.named_app) }}
+{{ $named = list $project.named_app }}
+{{ else if and (eq (toString $registry.version) "4") (kindIs "slice" $project.named_apps) }}
+{{ $named = $project.named_apps }}
 {{ end }}
-{{ $sharedProject := or (hasKey $project "app") (hasKey $project "reserved") (hasKey $project "named_app") }}
+{{ end }}
+{{ $sharedProject := or (hasKey $project "app") (hasKey $project "reserved") (hasKey $project "named_app") (hasKey $project "named_apps") }}
 {{ if $sharedProject }}{{ $shared = true }}{{ end }}
 {{ if hasKey $project "app" }}
 {{ $suffix = printf "-%s" $project.app }}
@@ -42,17 +44,37 @@
 {{ if kindIs "map" $project.bindings }}
 {{ range $key, $binding := $project.bindings }}
 {{ if kindIs "map" $binding }}
-{{ $namedHost := "" }}
-{{ if $named }}
-{{ if eq $key "." }}{{ $namedHost = printf "%s.%s" $named $certHost }}
-{{ else }}{{ $namedHost = printf "%s-%s.%s" (regexReplaceAll "\\..*$" (toString $binding.host) "") $named $certHost }}{{ end }}
+{{ $namedRoute := false }}{{ $assignedHost := false }}
+{{ range $offset, $slug := $named }}
+{{ if and (kindIs "string" $slug) (regexMatch "^[a-z0-9]([a-z0-9-]{0,39}[a-z0-9])?$" $slug)
+    (not (regexMatch "^(local$|mail(-|$)|task-[0-9]{5}-[a-f0-9]{10}(-|$))" $slug)) }}
+{{ $name := printf "%s.%s" $slug $certHost }}
+{{ if ne $key "." }}{{ $name = printf "%s-%s.%s" (regexReplaceAll "\\..*$" (toString $binding.host) "") $slug $certHost }}{{ end }}
+{{ if eq $host $name }}
+{{ $assignedHost = true }}
+{{ $namedRoute = and (eq (index $gateway.Labels "io.fight.checkout") $checkout)
+    (or (eq $service (printf "fight-https-preview-app-%s" $slug)) (and (eq $offset 0) (eq $service "fight-https-preview-app"))) }}
 {{ end }}
-{{ if or (eq $binding.host $host) (eq $namedHost $host) (and $claim (eq $binding.id $claim)) }}
+{{ end }}
+{{ end }}
+{{ if or (eq $binding.host $host) $assignedHost (and $claim (eq $binding.id $claim)) }}
 {{ $matches = add1 $matches }}
-{{ $namedRoute := and (eq $namedHost $host) (eq $service "fight-https-preview-app")
-    (eq (index $gateway.Labels "io.fight.checkout") $checkout) }}
+{{ $toolName := trimPrefix "fight-https-preview-tool-" $service }}
+{{ $toolRoute := false }}
+{{ if and (ne $toolName $service) (eq (index $gateway.Labels "io.fight.checkout") $checkout)
+    (eq $claim $gateway.Env.FIGHT_LOCAL_CHECKOUT) }}
+{{ if eq $toolName "mailpit" }}
+{{ $name := printf "mail-%s" $binding.host }}{{ if eq $binding.host $certHost }}{{ $name = printf "mail.%s" $certHost }}{{ end }}
+{{ $toolRoute = and (eq $name $host) (eq $claim $mailClaim) (kindIs "string" $binding.mailpit) (eq $binding.mailpit $compose) }}
+{{ else if and (kindIs "map" $binding.tools) (eq $gateway.Env.FIGHT_LOCAL_TOOLS $toolName)
+    (regexMatch "^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$" $toolName) (not (regexMatch "^(local$|mail(-|$)|task(-|$))" $toolName)) }}
+{{ $name := printf "%s-%s" $toolName $binding.host }}{{ if eq $binding.host $certHost }}{{ $name = printf "%s.%s" $toolName $certHost }}{{ end }}
+{{ $grant := index $binding.tools $toolName }}
+{{ $toolRoute = and (eq $name $host) (kindIs "string" $grant) (eq $grant $compose) }}
+{{ end }}
+{{ end }}
 {{ $standardRoute := and (eq $binding.host $host) (or (eq $service "https") (eq $service "fight-https-preview")) }}
-{{ if and (or $namedRoute $standardRoute) (eq $binding.id $claim) (regexMatch "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$" $claim)
+{{ if and (or $namedRoute $standardRoute $toolRoute) (eq $binding.id $claim) (regexMatch "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$" $claim)
     (hasPrefix "/" $root) (hasPrefix "/" $checkout) (eq (clean $root) $root) (eq (clean $checkout) $checkout) }}
 {{ $primaryRuntime := or (not $sharedProject) (and (kindIs "string" $project.primary_project)
     (eq $project.primary_project $compose) (eq $project.repository_id $claim)) }}
@@ -63,6 +85,7 @@
     (eq $compose (printf "fight-wt-%s" (trunc 12 (sha256sum (printf "%s%c%s" $root 0 $checkout))))) }}
 {{ if or $main $task }}
 {{ $allowed = true }}
+{{ $privateRoute = $toolRoute }}{{ $privateInbox = and $toolRoute (eq $toolName "mailpit") }}
 {{ $inbox = and (eq $service "https") (eq $claim $mailClaim) (kindIs "string" $binding.mailpit) (eq $binding.mailpit $compose) }}
 {{ if and (eq $service "https") (eq $claim $gateway.Env.FIGHT_LOCAL_CHECKOUT) (kindIs "map" $binding.tools) }}
 {{ $tools = $binding.tools }}
@@ -76,10 +99,11 @@
 {{ end }}
 {{ end }}
 {{ end }}
-{{ $fallback := and (ne $service "fight-https-preview-app") (or (not $localDomain) (and $knownRegistry $legacy (not $shared))) }}
+{{ $fallback := and (not (hasPrefix "fight-https-preview-" $service)) (or (not $localDomain) (and $knownRegistry $legacy (not $shared))) }}
 {{ if or $fallback (and $allowed (eq $matches 1)) }}
 {{ range $network := $gateway.Networks }}
 {{ if and (eq $network.Name "fight-local-ingress") $network.IP }}
+{{ if not $privateRoute }}
 server {
     listen 80;
     server_name {{ $host }};
@@ -88,7 +112,8 @@ server {
     if ($request_method !~ "^(GET|HEAD)$") { return 421; }
     return 308 https://{{ $host }}$request_uri;
 }
-{{ template "https" (dict "host" $host "certHost" $certHost "ip" $network.IP "mailpit" false) }}
+{{ end }}
+{{ template "https" (dict "host" $host "certHost" $certHost "ip" $network.IP "mailpit" $privateInbox) }}
 {{ $mailHost := printf "mail-%s" $host }}
 {{ if $base }}{{ $mailHost = printf "mail.%s" $host }}{{ end }}
 {{ if and $inbox (eq $matches 1) (le (len $mailHost) 253) (le (len (regexReplaceAll "\\..*$" $mailHost "")) 63) (not (index $claims $mailHost)) }}

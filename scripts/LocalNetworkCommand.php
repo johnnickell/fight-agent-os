@@ -142,6 +142,9 @@ function dispatch(string $tool, string $action, array $arguments, Closure $showH
                 );
             } else {
                 $binding = DomainBinding::ensure($target, $parsedOptions['--task'] ?? null, false, $supplier);
+                if ($binding !== null) {
+                    $binding['named_apps'] = (object) ($binding['named_apps'] ?? []);
+                }
                 echo Native::json($binding)."\n";
             }
 
@@ -182,7 +185,11 @@ function dispatch(string $tool, string $action, array $arguments, Closure $showH
                     'Use the exact registered consumer checkout'
                 );
                 $target = IngressClient::target($selected['--project-root'], $worktree);
-                echo Native::json(DomainBinding::lookup($supplier, $target, $expected))."\n";
+                $selection = DomainBinding::lookup($supplier, $target, $expected);
+                if ($selection['binding'] !== null) {
+                    $selection['binding']['named_apps'] = (object) $selection['binding']['named_apps'];
+                }
+                echo Native::json($selection)."\n";
 
                 return;
             }
