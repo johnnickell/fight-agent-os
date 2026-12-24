@@ -59,8 +59,8 @@ Operational logs and failure diagnostics planning. Do not change that map or wai
 
 Preserve active Harness tool restrictions, file screening and protected provider handling through the chosen entry
 point. SDK/RPC availability is not a tool grant. Managed identity/linked continuations remain with
-[TASK-00325](../tasks/00325-TASK.md); managed durable attachment remains with
-[TASK-00352](../tasks/00352-TASK.md). Their unfinished integrations do not block or count as completed local scope.
+[TASK-00325](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00325-TASK.md); managed durable attachment remains with
+[TASK-00352](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00352-TASK.md). Their unfinished integrations do not block or count as completed local scope.
 
 Docker access belongs to the trusted human-facing host adapter. Do not expose arbitrary commands, the Docker
 socket, inherited Docker credentials or the log stream to agent tools/children/model context. Use explicit

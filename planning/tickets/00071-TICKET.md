@@ -68,8 +68,7 @@ and business invariants remain enforced independently of transport admission.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00293](../tasks/00293-TASK.md) | Guard matched HTTP Actions with current Feature availability | wontfix |
-| [TASK-00294](../tasks/00294-TASK.md) | Enforce registered Feature checks outside HTTP Actions | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -94,8 +93,8 @@ The maintainer approved two enforcement paths, each owning its implementation an
 
 | TASK | Outcome | Blockers |
 |---|---|---|
-| [TASK-00293](../tasks/00293-TASK.md) | Guard matched HTTP Actions with current Feature availability | TASK-00117, TASK-00292 |
-| [TASK-00294](../tasks/00294-TASK.md) | Enforce registered Feature checks outside HTTP Actions | TASK-00293, TASK-00245 |
+| [TASK-00293](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00293-TASK.md) | Guard matched HTTP Actions with current Feature availability | TASK-00117, TASK-00292 |
+| [TASK-00294](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00294-TASK.md) | Enforce registered Feature checks outside HTTP Actions | TASK-00293, TASK-00245 |
 
 Both are unranked features, `ready-for-agent` behind listed blockers. TASK-00294 remains transitively held by
 TASK-00245's unresolved first-party trust/current-use prerequisites; no alternate authentication/registry is

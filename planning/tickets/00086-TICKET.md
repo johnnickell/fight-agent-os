@@ -84,12 +84,7 @@ Keep secrets and unauthorized resource bodies out of ordinary logs/events. Provi
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00327](../tasks/00327-TASK.md) | Reconcile and inspect managed static Skills | wontfix |
-| [TASK-00328](../tasks/00328-TASK.md) | Create and revise scoped custom Skills | wontfix |
-| [TASK-00329](../tasks/00329-TASK.md) | Manage versioned prompts and personas | wontfix |
-| [TASK-00330](../tasks/00330-TASK.md) | Manage versioned themes | wontfix |
-| [TASK-00331](../tasks/00331-TASK.md) | Retire resources and select retained revisions | wontfix |
-| [TASK-00332](../tasks/00332-TASK.md) | Deliver the attributed Writing for Agents Skill to real Planning | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -102,12 +97,12 @@ these product outcomes, not separate schema, infrastructure or proof-only TASKs.
 
 | Slice | Accepted owner | Delivered boundary |
 |---|---|---|
-| A | [TASK-00327](../tasks/00327-TASK.md) | Managed static Skill reconciliation and exact scoped inspection; immutable manifests/history and shared authorization/reference fences |
-| B | [TASK-00328](../tasks/00328-TASK.md) | Scoped custom Skill create/revise with deliberate effective-alias collision resolution |
-| C | [TASK-00329](../tasks/00329-TASK.md) | Type-specific managed/custom prompts and personas with exact references and immutable history |
-| D | [TASK-00330](../tasks/00330-TASK.md) | Type-specific managed/custom themes and exact facts for profile consumers |
-| E | [TASK-00331](../tasks/00331-TASK.md) | Explicit resource retirement/retained-revision selection and complete lifecycle-writer fencing without purge |
-| F | [TASK-00332](../tasks/00332-TASK.md) | Attributed managed Writing for Agents bundle, complete static support/license and actual trusted selection for real Planning |
+| A | [TASK-00327](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00327-TASK.md) | Managed static Skill reconciliation and exact scoped inspection; immutable manifests/history and shared authorization/reference fences |
+| B | [TASK-00328](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00328-TASK.md) | Scoped custom Skill create/revise with deliberate effective-alias collision resolution |
+| C | [TASK-00329](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00329-TASK.md) | Type-specific managed/custom prompts and personas with exact references and immutable history |
+| D | [TASK-00330](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00330-TASK.md) | Type-specific managed/custom themes and exact facts for profile consumers |
+| E | [TASK-00331](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00331-TASK.md) | Explicit resource retirement/retained-revision selection and complete lifecycle-writer fencing without purge |
+| F | [TASK-00332](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00332-TASK.md) | Attributed managed Writing for Agents bundle, complete static support/license and actual trusted selection for real Planning |
 
 TASK-00327 consumes TASK-00036/00078/00117. TASK-00328–00330 consume its delivered shared resource contracts, without
 forcing the distinct resource types into a generic aggregate. TASK-00331 consumes TASK-00328/00329/00330.

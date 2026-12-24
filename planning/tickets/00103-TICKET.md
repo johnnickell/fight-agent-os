@@ -128,8 +128,6 @@ permission-filtered and secret-free. Browser navigation follows ADR 0003/0004 cu
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00422](../tasks/00422-TASK.md) | Inspect and bind registration/context feasibility | wontfix |
-| [TASK-00423](../tasks/00423-TASK.md) | Protect registration and context references from cleanup | wontfix |
 | [TASK-00424](../tasks/00424-TASK.md) | Register and link the exact generated checkout | ready-for-agent |
 | [TASK-00425](../tasks/00425-TASK.md) | Initialize configuration and resolve the first database context | needs-info |
 | [TASK-00426](../tasks/00426-TASK.md) | Deliver the durable creation receipt and Dashboard handoff | ready-for-agent |
@@ -152,8 +150,8 @@ precede final stage and browser consumers; real integrated acceptance stays with
 
 | Slice | Accepted owner | Exact known blockers | Delivered boundary |
 |---|---|---|---|
-| A | [TASK-00422](../tasks/00422-TASK.md) | TASK-00079, TASK-00082, TASK-00405; initial database-mode supplier unallocated | Read-only finalization feasibility and original intent-to-later-evidence first-link binding |
-| B | [TASK-00423](../tasks/00423-TASK.md) | TASK-00080, TASK-00083, TASK-00412 | Actual registration/link/configuration/context reference protection and durable shared exclusion |
+| A | [TASK-00422](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00422-TASK.md) | TASK-00079, TASK-00082, TASK-00405; initial database-mode supplier unallocated | Read-only finalization feasibility and original intent-to-later-evidence first-link binding |
+| B | [TASK-00423](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00423-TASK.md) | TASK-00080, TASK-00083, TASK-00412 | Actual registration/link/configuration/context reference protection and durable shared exclusion |
 | C | [TASK-00424](../tasks/00424-TASK.md) | TASK-00423, TASK-00408 | Exact generated Project registration and ordinary designation with fresh-read reconciliation; physical link/marker original-operation recovery |
 | D | [TASK-00425](../tasks/00425-TASK.md) | TASK-00424, TASK-00405, TASK-00103; new-Project authority initializer unallocated | Existing initial configuration and first verified database-context composition |
 | E | [TASK-00426](../tasks/00426-TASK.md) | TASK-00416, TASK-00107; D transitively through TASK-00414 | Durable receipt, deliberate registered Dashboard handoff and real integrated creation/recovery acceptance |

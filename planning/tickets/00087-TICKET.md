@@ -86,12 +86,7 @@ remain explicitly unavailable; do not materialize remote Skills as ordinary trus
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00333](../tasks/00333-TASK.md) | Establish explicit first-party Skill trust | wontfix |
-| [TASK-00334](../tasks/00334-TASK.md) | Inspect effective Skill aliases and resolve collisions | wontfix |
-| [TASK-00335](../tasks/00335-TASK.md) | Serve authorized static Skill manifests and bytes | wontfix |
-| [TASK-00336](../tasks/00336-TASK.md) | Load verified Skills and supporting resources in Pi | wontfix |
-| [TASK-00337](../tasks/00337-TASK.md) | Reuse verified cached content safely | wontfix |
-| [TASK-00338](../tasks/00338-TASK.md) | Remove first-party trust and reconcile owned cleanup | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -104,12 +99,12 @@ documentation and owned tests stay inside their delivery outcomes rather than se
 
 | Slice | Accepted owner | Delivered boundary |
 |---|---|---|
-| A | [TASK-00333](../tasks/00333-TASK.md) | Explicit first-party Skill trust bound to existing exact connection/origin authority |
-| B | [TASK-00334](../tasks/00334-TASK.md) | Bounded effective-alias observations, visible collision resolution and precise candidate-bound choices |
-| C | [TASK-00335](../tasks/00335-TASK.md) | Authorized static Skill catalog/manifests/bytes over the existing protected first-party MCP composition |
-| D | [TASK-00336](../tasks/00336-TASK.md) | Actual Pi activation, lazy verified supporting reads, origin-tagged context and current-use/host integration |
-| E | [TASK-00337](../tasks/00337-TASK.md) | Origin-separated verified cache, restart/offline limits and safe exact cleanup participation |
-| F | [TASK-00338](../tasks/00338-TASK.md) | Explicit origin removal with current-use denial, owned cache cleanup and existing credential lifecycle recovery |
+| A | [TASK-00333](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00333-TASK.md) | Explicit first-party Skill trust bound to existing exact connection/origin authority |
+| B | [TASK-00334](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00334-TASK.md) | Bounded effective-alias observations, visible collision resolution and precise candidate-bound choices |
+| C | [TASK-00335](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00335-TASK.md) | Authorized static Skill catalog/manifests/bytes over the existing protected first-party MCP composition |
+| D | [TASK-00336](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00336-TASK.md) | Actual Pi activation, lazy verified supporting reads, origin-tagged context and current-use/host integration |
+| E | [TASK-00337](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00337-TASK.md) | Origin-separated verified cache, restart/offline limits and safe exact cleanup participation |
+| F | [TASK-00338](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00338-TASK.md) | Explicit origin removal with current-use denial, owned cache cleanup and existing credential lifecycle recovery |
 
 TASK-00333 consumes TASK-00322; TASK-00334 consumes TASK-00333/00327. TASK-00335 consumes TASK-00333/00327/00245,
 TASK-00336 consumes TASK-00334/00335 and TASK-00337 consumes TASK-00336. TASK-00338 consumes TASK-00337 plus

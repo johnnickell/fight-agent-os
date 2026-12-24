@@ -75,10 +75,7 @@ action; it never becomes a success because a process exited or a provider call w
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00214](../tasks/00214-TASK.md) | Start one recoverable release Workflow | wontfix |
-| [TASK-00215](../tasks/00215-TASK.md) | Prepare and certify the exact release candidate | wontfix |
-| [TASK-00216](../tasks/00216-TASK.md) | Approve a bounded exact-candidate release plan | wontfix |
-| [TASK-00217](../tasks/00217-TASK.md) | Hand off human signing and verify its result | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -91,10 +88,10 @@ by this planning record. Real project qualification follows separately.
 
 ### Approved TASK decomposition — 2026-10-10
 
-John approved [TASK-00214 — Start one recoverable release Workflow](../tasks/00214-TASK.md),
-[TASK-00215 — Prepare and certify the exact release candidate](../tasks/00215-TASK.md),
-[TASK-00216 — Approve a bounded exact-candidate release plan](../tasks/00216-TASK.md) and
-[TASK-00217 — Hand off human signing and verify its result](../tasks/00217-TASK.md). These are sequential
+John approved [TASK-00214 — Start one recoverable release Workflow](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00214-TASK.md),
+[TASK-00215 — Prepare and certify the exact release candidate](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00215-TASK.md),
+[TASK-00216 — Approve a bounded exact-candidate release plan](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00216-TASK.md) and
+[TASK-00217 — Hand off human signing and verify its result](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00217-TASK.md). These are sequential
 same-TASK Workflow slices, not release-stage TASKs or separate effect grants. TASK-00214 consumes the distinct
 release route, existing atomic Triage/start and demonstrated Runner recovery (TASK-00213/00203/00142);
 subsequent slices consume its claim and each other's evidence. All are unranked.

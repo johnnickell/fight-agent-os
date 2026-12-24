@@ -76,9 +76,7 @@ Publishing remains a PR handoff; effect grants for release or production deploym
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00206](../tasks/00206-TASK.md) | Confirm and repair a direct hotfix | wontfix |
-| [TASK-00207](../tasks/00207-TASK.md) | Independently verify and hand off a hotfix PR | wontfix |
-| [TASK-00208](../tasks/00208-TASK.md) | Transfer an active normal bugfix to a linked hotfix | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -93,9 +91,9 @@ not create an incident, Workflow, emergency grant or PR.
 
 ### Approved TASK decomposition — 2026-10-10
 
-John approved [TASK-00206 — Confirm and repair a direct hotfix](../tasks/00206-TASK.md),
-[TASK-00207 — Independently verify and hand off a hotfix PR](../tasks/00207-TASK.md), and
-[TASK-00208 — Transfer an active normal bugfix to a linked hotfix](../tasks/00208-TASK.md). TASK-00206 depends on
+John approved [TASK-00206 — Confirm and repair a direct hotfix](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00206-TASK.md),
+[TASK-00207 — Independently verify and hand off a hotfix PR](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00207-TASK.md), and
+[TASK-00208 — Transfer an active normal bugfix to a linked hotfix](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00208-TASK.md). TASK-00206 depends on
 TASK-00204 and TASK-00142, but remains `needs-info` until TICKET-00034's unplanned Hotfix Engineer profile
 capability has a real qualified implementing TASK. TASK-00207 depends on TASK-00206 and remains `needs-info`:
 EPIC-00008's `done` metadata and the completed local QA skill do **not** establish managed independent Review,

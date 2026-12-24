@@ -317,3 +317,5 @@ implementation. Apply [gate evidence reuse](../docs/engineering/EXECUTION.md#gat
 commits and administrative-only planning/PR updates; validate their exact diff, planning and applicable live
 provenance rather than repeating the full suite. Report hosted results against the revision actually tested.
 Surface warnings, notices and deprecations. Release certification, deployment, and runtime enrollment remain separate operations.
+
+Retired TASK numbers stay reserved. Allocate above TASK-00842 and any higher number already issued.

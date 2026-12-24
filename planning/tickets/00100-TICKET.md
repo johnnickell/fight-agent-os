@@ -100,11 +100,8 @@ On uncertain retry, inspect original effect ownership before deciding anything r
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00406](../tasks/00406-TASK.md) | Inspect exact local-generation feasibility | wontfix |
 | [TASK-00407](../tasks/00407-TASK.md) | Materialize pinned source into one owned destination | ready-for-agent |
 | [TASK-00408](../tasks/00408-TASK.md) | Initialize and reconcile one fresh Git repository | ready-for-agent |
-| [TASK-00409](../tasks/00409-TASK.md) | Run and recover the declared preparation command | wontfix |
-| [TASK-00410](../tasks/00410-TASK.md) | Clean separately authorized local creation resources | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -123,11 +120,11 @@ their own reconciliation; the fifth executes separately authorized local cleanup
 
 | Slice | Accepted owner | Exact known blockers | Delivered boundary |
 |---|---|---|---|
-| A | [TASK-00406](../tasks/00406-TASK.md) | TASK-00402, TASK-00073, TASK-00368 | Protected read-only exact input/path/Runner feasibility; no reservation or effects |
+| A | [TASK-00406](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00406-TASK.md) | TASK-00402, TASK-00073, TASK-00368 | Protected read-only exact input/path/Runner feasibility; no reservation or effects |
 | B | [TASK-00407](../tasks/00407-TASK.md) | TASK-00406, TASK-00412; protected local-operation supplier unallocated | Exact pinned-source materialization, ownership and original-effect reconciliation |
 | C | [TASK-00408](../tasks/00408-TASK.md) | TASK-00407 | Fresh selected branch and one reconciled initial commit, no inherited history/remotes |
-| D | [TASK-00409](../tasks/00409-TASK.md) | TASK-00408; protected preparation supplier unallocated | Exact contained optional command, honest process outcomes and visible tracked changes |
-| E | [TASK-00410](../tasks/00410-TASK.md) | TASK-00409, TASK-00413; actual reference composition and inherited host/process holds | Precise separately authorized local cleanup with ownership/quiescence/reference fences |
+| D | [TASK-00409](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00409-TASK.md) | TASK-00408; protected preparation supplier unallocated | Exact contained optional command, honest process outcomes and visible tracked changes |
+| E | [TASK-00410](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00410-TASK.md) | TASK-00409, TASK-00413; actual reference composition and inherited host/process holds | Precise separately authorized local cleanup with ownership/quiescence/reference fences |
 
 TASK-00406/00408 are ready behind unfinished suppliers, not operationally qualified. TASK-00407 remains `needs-info`
 for the exact protected local-operation boundary under existing execution owners; TASK-00412 now supplies early

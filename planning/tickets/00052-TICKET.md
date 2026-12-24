@@ -76,9 +76,7 @@ Normal routing does not add a second eligibility algorithm or change the first a
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00203](../tasks/00203-TASK.md) | Configure and preview Project branching and normal routes | wontfix |
-| [TASK-00204](../tasks/00204-TASK.md) | Start classified normal work from the terminal | wontfix |
-| [TASK-00205](../tasks/00205-TASK.md) | Start normal work from a Ready-card intent | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -91,9 +89,9 @@ No Repository policy, branch, Workflow or claim was changed by approving the req
 
 ### Approved TASK decomposition — 2026-10-10
 
-John approved [TASK-00203 — Configure and preview Repository branching and normal routes](../tasks/00203-TASK.md),
-[TASK-00204 — Start classified normal work from the terminal](../tasks/00204-TASK.md), and
-[TASK-00205 — Start normal work from a Ready-card intent](../tasks/00205-TASK.md). TASK-00203 consumes versioned
+John approved [TASK-00203 — Configure and preview Repository branching and normal routes](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00203-TASK.md),
+[TASK-00204 — Start classified normal work from the terminal](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00204-TASK.md), and
+[TASK-00205 — Start normal work from a Ready-card intent](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00205-TASK.md). TASK-00203 consumes versioned
 configuration/context (TASK-00081/00082); TASK-00204 consumes classification/disposition, currentness and the
 existing Team Lead execution path (TASK-00202, TASK-00084, TASK-00141); TASK-00205 consumes the terminal/server
 start and canonical browser Ready view (TASK-00204, TASK-00111). All remain unranked. This split adds no

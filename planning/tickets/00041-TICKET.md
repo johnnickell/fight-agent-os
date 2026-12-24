@@ -33,8 +33,6 @@ Jev timing and expanded history remain deferred.
 | ID | Title | Status |
 |---|---|---|
 | [TASK-00168](../tasks/00168-TASK.md) | Enforce staged compaction at safe session boundaries | done |
-| [TASK-00169](../tasks/00169-TASK.md) | Evaluate compaction timing with Jev after each eligible turn | wontfix |
-| [TASK-00170](../tasks/00170-TASK.md) | Inspect compaction history and annotate recovery incidents | wontfix |
 | [TASK-00689](../tasks/00689-TASK.md) | Document and verify the fixed compaction reserve opt-in | done |
 <!-- /planning:children -->
 
@@ -53,8 +51,8 @@ John approved three independent delivery outcomes targeting **Pi 1.1.0**:
 | TASK | Outcome | Required blockers |
 |---|---|---|
 | [TASK-00168](../tasks/00168-TASK.md) | Deterministic stages, safe-point enforcement, early requests/snoozes, quiet notices and verified recovery/native fallback | [TASK-00164](../tasks/00164-TASK.md) |
-| [TASK-00169](../tasks/00169-TASK.md) | Every-eligible-turn Jev evaluation with typed timing/reason choices, bounded budgets and degraded behavior | TASK-00168 and [TASK-00159](../tasks/00159-TASK.md) |
-| [TASK-00170](../tasks/00170-TASK.md) | Bounded local lifecycle inspection, incident annotations and honest policy comparisons | TASK-00168 |
+| [TASK-00169](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00169-TASK.md) | Every-eligible-turn Jev evaluation with typed timing/reason choices, bounded budgets and degraded behavior | TASK-00168 and [TASK-00159](../tasks/00159-TASK.md) |
+| [TASK-00170](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00170-TASK.md) | Bounded local lifecycle inspection, incident annotations and honest policy comparisons | TASK-00168 |
 
 The deterministic baseline is useful without Jev. Semantic evaluation and history inspection can proceed
 independently once their own prerequisites permit. Checkpoint creation/resume remains TICKET-00040's capability;

@@ -90,7 +90,7 @@ credentials, protected operation internals and unauthorized prompt/Permission de
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00303](../tasks/00303-TASK.md) | Review and explicitly reconcile an Agent's template Permission drift | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -109,15 +109,15 @@ when mapping this TICKET's exact TASKs; do not duplicate initial creation or mis
 to reconcile existing Agents. Add Missing/Auto-sync and their fresh confirmed complete-set concurrency contract
 remain here, never a recurring rule or a template/session rebind.
 
-TICKET-00076 now maps [TASK-00300](../tasks/00300-TASK.md)'s published revision/authorized impact boundary and
-[TASK-00301](../tasks/00301-TASK.md)'s retained-revision/ancestor review. Consume actual selected immutable
+TICKET-00076 now maps [TASK-00300](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00300-TASK.md)'s published revision/authorized impact boundary and
+[TASK-00301](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00301-TASK.md)'s retained-revision/ancestor review. Consume actual selected immutable
 revisions without requiring completed ancestor review for ordinary drift inspection/reconciliation. The editor's
 Agent impact does not duplicate this comparison or authorize its assignment effects. TASK-00301 may offer this
 separate handoff only when available; publication never dispatches it, and this TICKET cannot reverse-block the editor.
 
 ### Approved TASK decomposition
 
-The maintainer approved one unranked feature: [TASK-00303](../tasks/00303-TASK.md), **Review and explicitly reconcile
+The maintainer approved one unranked feature: [TASK-00303](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00303-TASK.md), **Review and explicitly reconcile
 an Agent's template Permission drift**, blocked by TASK-00300, TASK-00241 and TASK-00250. TASK-00259 inspection,
 TASK-00256's distinct assignment authority and initial creation/assignment are upstream. This one browser/API
 outcome owns versioned preview, Add Missing and Auto-sync, their explicit confirmations, recovery and evidence;

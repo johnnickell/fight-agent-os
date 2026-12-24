@@ -16,7 +16,7 @@ leaking them or creating a competing queue/retry policy.
 ## Solution and boundaries
 
 Deliver **Resend Free HTTPS** for the existing account/credential email use cases under
-[EPIC-00021](../epics/00021-EPIC.md), reusing [TASK-00284](../tasks/00284-TASK.md)'s existing shared real transport/
+[EPIC-00021](../epics/00021-EPIC.md), reusing [TASK-00284](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00284-TASK.md)'s existing shared real transport/
 enrollment primitive rather than implementing a second adapter. This TICKET owns invitation/reset environment
 integration and scheduled operation, not email-change or notice lifecycle. Consume
 [TICKET-00011](00011-TICKET.md)'s qualified package-owned grant/delivery state, direct handlers, bounded due-work
@@ -93,8 +93,7 @@ rollout. No completed downstream release is a prerequisite for adapter developme
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00527](../tasks/00527-TASK.md) | Deliver real invitation and password-reset email in staging | wontfix |
-| [TASK-00528](../tasks/00528-TASK.md) | Operate scheduled account-mail recovery across both environments | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -110,8 +109,8 @@ enrollment, DNS changes, credential inspection, messages, spending or delivery a
 
 | Slice | Accepted TASK | Blockers | Delivered outcome |
 |---|---|---|---|
-| A | [TASK-00527 — Deliver real invitation and password-reset email in staging](../tasks/00527-TASK.md) | TASK-00524, inheriting TASK-00284 | Existing committed invitation/reset delivery reaches authorized staging inboxes through the shared Resend transport, with correct canonical links, protected configuration and distinct acceptance/receipt observations |
-| B | [TASK-00528 — Operate scheduled account-mail recovery across both environments](../tasks/00528-TASK.md) | TASK-00527, TASK-00526 | Actual bounded runner/independent expiry enrollment, original-identity interruption recovery, separate health/progress/outcome status, production inbox evidence and suppression/reconciliation procedures |
+| A | [TASK-00527 — Deliver real invitation and password-reset email in staging](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00527-TASK.md) | TASK-00524, inheriting TASK-00284 | Existing committed invitation/reset delivery reaches authorized staging inboxes through the shared Resend transport, with correct canonical links, protected configuration and distinct acceptance/receipt observations |
+| B | [TASK-00528 — Operate scheduled account-mail recovery across both environments](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00528-TASK.md) | TASK-00527, TASK-00526 | Actual bounded runner/independent expiry enrollment, original-identity interruption recovery, separate health/progress/outcome status, production inbox evidence and suppression/reconciliation procedures |
 
 Both are unranked `feature` TASKs, `ready-for-agent` when dependencies permit. Each owns meaningful application/
 integration checks, direct provider/runtime evidence, full build and independent Review/QA. No new transport,

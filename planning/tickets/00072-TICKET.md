@@ -76,8 +76,7 @@ responses; client guarding never grants server access.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00295](../tasks/00295-TASK.md) | Read a complete authenticated Feature catalog | wontfix |
-| [TASK-00296](../tasks/00296-TASK.md) | Gate browser Feature presentation with current catalog availability | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -101,8 +100,8 @@ The maintainer approved two independently reviewable paths:
 
 | TASK | Outcome | Blockers |
 |---|---|---|
-| [TASK-00295](../tasks/00295-TASK.md) | Read a complete authenticated Feature catalog | TASK-00293 |
-| [TASK-00296](../tasks/00296-TASK.md) | Gate browser Feature presentation with current catalog availability | TASK-00295, TASK-00051 |
+| [TASK-00295](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00295-TASK.md) | Read a complete authenticated Feature catalog | TASK-00293 |
+| [TASK-00296](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00296-TASK.md) | Gate browser Feature presentation with current catalog availability | TASK-00295, TASK-00051 |
 
 Both are unranked features, ready behind listed blockers. TASK-00294's Agent runtime is not a prerequisite.
 TASK-00295 owns the real `GET /api/v1/features` read for all currently authenticated Users, without Dashboard,

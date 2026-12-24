@@ -104,10 +104,8 @@ facilities; unavailable evidence remains unknown rather than an exactly-once pro
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00418](../tasks/00418-TASK.md) | Inspect protected GitHub publication feasibility | wontfix |
 | [TASK-00419](../tasks/00419-TASK.md) | Create and reconcile the exact confirmed repository | ready-for-agent |
 | [TASK-00420](../tasks/00420-TASK.md) | Publish and verify the original initial commit | ready-for-agent |
-| [TASK-00421](../tasks/00421-TASK.md) | Inspect and clean separately authorized remote resources | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -127,10 +125,10 @@ reconciliation for each effect. No recovery-only or proof-only TASK is introduce
 
 | Slice | Accepted owner | Exact known blockers | Delivered boundary |
 |---|---|---|---|
-| A | [TASK-00418](../tasks/00418-TASK.md) | TASK-00117, TASK-00368; protected `gh` invocation/current-identity supplier unallocated | Early protected read-only publication feasibility before attempt/local repository creation |
+| A | [TASK-00418](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00418-TASK.md) | TASK-00117, TASK-00368; protected `gh` invocation/current-identity supplier unallocated | Early protected read-only publication feasibility before attempt/local repository creation |
 | B | [TASK-00419](../tasks/00419-TASK.md) | TASK-00418, TASK-00412, TASK-00408 | Exact confirmed remote creation, attributable native identity and original-effect reconciliation |
 | C | [TASK-00420](../tasks/00420-TASK.md) | TASK-00419; protected Git/SSH invocation supplier unallocated | Intended local remote, original-commit non-force push and verified selected default branch |
-| D | [TASK-00421](../tasks/00421-TASK.md) | TASK-00419, TASK-00413 | Exact remote impact inspection and separately authorized ownership-checked cleanup |
+| D | [TASK-00421](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00421-TASK.md) | TASK-00419, TASK-00413 | Exact remote impact inspection and separately authorized ownership-checked cleanup |
 
 TASK-00418/00420 remain `needs-info` for exact protected-operation suppliers under existing host/source-host
 ownership. Add only approved supplier IDs later; enrollment facts, qualification-only TASK-00138, operator guidance

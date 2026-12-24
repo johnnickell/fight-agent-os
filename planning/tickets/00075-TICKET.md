@@ -76,7 +76,7 @@ journal. Safe typed PHP Views are camelCase; entry adapters own protocol present
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00299](../tasks/00299-TASK.md) | Initialize database-owned Agent templates without source overwrite | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -90,11 +90,11 @@ making the later editor a prerequisite for EPIC-00014's initial managed Agent wo
 transition or runtime authority was created by decomposition.
 
 TICKET-00034's accepted [TASK-00248](../tasks/00248-TASK.md) owns the reviewed starting catalog.
-[TASK-00299](../tasks/00299-TASK.md) now owns the approved single initialization/inspection outcome, consuming
+[TASK-00299](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00299-TASK.md) now owns the approved single initialization/inspection outcome, consuming
 TASK-00248, TASK-00036's managed authority and existing Workspace/Project identity contracts. TASK-00078's
 historical registration baseline is not a second identity owner; consume the canonical Project contract without
 adding a blanket source-refactor prerequisite.
-[TASK-00249](../tasks/00249-TASK.md) consumes this actual database authority for profile resolution, never the
+[TASK-00249](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00249-TASK.md) consumes this actual database authority for profile resolution, never the
 reverse. Keep one Harness template authority, no recurring source overwrites and no browser editor prerequisite
 for the initial catalog; whole TICKET-00034 or completed Agent/session journeys are not seed prerequisites.
 
@@ -134,8 +134,8 @@ This was EPIC-00017's first accepted TASK decomposition. With subsequent splits 
 all 24 map TICKETs are decomposed; older Harness/managed review planning remains incomplete. Active work and priorities are unchanged. Next: `/skill:next` for read-only Board routing.
 No implementation follows.
 
-TICKET-00076 now maps [TASK-00300](../tasks/00300-TASK.md)'s actual human publication over this store/authority,
-with [TASK-00301](../tasks/00301-TASK.md)'s retained-revision/ancestor review downstream. Candidate validation and
+TICKET-00076 now maps [TASK-00300](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00300-TASK.md)'s actual human publication over this store/authority,
+with [TASK-00301](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00301-TASK.md)'s retained-revision/ancestor review downstream. Candidate validation and
 final publication/reference fencing remain their qualified composition, not a guarantee inferred from seeding.
 Neither completed editor nor AI proposals reverse-blocks this initial database outcome.
 

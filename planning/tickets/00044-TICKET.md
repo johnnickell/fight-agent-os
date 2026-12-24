@@ -96,9 +96,7 @@ Unsupported automatic-hook coverage is a qualification gap, not a claim that pro
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00178](../tasks/00178-TASK.md) | Assess change quality automatically before Engineer handoff | wontfix |
-| [TASK-00179](../tasks/00179-TASK.md) | Refresh assessments after changes with qualified reuse | wontfix |
-| [TASK-00180](../tasks/00180-TASK.md) | Support independent reviewer follow-up judgments | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -112,14 +110,14 @@ That TICKET decomposition performed no review acceptance, runtime activation, pr
 
 John approved three independently reviewable outcomes targeting **Pi 1.1.0**:
 
-- [TASK-00178](../tasks/00178-TASK.md): automatic pre-handoff change-quality assessment, blocked by TASK-00172.
+- [TASK-00178](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00178-TASK.md): automatic pre-handoff change-quality assessment, blocked by TASK-00172.
   Own exact base/head inventory, maintained-unit mapping, all four complete initial 1–5 rubric anchors, bounded
   assessment/reporting and actual governed Engineer handoff integration. Unsupported hook coverage is not
   prompt-enforced automation; required live integration qualification remains explicit.
-- [TASK-00179](../tasks/00179-TASK.md): current-subject refresh and qualified reuse, blocked by TASK-00178/TASK-00173.
+- [TASK-00179](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00179-TASK.md): current-subject refresh and qualified reuse, blocked by TASK-00178/TASK-00173.
   Reassess affected context, invalidate unverifiable matches and rebuild coverage without removed units while
   retaining original evaluation provenance on reused answers.
-- [TASK-00180](../tasks/00180-TASK.md): independent reviewer follow-ups, blocked by TASK-00178. Use the reviewer's
+- [TASK-00180](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00180-TASK.md): independent reviewer follow-ups, blocked by TASK-00178. Use the reviewer's
   own identity and permissions, ask focused typed questions and inspect exact source before asserting findings.
 
 Refresh/reuse and reviewer follow-up may proceed independently after their actual blockers. All three remain

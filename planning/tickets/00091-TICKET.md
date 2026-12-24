@@ -103,12 +103,7 @@ retain bounded needs-human state when safe recovery is unsupported. Raw secrets/
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00355](../tasks/00355-TASK.md) | Request inspect and recover protected proposals | wontfix |
-| [TASK-00356](../tasks/00356-TASK.md) | Record human Planning answers and operation boundaries | wontfix |
-| [TASK-00357](../tasks/00357-TASK.md) | Prepare and inspect typed Planning candidates | wontfix |
-| [TASK-00358](../tasks/00358-TASK.md) | Explicitly create or apply reviewed Planning changes | wontfix |
-| [TASK-00359](../tasks/00359-TASK.md) | Apply multi-record Planning proposals atomically | wontfix |
-| [TASK-00360](../tasks/00360-TASK.md) | Reconcile rejected proposals without silent application | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -121,12 +116,12 @@ final browser/role integration.
 
 | Slice | Accepted owner | Delivered boundary |
 |---|---|---|
-| A | [TASK-00355](../tasks/00355-TASK.md) | Protected proposal admission, typed result/status, cancellation and original-attempt recovery |
-| B | [TASK-00356](../tasks/00356-TASK.md) | Revisioned human answers/corrections and explicit distinct Planning operation boundaries |
-| C | [TASK-00357](../tasks/00357-TASK.md) | Real typed Planning candidates with exact references, human corrections and retained versions |
-| D | [TASK-00358](../tasks/00358-TASK.md) | Explicit human semantic Create/Apply and original committed-outcome recovery |
-| E | [TASK-00359](../tasks/00359-TASK.md) | All-or-none multi-record decomposition and supported initial map/decision creation |
-| F | [TASK-00360](../tasks/00360-TASK.md) | Explicit bounded reconciliation yielding a new current-base candidate for separate human review |
+| A | [TASK-00355](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00355-TASK.md) | Protected proposal admission, typed result/status, cancellation and original-attempt recovery |
+| B | [TASK-00356](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00356-TASK.md) | Revisioned human answers/corrections and explicit distinct Planning operation boundaries |
+| C | [TASK-00357](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00357-TASK.md) | Real typed Planning candidates with exact references, human corrections and retained versions |
+| D | [TASK-00358](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00358-TASK.md) | Explicit human semantic Create/Apply and original committed-outcome recovery |
+| E | [TASK-00359](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00359-TASK.md) | All-or-none multi-record decomposition and supported initial map/decision creation |
+| F | [TASK-00360](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00360-TASK.md) | Explicit bounded reconciliation yielding a new current-base candidate for separate human review |
 
 TASK-00355 consumes TASK-00349/00351/00353, including existing provider admission/accounting transitively, without
 Planning cutover or final browser dependencies. TASK-00356 consumes TASK-00349/00352/00086/00104: conversation input

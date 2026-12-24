@@ -49,7 +49,7 @@ can read shared history, nor does it authorize hidden Pi reasoning export.
 | Use case | Commands | Queries | Events | Expected side effects |
 |---|---|---|---|---|
 | Inspect authorized shared memory | N/A — pure read where no access audit is required; otherwise use TASK-00189's explicit audited inspection | Authorized bounded shared current/history and safe lineage Views; required-audit results only after audit succeeds | N/A for pure read; safe attributed access audit where required | No new instruction, access grant or memory-content mutation |
-| Inspect separately permitted private memory | Existing audited inspection command from [TASK-00186](../tasks/00186-TASK.md) | Separate safe typed inspection result read only after required audit succeeds | Safe attributed private-access audit without private text | Protected content disclosed only to the admitted principal; no publication or access grant |
+| Inspect separately permitted private memory | Existing audited inspection command from [TASK-00186](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00186-TASK.md) | Separate safe typed inspection result read only after required audit succeeds | Safe attributed private-access audit without private text | Protected content disclosed only to the admitted principal; no publication or access grant |
 | Correct within owned scope | Append linked correction/retraction or change own current private text through owning operation | Inspect current entry, sources and ownership | Correction or retraction recorded under owning lifecycle | Attributed history remains; obsolete guidance stops being current |
 | Inspect promotion outcomes | N/A — read-only | Query proposal rationale and linked accepted/rejected publication | N/A — inspection does not publish | Rejected text stays out of ordinary Agent context |
 | Remove prohibited content | Authorize exceptional safety removal with reason and target | Resolve linked copies, derived views and export/backup reach | Safety removal and safe audit fact recorded | Forbidden bytes are removed or access blocked pending verified remediation; safe metadata remains |
@@ -85,9 +85,7 @@ copy/backup effects retain durable intent/reconciliation, not a claim that one D
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00196](../tasks/00196-TASK.md) | Contain and remove prohibited private and shared memory | wontfix |
-| [TASK-00197](../tasks/00197-TASK.md) | Remove prohibited content across published lineage | wontfix |
-| [TASK-00198](../tasks/00198-TASK.md) | Inspect and correct authorized memory in the browser | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -100,9 +98,9 @@ change or provider call occurred through this planning TICKET. TASK decompositio
 ### Approved TASK decomposition — 2026-10-10
 
 John approved three independently reviewable safety-first outcomes:
-[TASK-00196 — Contain and remove prohibited private and shared memory](../tasks/00196-TASK.md),
-[TASK-00197 — Remove prohibited content across published lineage](../tasks/00197-TASK.md), and
-[TASK-00198 — Inspect and correct authorized memory in the browser](../tasks/00198-TASK.md).
+[TASK-00196 — Contain and remove prohibited private and shared memory](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00196-TASK.md),
+[TASK-00197 — Remove prohibited content across published lineage](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00197-TASK.md), and
+[TASK-00198 — Inspect and correct authorized memory in the browser](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00198-TASK.md).
 The initial private/shared safety operation does not depend on publication; the published extension follows
 actual target-entry lineage, and the basic human path follows qualified private/historical access,
 authenticated browser authority and the full safety operation. All three remain unranked. Real

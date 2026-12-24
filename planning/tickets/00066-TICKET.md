@@ -70,11 +70,7 @@ enrolled before advertising the notices as operational.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00273](../tasks/00273-TASK.md) | Qualify supported atomic notice coordination | wontfix |
-| [TASK-00274](../tasks/00274-TASK.md) | Record an old-mailbox notice with each accepted request | wontfix |
-| [TASK-00275](../tasks/00275-TASK.md) | Record completion notices without losing the original recipient | wontfix |
-| [TASK-00276](../tasks/00276-TASK.md) | Dispatch one notice with protected recoverable outcomes | wontfix |
-| [TASK-00277](../tasks/00277-TASK.md) | Operate scheduled notice recovery and safe inspection | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -98,11 +94,11 @@ The maintainer approved these five independently reviewable slices:
 
 | TASK | Outcome | Blockers and holds |
 |---|---|---|
-| [TASK-00273](../tasks/00273-TASK.md) | Qualify supported atomic notice coordination | No TASK blocker; qualify the released participant in Agent OS |
-| [TASK-00274](../tasks/00274-TASK.md) | Record an old-mailbox notice with each accepted request | TASK-00273 and TASK-00283; no exposure before capture and operational qualification |
-| [TASK-00275](../tasks/00275-TASK.md) | Record completion notices without losing the original recipient | TASK-00274, including the qualified seam transitively |
-| [TASK-00276](../tasks/00276-TASK.md) | Dispatch one notice with protected recoverable outcomes | TASK-00274 and TASK-00040's shared mail capability; independent of completion capture |
-| [TASK-00277](../tasks/00277-TASK.md) | Operate scheduled notice recovery and safe inspection | TASK-00275, TASK-00276, TASK-00024 and TASK-00284; `needs-info` for actual provider/schedule, protected target and retention/failure-policy enrollment |
+| [TASK-00273](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00273-TASK.md) | Qualify supported atomic notice coordination | No TASK blocker; qualify the released participant in Agent OS |
+| [TASK-00274](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00274-TASK.md) | Record an old-mailbox notice with each accepted request | TASK-00273 and TASK-00283; no exposure before capture and operational qualification |
+| [TASK-00275](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00275-TASK.md) | Record completion notices without losing the original recipient | TASK-00274, including the qualified seam transitively |
+| [TASK-00276](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00276-TASK.md) | Dispatch one notice with protected recoverable outcomes | TASK-00274 and TASK-00040's shared mail capability; independent of completion capture |
+| [TASK-00277](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00277-TASK.md) | Operate scheduled notice recovery and safe inspection | TASK-00275, TASK-00276, TASK-00024 and TASK-00284; `needs-info` for actual provider/schedule, protected target and retention/failure-policy enrollment |
 
 TASK-00273 is a bounded contract/consumer-adoption chore, not authorization to modify or release upstream.
 The inspected v0.5.0 source remains `46ffcf75f1e14dbc5b58a5049e05a600ce5cf8a0`; implementation must qualify

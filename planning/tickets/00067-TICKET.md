@@ -74,11 +74,7 @@ responses; no silent overwrite. Audit distinguishes self request/cancel and admi
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00278](../tasks/00278-TASK.md) | Enforce current email-change authority | wontfix |
-| [TASK-00279](../tasks/00279-TASK.md) | Inspect current pending changes safely | wontfix |
-| [TASK-00280](../tasks/00280-TASK.md) | Request an own-address change through the account journey | wontfix |
-| [TASK-00281](../tasks/00281-TASK.md) | Cancel a pending change without affecting a successor | wontfix |
-| [TASK-00282](../tasks/00282-TASK.md) | Administer another user's email change from user detail | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -94,9 +90,9 @@ Approved as area 2 of EPIC-00015's four-TICKET split. Requires
 [TICKET-00030](00030-TICKET.md)'s user detail without changing their ownership. Extends the explicit WF-032
 approval, not a retroactive EPIC-00004 rewrite. No permission grant or request endpoint was created here.
 
-TICKET-00066's approved split supplies [TASK-00274](../tasks/00274-TASK.md)'s atomic request-notice capture
-behind [TASK-00273](../tasks/00273-TASK.md)'s qualification of the released contract, and
-[TASK-00277](../tasks/00277-TASK.md)'s operational notice readiness. Map those concrete prerequisites to this
+TICKET-00066's approved split supplies [TASK-00274](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00274-TASK.md)'s atomic request-notice capture
+behind [TASK-00273](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00273-TASK.md)'s qualification of the released contract, and
+[TASK-00277](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00277-TASK.md)'s operational notice readiness. Map those concrete prerequisites to this
 TICKET's exposure TASKs alongside TICKET-00068's now-allocated TASK-00283–00287 credential primitives. Current self/
 admin authority, the protected Permission/callback, safe pending status and cancellation remain owned here;
 notice implementation does not replace `UnavailableEmailChangeAdministration` or make arbitrary callers trusted.
@@ -110,11 +106,11 @@ The maintainer approved five independently reviewable slices:
 
 | TASK | Outcome | Blockers and holds |
 |---|---|---|
-| [TASK-00278](../tasks/00278-TASK.md) | Enforce current email-change authority | TASK-00036 and TASK-00117; complete managed policy extension and all supported caller checks, no mutation exposure |
-| [TASK-00279](../tasks/00279-TASK.md) | Inspect current pending changes safely | TASK-00278 and TASK-00051; scoped query/API and real read-only account panel |
-| [TASK-00280](../tasks/00280-TASK.md) | Request an own-address change through the account journey | TASK-00279, TASK-00274, TASK-00277 and TASK-00287; existing capture and operational prerequisites remain |
-| [TASK-00281](../tasks/00281-TASK.md) | Cancel a pending change without affecting a successor | TASK-00279; verify exact-intent fencing and required atomic self-cancellation audit |
-| [TASK-00282](../tasks/00282-TASK.md) | Administer another user's email change from user detail | TASK-00280, TASK-00281 and TASK-00123; complete protected cross-user API/UI integration behind their unresolved holds |
+| [TASK-00278](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00278-TASK.md) | Enforce current email-change authority | TASK-00036 and TASK-00117; complete managed policy extension and all supported caller checks, no mutation exposure |
+| [TASK-00279](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00279-TASK.md) | Inspect current pending changes safely | TASK-00278 and TASK-00051; scoped query/API and real read-only account panel |
+| [TASK-00280](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00280-TASK.md) | Request an own-address change through the account journey | TASK-00279, TASK-00274, TASK-00277 and TASK-00287; existing capture and operational prerequisites remain |
+| [TASK-00281](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00281-TASK.md) | Cancel a pending change without affecting a successor | TASK-00279; verify exact-intent fencing and required atomic self-cancellation audit |
+| [TASK-00282](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00282-TASK.md) | Administer another user's email change from user detail | TASK-00280, TASK-00281 and TASK-00123; complete protected cross-user API/UI integration behind their unresolved holds |
 
 TASK-00278 extends the complete stable managed catalog rather than replacing it with a one-Permission policy.
 The distinct administration Permission is `SUPER_ADMIN_ONLY`, initially assigned only to managed Super Admin;

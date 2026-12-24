@@ -99,11 +99,6 @@ recovery outside DB transactions. Native Pi package/configuration ownership rema
 | ID | Title | Status |
 |---|---|---|
 | [TASK-00321](../tasks/00321-TASK.md) | Install and maintain exact Harness releases | done |
-| [TASK-00322](../tasks/00322-TASK.md) | Configure trusted machine-local connections | wontfix |
-| [TASK-00323](../tasks/00323-TASK.md) | Manage revisioned user Harness profiles | wontfix |
-| [TASK-00324](../tasks/00324-TASK.md) | Connect through qualified protected credential storage | wontfix |
-| [TASK-00325](../tasks/00325-TASK.md) | Show unmistakable identity and switch through linked continuations | wontfix |
-| [TASK-00326](../tasks/00326-TASK.md) | Deliver guided Harness setup and diagnostics | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -117,11 +112,11 @@ PR per TASK, with documentation and direct platform/tool qualification inside th
 | Slice | Accepted owner | Delivered boundary |
 |---|---|---|
 | A | [TASK-00321](../tasks/00321-TASK.md) | Exact independently versioned package install/update/retained-release rollback and visibly mutable development mode; reuse approved branding |
-| B | [TASK-00322](../tasks/00322-TASK.md) | Explicit machine-local connection revisions, expected host-assigned installation/origin, private handles and safe identity verification |
-| C | [TASK-00323](../tasks/00323-TASK.md) | User-owned non-secret database Harness preferences, immutable history, exact authorized resource/model references and expected-state writes |
-| D | [TASK-00324](../tasks/00324-TASK.md) | Interactive Keychain/Secret Service integration through existing protected lifecycle/current-use owners, truthful readiness, recovery and disconnection |
-| E | [TASK-00325](../tasks/00325-TASK.md) | Persistent textual connection/profile/environment identity, theme-collision warning/override and explicit linked-session switching |
-| F | [TASK-00326](../tasks/00326-TASK.md) | Existing operator-guide/Dashboard help extension, bounded read-only diagnostics and actual supported setup/recovery journey |
+| B | [TASK-00322](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00322-TASK.md) | Explicit machine-local connection revisions, expected host-assigned installation/origin, private handles and safe identity verification |
+| C | [TASK-00323](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00323-TASK.md) | User-owned non-secret database Harness preferences, immutable history, exact authorized resource/model references and expected-state writes |
+| D | [TASK-00324](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00324-TASK.md) | Interactive Keychain/Secret Service integration through existing protected lifecycle/current-use owners, truthful readiness, recovery and disconnection |
+| E | [TASK-00325](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00325-TASK.md) | Persistent textual connection/profile/environment identity, theme-collision warning/override and explicit linked-session switching |
+| F | [TASK-00326](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00326-TASK.md) | Existing operator-guide/Dashboard help extension, bounded read-only diagnostics and actual supported setup/recovery journey |
 
 TICKET-00086's subsequent approved split maps TASK-00323's exact resource/reference suppliers to
 TASK-00327/00329/00330. TICKET-00089 now maps TASK-00343's model catalog to TASK-00323, resolving its sole remaining

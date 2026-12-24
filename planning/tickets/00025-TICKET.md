@@ -75,10 +75,7 @@ unnecessary identifiers do not enter prompt projections.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00081](../tasks/00081-TASK.md) | Version Project configuration and rollback | wontfix |
-| [TASK-00082](../tasks/00082-TASK.md) | Resolve deterministic Project context snapshots | wontfix |
-| [TASK-00083](../tasks/00083-TASK.md) | Record narrowing context choices | wontfix |
-| [TASK-00084](../tasks/00084-TASK.md) | Enforce snapshot drift and unavailable-authority boundaries | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress

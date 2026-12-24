@@ -94,7 +94,7 @@ access distinct from reusable safe guidance, and never weaken Swagger permission
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00307](../tasks/00307-TASK.md) | Document the qualified backend API and browser integration reference | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -105,7 +105,7 @@ the private API/viewer. Follow [API documentation](../../docs/api/README.md) and
 [ADR 0001](../adr/0001-application-ownership-and-orchestration.md). No viewer, export, reference bundle,
 scenario execution or starter-source change was delivered by decomposition.
 
-TICKET-00080 now maps [TASK-00305](../tasks/00305-TASK.md)'s one maintained current consumer matrix and exact-
+TICKET-00080 now maps [TASK-00305](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00305-TASK.md)'s one maintained current consumer matrix and exact-
 subject readiness assessment. Consume its operation-level coverage, actual qualified source/receipt subjects and
 approved dispositions without copying the historical WF-032 inventory into a conformance claim. Its needs-info
 scope/runtime holds remain; drafting references does not clear them. This TICKET retains reproducible backend/
@@ -114,7 +114,7 @@ qualification campaign. Completed references/publication do not reverse-block th
 
 ### Approved TASK decomposition
 
-The maintainer approved one unranked chore: [TASK-00307](../tasks/00307-TASK.md), **Document the qualified backend
+The maintainer approved one unranked chore: [TASK-00307](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00307-TASK.md), **Document the qualified backend
 API and browser integration reference**, `ready-for-agent` blocked by TASK-00305. TASK-00154 and TASK-00153 are
 already upstream; no redundant blocker, viewer, specification or separate React documentation project is added.
 Inherited coverage/scope/runtime holds remain binding, and internal drafting cannot substitute for qualification.

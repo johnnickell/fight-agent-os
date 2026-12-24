@@ -35,7 +35,7 @@ Show that the saved choice persists across fresh browser sessions for the same a
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00715](../tasks/00715-TASK.md) | Persist the web theme choice per signed-in user | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress

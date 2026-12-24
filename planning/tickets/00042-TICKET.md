@@ -112,9 +112,7 @@ planning; disclose any necessary unqualified runtime/authority guarantee as an a
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00171](../tasks/00171-TASK.md) | Expose authenticated typed judgments through MCP | wontfix |
-| [TASK-00172](../tasks/00172-TASK.md) | Investigate large evidence sets through resumable stages | wontfix |
-| [TASK-00173](../tasks/00173-TASK.md) | Reuse judgments when evidence and authority still match | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -127,13 +125,13 @@ not activate a tool, add permission, invoke a provider or claim economical opera
 
 John approved three independently reviewable outcomes targeting **Pi 1.1.0**:
 
-- [TASK-00171](../tasks/00171-TASK.md): authenticated first-party MCP typed judgments, blocked by
+- [TASK-00171](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00171-TASK.md): authenticated first-party MCP typed judgments, blocked by
   TASK-00159/TASK-00162. Own the minimal actual caller/authority integration alongside the usable judgment tool;
   local Pi access alone does not establish trusted MCP authority.
-- [TASK-00172](../tasks/00172-TASK.md): many-file staged investigation with protected resumable progress, blocked by
+- [TASK-00172](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00172-TASK.md): many-file staged investigation with protected resumable progress, blocked by
   TASK-00171/TASK-00163. Keep existing request/stage ceilings and require explicit finite whole-investigation
   budgets; interrupted or partial work cannot manufacture complete repository coverage.
-- [TASK-00173](../tasks/00173-TASK.md): evidence/context/authority-bound reuse, blocked by TASK-00172. Recheck current
+- [TASK-00173](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00173-TASK.md): evidence/context/authority-bound reuse, blocked by TASK-00172. Recheck current
   access and disclosure, retain original provenance and distinguish historical observations from fresh evidence.
 
 The request/result and lifecycle contracts, authenticated caller scope, protected Harness-owned progress storage

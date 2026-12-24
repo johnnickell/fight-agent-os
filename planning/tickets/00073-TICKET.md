@@ -80,7 +80,7 @@ provider/key/credential material and arbitrary infrastructure messages.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00297](../tasks/00297-TASK.md) | Manage the testing audience and rollout state for AI template proposals | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -134,7 +134,7 @@ approved the single vertical management outcome below. No separate demo, manual-
 
 ### Approved TASK decomposition
 
-[TASK-00297](../tasks/00297-TASK.md) owns the complete audience/status management browser/API path after
+[TASK-00297](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00297-TASK.md) owns the complete audience/status management browser/API path after
 TASK-00036 and TASK-00296, which transitively supply provisioning, preparation, HTTP enforcement and the catalog/
 frame. It includes inspection, the approved `MANAGE_FEATURES` `ADMIN_SAFE` extension initially granted only to
 managed Super Admin, current actor/target/intent checks, both package setters, confirmation and browser invalidation.
@@ -154,7 +154,7 @@ authority/detail/confirmation for its separate retirement operation. The termina
 remain unchanged. With TICKET-00074–00082, all 24 map TICKETs are decomposed.
 Next: `/skill:next` for read-only Board routing; no implementation follows from this approval.
 
-TICKET-00074 now maps [TASK-00298](../tasks/00298-TASK.md)'s complete retirement path after TASK-00297. It reuses
+TICKET-00074 now maps [TASK-00298](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00298-TASK.md)'s complete retirement path after TASK-00297. It reuses
 this management authority/detail/confirmation and invalidation without a new Permission or reverse dependency.
 Its actual CURRENT/deployment-activation safety hold is distinct from rollout/active-repair qualification;
 no premature cleanup chore or live retirement of `ai-template-proposals` is authorized.

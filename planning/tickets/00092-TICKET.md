@@ -148,13 +148,7 @@ Human decisions remain required even during AFK work. Current revocation overrid
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00361](../tasks/00361-TASK.md) | Start and continue Project Planning intake | wontfix |
-| [TASK-00362](../tasks/00362-TASK.md) | Conduct Wayfinder interviews and create reviewed maps | wontfix |
-| [TASK-00363](../tasks/00363-TASK.md) | Review and apply artifact Planning operations | wontfix |
-| [TASK-00364](../tasks/00364-TASK.md) | Conduct bounded AFK Planning preparation | wontfix |
-| [TASK-00365](../tasks/00365-TASK.md) | Resume stop and abandon Planning conversations | wontfix |
-| [TASK-00366](../tasks/00366-TASK.md) | Share and hand off protected Planning history | wontfix |
-| [TASK-00367](../tasks/00367-TASK.md) | Explicitly continue after context or provider changes | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -176,13 +170,13 @@ its application/browser behavior, actual acceptance evidence and operator guidan
 
 | Slice | Accepted owner | Delivered boundary |
 |---|---|---|
-| A | [TASK-00361](../tasks/00361-TASK.md) | Durable Project intake, existing-work recommendations and explicit continuation/new-work choice |
-| B | [TASK-00362](../tasks/00362-TASK.md) | Wayfinder answers/corrections, reviewed atomic map creation and truthful decision progress |
-| C | [TASK-00363](../tasks/00363-TASK.md) | Distinct artifact operations, editable previews, explicit atomic Apply and reviewed reconciliation |
-| D | [TASK-00364](../tasks/00364-TASK.md) | Bounded AFK preparation with actual stages, recovery and reviewable research/prototype findings |
-| E | [TASK-00365](../tasks/00365-TASK.md) | Same-conversation resume/history, Stop, confirmed Abandon and retained activity |
-| F | [TASK-00366](../tasks/00366-TASK.md) | Owner-first read/continue sharing, handoff and narrowly authorized retention/redaction |
-| G | [TASK-00367](../tasks/00367-TASK.md) | Explicit context/provider change summary, linked continuation and retained-proposal revalidation |
+| A | [TASK-00361](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00361-TASK.md) | Durable Project intake, existing-work recommendations and explicit continuation/new-work choice |
+| B | [TASK-00362](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00362-TASK.md) | Wayfinder answers/corrections, reviewed atomic map creation and truthful decision progress |
+| C | [TASK-00363](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00363-TASK.md) | Distinct artifact operations, editable previews, explicit atomic Apply and reviewed reconciliation |
+| D | [TASK-00364](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00364-TASK.md) | Bounded AFK preparation with actual stages, recovery and reviewable research/prototype findings |
+| E | [TASK-00365](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00365-TASK.md) | Same-conversation resume/history, Stop, confirmed Abandon and retained activity |
+| F | [TASK-00366](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00366-TASK.md) | Owner-first read/continue sharing, handoff and narrowly authorized retention/redaction |
+| G | [TASK-00367](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00367-TASK.md) | Explicit context/provider change summary, linked continuation and retained-proposal revalidation |
 
 TASK-00361 consumes TASK-00114/00250/00352. TASK-00362 consumes TASK-00361/00359; TASK-00363 consumes
 TASK-00361/00360 independently of completed map creation. TASK-00364 consumes TASK-00362/00353/00087;

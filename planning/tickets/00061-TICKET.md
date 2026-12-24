@@ -35,7 +35,7 @@ No self-service key retrieval, direct Permission management, arbitrary external 
 browser Agent credential is authorized.
 
 Consume AccessControl's existing TASK-00084 mixed-Tool binding owner through
-[TASK-00245's supplier contract](../tasks/00245-TASK.md#external-tool-supplier-and-scope): explicit mappings for
+[TASK-00245's supplier contract](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00245-TASK.md#external-tool-supplier-and-scope): explicit mappings for
 Common-owned Tools, attributes for owned Tools, and rejection when both declare requirements on one Tool.
 Preserve exact complete registry identity, conjunctive nonempty requirements, one request-bound provider/context
 and fresh later requests. Binding creates no grants or data scope; TASK-00089/00090 remain separate scoped-read
@@ -80,15 +80,7 @@ Tool input to models, child environments, UI or audit.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00242](../tasks/00242-TASK.md) | Authenticate signed Agent requests with atomic replay protection | wontfix |
-| [TASK-00243](../tasks/00243-TASK.md) | Activate only the exact currently authorized delivered credential | wontfix |
-| [TASK-00244](../tasks/00244-TASK.md) | Authorize and broker each bounded Agent use | wontfix |
-| [TASK-00245](../tasks/00245-TASK.md) | Enforce current authority throughout first-party MCP discovery and invocation | wontfix |
-| [TASK-00246](../tasks/00246-TASK.md) | Deliver independently authorized self-profile read and rename Tools | wontfix |
-| [TASK-00247](../tasks/00247-TASK.md) | Connect manual Explorer sessions to authenticated scoped tools | wontfix |
-| [TASK-00731](../tasks/00731-TASK.md) | Expose project and Planning operations to the custom harness | wontfix |
-| [TASK-00732](../tasks/00732-TASK.md) | Resume authorized run coordination and handoffs through hosted tools | wontfix |
-| [TASK-00733](../tasks/00733-TASK.md) | Connect scoped memory and trusted skills to the hosted harness | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -100,12 +92,12 @@ isolation where used. [TICKET-00065](00065-TICKET.md) owns real role-use integra
 current Agent authentication/authorization, not another Workflow.
 
 The maintainer approved six dependency-ordered TASK slices:
-[TASK-00242](../tasks/00242-TASK.md) authenticates signed requests with atomic replay protection;
-[TASK-00243](../tasks/00243-TASK.md) activates only the exact currently authorized delivered credential;
-[TASK-00244](../tasks/00244-TASK.md) authorizes/brokers each bounded use;
-[TASK-00245](../tasks/00245-TASK.md) enforces current first-party MCP discovery/invocation authority;
-[TASK-00246](../tasks/00246-TASK.md) delivers separately authorized self-profile read/rename; and
-[TASK-00247](../tasks/00247-TASK.md) connects real manual Explorer sessions to authenticated scoped tools.
+[TASK-00242](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00242-TASK.md) authenticates signed requests with atomic replay protection;
+[TASK-00243](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00243-TASK.md) activates only the exact currently authorized delivered credential;
+[TASK-00244](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00244-TASK.md) authorizes/brokers each bounded use;
+[TASK-00245](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00245-TASK.md) enforces current first-party MCP discovery/invocation authority;
+[TASK-00246](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00246-TASK.md) delivers separately authorized self-profile read/rename; and
+[TASK-00247](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00247-TASK.md) connects real manual Explorer sessions to authenticated scoped tools.
 
 TASK-00242–00245 are now linked into TASK-00231–00233 and TASK-00241, directly or through explicit dependency
 chains. Those four existing TASKs become `ready-for-agent` only behind their recorded unfinished blockers; this

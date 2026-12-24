@@ -132,10 +132,7 @@ qualification before affected TASK acceptance. Do not block TICKET-00044/00045 s
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00174](../tasks/00174-TASK.md) | Gather MCP evidence under the invoking principal | wontfix |
-| [TASK-00175](../tasks/00175-TASK.md) | Run qualified repository analysis for judgments | wontfix |
-| [TASK-00176](../tasks/00176-TASK.md) | Inspect running applications for fresh judgments | wontfix |
-| [TASK-00177](../tasks/00177-TASK.md) | Analyze data through constrained SQL access | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -149,14 +146,14 @@ changing permission or creating implementation TASKs. Existing sandbox and first
 
 John approved four independently deliverable outcomes targeting **Pi 1.1.0**:
 
-- [TASK-00174](../tasks/00174-TASK.md): compose declared MCP commands and queries under the original invoking
+- [TASK-00174](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00174-TASK.md): compose declared MCP commands and queries under the original invoking
   principal, blocked by TASK-00171/TASK-00161. Preserve per-hop authority, covered nested guards, effect approvals,
   aggregate budgets and uncertain-outcome recovery rather than replaying effects for evidence.
-- [TASK-00175](../tasks/00175-TASK.md): qualified repository analysis, blocked by TASK-00174. Validate actual
+- [TASK-00175](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00175-TASK.md): qualified repository analysis, blocked by TASK-00174. Validate actual
   analyzer/configuration/plugin effects and source identity; a static-analysis label does not establish safety.
-- [TASK-00176](../tasks/00176-TASK.md): fresh running-application inspection, blocked by TASK-00174. Qualify local
+- [TASK-00176](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00176-TASK.md): fresh running-application inspection, blocked by TASK-00174. Qualify local
   and production targets independently and retain actual environment/deployment/time identity with separate egress.
-- [TASK-00177](../tasks/00177-TASK.md): constrained Agent-controlled SQL, blocked by TASK-00174. Prefer the replica,
+- [TASK-00177](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00177-TASK.md): constrained Agent-controlled SQL, blocked by TASK-00174. Prefer the replica,
   require explicit applicable primary-read authorization, enforce database read-only/resource controls plus caller
   scope, and report actual freshness without silent target fallback.
 

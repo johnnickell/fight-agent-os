@@ -69,9 +69,7 @@ proof. No scanner/status/Permission error leaks arbitrary repository diagnostics
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00290](../tasks/00290-TASK.md) | Discover complete Feature references for exact code scopes | wontfix |
-| [TASK-00291](../tasks/00291-TASK.md) | Provision missing Features atomically through protected operations | wontfix |
-| [TASK-00292](../tasks/00292-TASK.md) | Inspect fresh candidate preparation against the intended target | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -90,9 +88,9 @@ fences rather than creating another persistence system or a proof-only qualifica
 
 | TASK | Outcome | Blockers |
 |---|---|---|
-| [TASK-00290](../tasks/00290-TASK.md) | Discover complete Feature references for exact code scopes | TASK-00126 |
-| [TASK-00291](../tasks/00291-TASK.md) | Provision missing Features atomically through protected operations | TASK-00290, TASK-00036 |
-| [TASK-00292](../tasks/00292-TASK.md) | Inspect fresh candidate preparation against the intended target | TASK-00291 |
+| [TASK-00290](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00290-TASK.md) | Discover complete Feature references for exact code scopes | TASK-00126 |
+| [TASK-00291](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00291-TASK.md) | Provision missing Features atomically through protected operations | TASK-00290, TASK-00036 |
+| [TASK-00292](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00292-TASK.md) | Inspect fresh candidate preparation against the intended target | TASK-00291 |
 
 All three are `feature`, `ready-for-agent` behind their listed blockers and unranked. TASK-00126's implemented
 `PostgresFeatureRepository`, Permission-reference checks and scoped PostgreSQL evidence remain their baseline,

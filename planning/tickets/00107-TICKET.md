@@ -107,8 +107,7 @@ owner, not ordinary Workflow history or a new transcript search surface.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00434](../tasks/00434-TASK.md) | Request and recover bounded instruction suggestions | wontfix |
-| [TASK-00435](../tasks/00435-TASK.md) | Review instruction suggestions in the existing Dashboard form | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -153,8 +152,8 @@ normally one independently reviewable PR each.
 
 | Slice | Accepted owner | Exact blockers | Delivered boundary |
 |---|---|---|---|
-| A | [TASK-00434](../tasks/00434-TASK.md) | TASK-00430, TASK-00332, TASK-00250, TASK-00346, TASK-00354 | Protected selected-file assistance API, clarification turns, durable complete proposals/diffs, provenance and original-request recovery |
-| B | [TASK-00435](../tasks/00435-TASK.md) | TASK-00434, TASK-00433 | Existing Dashboard request/proposal/recovery journey, explicit volatile-form adoption and separate human Save integration |
+| A | [TASK-00434](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00434-TASK.md) | TASK-00430, TASK-00332, TASK-00250, TASK-00346, TASK-00354 | Protected selected-file assistance API, clarification turns, durable complete proposals/diffs, provenance and original-request recovery |
+| B | [TASK-00435](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00435-TASK.md) | TASK-00434, TASK-00433 | Existing Dashboard request/proposal/recovery journey, explicit volatile-form adoption and separate human Save integration |
 
 TASK-00434 consumes the existing attributed managed Skill, named Agent/session integration, bounded safe reads and
 protected retention. The approved initial provider path is OpenRouter through TASK-00346; Codex/TASK-00347 is

@@ -75,10 +75,7 @@ plan; no effect derives authority from a Jev classification or ordinary `land` g
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00218](../tasks/00218-TASK.md) | Verify the library candidate and publish its exact remote tag | wontfix |
-| [TASK-00219](../tasks/00219-TASK.md) | Publish the project-required hosted library release | wontfix |
-| [TASK-00220](../tasks/00220-TASK.md) | Verify library distribution against project policy | wontfix |
-| [TASK-00221](../tasks/00221-TASK.md) | Finish library branch follow-through and release closeout | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -98,17 +95,17 @@ provider effect, registry projection or actual release was created by requiremen
 
 ### Approved TASK decomposition — 2026-10-11
 
-John approved [TASK-00218 — Verify the library candidate and publish its exact remote tag](../tasks/00218-TASK.md),
-[TASK-00219 — Publish the project-required hosted library release](../tasks/00219-TASK.md),
-[TASK-00220 — Verify library distribution against project policy](../tasks/00220-TASK.md), and
-[TASK-00221 — Finish library branch follow-through and release closeout](../tasks/00221-TASK.md). Their
+John approved [TASK-00218 — Verify the library candidate and publish its exact remote tag](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00218-TASK.md),
+[TASK-00219 — Publish the project-required hosted library release](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00219-TASK.md),
+[TASK-00220 — Verify library distribution against project policy](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00220-TASK.md), and
+[TASK-00221 — Finish library branch follow-through and release closeout](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00221-TASK.md). Their
 implementation order is remote tag → project-required hosted publication or policy N/A → required registry/
 consumer proof or policy N/A → applicable branch follow-through and guarded `done`. Each stage continues the
 **same** release TASK and Workflow from TICKET-00056; these TASKs implement the capability, not one release
 TASK per tag, provider effect or stage. All are unranked.
 
 TASK-00221 is `needs-info` for an accepted implementing plan and real dependencies for trusted managed
-merge observation/recovery where GitFlow or forward-port applies; [TASK-00209](../tasks/00209-TASK.md)'s
+merge observation/recovery where GitFlow or forward-port applies; [TASK-00209](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00209-TASK.md)'s
 hotfix-specific plan and [EPIC-00008](../epics/00008-EPIC.md)'s `done` do not establish that capability.
 No fabricated blocker IDs, live tag, publication, registry observation, provider grant, branch change or
 release completion were produced by this decomposition. TICKET-00058 still needs TASK decomposition.

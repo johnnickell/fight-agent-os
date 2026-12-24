@@ -72,12 +72,6 @@ Admin UI access is not admission. Actor/target/delegation checks remain mandator
 | ID | Title | Status |
 |---|---|---|
 | [TASK-00227](../tasks/00227-TASK.md) | Accept the Agent persistence and restoration design | done |
-| [TASK-00228](../tasks/00228-TASK.md) | Enforce shared cohort admission | wontfix |
-| [TASK-00229](../tasks/00229-TASK.md) | Persist correlated issuance and credential retirement | wontfix |
-| [TASK-00230](../tasks/00230-TASK.md) | Persist recoverable delivery and maintenance state | wontfix |
-| [TASK-00231](../tasks/00231-TASK.md) | Fence every authority-changing writer | wontfix |
-| [TASK-00232](../tasks/00232-TASK.md) | Operate controlled cohort changes and exclude old writers | wontfix |
-| [TASK-00233](../tasks/00233-TASK.md) | Reconcile controlled restoration without resurrecting authority | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -90,22 +84,22 @@ implementation or admission evidence was created during decomposition.
 
 The maintainer subsequently approved seven dependency-ordered TASK slices:
 [TASK-00227](../tasks/00227-TASK.md) accepts the concrete persistence/restoration design;
-[TASK-00228](../tasks/00228-TASK.md) implements shared cohort admission;
-[TASK-00229](../tasks/00229-TASK.md) persists original issuance and atomic retirement;
-[TASK-00230](../tasks/00230-TASK.md) completes recoverable delivery/maintenance persistence and queries;
-[TASK-00231](../tasks/00231-TASK.md) integrates every authority-changing writer;
-[TASK-00232](../tasks/00232-TASK.md) operates controlled cohort changes and actual old-writer exclusion; and
-[TASK-00233](../tasks/00233-TASK.md) reconciles controlled restoration against independent history and live effects.
+[TASK-00228](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00228-TASK.md) implements shared cohort admission;
+[TASK-00229](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00229-TASK.md) persists original issuance and atomic retirement;
+[TASK-00230](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00230-TASK.md) completes recoverable delivery/maintenance persistence and queries;
+[TASK-00231](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00231-TASK.md) integrates every authority-changing writer;
+[TASK-00232](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00232-TASK.md) operates controlled cohort changes and actual old-writer exclusion; and
+[TASK-00233](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00233-TASK.md) reconciles controlled restoration against independent history and live effects.
 
-TICKET-00060's subsequently approved decomposition allocates [TASK-00234](../tasks/00234-TASK.md) through
-[TASK-00240](../tasks/00240-TASK.md) to real enrollment/authority, key, sink, lifecycle, delivery, scheduling and
-maintenance participants. TICKET-00061's accepted [TASK-00242](../tasks/00242-TASK.md) through
-[TASK-00245](../tasks/00245-TASK.md) now supply the exact authentication/activation/current-use and protected
+TICKET-00060's subsequently approved decomposition allocates [TASK-00234](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00234-TASK.md) through
+[TASK-00240](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00240-TASK.md) to real enrollment/authority, key, sink, lifecycle, delivery, scheduling and
+maintenance participants. TICKET-00061's accepted [TASK-00242](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00242-TASK.md) through
+[TASK-00245](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00245-TASK.md) now supply the exact authentication/activation/current-use and protected
 entry prerequisites. TASK-00231–00233 are `ready-for-agent` behind their recorded blockers, not implemented or
 qualified; TASK-00244/00245's remaining real Team/Harness/host/origin holds still block them transitively.
 
 Components consume TASK-00228–00230; integrated writer/switch/restore work consumes those components; final
-[TASK-00241](../tasks/00241-TASK.md) follows TASK-00233 and real TICKET-00061 controls. No primitive depends on
+[TASK-00241](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00241-TASK.md) follows TASK-00233 and real TICKET-00061 controls. No primitive depends on
 TASK-00241, preserving a non-circular qualification path without enabling a partial composition. All new TASK
 orders remain unranked; existing Board priorities and active work are unchanged.
 

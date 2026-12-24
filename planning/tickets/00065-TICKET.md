@@ -80,13 +80,7 @@ lineage without secrets. Manual Harness use is not an exemption from HMAC, broke
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00266](../tasks/00266-TASK.md) | Connect Project Manager to human-governed browser Planning | wontfix |
-| [TASK-00267](../tasks/00267-TASK.md) | Continue Team implementation into independent Senior Engineer review | wontfix |
-| [TASK-00268](../tasks/00268-TASK.md) | Integrate separate QA Engineer verification | wontfix |
-| [TASK-00269](../tasks/00269-TASK.md) | Integrate Release Manager PR publication and human handoff | wontfix |
-| [TASK-00270](../tasks/00270-TASK.md) | Complete the named Hotfix Engineer's controlled handoff | wontfix |
-| [TASK-00271](../tasks/00271-TASK.md) | Integrate managed Agents with a qualified library release | wontfix |
-| [TASK-00272](../tasks/00272-TASK.md) | Integrate managed Agents with a qualified application release | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -98,7 +92,7 @@ corresponding [EPIC-00005](../epics/00005-EPIC.md), [EPIC-00006](../epics/00006-
 is the responsibility here; their existing implementation ownership is not displaced. No real role use was
 performed during this requirement decomposition.
 
-TICKET-00061's approved [TASK-00247](../tasks/00247-TASK.md) owns the authenticated manual Explorer integration
+TICKET-00061's approved [TASK-00247](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00247-TASK.md) owns the authenticated manual Explorer integration
 and its real bounded source-cited use. This TICKET consumes that outcome with actual provenance for its Explorer
 role acceptance rather than creating another Explorer implementation, dummy identity or ceremonial duplicate run.
 The other roles and their existing Workflow owners remain unchanged; TASK-00247 is not full Team acceptance.
@@ -114,27 +108,27 @@ TASK-00265 integrates actual selected-Team/Pending start terminal/browser behavi
 
 The maintainer approved seven independently reviewable integration slices:
 
-- [TASK-00266](../tasks/00266-TASK.md): connect the real Project Manager to human-governed browser Planning,
+- [TASK-00266](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00266-TASK.md): connect the real Project Manager to human-governed browser Planning,
   carrying forward TASK-00247's actual Explorer result without another Explorer run. Consumes TASK-00247,
   TASK-00250 and TASK-00114, now with TASK-00360's proposal/answer/Apply/reconciliation chain under TICKET-00091.
   TICKET-00090 maps conversation/turn/recovery through existing dependencies. TICKET-00092 now adds TASK-00362–00367
   with TASK-00361 transitively for intake, interviews/maps, artifact Apply, AFK preparation, recovery, sharing and
   explicit continuation. It remains `needs-info` for actual host/current-authority/role composition and TASK-00364's
   exact protected prototype-execution participants. Browser mappings are not live use or duplicate role ownership.
-- [TASK-00267](../tasks/00267-TASK.md): continue real Team implementation into independent same-Team Senior
+- [TASK-00267](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00267-TASK.md): continue real Team implementation into independent same-Team Senior
   Engineer review. Consumes TASK-00141, TASK-00250 and TASK-00265, including actual Triage routing and exact
   Team Lead/Software Engineer handoff; remains `needs-info` for generic managed Review/revision/acceptance owners.
-- [TASK-00268](../tasks/00268-TASK.md): integrate separate QA Engineer verification after TASK-00267's current
+- [TASK-00268](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00268-TASK.md): integrate separate QA Engineer verification after TASK-00267's current
   technical acceptance; remains `needs-info` for the actual generic managed QA phase/disposition/publication gate.
-- [TASK-00269](../tasks/00269-TASK.md): integrate Release Manager PR publication and human handoff after current
+- [TASK-00269](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00269-TASK.md): integrate Release Manager PR publication and human handoff after current
   technical acceptance and TASK-00268 QA; remains `needs-info` for generic publication/broker/recovery owners.
-- [TASK-00270](../tasks/00270-TASK.md): complete the named Hotfix Engineer's controlled handoff through existing
+- [TASK-00270](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00270-TASK.md): complete the named Hotfix Engineer's controlled handoff through existing
   TASK-00206/00207, consuming TASK-00207, TASK-00250 and TASK-00241. It is `ready-for-agent` behind unfinished
   blockers and their actual session/Review/QA/publication holds, not operational or newly emergency-authorized.
-- [TASK-00271](../tasks/00271-TASK.md): integrate managed Agents with an actual qualified library release,
+- [TASK-00271](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00271-TASK.md): integrate managed Agents with an actual qualified library release,
   consuming TASK-00221, TASK-00250 and TASK-00241; retains `needs-info` for real target/runbook/provider/signing
   prerequisites and inherits the existing release chain's generic Review/QA and applicable observation holds.
-- [TASK-00272](../tasks/00272-TASK.md): integrate managed Agents with an actual qualified application release,
+- [TASK-00272](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00272-TASK.md): integrate managed Agents with an actual qualified application release,
   consuming TASK-00225, TASK-00250 and TASK-00241; retains `needs-info` for enrolled environment/provider/
   runbook/health/recovery prerequisites and the existing chain's unresolved generic Review/QA/observation owners.
 

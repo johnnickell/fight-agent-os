@@ -53,8 +53,6 @@ model choices are explicit. Explorer favors measured speed/cost suitability; nev
 | ID | Title | Status |
 |---|---|---|
 | [TASK-00248](../tasks/00248-TASK.md) | Define the eight reviewed SDLC template specifications | done |
-| [TASK-00249](../tasks/00249-TASK.md) | Resolve exact role profiles with truthful capability availability | wontfix |
-| [TASK-00250](../tasks/00250-TASK.md) | Bind role selections to isolated immutable Agent sessions | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -64,15 +62,15 @@ of the AccessControl map's next TICKET and approved three TASKs:
 
 - [TASK-00248](../tasks/00248-TASK.md): complete reviewed eight-role specifications, prompts, requested capabilities,
   limits, handoffs and historical aliases; no runtime or ninth required Triage role.
-- [TASK-00249](../tasks/00249-TASK.md): exact authorized profile resolution, complete references, model/resource
+- [TASK-00249](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00249-TASK.md): exact authorized profile resolution, complete references, model/resource
   availability and provenance without grants or silent substitution.
-- [TASK-00250](../tasks/00250-TASK.md): integrate immutable role binding and current authority with actual isolated
+- [TASK-00250](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00250-TASK.md): integrate immutable role binding and current authority with actual isolated
   session owners, without another launcher or duplicate role journey.
 
 TASK-00248's revision-2 specifications are accepted and `done`; this is not runtime enablement or merge.
 TASK-00249/00250 retain `needs-info` for remaining resource/model,
 Harness session/snapshot and actual named-Agent composition prerequisites. TICKET-00075 now maps
-[TASK-00299](../tasks/00299-TASK.md)'s database initialization/history owner directly before TASK-00249;
+[TASK-00299](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00299-TASK.md)'s database initialization/history owner directly before TASK-00249;
 its resource/reference and independent Triage-input holds remain explicit. All are unranked. TASK-00200 now consumes TASK-00249 for
 its separately owned Triage definition, while TASK-00206 and TASK-00247 consume TASK-00250. These consumers keep
 their remaining real runtime/provisioning holds; records or definitions alone establish no usable identity.

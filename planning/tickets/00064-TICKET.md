@@ -72,11 +72,7 @@ verify dependencies or determine idle capacity is a hold, not a guess or client-
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00261](../tasks/00261-TASK.md) | Resolve current Agent eligibility for selected work | wontfix |
-| [TASK-00262](../tasks/00262-TASK.md) | Recommend fair default or alternate-Team intake | wontfix |
-| [TASK-00263](../tasks/00263-TASK.md) | Bind Team selection at the authoritative start | wontfix |
-| [TASK-00264](../tasks/00264-TASK.md) | Enforce same-Team delegation and reviewer independence | wontfix |
-| [TASK-00265](../tasks/00265-TASK.md) | Operate withdrawable Pending start through existing entry paths | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -89,15 +85,15 @@ remain the owners of claim, Kanban, routing and incident operations.
 
 The maintainer approved five dependency-ordered TASKs:
 
-- [TASK-00261](../tasks/00261-TASK.md): current Agent eligibility for selected work, combining owning TASK/base
+- [TASK-00261](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00261-TASK.md): current Agent eligibility for selected work, combining owning TASK/base
   facts, exact profiles, Team/Project scope, current authority and actual idle capacity without reservation.
-- [TASK-00262](../tasks/00262-TASK.md): deterministic default-Team preference and fair alternate whole-TASK
+- [TASK-00262](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00262-TASK.md): deterministic default-Team preference and fair alternate whole-TASK
   intake, never another TASK selection, claim or cross-Team phase assignment.
-- [TASK-00263](../tasks/00263-TASK.md): current Team/Lead admission through TASK-00139's existing Start, with
+- [TASK-00263](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00263-TASK.md): current Team/Lead admission through TASK-00139's existing Start, with
   atomic owning commitment/claim/grant/dispatch and committed fairness advancement.
-- [TASK-00264](../tasks/00264-TASK.md): same-Team phase admission and actual reviewer independence, without
+- [TASK-00264](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00264-TASK.md): same-Team phase admission and actual reviewer independence, without
   duplicating managed Review/QA/publication or introducing Team Lead into direct hotfix.
-- [TASK-00265](../tasks/00265-TASK.md): durable withdrawable Pending start and actual terminal/browser integration
+- [TASK-00265](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00265-TASK.md): durable withdrawable Pending start and actual terminal/browser integration
   through existing Execution and TASK-00204/00205 owners, after shared runtime readiness.
 
 TICKET-00093's subsequent TASK-00369 now supplies narrow applicable Workflow commitment/capacity/resource

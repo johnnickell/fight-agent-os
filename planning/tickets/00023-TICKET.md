@@ -76,7 +76,6 @@ upgrade, reconfigure, or repair services from a read-only check.
 | [TASK-00073](../tasks/00073-TASK.md) | Establish contained approved-root access | done |
 | [TASK-00074](../tasks/00074-TASK.md) | Expose authorized installation capabilities and diagnostics | done |
 | [TASK-00075](../tasks/00075-TASK.md) | Deliver the guided Planning installation journey | done |
-| [TASK-00076](../tasks/00076-TASK.md) | Qualify supported local Planning operation | wontfix |
 | [TASK-00553](../tasks/00553-TASK.md) | Deliver shared local HTTPS ingress for main and worktree stacks | done |
 | [TASK-00589](../tasks/00589-TASK.md) | Register local project and task domains across installed harness consumers | done |
 <!-- /planning:children -->

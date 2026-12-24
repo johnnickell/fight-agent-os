@@ -40,9 +40,7 @@ Keep existing server authorization and validation. UI visibility does not grant 
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00673](../tasks/00673-TASK.md) | Improve Roles and establish the pilot guide | wontfix |
-| [TASK-00674](../tasks/00674-TASK.md) | Improve Users using the pilot guide | wontfix |
-| [TASK-00675](../tasks/00675-TASK.md) | Improve the read-only Permissions catalog | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress

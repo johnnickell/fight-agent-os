@@ -79,9 +79,7 @@ Protect prohibited content through TICKET-00050, not an ordinary retraction that
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00187](../tasks/00187-TASK.md) | Curate attributed lessons within a Workflow | wontfix |
-| [TASK-00188](../tasks/00188-TASK.md) | Carry TASK summaries across Workflow attempts | wontfix |
-| [TASK-00189](../tasks/00189-TASK.md) | Inspect retained lessons under historical authority | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -95,9 +93,9 @@ advance their Board priority, create a Workflow or publish live memory. TASK dec
 ### Approved TASK decomposition — 2026-10-10
 
 John approved three vertical, independently reviewable outcomes:
-[TASK-00187 — Curate attributed lessons within a Workflow](../tasks/00187-TASK.md),
-[TASK-00188 — Carry TASK summaries across Workflow attempts](../tasks/00188-TASK.md), and
-[TASK-00189 — Inspect retained lessons under historical authority](../tasks/00189-TASK.md). The last remains
+[TASK-00187 — Curate attributed lessons within a Workflow](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00187-TASK.md),
+[TASK-00188 — Carry TASK summaries across Workflow attempts](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00188-TASK.md), and
+[TASK-00189 — Inspect retained lessons under historical authority](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00189-TASK.md). The last remains
 `needs-info` until actual Project Manager/Repository and scoped audit-TASK authority paths can be identified;
 templates, title-only roles, private oversight or test fixtures do not supply those paths. All three remain
 unranked, and live memory ingestion remains gated on TICKET-00050's safety-removal capability. TICKET-00048

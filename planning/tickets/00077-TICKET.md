@@ -107,7 +107,7 @@ details and arbitrary provider errors out of browser responses, model context, l
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00302](../tasks/00302-TASK.md) | Generate and review real AI template proposals behind controlled rollout | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -135,7 +135,7 @@ Evidence: `.runs/build/20261013T021935Z-65872`; log: `.runs/build/ai-template-pr
 These are fresh planning/existing-repository checks, not Feature/provider/browser runtime evidence. No Feature,
 Permission, provider call or deployment was enabled; independent review and publication remain unperformed.
 
-TICKET-00073 now maps [TASK-00297](../tasks/00297-TASK.md)'s complete management path, including approved
+TICKET-00073 now maps [TASK-00297](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00297-TASK.md)'s complete management path, including approved
 `MANAGE_FEATURES` authority, protected detail/choices, status/rebinding, confirmation and invalidation. Its trusted
 readiness and active-repair composition remain needs-info. This TICKET consumes that outcome and retains the real
 AI admission/provider/editor integration, deliberate testing audience and all applicable alternative-path evidence.
@@ -143,7 +143,7 @@ Neither the provider journey nor management reverse-blocks reusable suppliers; m
 of admitted requests remain independent of this Feature's availability. No TASK for this TICKET was allocated
 at that management-decomposition stage; the subsequent approved split is recorded below.
 
-TICKET-00076 now maps [TASK-00300](../tasks/00300-TASK.md)'s actual human editor/review/publication boundary.
+TICKET-00076 now maps [TASK-00300](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00300-TASK.md)'s actual human editor/review/publication boundary.
 Consume that specific outcome, not completed TASK-00301 ancestor review/rollback or the whole parent TICKET.
 TASK-00300 retains its candidate-validation/reference-fencing and inherited resource/Agent holds. AI proposals use
 its same exact human draft/review and fresh-query publication recovery path; they never create a second publisher,
@@ -151,7 +151,7 @@ self-approve or gate manual editing on the Feature. Actual provider/Harness admi
 
 ### Approved TASK decomposition
 
-The maintainer approved one unranked feature: [TASK-00302](../tasks/00302-TASK.md), **Generate and review real AI
+The maintainer approved one unranked feature: [TASK-00302](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00302-TASK.md), **Generate and review real AI
 template proposals behind controlled rollout**. It consumes TASK-00300's actual human editor/publication,
 TASK-00297's Feature management/catalog chain, TASK-00294's alternative-admission enforcement, TASK-00250's
 immutable Agent-session integration and TASK-00241's qualified credential/current-use readiness.

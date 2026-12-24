@@ -101,10 +101,8 @@ Setup changes remain explicit operator actions and are qualified directly on sup
 | ID | Title | Status |
 |---|---|---|
 | [TASK-00368](../tasks/00368-TASK.md) | Enroll and inspect the installation Runner | ready-for-agent |
-| [TASK-00369](../tasks/00369-TASK.md) | Admit work against shared capacity and commitments | wontfix |
 | [TASK-00370](../tasks/00370-TASK.md) | Deliver and reconcile original Workflow dispatch intents | ready-for-agent |
 | [TASK-00371](../tasks/00371-TASK.md) | Execute bounded work through one-shot consumers | ready-for-agent |
-| [TASK-00372](../tasks/00372-TASK.md) | Drain or halt Runner admission explicitly | wontfix |
 | [TASK-00373](../tasks/00373-TASK.md) | Reconcile Runner restart and expose safe recovery | ready-for-agent |
 <!-- /planning:children -->
 
@@ -118,10 +116,10 @@ its application behavior, actual operational qualification and guidance; no addi
 | Slice | Accepted owner | Delivered boundary |
 |---|---|---|
 | A | [TASK-00368](../tasks/00368-TASK.md) | Stable protected Runner enrollment/lifecycle and truthful capability inspection |
-| B | [TASK-00369](../tasks/00369-TASK.md) | Atomic owning capacity, Agent-commitment and declared-resource admission participants |
+| B | [TASK-00369](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00369-TASK.md) | Atomic owning capacity, Agent-commitment and declared-resource admission participants |
 | C | [TASK-00370](../tasks/00370-TASK.md) | Dedicated at-least-once Messenger dispatch and original-intent reconciliation |
 | D | [TASK-00371](../tasks/00371-TASK.md) | Actual bounded one-shot consumers through the existing production execution path |
-| E | [TASK-00372](../tasks/00372-TASK.md) | Distinct Runner/installation Disable and Halt operations with persistent gates |
+| E | [TASK-00372](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00372-TASK.md) | Distinct Runner/installation Disable and Halt operations with persistent gates |
 | F | [TASK-00373](../tasks/00373-TASK.md) | Runner restart reconciliation and safe existing Workflow recovery controls |
 
 TASK-00368 consumes TASK-00138/00321. TASK-00369 consumes TASK-00368/00139/00253. TASK-00370 consumes only

@@ -129,10 +129,7 @@ or audit uses the canonical transaction boundary with external calls outside it.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00381](../tasks/00381-TASK.md) | Admit exact web content through Jev | wontfix |
-| [TASK-00382](../tasks/00382-TASK.md) | Search through protected Brave access | wontfix |
-| [TASK-00383](../tasks/00383-TASK.md) | Retrieve separately authorized public pages | wontfix |
-| [TASK-00384](../tasks/00384-TASK.md) | Retain and safely reuse web evidence | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -145,10 +142,10 @@ no proof-only TASK or implementation effect is introduced.
 
 | Slice | Accepted owner | Delivered boundary |
 |---|---|---|
-| A | [TASK-00381](../tasks/00381-TASK.md) | Exact-content web-injection screening and PHP admission through protected shared Jev |
-| B | [TASK-00382](../tasks/00382-TASK.md) | Current-authorized bounded Brave search and screened compact results |
-| C | [TASK-00383](../tasks/00383-TASK.md) | Separately authorized connection-level SSRF-safe retrieval and screened page representations |
-| D | [TASK-00384](../tasks/00384-TASK.md) | Verified private web evidence and current screened historical/cached/resumed delivery |
+| A | [TASK-00381](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00381-TASK.md) | Exact-content web-injection screening and PHP admission through protected shared Jev |
+| B | [TASK-00382](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00382-TASK.md) | Current-authorized bounded Brave search and screened compact results |
+| C | [TASK-00383](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00383-TASK.md) | Separately authorized connection-level SSRF-safe retrieval and screened page representations |
+| D | [TASK-00384](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00384-TASK.md) | Verified private web evidence and current screened historical/cached/resumed delivery |
 
 TASK-00381 consumes TASK-00171's actual authenticated shared evaluator integration, transitively TASK-00159/00184
 and TASK-00245/00244's first-party broker/current-use boundary. TASK-00382 and TASK-00383 each consume TASK-00381

@@ -96,21 +96,21 @@ restore UI; only restored export requires that capability. TICKET-00117 qualifie
 No upstream producer, archive capture or independent terminal pane gains a completed-extraction prerequisite.
 
 TICKET-00113 now allocates [TASK-00462](../tasks/00462-TASK.md) protected definitions and
-[TASK-00463](../tasks/00463-TASK.md) reusable current-authority/query/shared read-export admission. The approved split
+[TASK-00463](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00463-TASK.md) reusable current-authority/query/shared read-export admission. The approved split
 uses these specific suppliers, not completed context/tail/navigation or the whole sibling TICKET. Extraction's
 additional intent/scope/output checks remain with TASK-00478–00480 below; no live transfer is authorized.
 
-TICKET-00114 now supplies [TASK-00467](../tasks/00467-TASK.md) early lifecycle/restriction participants,
-[TASK-00468](../tasks/00468-TASK.md) verified archive identities/receipts and
-[TASK-00470](../tasks/00470-TASK.md) the distinct bounded download catalog. Receiving
-[TASK-00472](../tasks/00472-TASK.md) now names TASK-00478/00479 for actual extraction/cache/output copy and restriction
+TICKET-00114 now supplies [TASK-00467](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00467-TASK.md) early lifecycle/restriction participants,
+[TASK-00468](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00468-TASK.md) verified archive identities/receipts and
+[TASK-00470](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00470-TASK.md) the distinct bounded download catalog. Receiving
+[TASK-00472](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00472-TASK.md) now names TASK-00478/00479 for actual extraction/cache/output copy and restriction
 participants. These consume early TASK-00467 authority, not the completed cross-copy purge consumer; current denial
 is required before any output. TASK-00480 joins the early output fences and owns restored-scope evidence. External
 downloaded bytes cannot be recalled by assertion.
 
-TICKET-00115 now supplies [TASK-00474](../tasks/00474-TASK.md)'s current requester-owned scope authority,
-[TASK-00475](../tasks/00475-TASK.md)'s actual verified temporary content/query boundary and
-[TASK-00476](../tasks/00476-TASK.md)'s restored query integration. TASK-00480 consumes these exact capabilities with
+TICKET-00115 now supplies [TASK-00474](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00474-TASK.md)'s current requester-owned scope authority,
+[TASK-00475](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00475-TASK.md)'s actual verified temporary content/query boundary and
+[TASK-00476](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00476-TASK.md)'s restored query integration. TASK-00480 consumes these exact capabilities with
 additional EXPORT_LOGS and current readiness/expiry checks; reads/exports never renew a scope. Live export and
 verified archive download do not acquire a completed-restore/browser prerequisite. The approved TASK records below
 authorize planning only, not implementation or a live transfer.
@@ -120,9 +120,7 @@ authorize planning only, not implementation or a live transfer.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00478](../tasks/00478-TASK.md) | Export selected live diagnostics with bounded current-authority output | wontfix |
-| [TASK-00479](../tasks/00479-TASK.md) | Download verified archives through the native authorized catalog | wontfix |
-| [TASK-00480](../tasks/00480-TASK.md) | Export selected requester-owned restored diagnostics | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -137,9 +135,9 @@ including shared download admission and the proposed output bounds. These record
 
 | Slice | TASK / outcome | Dependencies and current gate |
 |---|---|---|
-| A | [TASK-00478 — Export selected live diagnostics with bounded current-authority output](../tasks/00478-TASK.md) | `needs-info`; TASK-00462/00463/00467/00485; actual transfer/runtime/resource mechanisms remain unqualified |
-| B | [TASK-00479 — Download verified archives through the native authorized catalog](../tasks/00479-TASK.md) | `needs-info`; TASK-00462/00463/00467/00468/00470/00485; actual transfer/runtime/resource mechanisms remain unqualified |
-| C | [TASK-00480 — Export selected requester-owned restored diagnostics](../tasks/00480-TASK.md) | Decision-complete; A and TASK-00474/00475/00476 for current scope authority, verified content and actual native restored integration |
+| A | [TASK-00478 — Export selected live diagnostics with bounded current-authority output](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00478-TASK.md) | `needs-info`; TASK-00462/00463/00467/00485; actual transfer/runtime/resource mechanisms remain unqualified |
+| B | [TASK-00479 — Download verified archives through the native authorized catalog](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00479-TASK.md) | `needs-info`; TASK-00462/00463/00467/00468/00470/00485; actual transfer/runtime/resource mechanisms remain unqualified |
+| C | [TASK-00480 — Export selected requester-owned restored diagnostics](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00480-TASK.md) | Decision-complete; A and TASK-00474/00475/00476 for current scope authority, verified content and actual native restored integration |
 
 Each slice delivers a complete native control/application/private-source/output journey with its own security,
 behavior/integration tests, relevant accessibility, direct transfer/resource qualification and full build. A supplies

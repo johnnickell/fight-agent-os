@@ -70,14 +70,7 @@ credential is not an activated or usable Agent until TICKET-00061 validates the 
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00234](../tasks/00234-TASK.md) | Enroll protected holders destinations and worker authority | wontfix |
-| [TASK-00235](../tasks/00235-TASK.md) | Protect Agent credentials with independent encryption and key admission | wontfix |
-| [TASK-00236](../tasks/00236-TASK.md) | Stage immutable credentials in the fixed protected sink | wontfix |
-| [TASK-00237](../tasks/00237-TASK.md) | Deliver authorized lifecycle intent and safe original-operation status | wontfix |
-| [TASK-00238](../tasks/00238-TASK.md) | Deliver and reconcile one exact credential attempt | wontfix |
-| [TASK-00239](../tasks/00239-TASK.md) | Schedule finite recovery independently of events and callers | wontfix |
-| [TASK-00240](../tasks/00240-TASK.md) | Maintain original material and hold unsafe key retirement | wontfix |
-| [TASK-00241](../tasks/00241-TASK.md) | Integrate fail-closed lifecycle readiness and operator recovery | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -88,19 +81,19 @@ Approved as requirement area 2 of EPIC-00014's seven-TICKET split. Depends on
 No worker, sink, credential or provider enrollment is implemented by this record.
 
 The maintainer approved eight dependency-ordered TASK slices:
-[TASK-00234](../tasks/00234-TASK.md) enrolls protected holders/destinations and worker authority;
-[TASK-00235](../tasks/00235-TASK.md) supplies independent encryption and key admission;
-[TASK-00236](../tasks/00236-TASK.md) stages immutable credentials in the fixed sink with receipt lookup/cleanup;
-[TASK-00237](../tasks/00237-TASK.md) delivers authorized lifecycle intent and safe original-operation status;
-[TASK-00238](../tasks/00238-TASK.md) delivers/reconciles one exact attempt;
-[TASK-00239](../tasks/00239-TASK.md) schedules finite recovery independently of events/callers;
-[TASK-00240](../tasks/00240-TASK.md) maintains original material and holds unsafe key retirement; and
-[TASK-00241](../tasks/00241-TASK.md) integrates fail-closed operational readiness and recovery.
+[TASK-00234](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00234-TASK.md) enrolls protected holders/destinations and worker authority;
+[TASK-00235](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00235-TASK.md) supplies independent encryption and key admission;
+[TASK-00236](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00236-TASK.md) stages immutable credentials in the fixed sink with receipt lookup/cleanup;
+[TASK-00237](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00237-TASK.md) delivers authorized lifecycle intent and safe original-operation status;
+[TASK-00238](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00238-TASK.md) delivers/reconciles one exact attempt;
+[TASK-00239](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00239-TASK.md) schedules finite recovery independently of events/callers;
+[TASK-00240](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00240-TASK.md) maintains original material and holds unsafe key retirement; and
+[TASK-00241](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00241-TASK.md) integrates fail-closed operational readiness and recovery.
 
 TASK-00234–00240 consume persistence/admission primitives, not completion of TICKET-00059. Their concrete
 participants are now linked into TASK-00231–00233's writer/switch/restore prerequisites. TASK-00241 follows
-TASK-00233 and TICKET-00061's now-accepted [TASK-00242](../tasks/00242-TASK.md) through
-[TASK-00245](../tasks/00245-TASK.md). TASK-00231–00233 and TASK-00241 are now `ready-for-agent` behind those
+TASK-00233 and TICKET-00061's now-accepted [TASK-00242](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00242-TASK.md) through
+[TASK-00245](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00245-TASK.md). TASK-00231–00233 and TASK-00241 are now `ready-for-agent` behind those
 explicit unfinished blockers; TASK-00244/00245's real Team/Harness/host/origin prerequisites remain `needs-info`.
 This resolves direct mapping, not qualification. No primitive may depend on TASK-00241 or the whole TICKET's
 completion; integrated acceptance follows actual components, and TASK-00247's Explorer integration follows it.

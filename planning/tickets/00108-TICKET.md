@@ -116,11 +116,7 @@ replay protect browser controls. Navigation to GitHub contains no credentials an
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00436](../tasks/00436-TASK.md) | Preview and admit exact instruction publication | wontfix |
-| [TASK-00437](../tasks/00437-TASK.md) | Create and recover the selected-file commit | wontfix |
-| [TASK-00438](../tasks/00438-TASK.md) | Push and reconcile one exact GitHub PR | wontfix |
-| [TASK-00439](../tasks/00439-TASK.md) | Return the published checkout safely to default | wontfix |
-| [TASK-00440](../tasks/00440-TASK.md) | Publish and recover instruction changes in the Dashboard | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -156,11 +152,11 @@ The maintainer approved five slices in `.runs/worktrees/ticket-00083-to-tasks` o
 
 | Slice | Accepted owner | Status | Exact blockers | Delivered boundary |
 |---|---|---|---|---|
-| A | [TASK-00436](../tasks/00436-TASK.md) | needs-info | TASK-00432, TASK-00117 | Complete selected-file publication preview/confirmation API, original admission and early stage/custody participants |
-| B | [TASK-00437](../tasks/00437-TASK.md) | needs-info | TASK-00436 | Owned branch/switch, exact selected-file staging/commit and original local-effect recovery |
-| C | [TASK-00438](../tasks/00438-TASK.md) | needs-info | TASK-00437 | Protected non-force push, one attributable GitHub PR and original provider-effect reconciliation |
-| D | [TASK-00439](../tasks/00439-TASK.md) | ready-for-agent | TASK-00438 | Safe owned return to original registered-default revision, verified clean state, currentness and custody disposition |
-| E | [TASK-00440](../tasks/00440-TASK.md) | ready-for-agent | TASK-00439, TASK-00433 | Existing Dashboard preview/confirmation, original recovery, retained-state warnings and real PR/return handoff |
+| A | [TASK-00436](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00436-TASK.md) | needs-info | TASK-00432, TASK-00117 | Complete selected-file publication preview/confirmation API, original admission and early stage/custody participants |
+| B | [TASK-00437](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00437-TASK.md) | needs-info | TASK-00436 | Owned branch/switch, exact selected-file staging/commit and original local-effect recovery |
+| C | [TASK-00438](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00438-TASK.md) | needs-info | TASK-00437 | Protected non-force push, one attributable GitHub PR and original provider-effect reconciliation |
+| D | [TASK-00439](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00439-TASK.md) | ready-for-agent | TASK-00438 | Safe owned return to original registered-default revision, verified clean state, currentness and custody disposition |
+| E | [TASK-00440](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00440-TASK.md) | ready-for-agent | TASK-00439, TASK-00433 | Existing Dashboard preview/confirmation, original recovery, retained-state warnings and real PR/return handoff |
 
 TASK-00436 retains exact human publication admission/shared-custody and protected source-host identity/preflight
 mapping holds. TASK-00437 separately needs protected existing-checkout Git branch/index/commit invocation and physical

@@ -85,7 +85,7 @@ provider disclosure controls must be real; do not launch outside approved limits
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00304](../tasks/00304-TASK.md) | Create and use a custom-template Agent for bounded manual work | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -98,7 +98,7 @@ Approved as area 5 of EPIC-00017's five-TICKET split. Depends on
 owners retain their implementations; no whole-Workflow prerequisite is invented for qualified manual work.
 No Agent, credential, assignment or Workflow was created by decomposition.
 
-TICKET-00076 now maps [TASK-00300](../tasks/00300-TASK.md)'s actual publication boundary. This TICKET may consume
+TICKET-00076 now maps [TASK-00300](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00300-TASK.md)'s actual publication boundary. This TICKET may consume
 its exact published custom revisions without waiting for TASK-00301's ancestor review/rollback or whole-TICKET
 completion. TASK-00300 preserves immutable history and existing bindings; published status is still not live
 Agent/provider readiness. Creation/manual-use qualification remains with this integration and its existing owners,
@@ -106,7 +106,7 @@ never a reverse prerequisite for seeding or a duplicate editor/publication engin
 
 ### Approved TASK decomposition
 
-The maintainer approved one unranked feature: [TASK-00304](../tasks/00304-TASK.md), **Create and use a custom-template
+The maintainer approved one unranked feature: [TASK-00304](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00304-TASK.md), **Create and use a custom-template
 Agent for bounded manual work**, blocked by TASK-00300, TASK-00260 and TASK-00250. The existing administration
 journey supplies exact creation/initial assignment and TASK-00241 credential readiness transitively; no duplicate
 custom directory, credential flow or manual-work engine is added.

@@ -96,13 +96,7 @@ An uncertain storage/delete outcome remains unresolved until its original operat
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00374](../tasks/00374-TASK.md) | Store and reconcile verified private Artifacts | wontfix |
-| [TASK-00375](../tasks/00375-TASK.md) | Record attributable contribution provenance | wontfix |
-| [TASK-00376](../tasks/00376-TASK.md) | Capture immutable Git evidence subjects | wontfix |
-| [TASK-00377](../tasks/00377-TASK.md) | Retain exact check receipts | wontfix |
-| [TASK-00378](../tasks/00378-TASK.md) | Inspect and retrieve protected evidence | wontfix |
-| [TASK-00379](../tasks/00379-TASK.md) | Retain held evidence and purge eligible transient content | wontfix |
-| [TASK-00380](../tasks/00380-TASK.md) | Redact prohibited content across retained copies | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -114,13 +108,13 @@ application behavior, actual operational qualification and guidance; no proof-on
 
 | Slice | Accepted owner | Delivered boundary |
 |---|---|---|
-| A | [TASK-00374](../tasks/00374-TASK.md) | Verified private Artifact storage/recovery and early reference/hold participants |
-| B | [TASK-00375](../tasks/00375-TASK.md) | Attributable contribution/source lineage independently of completed roles |
-| C | [TASK-00376](../tasks/00376-TASK.md) | Exact immutable Git subjects, complete manifests and retained snapshots |
-| D | [TASK-00377](../tasks/00377-TASK.md) | Actual exact-subject check receipts, warnings and original outcomes |
-| E | [TASK-00378](../tasks/00378-TASK.md) | Current-authorized bounded evidence inspection, previews and downloads |
-| F | [TASK-00379](../tasks/00379-TASK.md) | Actual evidence/Planning/Pi hold participation and eligible transient cleanup |
-| G | [TASK-00380](../tasks/00380-TASK.md) | Controlled cross-copy redaction, safe tombstones and honest backup limits |
+| A | [TASK-00374](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00374-TASK.md) | Verified private Artifact storage/recovery and early reference/hold participants |
+| B | [TASK-00375](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00375-TASK.md) | Attributable contribution/source lineage independently of completed roles |
+| C | [TASK-00376](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00376-TASK.md) | Exact immutable Git subjects, complete manifests and retained snapshots |
+| D | [TASK-00377](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00377-TASK.md) | Actual exact-subject check receipts, warnings and original outcomes |
+| E | [TASK-00378](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00378-TASK.md) | Current-authorized bounded evidence inspection, previews and downloads |
+| F | [TASK-00379](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00379-TASK.md) | Actual evidence/Planning/Pi hold participation and eligible transient cleanup |
+| G | [TASK-00380](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00380-TASK.md) | Controlled cross-copy redaction, safe tombstones and honest backup limits |
 
 TASK-00374 consumes TASK-00139/00234; TASK-00375 consumes TASK-00139/00348. TASK-00376 consumes
 TASK-00374/00375/00140; TASK-00377 consumes TASK-00376. TASK-00378 consumes TASK-00377/00117;

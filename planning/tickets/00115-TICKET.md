@@ -108,18 +108,18 @@ constraints and composed recovery. Missing old-data query support, fenced cleanu
 delivery blocker, not approval for a second backend or weaker retention. Early suppliers do not wait for this UI.
 
 TICKET-00113 now allocates [TASK-00462](../tasks/00462-TASK.md) protected definitions,
-[TASK-00463](../tasks/00463-TASK.md) current-authority/query/shared read admission and
-[TASK-00464](../tasks/00464-TASK.md) bounded context/detail. Reuse these concrete capabilities under this TICKET's
+[TASK-00463](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00463-TASK.md) current-authority/query/shared read admission and
+[TASK-00464](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00464-TASK.md) bounded context/detail. Reuse these concrete capabilities under this TICKET's
 additional requester/readiness/expiry/restore checks, not a whole native-Logs TICKET completion gate. No restore
 TASK or operation is allocated by this coordination note.
 
-TICKET-00114 now supplies [TASK-00467](../tasks/00467-TASK.md) early lifecycle/disclosure participants,
-[TASK-00468](../tasks/00468-TASK.md) verified immutable archive receipts and
-[TASK-00470](../tasks/00470-TASK.md) protected bounded catalog operations. Consume those precise capabilities rather
-than completed archive cleanup/recovery. Receiving [TASK-00471](../tasks/00471-TASK.md) and
-[TASK-00472](../tasks/00472-TASK.md) now explicitly name [TASK-00474](../tasks/00474-TASK.md)'s early lease/restriction
-contracts, [TASK-00475](../tasks/00475-TASK.md)'s actual import/readiness participation and
-[TASK-00477](../tasks/00477-TASK.md)'s retirement/removal mechanisms. Neither supplier waits for those completed
+TICKET-00114 now supplies [TASK-00467](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00467-TASK.md) early lifecycle/disclosure participants,
+[TASK-00468](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00468-TASK.md) verified immutable archive receipts and
+[TASK-00470](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00470-TASK.md) protected bounded catalog operations. Consume those precise capabilities rather
+than completed archive cleanup/recovery. Receiving [TASK-00471](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00471-TASK.md) and
+[TASK-00472](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00472-TASK.md) now explicitly name [TASK-00474](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00474-TASK.md)'s early lease/restriction
+contracts, [TASK-00475](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00475-TASK.md)'s actual import/readiness participation and
+[TASK-00477](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00477-TASK.md)'s retirement/removal mechanisms. Neither supplier waits for those completed
 cleanup/purge consumers. TASK-00476's read/cache behavior joins early fences before exposure and owns its evidence.
 All receiving qualification gates remain; IDs do not establish safe effects or prove absence of copies.
 
@@ -128,10 +128,7 @@ All receiving qualification gates remain; IDs do not establish safe effects or p
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00474](../tasks/00474-TASK.md) | Admit requester-owned restores with bounded lifecycle authority | wontfix |
-| [TASK-00475](../tasks/00475-TASK.md) | Prepare verified isolated archive-search scopes | wontfix |
-| [TASK-00476](../tasks/00476-TASK.md) | Investigate restored incidents in native Logs | wontfix |
-| [TASK-00477](../tasks/00477-TASK.md) | Retire and reclaim temporary restore scopes safely | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -146,10 +143,10 @@ These records are now written/accepted and cover the complete agreed temporary a
 
 | Slice | TASK / outcome | Dependencies and current gate |
 |---|---|---|
-| A | [TASK-00474 — Admit requester-owned restores with bounded lifecycle authority](../tasks/00474-TASK.md) | `needs-info`; TASK-00462/00463/00467/00470/00484; actual native admission/resource binding remains unqualified |
-| B | [TASK-00475 — Prepare verified isolated archive-search scopes](../tasks/00475-TASK.md) | `needs-info`; A, TASK-00468/00461/00484; actual temporary launcher/storage/resource binding remains unqualified |
-| C | [TASK-00476 — Investigate restored incidents in native Logs](../tasks/00476-TASK.md) | Decision-complete; A/B, TASK-00463/00464/00470 for the real native selection/status/search/context/detail journey |
-| D | [TASK-00477 — Retire and reclaim temporary restore scopes safely](../tasks/00477-TASK.md) | `needs-info`; A/B, TASK-00467/00484; actual native cleanup/supervision/physical accounting remains unqualified |
+| A | [TASK-00474 — Admit requester-owned restores with bounded lifecycle authority](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00474-TASK.md) | `needs-info`; TASK-00462/00463/00467/00470/00484; actual native admission/resource binding remains unqualified |
+| B | [TASK-00475 — Prepare verified isolated archive-search scopes](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00475-TASK.md) | `needs-info`; A, TASK-00468/00461/00484; actual temporary launcher/storage/resource binding remains unqualified |
+| C | [TASK-00476 — Investigate restored incidents in native Logs](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00476-TASK.md) | Decision-complete; A/B, TASK-00463/00464/00470 for the real native selection/status/search/context/detail journey |
+| D | [TASK-00477 — Retire and reclaim temporary restore scopes safely](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00477-TASK.md) | `needs-info`; A/B, TASK-00467/00484; actual native cleanup/supervision/physical accounting remains unqualified |
 
 A supplies real protected admission/status, original-request recovery, finite reservations and early current
 lease/restriction participants. B owns actual archive re-verification, isolated old-data import, content-proven

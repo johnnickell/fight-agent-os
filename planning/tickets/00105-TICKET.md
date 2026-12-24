@@ -93,8 +93,7 @@ work. Keep raw exceptions, credentials and unrelated content out of logs, teleme
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00430](../tasks/00430-TASK.md) | Inspect effective instructions through bounded designated-checkout queries | wontfix |
-| [TASK-00431](../tasks/00431-TASK.md) | Browse effective instructions in the Project Dashboard | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -126,8 +125,8 @@ The maintainer approved two slices in `.runs/worktrees/ticket-00083-to-tasks` on
 
 | Slice | Accepted owner | Exact known blockers | Delivered boundary |
 |---|---|---|---|
-| A | [TASK-00430](../tasks/00430-TASK.md) | TASK-00082, TASK-00368; protected-read/custody supplier unallocated | Authorized designated-checkout enumeration/single-file query API, qualified effective labels and coherent content/digest/Git/provenance |
-| B | [TASK-00431](../tasks/00431-TASK.md) | TASK-00430, TASK-00107 | Recognized-file list and one-file read-only viewer in the existing Project Dashboard, with accessible truthful states |
+| A | [TASK-00430](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00430-TASK.md) | TASK-00082, TASK-00368; protected-read/custody supplier unallocated | Authorized designated-checkout enumeration/single-file query API, qualified effective labels and coherent content/digest/Git/provenance |
+| B | [TASK-00431](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00431-TASK.md) | TASK-00430, TASK-00107 | Recognized-file list and one-file read-only viewer in the existing Project Dashboard, with accessible truthful states |
 
 TASK-00430 starts `needs-info` for the precise protected human-authorized instruction-read route and current
 checkout-custody participants under existing TICKET-00032/00093 execution/Runner owners. TASK-00082's discovery and

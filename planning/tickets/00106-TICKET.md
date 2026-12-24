@@ -105,8 +105,7 @@ refresh. Render complete diffs safely with accessible confirmation/focus and exp
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00432](../tasks/00432-TASK.md) | Save, delete and reconcile exact instruction-file changes | wontfix |
-| [TASK-00433](../tasks/00433-TASK.md) | Edit and recover instruction changes in the Dashboard | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -142,8 +141,8 @@ The maintainer approved two slices in `.runs/worktrees/ticket-00083-to-tasks` on
 
 | Slice | Accepted owner | Exact known blockers | Delivered boundary |
 |---|---|---|---|
-| A | [TASK-00432](../tasks/00432-TASK.md) | TASK-00430, TASK-00341 | Protected exact Save/Delete API, original durable intent/outcome/reconciliation and existing effective-context drift integration |
-| B | [TASK-00433](../tasks/00433-TASK.md) | TASK-00432, TASK-00431 | Existing Dashboard form, complete diffs/consequences, confirmation, dirty-leave, conflict and original-operation recovery |
+| A | [TASK-00432](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00432-TASK.md) | TASK-00430, TASK-00341 | Protected exact Save/Delete API, original durable intent/outcome/reconciliation and existing effective-context drift integration |
+| B | [TASK-00433](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00433-TASK.md) | TASK-00432, TASK-00431 | Existing Dashboard form, complete diffs/consequences, confirmation, dirty-leave, conflict and original-operation recovery |
 
 TASK-00432 starts `needs-info`: map the precise human-authorized mutation transport and shared checkout custody/
 currentness participants under existing TICKET-00032/00093 execution/Runner owners, with supported atomic physical

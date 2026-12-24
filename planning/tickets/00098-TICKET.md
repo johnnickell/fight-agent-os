@@ -69,10 +69,10 @@ review/publication execution, a general metrics platform and a proof-only worklo
 ### Approved OpenRouter allowance mapping and independent Planning use
 
 For the initial hosted browser provider, the accepted source direction is OpenRouter's ordinary-key
-`GET /api/v1/key`, through [TASK-00346](../tasks/00346-TASK.md)'s protected non-generative adapter for the selected
-user's exact environment connection/generation. [TASK-00399](../tasks/00399-TASK.md) owns explicit bounded refresh
+`GET /api/v1/key`, through [TASK-00346](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00346-TASK.md)'s protected non-generative adapter for the selected
+user's exact environment connection/generation. [TASK-00399](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00399-TASK.md) owns explicit bounded refresh
 admission, sanitized stored observations and current-authorized recorded queries/presentation.
-[TASK-00520](../tasks/00520-TASK.md) supplies lifecycle/custody/current-generation checks inherited through
+[TASK-00520](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00520-TASK.md) supplies lifecycle/custody/current-generation checks inherited through
 TASK-00346/00344. Source/adapter/lifecycle allocation is accepted; live field/reporting/reset/window semantics,
 protected credential/storage/host and lifecycle composition, and current-authority refresh/disclosure acceptance
 remain unqualified. Keep `needs-info`.
@@ -93,7 +93,7 @@ TICKET-00090/TASK-00352 and TICKET-00092/TASK-00365, reusing TASK-00345 original
 Workflow, duplicate a ledger or make optional allowance/forecast/history completion a browser Planning gate.
 TASK-00399 retains its existing Workflow presentation dependencies; its reusable account-scoped contract must not
 be confused with completed standalone connection settings. TICKET-00089 allocates lifecycle to TASK-00520 and
-optional settings allowance presentation to [TASK-00521](../tasks/00521-TASK.md). Allocation does not qualify either
+optional settings allowance presentation to [TASK-00521](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00521-TASK.md). Allocation does not qualify either
 consumer or create a reverse dependency from lifecycle to optional allowance.
 
 ## Use cases
@@ -142,11 +142,7 @@ paid generation. Source failure leaves explicit stale/unavailable state without 
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00396](../tasks/00396-TASK.md) | Inspect attributable execution usage | wontfix |
-| [TASK-00397](../tasks/00397-TASK.md) | Inspect known execution time | wontfix |
-| [TASK-00398](../tasks/00398-TASK.md) | Explain usage and time in Workflow detail | wontfix |
-| [TASK-00399](../tasks/00399-TASK.md) | Inspect independently scoped provider allowance | wontfix |
-| [TASK-00400](../tasks/00400-TASK.md) | Explain remaining time through Awaiting review | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -157,7 +153,7 @@ WF-044/049's source and ownership mapping is accepted: TASK-00346 supplies prote
 TASK-00399 admits refresh and owns sanitized observations; TASK-00343 remains nonsecret catalog policy. The
 TASK-00346 dependency is recorded in TASK-00399, and TASK-00520's accepted lifecycle/custody/current-generation
 allocation is inherited through TASK-00346/00344, as specified in
-[TASK-00399's coordination](../tasks/00399-TASK.md#coordination). Keep its `needs-info` and priority: actual source
+[TASK-00399's coordination](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00399-TASK.md#coordination). Keep its `needs-info` and priority: actual source
 semantics, host/credential/lifecycle composition and current-authority refresh/disclosure qualification remain
 required. Earlier unallocated-source/adapter/lifecycle statements are historical, not current allocation work.
 Conversation query/UI allocation is now with TASK-00352/00365; this TICKET's Workflow/forecast scope is unchanged.
@@ -172,11 +168,11 @@ allocation gap. Planning is not runtime readiness.
 
 | Slice | Accepted owner | Exact known blockers | Delivered boundary |
 |---|---|---|---|
-| A | [TASK-00396](../tasks/00396-TASK.md) | TASK-00345, TASK-00385, TASK-00386 | Actual Workflow-attributed usage, original correction/cumulative semantics, protected API/console and projections |
-| B | [TASK-00397](../tasks/00397-TASK.md) | TASK-00385, TASK-00386 | Known timing categories/intervals, honest gaps/overlaps, protected API/console and projections |
-| C | [TASK-00398](../tasks/00398-TASK.md) | TASK-00391 | Independent attribution/timing drill-down in the existing Dashboard, consuming A/B transitively |
-| D | [TASK-00399](../tasks/00399-TASK.md) | TASK-00391, TASK-00346; actual source/host/connection lifecycle qualification remains held | Separately authorized actual account/key allowance, bounded protected refresh and honest browser presentation |
-| E | [TASK-00400](../tasks/00400-TASK.md) | TASK-00391 | Explainable ranges through Awaiting review, original prediction/outcome comparisons and existing live/UI delivery |
+| A | [TASK-00396](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00396-TASK.md) | TASK-00345, TASK-00385, TASK-00386 | Actual Workflow-attributed usage, original correction/cumulative semantics, protected API/console and projections |
+| B | [TASK-00397](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00397-TASK.md) | TASK-00385, TASK-00386 | Known timing categories/intervals, honest gaps/overlaps, protected API/console and projections |
+| C | [TASK-00398](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00398-TASK.md) | TASK-00391 | Independent attribution/timing drill-down in the existing Dashboard, consuming A/B transitively |
+| D | [TASK-00399](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00399-TASK.md) | TASK-00391, TASK-00346; actual source/host/connection lifecycle qualification remains held | Separately authorized actual account/key allowance, bounded protected refresh and honest browser presentation |
+| E | [TASK-00400](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00400-TASK.md) | TASK-00391 | Explainable ranges through Awaiting review, original prediction/outcome comparisons and existing live/UI delivery |
 
 TASK-00396/00397 are the exact early measurement and projection-integration suppliers requested by TICKET-00096.
 TASK-00387 gains both alongside existing TASK-00385/00386/00390 and becomes `ready-for-agent` behind unfinished
@@ -201,11 +197,11 @@ behind TASK-00316/00400. This resolves only its supplier-mapping hold. Actual la
 through PR handoff remains TASK-00320; base forecasting stops at Awaiting review and never reverse-depends on that
 consumer. TASK-00319's independent Review-history mapping hold and all transitive host/source/authority holds remain.
 
-**[TASK-00399](../tasks/00399-TASK.md) remains `needs-info` for qualification/composition, not supplier allocation.**
+**[TASK-00399](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00399-TASK.md) remains `needs-info` for qualification/composition, not supplier allocation.**
 Qualify the accepted ordinary-key OpenRouter `GET /api/v1/key` source through
-[TASK-00346](../tasks/00346-TASK.md), including actual field meaning/units/coverage/reporting/reset/window behavior.
+[TASK-00346](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00346-TASK.md), including actual field meaning/units/coverage/reporting/reset/window behavior.
 Compose TASK-00399's bounded explicit refresh and sanitized observations with
-[TASK-00520](../tasks/00520-TASK.md)'s allocated lifecycle/custody/current-generation checks inherited through
+[TASK-00520](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00520-TASK.md)'s allocated lifecycle/custody/current-generation checks inherited through
 TASK-00346/00344; prove protected host/credential use and independent current-authority refresh/disclosure fences.
 TASK-00346/00350's host and authority holds remain. Neither OpenRouter nor Codex generation proves quota support;
 no hosted ChatGPT allowance supplier is selected or required. An unqualified source stays unavailable and held,

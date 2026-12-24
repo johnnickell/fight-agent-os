@@ -108,7 +108,7 @@ Agent OS currently locks Common v1.4.1 (`a482c220d312d2ef7762c3f0d85d9fb76a7021f
 Qualify actual tagged contracts, canonical namespaces, independent current admissions and source/lock integration
 before exposing them. Coarse Tool permission is not reference/body permission. Local inspection is not runtime
 qualification or permission to update dependencies. Preserve statuses, orders and local dependency edges; neither
-Agent OS nor AccessControl adoption is a Common release prerequisite. [TASK-00245](../tasks/00245-TASK.md#external-tool-supplier-and-scope) owns binding/scoped-read adoption.
+Agent OS nor AccessControl adoption is a Common release prerequisite. [TASK-00245](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00245-TASK.md#external-tool-supplier-and-scope) owns binding/scoped-read adoption.
 
 ## Use cases
 
@@ -156,9 +156,6 @@ not cross Mercure. Status queries cannot launch replay or external work as a rea
 | ID | Title | Status |
 |---|---|---|
 | [TASK-00385](../tasks/00385-TASK.md) | Inspect rebuildable authoritative Workflow history | ready-for-agent |
-| [TASK-00386](../tasks/00386-TASK.md) | Capture and inspect sanitized phase activity | wontfix |
-| [TASK-00387](../tasks/00387-TASK.md) | Search stable history and scope-labelled summaries | wontfix |
-| [TASK-00388](../tasks/00388-TASK.md) | Retain and redact history across derived copies | wontfix |
 | [TASK-00389](../tasks/00389-TASK.md) | Follow committed Workflow updates through Mercure | ready-for-agent |
 <!-- /planning:children -->
 
@@ -173,9 +170,9 @@ with qualification and guidance inside delivery, not a proof-only TASK.
 | Slice | Accepted owner | Delivered boundary |
 |---|---|---|
 | A | [TASK-00385](../tasks/00385-TASK.md) | Rebuildable committed semantic Workflow projections and protected API/console history |
-| B | [TASK-00386](../tasks/00386-TASK.md) | Actual sanitized phase/tool observations and protected evidence references |
-| C | [TASK-00387](../tasks/00387-TASK.md) | Whole-result stable Current/Archived search, phase detail and scope-labelled summaries |
-| D | [TASK-00388](../tasks/00388-TASK.md) | Actual history-copy participation in existing retention/redaction and fenced rebuild |
+| B | [TASK-00386](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00386-TASK.md) | Actual sanitized phase/tool observations and protected evidence references |
+| C | [TASK-00387](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00387-TASK.md) | Whole-result stable Current/Archived search, phase detail and scope-labelled summaries |
+| D | [TASK-00388](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00388-TASK.md) | Actual history-copy participation in existing retention/redaction and fenced rebuild |
 | E | [TASK-00389](../tasks/00389-TASK.md) | Committed Mercure delivery, authorized reload-first client transport and narrow hub qualification |
 
 TASK-00385 consumes TASK-00139 and TASK-00117. Independent TASK-00386 consumes TASK-00141 and TASK-00378.

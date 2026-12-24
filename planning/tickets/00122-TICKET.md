@@ -112,7 +112,6 @@ here. Ordinary local development and unrelated installations remain unchanged.
 |---|---|---|
 | [TASK-00524](../tasks/00524-TASK.md) | Run the staging application behind real HTTPS | ready-for-agent |
 | [TASK-00525](../tasks/00525-TASK.md) | Operate staging's protected services and diagnosis | ready-for-agent |
-| [TASK-00526](../tasks/00526-TASK.md) | Operate the isolated production target with Managed PostgreSQL | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -132,7 +131,7 @@ provisioning, spending or deployment; Board priority and supplier holds remain.
 |---|---|---|---|
 | A | [TASK-00524 — Run the staging application behind real HTTPS](../tasks/00524-TASK.md) | TASK-00523, TASK-00063, TASK-00284 | Actual core staging browser/API target with exact CI artifact, public TLS/renewal, private local PostgreSQL, isolation and bounded lifecycle procedures |
 | B | [TASK-00525 — Operate staging's protected services and diagnosis](../tasks/00525-TASK.md) | TASK-00524 | Private storage, required workers, schedules and bounded service logs, independent status and operator recovery, aggregate resource/retention fit and cost observations |
-| C | [TASK-00526 — Operate the isolated production target with Managed PostgreSQL](../tasks/00526-TASK.md) | TASK-00525 | Separate production host/managed database, exact-artifact parity, cross-environment denial, production operations/headroom and combined tax-inclusive recurring-cost reconciliation |
+| C | [TASK-00526 — Operate the isolated production target with Managed PostgreSQL](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00526-TASK.md) | TASK-00525 | Separate production host/managed database, exact-artifact parity, cross-environment denial, production operations/headroom and combined tax-inclusive recurring-cost reconciliation |
 
 Use the Board for order and readiness. The pilot does not clear the supplier holds for hosted generation or full diagnosis.
 

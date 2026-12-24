@@ -97,8 +97,8 @@ Supply source identity/framing/disposition/status contracts early. Consume early
 and runtime/physical-limit constraints from [TICKET-00117](00117-TICKET.md). These are capability dependencies, not
 requirements to finish their browsers or entire TICKETs before developing capture.
 
-Receiving [TASK-00451](../tasks/00451-TASK.md) now names [TASK-00455](../tasks/00455-TASK.md)'s early bounded capture/
-framing design and [TASK-00456](../tasks/00456-TASK.md)'s independent failure-status binding as explicit suppliers.
+Receiving [TASK-00451](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00451-TASK.md) now names [TASK-00455](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00455-TASK.md)'s early bounded capture/
+framing design and [TASK-00456](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00456-TASK.md)'s independent failure-status binding as explicit suppliers.
 It remains `needs-info`: allocating suppliers does not qualify their mechanisms or waive its own output integration.
 Neither supplier waits for completed producer/browser delivery.
 
@@ -113,12 +113,7 @@ and does not qualify coverage, retention or replay. Existing terminal/evidence w
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00455](../tasks/00455-TASK.md) | Resolve native collection and privilege blockers | wontfix |
-| [TASK-00456](../tasks/00456-TASK.md) | Expose collection degradation independently of logging | wontfix |
-| [TASK-00457](../tasks/00457-TASK.md) | Preserve pending deliveries within bounded hold-aware queues | wontfix |
-| [TASK-00458](../tasks/00458-TASK.md) | Capture and recover enrolled operational sources | wontfix |
-| [TASK-00459](../tasks/00459-TASK.md) | Deliver captured logs to private search with truthful receipts | wontfix |
-| [TASK-00460](../tasks/00460-TASK.md) | Deliver captured logs independently to verified archives | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -133,12 +128,12 @@ are now written/accepted and cover this TICKET's complete collection scope:
 
 | Slice | TASK / outcome | Dependencies and remaining input |
 |---|---|---|
-| A | [TASK-00455 — Resolve native collection and privilege blockers](../tasks/00455-TASK.md) | TASK-00467/00481/00482 early preservation/installation/physical inputs; explicit privileged-reader security acceptance remains required |
-| B | [TASK-00456 — Expose collection degradation independently of logging](../tasks/00456-TASK.md) | TASK-00455/00483; actual independent supervision mechanisms remain unqualified |
-| C | [TASK-00457 — Preserve pending deliveries within bounded hold-aware queues](../tasks/00457-TASK.md) | TASK-00455/00456/00467; concrete early eligibility/fence/verified-alternative mechanisms remain unqualified |
-| D | [TASK-00458 — Capture and recover enrolled operational sources](../tasks/00458-TASK.md) | TASK-00455/00456/00457/00481/00483; actual native and managed-source registration/retirement bindings remain gated |
-| E | [TASK-00459 — Deliver captured logs to private search with truthful receipts](../tasks/00459-TASK.md) | TASK-00457/00458/00461; mapped early private ingestion/disposition supplier, still unqualified |
-| F | [TASK-00460 — Deliver captured logs independently to verified archives](../tasks/00460-TASK.md) | TASK-00457/00458/00468; mapped intake/verified-receipt supplier remains unqualified; actual search binding for paired outage acceptance |
+| A | [TASK-00455 — Resolve native collection and privilege blockers](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00455-TASK.md) | TASK-00467/00481/00482 early preservation/installation/physical inputs; explicit privileged-reader security acceptance remains required |
+| B | [TASK-00456 — Expose collection degradation independently of logging](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00456-TASK.md) | TASK-00455/00483; actual independent supervision mechanisms remain unqualified |
+| C | [TASK-00457 — Preserve pending deliveries within bounded hold-aware queues](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00457-TASK.md) | TASK-00455/00456/00467; concrete early eligibility/fence/verified-alternative mechanisms remain unqualified |
+| D | [TASK-00458 — Capture and recover enrolled operational sources](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00458-TASK.md) | TASK-00455/00456/00457/00481/00483; actual native and managed-source registration/retirement bindings remain gated |
+| E | [TASK-00459 — Deliver captured logs to private search with truthful receipts](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00459-TASK.md) | TASK-00457/00458/00461; mapped early private ingestion/disposition supplier, still unqualified |
+| F | [TASK-00460 — Deliver captured logs independently to verified archives](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00460-TASK.md) | TASK-00457/00458/00468; mapped intake/verified-receipt supplier remains unqualified; actual search binding for paired outage acceptance |
 
 All six are unranked and `needs-info` because concrete external inputs/mechanisms remain missing. This is accepted
 TASK coverage, not executable supplier qualification. A removes a concrete design blocker rather than demonstrating

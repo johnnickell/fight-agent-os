@@ -201,12 +201,12 @@ requalification. Final external publication still requires the complete qualifie
 All 24 requirements ([TICKET-00059](../tickets/00059-TICKET.md) through
 [TICKET-00082](../tickets/00082-TICKET.md)) have accepted TICKET records.
 [TICKET-00059](../tickets/00059-TICKET.md)'s seven-TASK split is now approved and written as
-[TASK-00227](../tasks/00227-TASK.md) through [TASK-00233](../tasks/00233-TASK.md).
+[TASK-00227](../tasks/00227-TASK.md) through [TASK-00233](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00233-TASK.md).
 [TICKET-00060](../tickets/00060-TICKET.md)'s eight-TASK split is approved and written as
-[TASK-00234](../tasks/00234-TASK.md) through [TASK-00241](../tasks/00241-TASK.md). Its concrete authority/key/sink/
+[TASK-00234](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00234-TASK.md) through [TASK-00241](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00241-TASK.md). Its concrete authority/key/sink/
 lifecycle/worker/maintenance components are linked into TASK-00231–00233.
 [TICKET-00061](../tickets/00061-TICKET.md)'s six-TASK split is also approved and written as
-[TASK-00242](../tasks/00242-TASK.md) through [TASK-00247](../tasks/00247-TASK.md). Its authentication/activation/
+[TASK-00242](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00242-TASK.md) through [TASK-00247](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00247-TASK.md). Its authentication/activation/
 current-use and first-party MCP components now supply the exact TICKET-00061 blockers for TASK-00231–00233 and
 TASK-00241. Those existing TASKs are `ready-for-agent` behind unfinished blockers, not implemented or qualified.
 TASK-00244/00245 retain `needs-info` for actual Team/Harness/host/origin owners; TASK-00247 also needs actual named
@@ -220,18 +220,18 @@ No working product journey, live consumer qualification or published reference b
 
 The maintainer subsequently selected the existing [TICKET-00034](../tickets/00034-TICKET.md) as an explicit
 prerequisite-planning detour and approved [TASK-00248](../tasks/00248-TASK.md) through
-[TASK-00250](../tasks/00250-TASK.md): reviewed eight-role definitions, exact profile resolution and role-session
+[TASK-00250](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00250-TASK.md): reviewed eight-role definitions, exact profile resolution and role-session
 integration. TASK-00247 now consumes TASK-00250; the Triage/Hotfix owners consume their applicable slices.
 Actual database-template/resource/model/session/Agent mappings remain held. TICKET-00075 consumes the reviewed
 definitions and supplies database authority to the resolver, avoiding a whole-parent cycle or duplicate catalog.
 That detour did not reduce this map's then-21 remaining TICKET decompositions or complete older Harness requirements.
 
 The maintainer then approved [TICKET-00062](../tickets/00062-TICKET.md)'s five-TASK split:
-[TASK-00251](../tasks/00251-TASK.md) establishes protected Teams on registered Repositories;
-[TASK-00252](../tasks/00252-TASK.md) manages associations/defaults;
-[TASK-00253](../tasks/00253-TASK.md) supplies one-Team membership and admission fences;
-[TASK-00254](../tasks/00254-TASK.md) supplies guarded idle-transfer/removal; and
-[TASK-00255](../tasks/00255-TASK.md) integrates actual browser Team/roster administration.
+[TASK-00251](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00251-TASK.md) establishes protected Teams on registered Repositories;
+[TASK-00252](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00252-TASK.md) manages associations/defaults;
+[TASK-00253](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00253-TASK.md) supplies one-Team membership and admission fences;
+[TASK-00254](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00254-TASK.md) supplies guarded idle-transfer/removal; and
+[TASK-00255](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00255-TASK.md) integrates actual browser Team/roster administration.
 At that approval TASK-00253–00255 retained `needs-info` for the supported creation/membership seam, actual
 session/commitment participants and named-Agent creation; the subsequent creation mapping below resolves
 TASK-00255's direct mapping only. The package's internal issuance transaction does not imply atomic Team
@@ -246,11 +246,11 @@ Agent, grant, session, runtime or live proof follows. That split brought the map
 decompositions, leaving 20 at that checkpoint.
 
 The maintainer subsequently approved [TICKET-00063](../tickets/00063-TICKET.md)'s five-TASK split:
-[TASK-00256](../tasks/00256-TASK.md) protects human management/name updates;
-[TASK-00257](../tasks/00257-TASK.md) previews exact reviewed named creation;
-[TASK-00258](../tasks/00258-TASK.md) creates one Team-bound Agent with complete initial authority from retained
-intent; [TASK-00259](../tasks/00259-TASK.md) exposes safe current administration/lifecycle; and
-[TASK-00260](../tasks/00260-TASK.md) integrates accessible real browser administration and eight-template creation.
+[TASK-00256](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00256-TASK.md) protects human management/name updates;
+[TASK-00257](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00257-TASK.md) previews exact reviewed named creation;
+[TASK-00258](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00258-TASK.md) creates one Team-bound Agent with complete initial authority from retained
+intent; [TASK-00259](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00259-TASK.md) exposes safe current administration/lifecycle; and
+[TASK-00260](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00260-TASK.md) integrates accessible real browser administration and eight-template creation.
 
 TASK-00258 retains `needs-info` for supported template/scope/current-authority/initial-assignment composition,
 in addition to TASK-00253's one-Team-at-creation seam. The inspected provision request contains name/destination,
@@ -272,11 +272,11 @@ That split brought the map to five written TASK decompositions, leaving 19 at th
 binding, direct Permission, credential, session, live qualification or operational authority followed.
 
 The maintainer subsequently approved [TICKET-00064](../tickets/00064-TICKET.md)'s five TASKs:
-[TASK-00261](../tasks/00261-TASK.md) resolves selected-work Agent eligibility;
-[TASK-00262](../tasks/00262-TASK.md) recommends fair default/alternate whole-Team intake;
-[TASK-00263](../tasks/00263-TASK.md) binds selection through the existing authoritative Start;
-[TASK-00264](../tasks/00264-TASK.md) enforces same-Team phase admission/independence; and
-[TASK-00265](../tasks/00265-TASK.md) integrates durable withdrawable Pending start through existing entry paths.
+[TASK-00261](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00261-TASK.md) resolves selected-work Agent eligibility;
+[TASK-00262](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00262-TASK.md) recommends fair default/alternate whole-Team intake;
+[TASK-00263](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00263-TASK.md) binds selection through the existing authoritative Start;
+[TASK-00264](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00264-TASK.md) enforces same-Team phase admission/independence; and
+[TASK-00265](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00265-TASK.md) integrates durable withdrawable Pending start through existing entry paths.
 TASK-00261/00263/00264 retain `needs-info` for lower-level commitment/resource, configured-base inclusion,
 current admission and contribution/fresh-session primitives; consumer planning cannot qualify those facts.
 
@@ -301,12 +301,12 @@ Agent, grant, Workflow, process, merge or live qualification follows from these 
 That split brought the map to six written TASK decompositions, leaving 18 at that checkpoint.
 
 The maintainer subsequently approved [TICKET-00065](../tickets/00065-TICKET.md)'s seven integration TASKs:
-[TASK-00266](../tasks/00266-TASK.md) connects Project Manager to human-governed browser Planning and consumes
-TASK-00247's original real Explorer result; [TASK-00267](../tasks/00267-TASK.md) continues actual Team Lead/
+[TASK-00266](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00266-TASK.md) connects Project Manager to human-governed browser Planning and consumes
+TASK-00247's original real Explorer result; [TASK-00267](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00267-TASK.md) continues actual Team Lead/
 Software Engineer work and human-selected Triage intake into independent same-Team Senior Engineer review;
-[TASK-00268](../tasks/00268-TASK.md) integrates separate QA; [TASK-00269](../tasks/00269-TASK.md) integrates
-bounded Release Manager PR publication; [TASK-00270](../tasks/00270-TASK.md) consumes the actual confirmed direct
-Hotfix Engineer handoff; and [TASK-00271](../tasks/00271-TASK.md)/[TASK-00272](../tasks/00272-TASK.md) integrate
+[TASK-00268](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00268-TASK.md) integrates separate QA; [TASK-00269](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00269-TASK.md) integrates
+bounded Release Manager PR publication; [TASK-00270](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00270-TASK.md) consumes the actual confirmed direct
+Hotfix Engineer handoff; and [TASK-00271](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00271-TASK.md)/[TASK-00272](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00272-TASK.md) integrate
 qualified library/application release paths independently.
 
 TASK-00266–00269 retain `needs-info` for actual browser conversation/proposal and generic managed Review/QA/
@@ -333,11 +333,11 @@ That split brought the map to seven approved written TASK decompositions, leavin
 No Agent, grant, conversation, Workflow, review, PR, release, deployment or operational evidence was created.
 
 The maintainer subsequently approved [TICKET-00066](../tickets/00066-TICKET.md)'s five slices:
-[TASK-00273](../tasks/00273-TASK.md) qualifies supported atomic old-mailbox notice coordination;
-[TASK-00274](../tasks/00274-TASK.md) records accepted request notices;
-[TASK-00275](../tasks/00275-TASK.md) records completion notices bound to the original old recipient;
-[TASK-00276](../tasks/00276-TASK.md) dispatches one protected exact notice; and
-[TASK-00277](../tasks/00277-TASK.md) operates scheduled recovery, safe inspection and retention.
+[TASK-00273](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00273-TASK.md) qualifies supported atomic old-mailbox notice coordination;
+[TASK-00274](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00274-TASK.md) records accepted request notices;
+[TASK-00275](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00275-TASK.md) records completion notices bound to the original old recipient;
+[TASK-00276](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00276-TASK.md) dispatches one protected exact notice; and
+[TASK-00277](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00277-TASK.md) operates scheduled recovery, safe inspection and retention.
 
 TASK-00273 remains `needs-info` for the supported package seam/owner resolution and any required tagged release.
 The inspected request/confirmation commit before their events, which cannot establish the required atomic
@@ -362,11 +362,11 @@ That split brought the map to eight approved written TASK decompositions, leavin
 No email change, notice, provider/schedule enrollment, upstream edit or operational qualification was performed.
 
 The maintainer subsequently approved [TICKET-00067](../tickets/00067-TICKET.md)'s five slices:
-[TASK-00278](../tasks/00278-TASK.md) establishes current self/admin authority and a distinct protected managed
-Permission; [TASK-00279](../tasks/00279-TASK.md) delivers coherent scoped status and a real read-only account
-panel; [TASK-00280](../tasks/00280-TASK.md) delivers self request;
-[TASK-00281](../tasks/00281-TASK.md) delivers exact confirmed cancellation; and
-[TASK-00282](../tasks/00282-TASK.md) integrates cross-user operations into the existing user-detail journey.
+[TASK-00278](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00278-TASK.md) establishes current self/admin authority and a distinct protected managed
+Permission; [TASK-00279](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00279-TASK.md) delivers coherent scoped status and a real read-only account
+panel; [TASK-00280](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00280-TASK.md) delivers self request;
+[TASK-00281](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00281-TASK.md) delivers exact confirmed cancellation; and
+[TASK-00282](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00282-TASK.md) integrates cross-user operations into the existing user-detail journey.
 
 At that checkpoint, TASK-00280 consumed TASK-00274/00277 and retained `needs-info` for unmapped TICKET-00068
 issuance/cipher/provider/recovery suppliers, alongside the unresolved notice seam. TASK-00281 retains `needs-info` for supported exact-
@@ -392,11 +392,11 @@ completed account/admin/browser journeys. No second credential queue, profile ed
 was introduced, and no Permission, API, UI, request, cancellation or credential was enabled.
 
 The maintainer subsequently approved [TICKET-00068](../tickets/00068-TICKET.md)'s five slices:
-[TASK-00283](../tasks/00283-TASK.md) protects issuance material;
-[TASK-00284](../tasks/00284-TASK.md) enrolls one shared real mail transport;
-[TASK-00285](../tasks/00285-TASK.md) delivers one exact new-mailbox link;
-[TASK-00286](../tasks/00286-TASK.md) extends bounded recovery/inspection; and
-[TASK-00287](../tasks/00287-TASK.md) operates actual scheduled credential delivery/recovery.
+[TASK-00283](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00283-TASK.md) protects issuance material;
+[TASK-00284](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00284-TASK.md) enrolls one shared real mail transport;
+[TASK-00285](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00285-TASK.md) delivers one exact new-mailbox link;
+[TASK-00286](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00286-TASK.md) extends bounded recovery/inspection; and
+[TASK-00287](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00287-TASK.md) operates actual scheduled credential delivery/recovery.
 
 TASK-00274 consumes TASK-00283, which does not depend on finished capture or credential operation. TASK-00284
 consumes TASK-00040 and owns the shared real-provider primitive previously unmapped inside TASK-00277. The notice
@@ -422,8 +422,8 @@ That split brought the map to ten approved written TASK decompositions without p
 credential generation or live effects.
 
 The maintainer subsequently approved [TICKET-00069](../tickets/00069-TICKET.md)'s two use cases:
-[TASK-00288](../tasks/00288-TASK.md) opens confirmation links without account-state changes, consuming
-TASK-00285 and TASK-00051; [TASK-00289](../tasks/00289-TASK.md) confirms explicitly and returns to fresh login,
+[TASK-00288](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00288-TASK.md) opens confirmation links without account-state changes, consuming
+TASK-00285 and TASK-00051; [TASK-00289](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00289-TASK.md) confirms explicitly and returns to fresh login,
 consuming TASK-00288, TASK-00275, TASK-00277, TASK-00287, TASK-00282 and TASK-00063.
 
 The landing captures the exact purpose fragment in bounded volatile memory and promptly removes URL/history
@@ -455,9 +455,9 @@ That split brought the map to eleven approved TASK decompositions without openin
 account, revoking a session or performing live effects.
 
 The maintainer subsequently approved [TICKET-00070](../tickets/00070-TICKET.md)'s three use cases:
-[TASK-00290](../tasks/00290-TASK.md) discovers complete Feature references for exact code scopes after TASK-00126;
-[TASK-00291](../tasks/00291-TASK.md) provisions missing Features atomically through protected operations after
-TASK-00290 and TASK-00036; [TASK-00292](../tasks/00292-TASK.md) inspects fresh candidate preparation using that
+[TASK-00290](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00290-TASK.md) discovers complete Feature references for exact code scopes after TASK-00126;
+[TASK-00291](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00291-TASK.md) provisions missing Features atomically through protected operations after
+TASK-00290 and TASK-00036; [TASK-00292](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00292-TASK.md) inspects fresh candidate preparation using that
 qualified operational/persistence boundary. All three are features, ready behind listed blockers and unranked.
 
 Reuse existing Feature repositories/reference fences and attributable scoped evidence rather than another storage
@@ -491,8 +491,8 @@ That split brought the map to twelve approved TASK decompositions and EPIC-00016
 without running a scanner/provision/query, changing a catalog or enabling a Feature/deployment.
 
 The maintainer subsequently approved [TICKET-00071](../tickets/00071-TICKET.md)'s two enforcement paths:
-[TASK-00293](../tasks/00293-TASK.md) guards matched HTTP Actions with current Feature availability after
-TASK-00117 and TASK-00292; [TASK-00294](../tasks/00294-TASK.md) enforces registered checks outside HTTP Actions
+[TASK-00293](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00293-TASK.md) guards matched HTTP Actions with current Feature availability after
+TASK-00117 and TASK-00292; [TASK-00294](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00294-TASK.md) enforces registered checks outside HTTP Actions
 after TASK-00293 and TASK-00245. Both are unranked features, ready behind blockers. Existing first-party trust/
 current-use holds remain transitive through TASK-00245, without delaying human HTTP enforcement.
 
@@ -524,8 +524,8 @@ That split brought the map to thirteen approved TASK decompositions and EPIC-000
 enabling middleware, a route, Tool gate, worker, nonce, Feature or deployment.
 
 The maintainer subsequently approved [TICKET-00072](../tickets/00072-TICKET.md)'s two paths:
-[TASK-00295](../tasks/00295-TASK.md) reads a complete authenticated Feature catalog after TASK-00293;
-[TASK-00296](../tasks/00296-TASK.md) gates browser Feature presentation with current catalog availability after
+[TASK-00295](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00295-TASK.md) reads a complete authenticated Feature catalog after TASK-00293;
+[TASK-00296](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00296-TASK.md) gates browser Feature presentation with current catalog availability after
 TASK-00295 and TASK-00051. Both are unranked features, ready behind blockers, without an Agent runtime dependency.
 
 One authenticated `GET /api/v1/features` composes package listing/availability for all signed-in Users, not just
@@ -583,7 +583,7 @@ Awaiting review remains the first execution milestone; this later product use do
 
 ## Approved rollout-management TASK decomposition
 
-[TASK-00297](../tasks/00297-TASK.md) delivers TICKET-00073 as one complete audience/status management browser/API
+[TASK-00297](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00297-TASK.md) delivers TICKET-00073 as one complete audience/status management browser/API
 path for `ai-template-proposals`, after TASK-00036 and TASK-00296. It owns the approved `MANAGE_FEATURES`
 ADMIN_SAFE extension initially granted only to managed Super Admin, protected detail/choices, package setters,
 current authorization, revision-bound confirmation and actual catalog invalidation. No separate inspection,
@@ -602,7 +602,7 @@ created no Permission, Feature, UI, provider request or deployment.
 
 ## Approved guarded-retirement TASK decomposition
 
-[TASK-00298](../tasks/00298-TASK.md) delivers TICKET-00074 as one complete retirement browser/server path after
+[TASK-00298](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00298-TASK.md) delivers TICKET-00074 as one complete retirement browser/server path after
 TASK-00297. It consumes existing management authority/confirmation, discovery, reference persistence and browser
 invalidation; package `RemoveFeature` owns stable-ID/revision removal after complete CURRENT absence. Full-state
 comparison, atomic reference release, preservation of Permissions/grants and truthful conflict/uncertainty are
@@ -624,7 +624,7 @@ Planning performed no reference cleanup, deployment, Feature deletion, Permissio
 
 ## Approved database-template initialization TASK decomposition
 
-[TASK-00299](../tasks/00299-TASK.md) delivers TICKET-00075 as one protected setup/inspection outcome after
+[TASK-00299](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00299-TASK.md) delivers TICKET-00075 as one protected setup/inspection outcome after
 TASK-00248, TASK-00036 and TASK-00078. It removes TASK-00249's database prerequisite gap: one Harness template
 identity/history/current-selection authority, complete atomic initial catalog, preserved custom/edited revisions,
 scoped inspection and exclusion of recurring source overwrites. Required audit, PostgreSQL competition/rollback/
@@ -650,13 +650,13 @@ session, provider call or deployment occurred during planning.
 
 ## Approved human-template publication TASK decomposition
 
-TICKET-00076 maps two unranked vertical features. [TASK-00300](../tasks/00300-TASK.md) delivers human browser/API
+TICKET-00076 maps two unranked vertical features. [TASK-00300](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00300-TASK.md) delivers human browser/API
 browse/create/revise/review/publish with history/diff, separately authorized Agent impact and original-outcome
 recovery after TASK-00249, TASK-00259 and TASK-00051. TASK-00299's store and MANAGE_AGENT_TEMPLATES authority
 remain upstream. It is needs-info for complete candidate-validation and final reference/current-authority fencing;
 read-only profile resolution and a Permission catalog are not that atomic guarantee.
 
-[TASK-00301](../tasks/00301-TASK.md) delivers exact old-ancestor/new-ancestor/custom review and deliberate retained-
+[TASK-00301](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00301-TASK.md) delivers exact old-ancestor/new-ancestor/custom review and deliberate retained-
 revision restoration through the same publication boundary. It is ready-for-agent behind TASK-00300 and inherited
 holds. Keep-current is read-only; publication/selection preserves historical bytes and every existing Agent grant,
 binding and active snapshot. TICKET-00078 retains separately confirmed Agent Permission changes, not automatic sync.
@@ -671,7 +671,7 @@ No template, publication, selection, Agent/grant/session mutation or provider ef
 
 ## Approved AI template proposal TASK decomposition
 
-TICKET-00077 maps [TASK-00302](../tasks/00302-TASK.md)'s one unranked real provider → human prompt/Permission
+TICKET-00077 maps [TASK-00302](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00302-TASK.md)'s one unranked real provider → human prompt/Permission
 editing → explicit publication outcome after TASK-00300, TASK-00297, TASK-00294, TASK-00250 and TASK-00241.
 Recovery, actual ai-template-proposals rollout and evidence belong inside this delivery, not separate proof work.
 
@@ -691,7 +691,7 @@ No Feature, provider request, testing grant, template publication, Agent or sess
 
 ## Approved existing-Agent Permission reconciliation TASK decomposition
 
-TICKET-00078 maps [TASK-00303](../tasks/00303-TASK.md)'s one unranked browser/API drift preview and explicit
+TICKET-00078 maps [TASK-00303](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00303-TASK.md)'s one unranked browser/API drift preview and explicit
 Add Missing/Auto-sync outcome after TASK-00300, TASK-00241 and TASK-00250. TASK-00259's safe inspection and
 TASK-00256's separate assignment authority remain upstream; no competing Agent/Permission catalog is added.
 
@@ -712,7 +712,7 @@ No Agent Permission, binding, credential or session changed during planning.
 
 ## Approved custom-template Agent use TASK decomposition
 
-TICKET-00079 maps [TASK-00304](../tasks/00304-TASK.md)'s one unranked existing-browser creation → separate human
+TICKET-00079 maps [TASK-00304](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00304-TASK.md)'s one unranked existing-browser creation → separate human
 assignment → useful actual manual-work result after TASK-00300, TASK-00260 and TASK-00250. Preview/retained
 creation, complete initial assignment, one-Team binding and TASK-00241 readiness remain upstream. No duplicate
 Agent directory, credential flow, manual-work engine, demonstration or per-template certification TASK is added.
@@ -732,7 +732,7 @@ acceptance. No Agent, grant, credential, session, provider request, manual assig
 
 ## Approved coverage-accounting TASK decomposition
 
-TICKET-00080 maps [TASK-00305](../tasks/00305-TASK.md)'s one unranked chore to establish qualified consumer
+TICKET-00080 maps [TASK-00305](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00305-TASK.md)'s one unranked chore to establish qualified consumer
 coverage for the maintainer handoff. It consumes existing human/Agent/Team, email, Feature and template evidence
 owners and their upstream contracts, not EPIC completion labels. Internal inventory can precede qualification;
 final acceptance requires actual qualified use or approved explicit dispositions for every relevant operation.
@@ -755,7 +755,7 @@ matrix, exclusion approval, live scenario, source/package change or publication 
 
 ## Approved integration-reference TASK decomposition
 
-TICKET-00081 maps [TASK-00307](../tasks/00307-TASK.md)'s one unranked chore to document the qualified backend,
+TICKET-00081 maps [TASK-00307](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00307-TASK.md)'s one unranked chore to document the qualified backend,
 API and browser integration reference. It is ready-for-agent behind TASK-00305, including inherited scope/runtime
 holds and TASK-00153/00154; no redundant direct blockers or separate documentation projects are introduced.
 
@@ -776,7 +776,7 @@ access grant or bundle was created.
 
 ## Approved immutable-handoff TASK decomposition
 
-TICKET-00082 maps [TASK-00308](../tasks/00308-TASK.md)'s one unranked chore to publish the immutable qualified
+TICKET-00082 maps [TASK-00308](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00308-TASK.md)'s one unranked chore to publish the immutable qualified
 reference bundle to the five starter maintainers. It is `needs-info`, blocked only by TASK-00307 with TASK-00305
 already upstream. Concrete authenticated channel, publisher authority, recipient identities/access and retention
 must be selected and verified. All inherited coverage/runtime holds remain; no supplier depends on publication.

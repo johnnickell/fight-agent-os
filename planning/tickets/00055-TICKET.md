@@ -72,9 +72,7 @@ Planning representations deliberately rather than rewriting history.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00211](../tasks/00211-TASK.md) | Create standalone release TASKs with guarded completion | wontfix |
-| [TASK-00212](../tasks/00212-TASK.md) | Configure and preview project release policy | wontfix |
-| [TASK-00213](../tasks/00213-TASK.md) | Resolve supported release eligibility and route | wontfix |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -88,9 +86,9 @@ Repository configuration or perform a release.
 
 ### Approved TASK decomposition — 2026-10-10
 
-John approved [TASK-00211 — Create standalone release TASKs with guarded completion](../tasks/00211-TASK.md),
-[TASK-00212 — Configure and preview project release policy](../tasks/00212-TASK.md), and
-[TASK-00213 — Resolve supported release eligibility and route](../tasks/00213-TASK.md). TASK-00211 consumes
+John approved [TASK-00211 — Create standalone release TASKs with guarded completion](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00211-TASK.md),
+[TASK-00212 — Configure and preview project release policy](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00212-TASK.md), and
+[TASK-00213 — Resolve supported release eligibility and route](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00213-TASK.md). TASK-00211 consumes
 Planning authoring/lifecycle (TASK-00089/00092); TASK-00212 consumes versioned Repository policy/context
 and branching (TASK-00081/00082/00202) independently. TASK-00213 consumes both plus Triage classification
 and route catalog (TASK-00201/00202), but leaves start/claim to TICKET-00056. All are unranked.

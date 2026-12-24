@@ -68,7 +68,7 @@ scope expansion or unresolved policy decision escalates. Implement and verify th
 
 ### Approved standing-policy supplier allocation
 
-John approved [TASK-00496 — Manage versioned standing execution policy](../tasks/00496-TASK.md) as a bounded
+John approved [TASK-00496 — Manage versioned standing execution policy](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00496-TASK.md) as a bounded
 administrative application/console outcome under this TICKET. Execution owns installation-policy semantics,
 immutable publication/restore/revocation and shared validation/admission participants; Project configuration
 retains scoped overrides. The visual editor consumes these contracts without owning another policy engine.
@@ -77,7 +77,7 @@ TASK-00496 is unranked and `needs-info`, blocked by TASK-00036, TASK-00078 and T
 gain the explicitly approved dependency. TASK-00139 retains order 3 and its Start/grant/claim/reservation/dispatch
 scope; its executable readiness now waits for this early policy supplier, not browser or completed role delivery.
 No reverse dependency is added to the new supplier. The later approved Permission definitions do not imply
-memberships. John also approved its [database-driven configuration composition](../tasks/00496-TASK.md#approved-database-driven-configuration-composition):
+memberships. John also approved its [database-driven configuration composition](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00496-TASK.md#approved-database-driven-configuration-composition):
 immutable revisions chain ordered stage configurations and instruction components, referencing existing resources.
 V1's fixed execution shape is enforced by validation rather than hardwired storage; future UI composition reuses
 the model without enabling arbitrary nodes now. Explicit policy memberships and budget/drift decisions remain open;
@@ -215,9 +215,6 @@ The explicitly approved disposable experiment is limited evidence, not a second 
 | [TASK-00138](../tasks/00138-TASK.md) | Define and qualify tool-mediated execution boundaries | done |
 | [TASK-00139](../tasks/00139-TASK.md) | Start and inspect an authorized TASK from the project board | ready-for-agent |
 | [TASK-00140](../tasks/00140-TASK.md) | Prepare and recover owned worktrees containers and test databases | ready-for-agent |
-| [TASK-00141](../tasks/00141-TASK.md) | Delegate one TASK through Team Lead and Software Engineer in Pi | wontfix |
-| [TASK-00142](../tasks/00142-TASK.md) | Prove parallel TASK isolation and interrupted execution recovery | wontfix |
-| [TASK-00496](../tasks/00496-TASK.md) | Manage versioned standing execution policy | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress
