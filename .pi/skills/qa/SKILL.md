@@ -24,21 +24,15 @@ Include required release scenarios and return to that coordinator; TASK routing 
    For a [scope reconciliation](../../../docs/engineering/QA.md#operator-directed-scenario-exclusions), verify the
    exclusion and unchanged subject against the prior report. Preserve that report before replacing it, qualify
    applicable prior results, and assess the remaining scope without running the excluded scenario.
-2. **Select proportionate scenarios.** [Match verification to the current deliverable](../../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable).
-   Apply the [QA scenario scope](../../../docs/engineering/QA.md#scenario-scope) and verify any approved opt-in
-   against the TASK or operator amendment. Separate walkthroughs from required live observations. A planning-only
-   edit does not need the future application's scenarios or runtime. No UI does not mean no QA. Use the
-   [visual-evidence rules](../../../docs/engineering/QA.md#visual-evidence) before preparing captures. When a
-   scenario needs a runtime, use the [installed project runbook](../../../docs/engineering/PROJECT_ENVIRONMENTS.md#use-from-pi)
-   for Work's assigned runtime, verified URLs and disposable QA retirement. Keep private smoke and shared
-   routing evidence separate.
-   Missing identity/prerequisites are INCOMPLETE, never another stack or shared/production fallback. Authorized
-   disposable settings/credentials/terminals need no repeated permission. No global installation or shared stop.
+2. **Select proportionate scenarios.** [Reuse applicable observations and check consequential gaps](../../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable).
+   Follow the [QA scenario scope](../../../docs/engineering/QA.md#scenario-scope) and [visual-evidence rules](../../../docs/engineering/QA.md#visual-evidence).
+   If needed, use [Work's assigned runtime and verified URLs](../../../docs/engineering/PROJECT_ENVIRONMENTS.md#use-from-pi).
+   Separate private smoke from shared routing. Missing setup or identity is INCOMPLETE; do not use another stack.
+   Use authorized disposable resources without repeated permission. No global installation or shared stop.
 3. **Exercise the scoped change.** For changed behavior use the real browser/API/CLI/PTY/library/worker interface
    or exercise executable guidance through its entrypoints. Do not use source-only claims or replayed logs as live proof.
-   Own the applicable independent probes. For stale or missing scenario evidence, run a fresh focused probe or
-   use an Engineering fixture you can verify. Apply [Execution's verification decision](../../../docs/engineering/EXECUTION.md#gate-evidence-reuse)
-   to the Work handoff separately; a gate result does not establish a QA scenario. For an
+   Own the applicable independent probes. [Qualify gate evidence](../../../docs/engineering/EXECUTION.md#gate-evidence-reuse)
+   separately; a gate result does not establish a QA scenario. For an
    [operator-directed local pass exclusion](../../../docs/engineering/EXECUTION.md#operator-directed-local-verification-exclusions),
    do not prepare or rerun that pass; report what it left untested. This does not exclude a QA scenario. Exercise
    the remaining independently required behavior, and name any conflict rather than claiming a pass. Disposable probes, aliases,

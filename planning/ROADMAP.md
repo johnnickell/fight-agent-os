@@ -105,10 +105,6 @@ at stage admission. Preserve the [separate operator decision](tasks/00806-TASK.m
 Defer TASK-00804 and TASK-00808 through TASK-00815. Reassess remaining gaps against the installed
 workflow before doing more instruction cleanup. Preserve open decisions and retire proven duplicates.
 
-[TASK-00837](tasks/00837-TASK.md) applies the simplicity principle to verification. Add a check
-only when it covers a realistic failure with a consequence that existing evidence leaves unresolved.
-This guidance can proceed independently of the starter rollout.
-
 ### Reduce the Pi harness
 
 Keep [the lifecycle cutover](tasks/00822-TASK.md) focused on the installed project command.

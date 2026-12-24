@@ -65,9 +65,9 @@ separately; an issued challenge alone shows neither a cleared claim nor a repair
 
 Look for recurring sequences of model decisions and tool calls even when every run passed. Compare equivalent
 inputs, permissions and outcomes across successful, failed, interrupted and recovered attempts where available.
-Say what matches and what differs. Distinguish a necessary check or retry from an avoidable repeat. Cite helpful
-behavior to preserve, including required checks and human decisions. Give frequency as a numerator over the
-eligible, observed cases; label one-offs and report how many cases could not be compared.
+Use [Execution's check rule](../../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable) to identify
+recurring checks to drop and useful or required work to keep. Give frequency over eligible observed cases;
+explain the differences, one-offs and cases that cannot be compared.
 
 ## Offer improvements without starting work
 
