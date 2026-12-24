@@ -7,6 +7,10 @@ if [ -L "$launcher" ]; then
     case "$launcher" in /*) ;; *) printf '%s\n' 'Install fight-project with an absolute symlink' >&2; exit 2 ;; esac
 fi
 root=$(CDPATH= cd -P -- "$(dirname "$launcher")/.." && pwd)
+if [ "${1:-}" = --ingress-fixture ]; then
+    shift
+    exec bash "$root/scripts/ingress-fixture" "$@"
+fi
 FIGHT_PROJECT_CALLER=$(pwd -P)
 export FIGHT_PROJECT_CALLER
 cd "$root"

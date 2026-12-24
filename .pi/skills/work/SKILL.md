@@ -37,6 +37,7 @@ in the same conversation; a bound Engineer returns to the coordinator, never tak
    Apply bound [local exclusions](../../../docs/engineering/EXECUTION.md#operator-directed-local-verification-exclusions)
    before setup and check applicability against the actual diff. Use the target's gate and only its needed
    prerequisites; Agent OS uses [selected verification](../../../docs/engineering/BUILD.md#run-the-local-verification-passes).
+   For changes to ingress itself, use the [disposable ingress fixture](../../../docs/engineering/PROJECT_ENVIRONMENTS.md#test-ingress-in-a-disposable-fixture).
    For a real shared-route obligation only, use [scoped ingress preparation](../../../docs/engineering/LOCAL_INGRESS.md#scoped-task-preparation-and-retirement),
    including its privilege and partial-effect rules. Follow [final verification](../../../docs/engineering/EXECUTION.md#run-and-report-the-checks)
    on the finished tree; do not also run an owning pass for the same inputs.
