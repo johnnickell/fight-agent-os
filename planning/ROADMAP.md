@@ -97,15 +97,13 @@ selection and the original Build for work already underway.
      TASK-00048 can recognize HTTPS at the application without duplicating Docker discovery.
    - [TASK-00839](tasks/00839-TASK.md) makes independent QA responsible for preparing and retiring
      authorized disposable fixtures, including temporary HTTPS bindings in existing namespaces.
+   - [TASK-00840](tasks/00840-TASK.md) lets each project register multiple named apps and opt in
+     to private HTTPS tools. Main and each isolated checkout can use their own Mailpit and Horizon when provided.
 
 Consider [repair counts](tasks/00805-TASK.md) and [chargeable intent](tasks/00807-TASK.md) together
 at stage admission. Preserve the [separate operator decision](tasks/00806-TASK.md) about limit changes.
 Defer TASK-00804 and TASK-00808 through TASK-00815. Reassess remaining gaps against the installed
 workflow before doing more instruction cleanup. Preserve open decisions and retire proven duplicates.
-
-[TASK-00837](tasks/00837-TASK.md) applies the simplicity principle to verification. Add a check
-only when it covers a realistic failure with a consequence that existing evidence leaves unresolved.
-This guidance can proceed independently of the starter rollout.
 
 ### Reduce the Pi harness
 
