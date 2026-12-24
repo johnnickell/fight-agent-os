@@ -2,7 +2,7 @@
 id: TICKET-00114
 epic: EPIC-00019
 title: Preserve and expire verified operational logs safely
-status: ready-for-agent
+status: wontfix
 ---
 
 # Preserve and expire verified operational logs safely
@@ -127,10 +127,10 @@ browser journeys. TICKET-00117 supplies private-storage/physical constraints and
 Existing TICKET-00094 remains authority for immutable evidence, holds and privacy; its source requirements are not
 rewritten. Missing native storage/fencing/authority mechanisms remain concrete blockers before dependent execution.
 
-Receiving [TASK-00455](../tasks/00455-TASK.md), [TASK-00457](../tasks/00457-TASK.md),
-[TASK-00461](../tasks/00461-TASK.md) and [TASK-00463](../tasks/00463-TASK.md) now explicitly depend on
-[TASK-00467](../tasks/00467-TASK.md)'s early preservation/disclosure participants. [TASK-00460](../tasks/00460-TASK.md)
-now explicitly depends on [TASK-00468](../tasks/00468-TASK.md)'s intake/verified receipts. All retain their information/
+Receiving [TASK-00455](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00455-TASK.md), [TASK-00457](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00457-TASK.md),
+[TASK-00461](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00461-TASK.md) and [TASK-00463](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00463-TASK.md) now explicitly depend on
+[TASK-00467](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00467-TASK.md)'s early preservation/disclosure participants. [TASK-00460](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00460-TASK.md)
+now explicitly depends on [TASK-00468](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00468-TASK.md)'s intake/verified receipts. All retain their information/
 qualification gates. The early owner does not wait for archive ingestion; the writer does not wait for its finished
 collector binding. Existing evidence authority is not duplicated. Actual native asynchronous deletion/disclosure
 races still require joint owner evidence; naming TASKs does not establish a working fence.
@@ -140,13 +140,7 @@ races still require joint owner evidence; naming TASKs does not establish a work
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00467](../tasks/00467-TASK.md) | Bind operational logs to preservation and disclosure authority | needs-info |
-| [TASK-00468](../tasks/00468-TASK.md) | Write and verify immutable operational archives | needs-info |
-| [TASK-00469](../tasks/00469-TASK.md) | Preview and apply independent log-retention policies | needs-info |
-| [TASK-00470](../tasks/00470-TASK.md) | Inspect authorized archive coverage and availability | ready-for-agent |
-| [TASK-00471](../tasks/00471-TASK.md) | Expire eligible live and archived copies safely | needs-info |
-| [TASK-00472](../tasks/00472-TASK.md) | Apply authorized exposure-response purge across log copies | needs-info |
-| [TASK-00473](../tasks/00473-TASK.md) | Recover archive coverage without reconstructing authority | needs-info |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -162,13 +156,13 @@ The following records are now written/accepted and cover this TICKET's complete 
 
 | Slice | TASK / outcome | Dependencies and current gate |
 |---|---|---|
-| A | [TASK-00467 — Bind operational logs to preservation and disclosure authority](../tasks/00467-TASK.md) | `needs-info`; TASK-00374/00481 plus actual early lifecycle/restriction participants from existing owners |
-| B | [TASK-00468 — Write and verify immutable operational archives](../tasks/00468-TASK.md) | `needs-info`; A, TASK-00455/00457/00482/00483; actual private storage/resources/supervision remain unqualified |
-| C | [TASK-00469 — Preview and apply independent log-retention policies](../tasks/00469-TASK.md) | `needs-info`; A, TASK-00379/00481; actual authorized operator binding remains unqualified |
-| D | [TASK-00470 — Inspect authorized archive coverage and availability](../tasks/00470-TASK.md) | Decision-complete; A/B, TASK-00462/00463; separate restore/download permission combinations |
-| E | [TASK-00471 — Expire eligible live and archived copies safely](../tasks/00471-TASK.md) | `needs-info`; A/B/C, TASK-00461/00474/00475/00477/00482/00483; actual asynchronous storage/restore-lease/supervision mechanisms remain unqualified |
-| F | [TASK-00472 — Apply authorized exposure-response purge across log copies](../tasks/00472-TASK.md) | `needs-info`; A/B, TASK-00380/00457/00461/00463/00474/00475/00477/00478/00479/00482; actual extraction/output and storage-copy mechanisms remain gated |
-| G | [TASK-00473 — Recover archive coverage without reconstructing authority](../tasks/00473-TASK.md) | `needs-info`; A/B/E, TASK-00481/00483; independently current restriction/tombstone recovery and native mechanisms remain gated |
+| A | [TASK-00467 — Bind operational logs to preservation and disclosure authority](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00467-TASK.md) | `needs-info`; TASK-00374/00481 plus actual early lifecycle/restriction participants from existing owners |
+| B | [TASK-00468 — Write and verify immutable operational archives](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00468-TASK.md) | `needs-info`; A, TASK-00455/00457/00482/00483; actual private storage/resources/supervision remain unqualified |
+| C | [TASK-00469 — Preview and apply independent log-retention policies](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00469-TASK.md) | `needs-info`; A, TASK-00379/00481; actual authorized operator binding remains unqualified |
+| D | [TASK-00470 — Inspect authorized archive coverage and availability](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00470-TASK.md) | Decision-complete; A/B, TASK-00462/00463; separate restore/download permission combinations |
+| E | [TASK-00471 — Expire eligible live and archived copies safely](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00471-TASK.md) | `needs-info`; A/B/C, TASK-00461/00474/00475/00477/00482/00483; actual asynchronous storage/restore-lease/supervision mechanisms remain unqualified |
+| F | [TASK-00472 — Apply authorized exposure-response purge across log copies](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00472-TASK.md) | `needs-info`; A/B, TASK-00380/00457/00461/00463/00474/00475/00477/00478/00479/00482; actual extraction/output and storage-copy mechanisms remain gated |
+| G | [TASK-00473 — Recover archive coverage without reconstructing authority](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00473-TASK.md) | `needs-info`; A/B/E, TASK-00481/00483; independently current restriction/tombstone recovery and native mechanisms remain gated |
 
 A implements early actual owner participation, not a document-only promise or another preservation store. B owns
 ordinary intent/upload/readback/catalog crash recovery and durable verified receipts. C delivers a real existing-owner

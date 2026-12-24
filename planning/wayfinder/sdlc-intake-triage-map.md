@@ -22,7 +22,7 @@ is a separate operation; this map does not insert a new gate into current execut
   questions; WF-028 owns dispatch and the hotfix role boundary.
 - The executable item is a TASK under EPIC → TICKET → TASK. A requirements TICKET may contain several TASKs;
   "next ticket up" must not silently become execution of the whole parent TICKET.
-- Preserve [canonical eligibility](../tasks/00096-TASK.md),
+- Preserve [canonical eligibility](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00096-TASK.md),
   [Team roles](../../docs/engineering/TEAM.md), [template planning](../tickets/00034-TICKET.md), and
   [Workflow authority](tickets/WF-015-define-coordinated-task-authority-protocol.md). Triage supplements the
   authoritative eligibility query with bounded judgment; it must not invent a competing queue or permission check.
@@ -98,32 +98,32 @@ this map does not authorize a Workflow or set Board priority.
   or silently reinterpret a chore. See [WF-028](tickets/WF-028-define-triage-dispatch-and-hotfix-role-boundaries.md).
 
 Both destinations have approved EPICs and requirement TICKETs. TICKET-00051 now has approved implementation
-[TASK-00200](../tasks/00200-TASK.md) (authorized diagnosis and profile),
-[TASK-00201](../tasks/00201-TASK.md) (bounded Jev and fallback) and
-[TASK-00202](../tasks/00202-TASK.md) (human conflict disposition). TICKET-00052 now has approved
-[TASK-00203](../tasks/00203-TASK.md) (versioned branch/route policy),
-[TASK-00204](../tasks/00204-TASK.md) (single-intent terminal normal start) and
-[TASK-00205](../tasks/00205-TASK.md) (browser Ready intent through the same server operation). TICKET-00053
-now has approved [TASK-00206](../tasks/00206-TASK.md) (confirmed direct repair),
-[TASK-00207](../tasks/00207-TASK.md) (independent review/QA/PR handoff), and
-[TASK-00208](../tasks/00208-TASK.md) (linked same-TASK transfer). TICKET-00054 now has approved
-[TASK-00209](../tasks/00209-TASK.md) (verified merge-back offer) and
-[TASK-00210](../tasks/00210-TASK.md) (scoped same-hotfix effect/recovery). TICKET-00055 now has approved
-[TASK-00211](../tasks/00211-TASK.md) (standalone release kind/guarded completion),
-[TASK-00212](../tasks/00212-TASK.md) (project release policy) and
-[TASK-00213](../tasks/00213-TASK.md) (qualified eligibility/route). TICKET-00056 now has approved
-[TASK-00214](../tasks/00214-TASK.md) (one durable start/claim),
-[TASK-00215](../tasks/00215-TASK.md) (exact preparation/certification),
-[TASK-00216](../tasks/00216-TASK.md) (bounded human grant) and
-[TASK-00217](../tasks/00217-TASK.md) (conditional human signing handoff/local verification). TICKET-00057
-now has approved [TASK-00218](../tasks/00218-TASK.md) (verified remote tag),
-[TASK-00219](../tasks/00219-TASK.md) (hosted publication or qualified N/A),
-[TASK-00220](../tasks/00220-TASK.md) (registry/consumer evidence or qualified N/A) and
-[TASK-00221](../tasks/00221-TASK.md) (branch follow-through/guarded closeout). TICKET-00058 now has
-approved [TASK-00222](../tasks/00222-TASK.md) (qualified application preflight),
-[TASK-00223](../tasks/00223-TASK.md) (bounded rollout/reconciliation),
-[TASK-00224](../tasks/00224-TASK.md) (observed health/recovery), and
-[TASK-00225](../tasks/00225-TASK.md) (branch follow-through/guarded closeout). All map TICKETs have
+[TASK-00200](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00200-TASK.md) (authorized diagnosis and profile),
+[TASK-00201](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00201-TASK.md) (bounded Jev and fallback) and
+[TASK-00202](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00202-TASK.md) (human conflict disposition). TICKET-00052 now has approved
+[TASK-00203](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00203-TASK.md) (versioned branch/route policy),
+[TASK-00204](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00204-TASK.md) (single-intent terminal normal start) and
+[TASK-00205](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00205-TASK.md) (browser Ready intent through the same server operation). TICKET-00053
+now has approved [TASK-00206](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00206-TASK.md) (confirmed direct repair),
+[TASK-00207](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00207-TASK.md) (independent review/QA/PR handoff), and
+[TASK-00208](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00208-TASK.md) (linked same-TASK transfer). TICKET-00054 now has approved
+[TASK-00209](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00209-TASK.md) (verified merge-back offer) and
+[TASK-00210](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00210-TASK.md) (scoped same-hotfix effect/recovery). TICKET-00055 now has approved
+[TASK-00211](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00211-TASK.md) (standalone release kind/guarded completion),
+[TASK-00212](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00212-TASK.md) (project release policy) and
+[TASK-00213](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00213-TASK.md) (qualified eligibility/route). TICKET-00056 now has approved
+[TASK-00214](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00214-TASK.md) (one durable start/claim),
+[TASK-00215](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00215-TASK.md) (exact preparation/certification),
+[TASK-00216](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00216-TASK.md) (bounded human grant) and
+[TASK-00217](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00217-TASK.md) (conditional human signing handoff/local verification). TICKET-00057
+now has approved [TASK-00218](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00218-TASK.md) (verified remote tag),
+[TASK-00219](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00219-TASK.md) (hosted publication or qualified N/A),
+[TASK-00220](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00220-TASK.md) (registry/consumer evidence or qualified N/A) and
+[TASK-00221](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00221-TASK.md) (branch follow-through/guarded closeout). TICKET-00058 now has
+approved [TASK-00222](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00222-TASK.md) (qualified application preflight),
+[TASK-00223](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00223-TASK.md) (bounded rollout/reconciliation),
+[TASK-00224](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00224-TASK.md) (observed health/recovery), and
+[TASK-00225](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00225-TASK.md) (branch follow-through/guarded closeout). All map TICKETs have
 approved implementation TASK splits. Before publication, the 26 approved splits' draft IDs
 00199–00224 were renumbered to TASK-00200–00225 because `develop` had independently published the
 unrelated [TASK-00199](../tasks/00199-TASK.md). All links to these splits use their final IDs.

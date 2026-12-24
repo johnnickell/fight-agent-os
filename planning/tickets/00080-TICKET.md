@@ -2,7 +2,7 @@
 id: TICKET-00080
 epic: EPIC-00018
 title: Account for complete consumer coverage and qualification
-status: ready-for-agent
+status: wontfix
 ---
 
 # Account for complete consumer coverage and qualification
@@ -88,7 +88,7 @@ event mechanism.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00305](../tasks/00305-TASK.md) | Establish qualified consumer coverage for the maintainer handoff | needs-info |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -102,7 +102,7 @@ qualification, final matrix or starter handoff was produced by decomposition.
 
 ### Approved TASK decomposition
 
-The maintainer approved one unranked chore: [TASK-00305](../tasks/00305-TASK.md), **Establish qualified consumer
+The maintainer approved one unranked chore: [TASK-00305](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00305-TASK.md), **Establish qualified consumer
 coverage for the maintainer handoff**. It removes the accepted EPIC-00018 coverage/publication blocker, not a
 reason to add product features or another certification campaign. Internal inventory may be prepared earlier;
 final acceptance requires actual qualified coverage or approved explicit dispositions, never inventory alone.

@@ -2,7 +2,7 @@
 id: TICKET-00109
 epic: EPIC-00010
 title: Synchronize the designated checkout safely
-status: ready-for-agent
+status: wontfix
 ---
 
 # Synchronize the designated checkout safely
@@ -131,10 +131,7 @@ uncertainty; no claim of exactly-once external effects or instantaneous client i
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00441](../tasks/00441-TASK.md) | Check and inspect designated-checkout update availability | needs-info |
-| [TASK-00442](../tasks/00442-TASK.md) | Fast-forward and reconcile the designated checkout safely | needs-info |
-| [TASK-00443](../tasks/00443-TASK.md) | Configure and run currently authorized scheduled synchronization | needs-info |
-| [TASK-00444](../tasks/00444-TASK.md) | Synchronize from the Dashboard and complete the instruction-change journey | ready-for-agent |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -178,10 +175,10 @@ The maintainer approved four slices in `.runs/worktrees/ticket-00083-to-tasks` o
 
 | Slice | Accepted owner | Status | Exact blockers | Delivered boundary |
 |---|---|---|---|---|
-| A | [TASK-00441](../tasks/00441-TASK.md) | needs-info | TASK-00430, TASK-00117 | Retained status and explicit protected bounded remote check/fetch with original recovery |
-| B | [TASK-00442](../tasks/00442-TASK.md) | needs-info | TASK-00441, TASK-00432 | Exact manual preview/confirmation, protected clean default fast-forward, recovery and drift integration |
-| C | [TASK-00443](../tasks/00443-TASK.md) | needs-info | TASK-00442 | Revisioned settings, actual current scheduled actor/delegation and bounded scheduled checks/updates |
-| D | [TASK-00444](../tasks/00444-TASK.md) | ready-for-agent | TASK-00443, TASK-00435, TASK-00440 | Existing Dashboard sync/settings/recovery and final real instruction-change acceptance |
+| A | [TASK-00441](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00441-TASK.md) | needs-info | TASK-00430, TASK-00117 | Retained status and explicit protected bounded remote check/fetch with original recovery |
+| B | [TASK-00442](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00442-TASK.md) | needs-info | TASK-00441, TASK-00432 | Exact manual preview/confirmation, protected clean default fast-forward, recovery and drift integration |
+| C | [TASK-00443](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00443-TASK.md) | needs-info | TASK-00442 | Revisioned settings, actual current scheduled actor/delegation and bounded scheduled checks/updates |
+| D | [TASK-00444](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00444-TASK.md) | ready-for-agent | TASK-00443, TASK-00435, TASK-00440 | Existing Dashboard sync/settings/recovery and final real instruction-change acceptance |
 
 TASK-00441 retains protected source-read/fetch transport and exact shared-custody mapping holds. TASK-00442 separately
 needs protected conditional Git update and physical exclusion guarantees. TASK-00443 separately needs actual

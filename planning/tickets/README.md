@@ -25,107 +25,107 @@
 | [TICKET-00020](00020-TICKET.md) | Deliver self-service active-session management | done | [EPIC-00004](../epics/00004-EPIC.md) |
 | [TICKET-00021](00021-TICKET.md) | Deliver Super Admin user and invitation operations | done | [EPIC-00004](../epics/00004-EPIC.md) |
 | [TICKET-00022](00022-TICKET.md) | Verify the integrated security and accessibility baseline | done | [EPIC-00004](../epics/00004-EPIC.md) |
-| [TICKET-00023](00023-TICKET.md) | Operate the local Planning installation | ready-for-agent | [EPIC-00005](../epics/00005-EPIC.md) |
+| [TICKET-00023](00023-TICKET.md) | Operate the local Planning installation | done | [EPIC-00005](../epics/00005-EPIC.md) |
 | [TICKET-00024](00024-TICKET.md) | Register Projects and designated checkouts | ready-for-agent | [EPIC-00005](../epics/00005-EPIC.md) |
-| [TICKET-00025](00025-TICKET.md) | Resolve versioned Project context | ready-for-agent | [EPIC-00005](../epics/00005-EPIC.md) |
+| [TICKET-00025](00025-TICKET.md) | Resolve versioned Project context | wontfix | [EPIC-00005](../epics/00005-EPIC.md) |
 | [TICKET-00026](00026-TICKET.md) | Establish authoritative Planning artifacts and lifecycles | ready-for-agent | [EPIC-00005](../epics/00005-EPIC.md) |
-| [TICKET-00027](00027-TICKET.md) | Deliver the canonical Planning queue and Roadmap | ready-for-agent | [EPIC-00005](../epics/00005-EPIC.md) |
-| [TICKET-00028](00028-TICKET.md) | Activate an empty hosted Planning workspace | ready-for-agent | [EPIC-00005](../epics/00005-EPIC.md) |
+| [TICKET-00027](00027-TICKET.md) | Deliver the canonical Planning queue and Roadmap | wontfix | [EPIC-00005](../epics/00005-EPIC.md) |
+| [TICKET-00028](00028-TICKET.md) | Activate an empty hosted Planning workspace | wontfix | [EPIC-00005](../epics/00005-EPIC.md) |
 | [TICKET-00029](00029-TICKET.md) | Deliver the registered Planning Dashboard | ready-for-agent | [EPIC-00005](../epics/00005-EPIC.md) |
 | [TICKET-00030](00030-TICKET.md) | Administer installation users and cross-user sessions | done | [EPIC-00004](../epics/00004-EPIC.md) |
 | [TICKET-00031](00031-TICKET.md) | Read authority catalogs and administer custom roles | done | [EPIC-00004](../epics/00004-EPIC.md) |
 | [TICKET-00032](00032-TICKET.md) | Start and recover TASK execution in an isolated local workspace | ready-for-agent | [EPIC-00007](../epics/00007-EPIC.md) |
 | [TICKET-00033](00033-TICKET.md) | Verify reviewed behavior with independent QA before landing | done | [EPIC-00008](../epics/00008-EPIC.md) |
-| [TICKET-00034](00034-TICKET.md) | Define the SDLC team templates and role-specific capabilities | ready-for-agent | [EPIC-00006](../epics/00006-EPIC.md) |
+| [TICKET-00034](00034-TICKET.md) | Define the SDLC team templates and role-specific capabilities | done | [EPIC-00006](../epics/00006-EPIC.md) |
 | [TICKET-00035](00035-TICKET.md) | Install the approved Fight terminal identity in Pi | done | [EPIC-00006](../epics/00006-EPIC.md) |
 | [TICKET-00036](00036-TICKET.md) | Share server-owned form validation with the browser | done | [EPIC-00003](../epics/00003-EPIC.md) |
 | [TICKET-00037](00037-TICKET.md) | Configure and qualify Jev access for the Harness | done | [EPIC-00006](../epics/00006-EPIC.md) |
 | [TICKET-00038](00038-TICKET.md) | Guard Pi tool execution with deterministic restrictions and Jev | done | [EPIC-00006](../epics/00006-EPIC.md) |
 | [TICKET-00039](00039-TICKET.md) | Require relevance screening before loading file contents | done | [EPIC-00006](../epics/00006-EPIC.md) |
-| [TICKET-00040](00040-TICKET.md) | Preserve context through verified compaction and resume | ready-for-agent | [EPIC-00006](../epics/00006-EPIC.md) |
-| [TICKET-00041](00041-TICKET.md) | Schedule and observe safe session compaction | ready-for-agent | [EPIC-00006](../epics/00006-EPIC.md) |
-| [TICKET-00042](00042-TICKET.md) | Answer typed questions across bounded evidence | ready-for-agent | [EPIC-00006](../epics/00006-EPIC.md) |
-| [TICKET-00043](00043-TICKET.md) | Gather judgment evidence through authorized tools and analysis | ready-for-agent | [EPIC-00006](../epics/00006-EPIC.md) |
-| [TICKET-00044](00044-TICKET.md) | Assess change quality before review handoff | ready-for-agent | [EPIC-00006](../epics/00006-EPIC.md) |
-| [TICKET-00045](00045-TICKET.md) | Assess PHPUnit test usefulness | ready-for-agent | [EPIC-00006](../epics/00006-EPIC.md) |
-| [TICKET-00046](00046-TICKET.md) | Keep scoped private Agent memory | ready-for-agent | [EPIC-00011](../epics/00011-EPIC.md) |
-| [TICKET-00047](00047-TICKET.md) | Share attributed Workflow and TASK learning | ready-for-agent | [EPIC-00011](../epics/00011-EPIC.md) |
-| [TICKET-00048](00048-TICKET.md) | Review and publish broader memory lessons | ready-for-agent | [EPIC-00011](../epics/00011-EPIC.md) |
-| [TICKET-00049](00049-TICKET.md) | Retrieve scoped memory selectively with Jev | ready-for-agent | [EPIC-00011](../epics/00011-EPIC.md) |
-| [TICKET-00050](00050-TICKET.md) | Inspect memory and remove prohibited content safely | ready-for-agent | [EPIC-00011](../epics/00011-EPIC.md) |
-| [TICKET-00051](00051-TICKET.md) | Classify a selected TASK for routing | ready-for-agent | [EPIC-00012](../epics/00012-EPIC.md) |
-| [TICKET-00052](00052-TICKET.md) | Configure routes and start normal work | ready-for-agent | [EPIC-00012](../epics/00012-EPIC.md) |
-| [TICKET-00053](00053-TICKET.md) | Execute a confirmed direct hotfix | ready-for-agent | [EPIC-00012](../epics/00012-EPIC.md) |
-| [TICKET-00054](00054-TICKET.md) | Merge a verified hotfix back under one authorization | ready-for-agent | [EPIC-00012](../epics/00012-EPIC.md) |
-| [TICKET-00055](00055-TICKET.md) | Define release TASKs and project release policy | ready-for-agent | [EPIC-00013](../epics/00013-EPIC.md) |
-| [TICKET-00056](00056-TICKET.md) | Coordinate and authorize one release | ready-for-agent | [EPIC-00013](../epics/00013-EPIC.md) |
-| [TICKET-00057](00057-TICKET.md) | Publish a library release | ready-for-agent | [EPIC-00013](../epics/00013-EPIC.md) |
-| [TICKET-00058](00058-TICKET.md) | Deploy an application release | ready-for-agent | [EPIC-00013](../epics/00013-EPIC.md) |
-| [TICKET-00059](00059-TICKET.md) | Persist and fence current Agent credential operations | ready-for-agent | [EPIC-00014](../epics/00014-EPIC.md) |
-| [TICKET-00060](00060-TICKET.md) | Deliver protected Agent credential lifecycle and recovery | ready-for-agent | [EPIC-00014](../epics/00014-EPIC.md) |
-| [TICKET-00061](00061-TICKET.md) | Authenticate and authorize current Agent tool use | ready-for-agent | [EPIC-00014](../epics/00014-EPIC.md) |
-| [TICKET-00062](00062-TICKET.md) | Administer Project-linked Teams and Agent rosters | ready-for-agent | [EPIC-00014](../epics/00014-EPIC.md) |
-| [TICKET-00063](00063-TICKET.md) | Administer named managed Agents and safe lifecycle intent | ready-for-agent | [EPIC-00014](../epics/00014-EPIC.md) |
-| [TICKET-00064](00064-TICKET.md) | Select eligible Teams and Agents for authorized work | ready-for-agent | [EPIC-00014](../epics/00014-EPIC.md) |
-| [TICKET-00065](00065-TICKET.md) | Operate all eight managed Agents in their owned journeys | ready-for-agent | [EPIC-00014](../epics/00014-EPIC.md) |
-| [TICKET-00066](00066-TICKET.md) | Durably notify the old mailbox of email-change request and completion | ready-for-agent | [EPIC-00015](../epics/00015-EPIC.md) |
-| [TICKET-00067](00067-TICKET.md) | Request inspect and cancel a pending human email change | ready-for-agent | [EPIC-00015](../epics/00015-EPIC.md) |
-| [TICKET-00068](00068-TICKET.md) | Deliver and recover new-mailbox confirmation credentials | ready-for-agent | [EPIC-00015](../epics/00015-EPIC.md) |
-| [TICKET-00069](00069-TICKET.md) | Confirm email change explicitly and return to login | ready-for-agent | [EPIC-00015](../epics/00015-EPIC.md) |
-| [TICKET-00070](00070-TICKET.md) | Discover provision and prepare complete Feature references | ready-for-agent | [EPIC-00016](../epics/00016-EPIC.md) |
-| [TICKET-00071](00071-TICKET.md) | Enforce current Feature availability at every registered entry | ready-for-agent | [EPIC-00016](../epics/00016-EPIC.md) |
-| [TICKET-00072](00072-TICKET.md) | Show a complete authenticated Feature catalog and availability | ready-for-agent | [EPIC-00016](../epics/00016-EPIC.md) |
-| [TICKET-00073](00073-TICKET.md) | Administer immutable Feature settings and safe rollout transitions | ready-for-agent | [EPIC-00016](../epics/00016-EPIC.md) |
-| [TICKET-00074](00074-TICKET.md) | Retire only currently unreferenced Features and reintroduce safely | ready-for-agent | [EPIC-00016](../epics/00016-EPIC.md) |
-| [TICKET-00075](00075-TICKET.md) | Establish database-authoritative Agent templates | ready-for-agent | [EPIC-00017](../epics/00017-EPIC.md) |
-| [TICKET-00076](00076-TICKET.md) | Author and publish reviewed template revisions | ready-for-agent | [EPIC-00017](../epics/00017-EPIC.md) |
-| [TICKET-00077](00077-TICKET.md) | Generate editable AI template proposals | ready-for-agent | [EPIC-00017](../epics/00017-EPIC.md) |
-| [TICKET-00078](00078-TICKET.md) | Review and reconcile existing Agent Permission drift | ready-for-agent | [EPIC-00017](../epics/00017-EPIC.md) |
-| [TICKET-00079](00079-TICKET.md) | Use published custom templates for real manual Agent work | ready-for-agent | [EPIC-00017](../epics/00017-EPIC.md) |
-| [TICKET-00080](00080-TICKET.md) | Account for complete consumer coverage and qualification | ready-for-agent | [EPIC-00018](../epics/00018-EPIC.md) |
-| [TICKET-00081](00081-TICKET.md) | Document reproducible backend API and browser references | ready-for-agent | [EPIC-00018](../epics/00018-EPIC.md) |
-| [TICKET-00082](00082-TICKET.md) | Publish and maintain the immutable maintainer handoff | ready-for-agent | [EPIC-00018](../epics/00018-EPIC.md) |
+| [TICKET-00040](00040-TICKET.md) | Preserve context through verified compaction and resume | done | [EPIC-00006](../epics/00006-EPIC.md) |
+| [TICKET-00041](00041-TICKET.md) | Schedule and observe safe session compaction | done | [EPIC-00006](../epics/00006-EPIC.md) |
+| [TICKET-00042](00042-TICKET.md) | Answer typed questions across bounded evidence | wontfix | [EPIC-00006](../epics/00006-EPIC.md) |
+| [TICKET-00043](00043-TICKET.md) | Gather judgment evidence through authorized tools and analysis | wontfix | [EPIC-00006](../epics/00006-EPIC.md) |
+| [TICKET-00044](00044-TICKET.md) | Assess change quality before review handoff | wontfix | [EPIC-00006](../epics/00006-EPIC.md) |
+| [TICKET-00045](00045-TICKET.md) | Assess PHPUnit test usefulness | wontfix | [EPIC-00006](../epics/00006-EPIC.md) |
+| [TICKET-00046](00046-TICKET.md) | Keep scoped private Agent memory | wontfix | [EPIC-00011](../epics/00011-EPIC.md) |
+| [TICKET-00047](00047-TICKET.md) | Share attributed Workflow and TASK learning | wontfix | [EPIC-00011](../epics/00011-EPIC.md) |
+| [TICKET-00048](00048-TICKET.md) | Review and publish broader memory lessons | wontfix | [EPIC-00011](../epics/00011-EPIC.md) |
+| [TICKET-00049](00049-TICKET.md) | Retrieve scoped memory selectively with Jev | wontfix | [EPIC-00011](../epics/00011-EPIC.md) |
+| [TICKET-00050](00050-TICKET.md) | Inspect memory and remove prohibited content safely | wontfix | [EPIC-00011](../epics/00011-EPIC.md) |
+| [TICKET-00051](00051-TICKET.md) | Classify a selected TASK for routing | wontfix | [EPIC-00012](../epics/00012-EPIC.md) |
+| [TICKET-00052](00052-TICKET.md) | Configure routes and start normal work | wontfix | [EPIC-00012](../epics/00012-EPIC.md) |
+| [TICKET-00053](00053-TICKET.md) | Execute a confirmed direct hotfix | wontfix | [EPIC-00012](../epics/00012-EPIC.md) |
+| [TICKET-00054](00054-TICKET.md) | Merge a verified hotfix back under one authorization | wontfix | [EPIC-00012](../epics/00012-EPIC.md) |
+| [TICKET-00055](00055-TICKET.md) | Define release TASKs and project release policy | wontfix | [EPIC-00013](../epics/00013-EPIC.md) |
+| [TICKET-00056](00056-TICKET.md) | Coordinate and authorize one release | wontfix | [EPIC-00013](../epics/00013-EPIC.md) |
+| [TICKET-00057](00057-TICKET.md) | Publish a library release | wontfix | [EPIC-00013](../epics/00013-EPIC.md) |
+| [TICKET-00058](00058-TICKET.md) | Deploy an application release | wontfix | [EPIC-00013](../epics/00013-EPIC.md) |
+| [TICKET-00059](00059-TICKET.md) | Persist and fence current Agent credential operations | done | [EPIC-00014](../epics/00014-EPIC.md) |
+| [TICKET-00060](00060-TICKET.md) | Deliver protected Agent credential lifecycle and recovery | wontfix | [EPIC-00014](../epics/00014-EPIC.md) |
+| [TICKET-00061](00061-TICKET.md) | Authenticate and authorize current Agent tool use | wontfix | [EPIC-00014](../epics/00014-EPIC.md) |
+| [TICKET-00062](00062-TICKET.md) | Administer Project-linked Teams and Agent rosters | wontfix | [EPIC-00014](../epics/00014-EPIC.md) |
+| [TICKET-00063](00063-TICKET.md) | Administer named managed Agents and safe lifecycle intent | wontfix | [EPIC-00014](../epics/00014-EPIC.md) |
+| [TICKET-00064](00064-TICKET.md) | Select eligible Teams and Agents for authorized work | wontfix | [EPIC-00014](../epics/00014-EPIC.md) |
+| [TICKET-00065](00065-TICKET.md) | Operate all eight managed Agents in their owned journeys | wontfix | [EPIC-00014](../epics/00014-EPIC.md) |
+| [TICKET-00066](00066-TICKET.md) | Durably notify the old mailbox of email-change request and completion | wontfix | [EPIC-00015](../epics/00015-EPIC.md) |
+| [TICKET-00067](00067-TICKET.md) | Request inspect and cancel a pending human email change | wontfix | [EPIC-00015](../epics/00015-EPIC.md) |
+| [TICKET-00068](00068-TICKET.md) | Deliver and recover new-mailbox confirmation credentials | wontfix | [EPIC-00015](../epics/00015-EPIC.md) |
+| [TICKET-00069](00069-TICKET.md) | Confirm email change explicitly and return to login | wontfix | [EPIC-00015](../epics/00015-EPIC.md) |
+| [TICKET-00070](00070-TICKET.md) | Discover provision and prepare complete Feature references | wontfix | [EPIC-00016](../epics/00016-EPIC.md) |
+| [TICKET-00071](00071-TICKET.md) | Enforce current Feature availability at every registered entry | wontfix | [EPIC-00016](../epics/00016-EPIC.md) |
+| [TICKET-00072](00072-TICKET.md) | Show a complete authenticated Feature catalog and availability | wontfix | [EPIC-00016](../epics/00016-EPIC.md) |
+| [TICKET-00073](00073-TICKET.md) | Administer immutable Feature settings and safe rollout transitions | wontfix | [EPIC-00016](../epics/00016-EPIC.md) |
+| [TICKET-00074](00074-TICKET.md) | Retire only currently unreferenced Features and reintroduce safely | wontfix | [EPIC-00016](../epics/00016-EPIC.md) |
+| [TICKET-00075](00075-TICKET.md) | Establish database-authoritative Agent templates | wontfix | [EPIC-00017](../epics/00017-EPIC.md) |
+| [TICKET-00076](00076-TICKET.md) | Author and publish reviewed template revisions | wontfix | [EPIC-00017](../epics/00017-EPIC.md) |
+| [TICKET-00077](00077-TICKET.md) | Generate editable AI template proposals | wontfix | [EPIC-00017](../epics/00017-EPIC.md) |
+| [TICKET-00078](00078-TICKET.md) | Review and reconcile existing Agent Permission drift | wontfix | [EPIC-00017](../epics/00017-EPIC.md) |
+| [TICKET-00079](00079-TICKET.md) | Use published custom templates for real manual Agent work | wontfix | [EPIC-00017](../epics/00017-EPIC.md) |
+| [TICKET-00080](00080-TICKET.md) | Account for complete consumer coverage and qualification | wontfix | [EPIC-00018](../epics/00018-EPIC.md) |
+| [TICKET-00081](00081-TICKET.md) | Document reproducible backend API and browser references | wontfix | [EPIC-00018](../epics/00018-EPIC.md) |
+| [TICKET-00082](00082-TICKET.md) | Publish and maintain the immutable maintainer handoff | wontfix | [EPIC-00018](../epics/00018-EPIC.md) |
 | [TICKET-00083](00083-TICKET.md) | Deliver managed review through verified PR handoff | ready-for-agent | [EPIC-00008](../epics/00008-EPIC.md) |
 | [TICKET-00084](00084-TICKET.md) | Coordinate local TASK delivery through an open reviewed PR | done | [EPIC-00008](../epics/00008-EPIC.md) |
-| [TICKET-00085](00085-TICKET.md) | Install and configure the versioned Harness | ready-for-agent | [EPIC-00006](../epics/00006-EPIC.md) |
-| [TICKET-00086](00086-TICKET.md) | Manage versioned Harness resources | ready-for-agent | [EPIC-00006](../epics/00006-EPIC.md) |
-| [TICKET-00087](00087-TICKET.md) | Discover and load trusted first-party Skills | ready-for-agent | [EPIC-00006](../epics/00006-EPIC.md) |
-| [TICKET-00088](00088-TICKET.md) | Resolve immutable Harness session snapshots | ready-for-agent | [EPIC-00006](../epics/00006-EPIC.md) |
-| [TICKET-00089](00089-TICKET.md) | Configure and qualify protected generative providers | ready-for-agent | [EPIC-00006](../epics/00006-EPIC.md) |
-| [TICKET-00090](00090-TICKET.md) | Run and recover authorized durable Agent conversations | ready-for-agent | [EPIC-00006](../epics/00006-EPIC.md) |
-| [TICKET-00091](00091-TICKET.md) | Prepare and explicitly apply structured Planning proposals | ready-for-agent | [EPIC-00006](../epics/00006-EPIC.md) |
-| [TICKET-00092](00092-TICKET.md) | Deliver the browser Planning Agent journey | ready-for-agent | [EPIC-00006](../epics/00006-EPIC.md) |
+| [TICKET-00085](00085-TICKET.md) | Install and configure the versioned Harness | done | [EPIC-00006](../epics/00006-EPIC.md) |
+| [TICKET-00086](00086-TICKET.md) | Manage versioned Harness resources | wontfix | [EPIC-00006](../epics/00006-EPIC.md) |
+| [TICKET-00087](00087-TICKET.md) | Discover and load trusted first-party Skills | wontfix | [EPIC-00006](../epics/00006-EPIC.md) |
+| [TICKET-00088](00088-TICKET.md) | Resolve immutable Harness session snapshots | wontfix | [EPIC-00006](../epics/00006-EPIC.md) |
+| [TICKET-00089](00089-TICKET.md) | Configure and qualify protected generative providers | wontfix | [EPIC-00006](../epics/00006-EPIC.md) |
+| [TICKET-00090](00090-TICKET.md) | Run and recover authorized durable Agent conversations | wontfix | [EPIC-00006](../epics/00006-EPIC.md) |
+| [TICKET-00091](00091-TICKET.md) | Prepare and explicitly apply structured Planning proposals | wontfix | [EPIC-00006](../epics/00006-EPIC.md) |
+| [TICKET-00092](00092-TICKET.md) | Deliver the browser Planning Agent journey | wontfix | [EPIC-00006](../epics/00006-EPIC.md) |
 | [TICKET-00093](00093-TICKET.md) | Operate the enrolled Runner and bounded dispatch | ready-for-agent | [EPIC-00007](../epics/00007-EPIC.md) |
-| [TICKET-00094](00094-TICKET.md) | Retain and protect immutable execution evidence | ready-for-agent | [EPIC-00007](../epics/00007-EPIC.md) |
-| [TICKET-00095](00095-TICKET.md) | Provide bounded first-party web research | ready-for-agent | [EPIC-00007](../epics/00007-EPIC.md) |
+| [TICKET-00094](00094-TICKET.md) | Retain and protect immutable execution evidence | wontfix | [EPIC-00007](../epics/00007-EPIC.md) |
+| [TICKET-00095](00095-TICKET.md) | Provide bounded first-party web research | wontfix | [EPIC-00007](../epics/00007-EPIC.md) |
 | [TICKET-00096](00096-TICKET.md) | Expose trustworthy Workflow history and live state | ready-for-agent | [EPIC-00007](../epics/00007-EPIC.md) |
 | [TICKET-00097](00097-TICKET.md) | Inspect and control execution through the sessions Dashboard | ready-for-agent | [EPIC-00007](../epics/00007-EPIC.md) |
-| [TICKET-00098](00098-TICKET.md) | Explain execution usage and completion estimates | ready-for-agent | [EPIC-00007](../epics/00007-EPIC.md) |
+| [TICKET-00098](00098-TICKET.md) | Explain execution usage and completion estimates | wontfix | [EPIC-00007](../epics/00007-EPIC.md) |
 | [TICKET-00099](00099-TICKET.md) | Manage trusted immutable starter releases | ready-for-agent | [EPIC-00009](../epics/00009-EPIC.md) |
 | [TICKET-00100](00100-TICKET.md) | Generate and prepare a fresh local project | ready-for-agent | [EPIC-00009](../epics/00009-EPIC.md) |
 | [TICKET-00101](00101-TICKET.md) | Confirm and recover one durable creation attempt | ready-for-agent | [EPIC-00009](../epics/00009-EPIC.md) |
 | [TICKET-00102](00102-TICKET.md) | Publish the confirmed initial project to GitHub | ready-for-agent | [EPIC-00009](../epics/00009-EPIC.md) |
 | [TICKET-00103](00103-TICKET.md) | Register the created checkout and complete the handoff | ready-for-agent | [EPIC-00009](../epics/00009-EPIC.md) |
-| [TICKET-00104](00104-TICKET.md) | Explain creation failures with bounded support assistance | ready-for-agent | [EPIC-00009](../epics/00009-EPIC.md) |
-| [TICKET-00105](00105-TICKET.md) | Inspect effective Project instructions | ready-for-agent | [EPIC-00010](../epics/00010-EPIC.md) |
-| [TICKET-00106](00106-TICKET.md) | Save and delete instruction files safely | ready-for-agent | [EPIC-00010](../epics/00010-EPIC.md) |
-| [TICKET-00107](00107-TICKET.md) | Prepare bounded AI instruction suggestions | ready-for-agent | [EPIC-00010](../epics/00010-EPIC.md) |
-| [TICKET-00108](00108-TICKET.md) | Publish an instruction change through a recoverable PR | ready-for-agent | [EPIC-00010](../epics/00010-EPIC.md) |
-| [TICKET-00109](00109-TICKET.md) | Synchronize the designated checkout safely | ready-for-agent | [EPIC-00010](../epics/00010-EPIC.md) |
+| [TICKET-00104](00104-TICKET.md) | Explain creation failures with bounded support assistance | wontfix | [EPIC-00009](../epics/00009-EPIC.md) |
+| [TICKET-00105](00105-TICKET.md) | Inspect effective Project instructions | wontfix | [EPIC-00010](../epics/00010-EPIC.md) |
+| [TICKET-00106](00106-TICKET.md) | Save and delete instruction files safely | wontfix | [EPIC-00010](../epics/00010-EPIC.md) |
+| [TICKET-00107](00107-TICKET.md) | Prepare bounded AI instruction suggestions | wontfix | [EPIC-00010](../epics/00010-EPIC.md) |
+| [TICKET-00108](00108-TICKET.md) | Publish an instruction change through a recoverable PR | wontfix | [EPIC-00010](../epics/00010-EPIC.md) |
+| [TICKET-00109](00109-TICKET.md) | Synchronize the designated checkout safely | wontfix | [EPIC-00010](../epics/00010-EPIC.md) |
 | [TICKET-00110](00110-TICKET.md) | Work in a Pi terminal workspace with agent activity and live Docker logs | done | [EPIC-00006](../epics/00006-EPIC.md) |
-| [TICKET-00111](00111-TICKET.md) | Explain application activity and failures with useful diagnostics | ready-for-agent | [EPIC-00019](../epics/00019-EPIC.md) |
-| [TICKET-00112](00112-TICKET.md) | Collect operational logs with bounded recovery and visible loss | ready-for-agent | [EPIC-00019](../epics/00019-EPIC.md) |
-| [TICKET-00113](00113-TICKET.md) | Diagnose current failures through authorized native Logs | ready-for-agent | [EPIC-00019](../epics/00019-EPIC.md) |
-| [TICKET-00114](00114-TICKET.md) | Preserve and expire verified operational logs safely | ready-for-agent | [EPIC-00019](../epics/00019-EPIC.md) |
-| [TICKET-00115](00115-TICKET.md) | Investigate older incidents through temporary archive search | ready-for-agent | [EPIC-00019](../epics/00019-EPIC.md) |
-| [TICKET-00116](00116-TICKET.md) | Export and download authorized diagnostic material | ready-for-agent | [EPIC-00019](../epics/00019-EPIC.md) |
-| [TICKET-00117](00117-TICKET.md) | Operate and recover the observability installation | ready-for-agent | [EPIC-00019](../epics/00019-EPIC.md) |
+| [TICKET-00111](00111-TICKET.md) | Explain application activity and failures with useful diagnostics | wontfix | [EPIC-00019](../epics/00019-EPIC.md) |
+| [TICKET-00112](00112-TICKET.md) | Collect operational logs with bounded recovery and visible loss | wontfix | [EPIC-00019](../epics/00019-EPIC.md) |
+| [TICKET-00113](00113-TICKET.md) | Diagnose current failures through authorized native Logs | done | [EPIC-00019](../epics/00019-EPIC.md) |
+| [TICKET-00114](00114-TICKET.md) | Preserve and expire verified operational logs safely | wontfix | [EPIC-00019](../epics/00019-EPIC.md) |
+| [TICKET-00115](00115-TICKET.md) | Investigate older incidents through temporary archive search | wontfix | [EPIC-00019](../epics/00019-EPIC.md) |
+| [TICKET-00116](00116-TICKET.md) | Export and download authorized diagnostic material | wontfix | [EPIC-00019](../epics/00019-EPIC.md) |
+| [TICKET-00117](00117-TICKET.md) | Operate and recover the observability installation | wontfix | [EPIC-00019](../epics/00019-EPIC.md) |
 | [TICKET-00118](00118-TICKET.md) | Reconcile current delivery handoffs through Land | done | [EPIC-00020](../epics/00020-EPIC.md) |
 | [TICKET-00119](00119-TICKET.md) | Route delivery handoffs using verified current state | done | [EPIC-00020](../epics/00020-EPIC.md) |
 | [TICKET-00120](00120-TICKET.md) | Align the nine active projects with current delivery handoffs | done | [EPIC-00020](../epics/00020-EPIC.md) |
 | [TICKET-00121](00121-TICKET.md) | Build an immutable production application artifact | ready-for-agent | [EPIC-00021](../epics/00021-EPIC.md) |
 | [TICKET-00122](00122-TICKET.md) | Operate isolated staging and production environments | ready-for-agent | [EPIC-00021](../epics/00021-EPIC.md) |
-| [TICKET-00123](00123-TICKET.md) | Deliver real account and recovery email | ready-for-agent | [EPIC-00021](../epics/00021-EPIC.md) |
+| [TICKET-00123](00123-TICKET.md) | Deliver real account and recovery email | wontfix | [EPIC-00021](../epics/00021-EPIC.md) |
 | [TICKET-00124](00124-TICKET.md) | Back up and restore coherent application state | ready-for-agent | [EPIC-00021](../epics/00021-EPIC.md) |
 | [TICKET-00125](00125-TICKET.md) | Promote and recover an explicitly approved release | ready-for-agent | [EPIC-00021](../epics/00021-EPIC.md) |
 | [TICKET-00126](00126-TICKET.md) | Maintain source-verified Python diagrams beside feature documentation | done | [EPIC-00022](../epics/00022-EPIC.md) |
@@ -146,7 +146,7 @@
 | [TICKET-00141](00141-TICKET.md) | Compare related projects and deliver polished alignment reports | done | [EPIC-00026](../epics/00026-EPIC.md) |
 | [TICKET-00142](00142-TICKET.md) | Share white-label React and Bootstrap account journeys | done | [EPIC-00027](../epics/00027-EPIC.md) |
 | [TICKET-00143](00143-TICKET.md) | Browse shared stateful tables with restorable URL queries | done | [EPIC-00027](../epics/00027-EPIC.md) |
-| [TICKET-00144](00144-TICKET.md) | Release the shared frontend and adopt it in independent framework skeletons | ready-for-agent | [EPIC-00027](../epics/00027-EPIC.md) |
+| [TICKET-00144](00144-TICKET.md) | Release the shared frontend and adopt it in independent framework skeletons | done | [EPIC-00027](../epics/00027-EPIC.md) |
 | [TICKET-00145](00145-TICKET.md) | Validate Planning without the application stack | done | [EPIC-00028](../epics/00028-EPIC.md) |
 | [TICKET-00146](00146-TICKET.md) | Verify PHP independently and enforce Unit-only coverage | done | [EPIC-00028](../epics/00028-EPIC.md) |
 | [TICKET-00147](00147-TICKET.md) | Verify the client and cross-stack browser journeys | done | [EPIC-00028](../epics/00028-EPIC.md) |
@@ -161,14 +161,14 @@
 | [TICKET-00156](00156-TICKET.md) | Make local runtime startup safe to retry | done | [EPIC-00029](../epics/00029-EPIC.md) |
 | [TICKET-00157](00157-TICKET.md) | Keep application build evidence reusable after a graph refresh | done | [EPIC-00029](../epics/00029-EPIC.md) |
 | [TICKET-00158](00158-TICKET.md) | Load Project pages without a query per row | done | [EPIC-00029](../epics/00029-EPIC.md) |
-| [TICKET-00159](00159-TICKET.md) | Ship the Fight design system pilot on Roles, Users, and Permissions | ready-for-agent | [EPIC-00030](../epics/00030-EPIC.md) |
-| [TICKET-00160](00160-TICKET.md) | Improve login, password reset, and activation with the Fight design system | ready-for-agent | [EPIC-00030](../epics/00030-EPIC.md) |
+| [TICKET-00159](00159-TICKET.md) | Ship the Fight design system pilot on Roles, Users, and Permissions | wontfix | [EPIC-00030](../epics/00030-EPIC.md) |
+| [TICKET-00160](00160-TICKET.md) | Improve login, password reset, and activation with the Fight design system | wontfix | [EPIC-00030](../epics/00030-EPIC.md) |
 | [TICKET-00161](00161-TICKET.md) | Use matching Gruvbox themes in Pi and agnoster | done | [EPIC-00031](../epics/00031-EPIC.md) |
 | [TICKET-00162](00162-TICKET.md) | Complete the built-in Herdr palette set | done | [EPIC-00031](../epics/00031-EPIC.md) |
 | [TICKET-00163](00163-TICKET.md) | Qualify opt-in Herdr theme tracking | done | [EPIC-00031](../epics/00031-EPIC.md) |
 | [TICKET-00164](00164-TICKET.md) | Set matching macOS workspace defaults with one command | done | [EPIC-00032](../epics/00032-EPIC.md) |
-| [TICKET-00165](00165-TICKET.md) | Research Ghostty, Bash, Vim, and other theme targets | ready-for-agent | [EPIC-00032](../epics/00032-EPIC.md) |
-| [TICKET-00166](00166-TICKET.md) | Save web appearance as a user preference | ready-for-agent | [EPIC-00032](../epics/00032-EPIC.md) |
+| [TICKET-00165](00165-TICKET.md) | Research Ghostty, Bash, Vim, and other theme targets | wontfix | [EPIC-00032](../epics/00032-EPIC.md) |
+| [TICKET-00166](00166-TICKET.md) | Save web appearance as a user preference | wontfix | [EPIC-00032](../epics/00032-EPIC.md) |
 | [TICKET-00167](00167-TICKET.md) | Keep task source and disposable runtime outside shared development mounts | done | [EPIC-00033](../epics/00033-EPIC.md) |
 | [TICKET-00168](00168-TICKET.md) | Explain execution and hand selected improvements to Planning | done | [EPIC-00034](../epics/00034-EPIC.md) |
 | [TICKET-00169](00169-TICKET.md) | Check whether a change improved delivery across comparable work | done | [EPIC-00034](../epics/00034-EPIC.md) |

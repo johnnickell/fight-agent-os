@@ -2,7 +2,7 @@
 id: TICKET-00165
 epic: EPIC-00032
 title: Research Ghostty, Bash, Vim, and other theme targets
-status: ready-for-agent
+status: wontfix
 ---
 
 # Research Ghostty, Bash, Vim, and other theme targets

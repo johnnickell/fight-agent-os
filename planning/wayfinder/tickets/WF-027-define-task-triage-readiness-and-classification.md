@@ -74,7 +74,7 @@ qualifies Jev nor selects the Triage Agent's main model or dispatch mechanism.
 ## Resolution boundary
 
 Set readiness/classification semantics and distinguish model judgment from deterministic enforcement. Preserve
-the single canonical eligibility contract in [TASK-00096](../../tasks/00096-TASK.md). WF-028 decides dispatch,
+the single canonical eligibility contract in [TASK-00096](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00096-TASK.md). WF-028 decides dispatch,
 grant/claim timing and hotfix roles. This record performs no real triage or Planning lifecycle mutation.
 
 ## Resolution — 2026-10-10

@@ -78,45 +78,25 @@
 | [TASK-00073](00073-TASK.md) | Establish contained approved-root access | done | [TICKET-00023](../tickets/00023-TICKET.md) |
 | [TASK-00074](00074-TASK.md) | Expose authorized installation capabilities and diagnostics | done | [TICKET-00023](../tickets/00023-TICKET.md) |
 | [TASK-00075](00075-TASK.md) | Deliver the guided Planning installation journey | done | [TICKET-00023](../tickets/00023-TICKET.md) |
-| [TASK-00076](00076-TASK.md) | Qualify supported local Planning operation | ready-for-human | [TICKET-00023](../tickets/00023-TICKET.md) |
 | [TASK-00077](00077-TASK.md) | Accept the repository identity and link-consistency ADR | done | [TICKET-00024](../tickets/00024-TICKET.md) |
 | [TASK-00078](00078-TASK.md) | Register and inspect stable repositories | done | [TICKET-00024](../tickets/00024-TICKET.md) |
 | [TASK-00079](00079-TASK.md) | Confirm and designate checkout and worktree links | done | [TICKET-00024](../tickets/00024-TICKET.md) |
 | [TASK-00080](00080-TASK.md) | Complete Project reconciliation and lifecycle operations | done | [TICKET-00024](../tickets/00024-TICKET.md) |
-| [TASK-00081](00081-TASK.md) | Version Project configuration and rollback | ready-for-agent | [TICKET-00025](../tickets/00025-TICKET.md) |
-| [TASK-00082](00082-TASK.md) | Resolve deterministic Project context snapshots | ready-for-agent | [TICKET-00025](../tickets/00025-TICKET.md) |
-| [TASK-00083](00083-TASK.md) | Record narrowing context choices | ready-for-agent | [TICKET-00025](../tickets/00025-TICKET.md) |
-| [TASK-00084](00084-TASK.md) | Enforce snapshot drift and unavailable-authority boundaries | ready-for-agent | [TICKET-00025](../tickets/00025-TICKET.md) |
 | [TASK-00085](00085-TASK.md) | Establish event-sourced Wayfinder planning authority | done | [TICKET-00026](../tickets/00026-TICKET.md) |
 | [TASK-00086](00086-TASK.md) | Complete Wayfinder decisions and handoff readiness | ready-for-agent | [TICKET-00026](../tickets/00026-TICKET.md) |
-| [TASK-00087](00087-TASK.md) | Version research notes and prototype evidence | ready-for-agent | [TICKET-00026](../tickets/00026-TICKET.md) |
 | [TASK-00088](00088-TASK.md) | Create and revise EPIC and TICKET artifacts | ready-for-agent | [TICKET-00026](../tickets/00026-TICKET.md) |
 | [TASK-00089](00089-TASK.md) | Create and revise implementation TASK artifacts | ready-for-agent | [TICKET-00026](../tickets/00026-TICKET.md) |
 | [TASK-00090](00090-TASK.md) | Enforce Planning hierarchy and dependency revisions | ready-for-agent | [TICKET-00026](../tickets/00026-TICKET.md) |
 | [TASK-00091](00091-TASK.md) | Record stable Planning criteria and evidence | ready-for-agent | [TICKET-00026](../tickets/00026-TICKET.md) |
-| [TASK-00092](00092-TASK.md) | Complete Planning lifecycle and archive operations | ready-for-agent | [TICKET-00026](../tickets/00026-TICKET.md) |
 | [TASK-00093](00093-TASK.md) | Rebuild, redact and render Planning authority | ready-for-agent | [TICKET-00026](../tickets/00026-TICKET.md) |
-| [TASK-00094](00094-TASK.md) | Version authoritative Roadmap ordering | ready-for-agent | [TICKET-00027](../tickets/00027-TICKET.md) |
-| [TASK-00095](00095-TASK.md) | Version TASK sequencing and queue overrides | ready-for-agent | [TICKET-00027](../tickets/00027-TICKET.md) |
-| [TASK-00096](00096-TASK.md) | Resolve canonical executable TASK eligibility | ready-for-agent | [TICKET-00027](../tickets/00027-TICKET.md) |
-| [TASK-00097](00097-TASK.md) | Expose canonical Roadmap and work-queue views | ready-for-agent | [TICKET-00027](../tickets/00027-TICKET.md) |
 | [TASK-00098](00098-TASK.md) | Inventory immutable Markdown Planning source | wontfix | [TICKET-00028](../tickets/00028-TICKET.md) |
 | [TASK-00099](00099-TASK.md) | Map complete Markdown baseline events | wontfix | [TICKET-00028](../tickets/00028-TICKET.md) |
 | [TASK-00100](00100-TASK.md) | Rehearse and compare complete PostgreSQL import | wontfix | [TICKET-00028](../tickets/00028-TICKET.md) |
 | [TASK-00101](00101-TASK.md) | Approve an exact Planning migration rehearsal | wontfix | [TICKET-00028](../tickets/00028-TICKET.md) |
-| [TASK-00102](00102-TASK.md) | Activate an empty hosted Planning workspace atomically | ready-for-agent | [TICKET-00028](../tickets/00028-TICKET.md) |
-| [TASK-00103](00103-TASK.md) | Enforce database-only Planning consumers after activation | ready-for-agent | [TICKET-00028](../tickets/00028-TICKET.md) |
-| [TASK-00104](00104-TASK.md) | Activate hosted Planning for Fight Agent OS and retire its file backlog | ready-for-human | [TICKET-00028](../tickets/00028-TICKET.md) |
-| [TASK-00105](00105-TASK.md) | Explore the registered Planning workspace design | ready-for-agent | [TICKET-00029](../tickets/00029-TICKET.md) |
-| [TASK-00106](00106-TASK.md) | Independently accept the Planning workspace handoff | ready-for-agent | [TICKET-00029](../tickets/00029-TICKET.md) |
 | [TASK-00107](00107-TASK.md) | Deliver Project registration, selection, and context workspace | ready-for-agent | [TICKET-00029](../tickets/00029-TICKET.md) |
 | [TASK-00108](00108-TASK.md) | Browse complete Planning hierarchy and history | ready-for-agent | [TICKET-00029](../tickets/00029-TICKET.md) |
 | [TASK-00109](00109-TASK.md) | Edit Planning through semantic forms | ready-for-agent | [TICKET-00029](../tickets/00029-TICKET.md) |
-| [TASK-00110](00110-TASK.md) | Operate guarded lifecycle and relationship work | ready-for-agent | [TICKET-00029](../tickets/00029-TICKET.md) |
 | [TASK-00111](00111-TASK.md) | Operate the canonical Roadmap and work queue | ready-for-agent | [TICKET-00029](../tickets/00029-TICKET.md) |
-| [TASK-00112](00112-TASK.md) | Preview and confirm hosted Planning activation in the dashboard | ready-for-agent | [TICKET-00029](../tickets/00029-TICKET.md) |
-| [TASK-00113](00113-TASK.md) | Complete integrated Planning Dashboard states and accessibility | ready-for-agent | [TICKET-00029](../tickets/00029-TICKET.md) |
-| [TASK-00114](00114-TASK.md) | Qualify the fresh hosted Planning dashboard | ready-for-agent | [TICKET-00029](../tickets/00029-TICKET.md) |
 | [TASK-00115](00115-TASK.md) | Remove redundant root index and placeholder and align path indentation | done | — |
 | [TASK-00116](00116-TASK.md) | Reconcile the real access-control API and security work plan | done | — |
 | [TASK-00117](00117-TASK.md) | Guard API-v1 Actions with JWT and permission attributes | done | [TICKET-00010](../tickets/00010-TICKET.md) |
@@ -141,10 +121,8 @@
 | [TASK-00136](00136-TASK.md) | Design the project-local security audit skill | done | — |
 | [TASK-00137](00137-TASK.md) | Package and install the Fight Pi terminal identity | done | [TICKET-00035](../tickets/00035-TICKET.md) |
 | [TASK-00138](00138-TASK.md) | Define and qualify tool-mediated execution boundaries | done | [TICKET-00032](../tickets/00032-TICKET.md) |
-| [TASK-00139](00139-TASK.md) | Start and inspect an authorized TASK from the terminal | ready-for-agent | [TICKET-00032](../tickets/00032-TICKET.md) |
+| [TASK-00139](00139-TASK.md) | Start and inspect an authorized TASK from the project board | ready-for-agent | [TICKET-00032](../tickets/00032-TICKET.md) |
 | [TASK-00140](00140-TASK.md) | Prepare and recover owned worktrees containers and test databases | ready-for-agent | [TICKET-00032](../tickets/00032-TICKET.md) |
-| [TASK-00141](00141-TASK.md) | Delegate one TASK through Team Lead and Software Engineer in Pi | ready-for-agent | [TICKET-00032](../tickets/00032-TICKET.md) |
-| [TASK-00142](00142-TASK.md) | Prove parallel TASK isolation and interrupted execution recovery | ready-for-agent | [TICKET-00032](../tickets/00032-TICKET.md) |
 | [TASK-00143](00143-TASK.md) | Add a resumable Pi package release skill | done | — |
 | [TASK-00144](00144-TASK.md) | Break the hosted-verification review and publication cycle | done | — |
 | [TASK-00145](00145-TASK.md) | Enable opt-in trusted local HTTPS | done | [TICKET-00022](../tickets/00022-TICKET.md) |
@@ -167,338 +145,51 @@
 | [TASK-00162](00162-TASK.md) | Screen individual files and require selective reads | done | [TICKET-00039](../tickets/00039-TICKET.md) |
 | [TASK-00163](00163-TASK.md) | Screen file sets with bounded discovery and cached judgments | done | [TICKET-00039](../tickets/00039-TICKET.md) |
 | [TASK-00164](00164-TASK.md) | Preserve required context through compaction and validated resume | done | [TICKET-00040](../tickets/00040-TICKET.md) |
-| [TASK-00165](00165-TASK.md) | Select optional retained context with Jev | needs-info | [TICKET-00040](../tickets/00040-TICKET.md) |
 | [TASK-00166](00166-TASK.md) | Recover missing context through selective source reads | done | [TICKET-00040](../tickets/00040-TICKET.md) |
-| [TASK-00167](00167-TASK.md) | Enforce checkpoint retention and recovery holds | needs-info | [TICKET-00040](../tickets/00040-TICKET.md) |
 | [TASK-00168](00168-TASK.md) | Enforce staged compaction at safe session boundaries | done | [TICKET-00041](../tickets/00041-TICKET.md) |
-| [TASK-00169](00169-TASK.md) | Evaluate compaction timing with Jev after each eligible turn | needs-info | [TICKET-00041](../tickets/00041-TICKET.md) |
-| [TASK-00170](00170-TASK.md) | Inspect compaction history and annotate recovery incidents | needs-info | [TICKET-00041](../tickets/00041-TICKET.md) |
-| [TASK-00171](00171-TASK.md) | Expose authenticated typed judgments through MCP | ready-for-agent | [TICKET-00042](../tickets/00042-TICKET.md) |
-| [TASK-00172](00172-TASK.md) | Investigate large evidence sets through resumable stages | ready-for-agent | [TICKET-00042](../tickets/00042-TICKET.md) |
-| [TASK-00173](00173-TASK.md) | Reuse judgments when evidence and authority still match | ready-for-agent | [TICKET-00042](../tickets/00042-TICKET.md) |
-| [TASK-00174](00174-TASK.md) | Gather MCP evidence under the invoking principal | ready-for-agent | [TICKET-00043](../tickets/00043-TICKET.md) |
-| [TASK-00175](00175-TASK.md) | Run qualified repository analysis for judgments | ready-for-agent | [TICKET-00043](../tickets/00043-TICKET.md) |
-| [TASK-00176](00176-TASK.md) | Inspect running applications for fresh judgments | ready-for-agent | [TICKET-00043](../tickets/00043-TICKET.md) |
-| [TASK-00177](00177-TASK.md) | Analyze data through constrained SQL access | ready-for-agent | [TICKET-00043](../tickets/00043-TICKET.md) |
-| [TASK-00178](00178-TASK.md) | Assess change quality automatically before Engineer handoff | ready-for-agent | [TICKET-00044](../tickets/00044-TICKET.md) |
-| [TASK-00179](00179-TASK.md) | Refresh assessments after changes with qualified reuse | ready-for-agent | [TICKET-00044](../tickets/00044-TICKET.md) |
-| [TASK-00180](00180-TASK.md) | Support independent reviewer follow-up judgments | ready-for-agent | [TICKET-00044](../tickets/00044-TICKET.md) |
-| [TASK-00181](00181-TASK.md) | Assess changed PHPUnit cases before Engineer handoff | ready-for-agent | [TICKET-00045](../tickets/00045-TICKET.md) |
-| [TASK-00182](00182-TASK.md) | Assess the owned PHPUnit suite during architectural review | ready-for-agent | [TICKET-00045](../tickets/00045-TICKET.md) |
-| [TASK-00183](00183-TASK.md) | Refresh test assessments when cases or contracts change | ready-for-agent | [TICKET-00045](../tickets/00045-TICKET.md) |
 | [TASK-00184](00184-TASK.md) | Configure protected Jev access and verify Pi readiness | done | [TICKET-00037](../tickets/00037-TICKET.md) |
-| [TASK-00185](00185-TASK.md) | Remember and curate an Agent's scoped private memory | ready-for-agent | [TICKET-00046](../tickets/00046-TICKET.md) |
-| [TASK-00186](00186-TASK.md) | Inspect private memory under scoped oversight | needs-info | [TICKET-00046](../tickets/00046-TICKET.md) |
-| [TASK-00187](00187-TASK.md) | Curate attributed lessons within a Workflow | ready-for-agent | [TICKET-00047](../tickets/00047-TICKET.md) |
-| [TASK-00188](00188-TASK.md) | Carry TASK summaries across Workflow attempts | ready-for-agent | [TICKET-00047](../tickets/00047-TICKET.md) |
-| [TASK-00189](00189-TASK.md) | Inspect retained lessons under historical authority | needs-info | [TICKET-00047](../tickets/00047-TICKET.md) |
-| [TASK-00190](00190-TASK.md) | Propose broader guidance from permitted memory | ready-for-agent | [TICKET-00048](../tickets/00048-TICKET.md) |
-| [TASK-00191](00191-TASK.md) | Review and publish guidance at an authorized target | needs-info | [TICKET-00048](../tickets/00048-TICKET.md) |
-| [TASK-00192](00192-TASK.md) | Reassess published guidance when a source changes | ready-for-agent | [TICKET-00048](../tickets/00048-TICKET.md) |
-| [TASK-00193](00193-TASK.md) | Ask typed questions about one permitted memory entry | ready-for-agent | [TICKET-00049](../tickets/00049-TICKET.md) |
-| [TASK-00194](00194-TASK.md) | Narrow a current memory scope to matching entry IDs | ready-for-agent | [TICKET-00049](../tickets/00049-TICKET.md) |
-| [TASK-00195](00195-TASK.md) | Extend selective lookup to published and historical scopes | ready-for-agent | [TICKET-00049](../tickets/00049-TICKET.md) |
-| [TASK-00196](00196-TASK.md) | Contain and remove prohibited private and shared memory | ready-for-agent | [TICKET-00050](../tickets/00050-TICKET.md) |
-| [TASK-00197](00197-TASK.md) | Remove prohibited content across published lineage | ready-for-agent | [TICKET-00050](../tickets/00050-TICKET.md) |
-| [TASK-00198](00198-TASK.md) | Inspect and correct authorized memory in the browser | ready-for-agent | [TICKET-00050](../tickets/00050-TICKET.md) |
 | [TASK-00199](00199-TASK.md) | Keep expected HTTP-failure logs out of PHPUnit console | done | — |
-| [TASK-00200](00200-TASK.md) | Diagnose selected TASKs through a permission-limited Triage profile | needs-info | [TICKET-00051](../tickets/00051-TICKET.md) |
-| [TASK-00201](00201-TASK.md) | Classify every selected TASK with bounded Jev and safe fallback | ready-for-agent | [TICKET-00051](../tickets/00051-TICKET.md) |
-| [TASK-00202](00202-TASK.md) | Resolve material classification conflicts with human disposition | ready-for-agent | [TICKET-00051](../tickets/00051-TICKET.md) |
-| [TASK-00203](00203-TASK.md) | Configure and preview Project branching and normal routes | ready-for-agent | [TICKET-00052](../tickets/00052-TICKET.md) |
-| [TASK-00204](00204-TASK.md) | Start classified normal work from the terminal | ready-for-agent | [TICKET-00052](../tickets/00052-TICKET.md) |
-| [TASK-00205](00205-TASK.md) | Start normal work from a Ready-card intent | ready-for-agent | [TICKET-00052](../tickets/00052-TICKET.md) |
-| [TASK-00206](00206-TASK.md) | Confirm and repair a direct hotfix | needs-info | [TICKET-00053](../tickets/00053-TICKET.md) |
-| [TASK-00207](00207-TASK.md) | Independently verify and hand off a hotfix PR | needs-info | [TICKET-00053](../tickets/00053-TICKET.md) |
-| [TASK-00208](00208-TASK.md) | Transfer an active normal bugfix to a linked hotfix | ready-for-agent | [TICKET-00053](../tickets/00053-TICKET.md) |
-| [TASK-00209](00209-TASK.md) | Offer a verified hotfix merge-back | needs-info | [TICKET-00054](../tickets/00054-TICKET.md) |
-| [TASK-00210](00210-TASK.md) | Authorize and reconcile the same-hotfix merge-back | ready-for-agent | [TICKET-00054](../tickets/00054-TICKET.md) |
-| [TASK-00211](00211-TASK.md) | Create standalone release TASKs with guarded completion | ready-for-agent | [TICKET-00055](../tickets/00055-TICKET.md) |
-| [TASK-00212](00212-TASK.md) | Configure and preview project release policy | ready-for-agent | [TICKET-00055](../tickets/00055-TICKET.md) |
-| [TASK-00213](00213-TASK.md) | Resolve supported release eligibility and route | ready-for-agent | [TICKET-00055](../tickets/00055-TICKET.md) |
-| [TASK-00214](00214-TASK.md) | Start one recoverable release Workflow | ready-for-agent | [TICKET-00056](../tickets/00056-TICKET.md) |
-| [TASK-00215](00215-TASK.md) | Prepare and certify the exact release candidate | needs-info | [TICKET-00056](../tickets/00056-TICKET.md) |
-| [TASK-00216](00216-TASK.md) | Approve a bounded exact-candidate release plan | ready-for-agent | [TICKET-00056](../tickets/00056-TICKET.md) |
-| [TASK-00217](00217-TASK.md) | Hand off human signing and verify its result | ready-for-agent | [TICKET-00056](../tickets/00056-TICKET.md) |
-| [TASK-00218](00218-TASK.md) | Verify the library candidate and publish its exact remote tag | ready-for-agent | [TICKET-00057](../tickets/00057-TICKET.md) |
-| [TASK-00219](00219-TASK.md) | Publish the project-required hosted library release | ready-for-agent | [TICKET-00057](../tickets/00057-TICKET.md) |
-| [TASK-00220](00220-TASK.md) | Verify library distribution against project policy | ready-for-agent | [TICKET-00057](../tickets/00057-TICKET.md) |
-| [TASK-00221](00221-TASK.md) | Finish library branch follow-through and release closeout | needs-info | [TICKET-00057](../tickets/00057-TICKET.md) |
-| [TASK-00222](00222-TASK.md) | Qualify and preflight an exact application deployment target | needs-info | [TICKET-00058](../tickets/00058-TICKET.md) |
-| [TASK-00223](00223-TASK.md) | Execute the approved application rollout and reconcile provider state | ready-for-agent | [TICKET-00058](../tickets/00058-TICKET.md) |
-| [TASK-00224](00224-TASK.md) | Verify production health and coordinate bounded recovery | ready-for-agent | [TICKET-00058](../tickets/00058-TICKET.md) |
-| [TASK-00225](00225-TASK.md) | Finish application branch follow-through and release closeout | needs-info | [TICKET-00058](../tickets/00058-TICKET.md) |
 | [TASK-00226](00226-TASK.md) | Describe Fight Agent OS as software to build software | done | — |
 | [TASK-00227](00227-TASK.md) | Accept the Agent persistence and restoration design | done | [TICKET-00059](../tickets/00059-TICKET.md) |
-| [TASK-00228](00228-TASK.md) | Enforce shared cohort admission | ready-for-agent | [TICKET-00059](../tickets/00059-TICKET.md) |
-| [TASK-00229](00229-TASK.md) | Persist correlated issuance and credential retirement | ready-for-agent | [TICKET-00059](../tickets/00059-TICKET.md) |
-| [TASK-00230](00230-TASK.md) | Persist recoverable delivery and maintenance state | ready-for-agent | [TICKET-00059](../tickets/00059-TICKET.md) |
-| [TASK-00231](00231-TASK.md) | Fence every authority-changing writer | ready-for-agent | [TICKET-00059](../tickets/00059-TICKET.md) |
-| [TASK-00232](00232-TASK.md) | Operate controlled cohort changes and exclude old writers | ready-for-agent | [TICKET-00059](../tickets/00059-TICKET.md) |
-| [TASK-00233](00233-TASK.md) | Reconcile controlled restoration without resurrecting authority | ready-for-agent | [TICKET-00059](../tickets/00059-TICKET.md) |
-| [TASK-00234](00234-TASK.md) | Enroll protected holders destinations and worker authority | ready-for-agent | [TICKET-00060](../tickets/00060-TICKET.md) |
-| [TASK-00235](00235-TASK.md) | Protect Agent credentials with independent encryption and key admission | ready-for-agent | [TICKET-00060](../tickets/00060-TICKET.md) |
-| [TASK-00236](00236-TASK.md) | Stage immutable credentials in the fixed protected sink | ready-for-agent | [TICKET-00060](../tickets/00060-TICKET.md) |
-| [TASK-00237](00237-TASK.md) | Deliver authorized lifecycle intent and safe original-operation status | ready-for-agent | [TICKET-00060](../tickets/00060-TICKET.md) |
-| [TASK-00238](00238-TASK.md) | Deliver and reconcile one exact credential attempt | ready-for-agent | [TICKET-00060](../tickets/00060-TICKET.md) |
-| [TASK-00239](00239-TASK.md) | Schedule finite recovery independently of events and callers | ready-for-agent | [TICKET-00060](../tickets/00060-TICKET.md) |
-| [TASK-00240](00240-TASK.md) | Maintain original material and hold unsafe key retirement | ready-for-agent | [TICKET-00060](../tickets/00060-TICKET.md) |
-| [TASK-00241](00241-TASK.md) | Integrate fail-closed lifecycle readiness and operator recovery | ready-for-agent | [TICKET-00060](../tickets/00060-TICKET.md) |
-| [TASK-00242](00242-TASK.md) | Authenticate signed Agent requests with atomic replay protection | ready-for-agent | [TICKET-00061](../tickets/00061-TICKET.md) |
-| [TASK-00243](00243-TASK.md) | Activate only the exact currently authorized delivered credential | ready-for-agent | [TICKET-00061](../tickets/00061-TICKET.md) |
-| [TASK-00244](00244-TASK.md) | Authorize and broker each bounded Agent use | needs-info | [TICKET-00061](../tickets/00061-TICKET.md) |
-| [TASK-00245](00245-TASK.md) | Enforce current authority throughout first-party MCP discovery and invocation | needs-info | [TICKET-00061](../tickets/00061-TICKET.md) |
-| [TASK-00246](00246-TASK.md) | Deliver independently authorized self-profile read and rename Tools | ready-for-agent | [TICKET-00061](../tickets/00061-TICKET.md) |
-| [TASK-00247](00247-TASK.md) | Connect manual Explorer sessions to authenticated scoped tools | needs-info | [TICKET-00061](../tickets/00061-TICKET.md) |
 | [TASK-00248](00248-TASK.md) | Define the eight reviewed SDLC template specifications | done | [TICKET-00034](../tickets/00034-TICKET.md) |
-| [TASK-00249](00249-TASK.md) | Resolve exact role profiles with truthful capability availability | needs-info | [TICKET-00034](../tickets/00034-TICKET.md) |
-| [TASK-00250](00250-TASK.md) | Bind role selections to isolated immutable Agent sessions | needs-info | [TICKET-00034](../tickets/00034-TICKET.md) |
-| [TASK-00251](00251-TASK.md) | Establish authorized Teams on registered Projects | ready-for-agent | [TICKET-00062](../tickets/00062-TICKET.md) |
-| [TASK-00252](00252-TASK.md) | Manage Project associations and preferred Teams | ready-for-agent | [TICKET-00062](../tickets/00062-TICKET.md) |
-| [TASK-00253](00253-TASK.md) | Enforce one-Team Agent membership and shared admission fences | needs-info | [TICKET-00062](../tickets/00062-TICKET.md) |
-| [TASK-00254](00254-TASK.md) | Transfer idle Agents and remove associations safely | needs-info | [TICKET-00062](../tickets/00062-TICKET.md) |
-| [TASK-00255](00255-TASK.md) | Operate Team and roster administration in the browser | ready-for-agent | [TICKET-00062](../tickets/00062-TICKET.md) |
-| [TASK-00256](00256-TASK.md) | Protect human Agent administration and name updates | ready-for-agent | [TICKET-00063](../tickets/00063-TICKET.md) |
-| [TASK-00257](00257-TASK.md) | Preview exact managed-Agent creation | ready-for-agent | [TICKET-00063](../tickets/00063-TICKET.md) |
-| [TASK-00258](00258-TASK.md) | Create one named Team-bound Agent from retained intent | needs-info | [TICKET-00063](../tickets/00063-TICKET.md) |
-| [TASK-00259](00259-TASK.md) | Inspect current Agents and manage lifecycle intent | ready-for-agent | [TICKET-00063](../tickets/00063-TICKET.md) |
-| [TASK-00260](00260-TASK.md) | Complete accessible managed-Agent administration | needs-info | [TICKET-00063](../tickets/00063-TICKET.md) |
-| [TASK-00261](00261-TASK.md) | Resolve current Agent eligibility for selected work | needs-info | [TICKET-00064](../tickets/00064-TICKET.md) |
-| [TASK-00262](00262-TASK.md) | Recommend fair default or alternate-Team intake | ready-for-agent | [TICKET-00064](../tickets/00064-TICKET.md) |
-| [TASK-00263](00263-TASK.md) | Bind Team selection at the authoritative start | needs-info | [TICKET-00064](../tickets/00064-TICKET.md) |
-| [TASK-00264](00264-TASK.md) | Enforce same-Team delegation and reviewer independence | needs-info | [TICKET-00064](../tickets/00064-TICKET.md) |
-| [TASK-00265](00265-TASK.md) | Operate withdrawable Pending start through existing entry paths | ready-for-agent | [TICKET-00064](../tickets/00064-TICKET.md) |
-| [TASK-00266](00266-TASK.md) | Connect Project Manager to human-governed browser Planning | needs-info | [TICKET-00065](../tickets/00065-TICKET.md) |
-| [TASK-00267](00267-TASK.md) | Continue Team implementation into independent Senior Engineer review | needs-info | [TICKET-00065](../tickets/00065-TICKET.md) |
-| [TASK-00268](00268-TASK.md) | Integrate separate QA Engineer verification | needs-info | [TICKET-00065](../tickets/00065-TICKET.md) |
-| [TASK-00269](00269-TASK.md) | Integrate Release Manager PR publication and human handoff | needs-info | [TICKET-00065](../tickets/00065-TICKET.md) |
-| [TASK-00270](00270-TASK.md) | Complete the named Hotfix Engineer's controlled handoff | ready-for-agent | [TICKET-00065](../tickets/00065-TICKET.md) |
-| [TASK-00271](00271-TASK.md) | Integrate managed Agents with a qualified library release | needs-info | [TICKET-00065](../tickets/00065-TICKET.md) |
-| [TASK-00272](00272-TASK.md) | Integrate managed Agents with a qualified application release | needs-info | [TICKET-00065](../tickets/00065-TICKET.md) |
-| [TASK-00273](00273-TASK.md) | Qualify supported atomic notice coordination | ready-for-agent | [TICKET-00066](../tickets/00066-TICKET.md) |
-| [TASK-00274](00274-TASK.md) | Record an old-mailbox notice with each accepted request | ready-for-agent | [TICKET-00066](../tickets/00066-TICKET.md) |
-| [TASK-00275](00275-TASK.md) | Record completion notices without losing the original recipient | ready-for-agent | [TICKET-00066](../tickets/00066-TICKET.md) |
-| [TASK-00276](00276-TASK.md) | Dispatch one notice with protected recoverable outcomes | ready-for-agent | [TICKET-00066](../tickets/00066-TICKET.md) |
-| [TASK-00277](00277-TASK.md) | Operate scheduled notice recovery and safe inspection | needs-info | [TICKET-00066](../tickets/00066-TICKET.md) |
-| [TASK-00278](00278-TASK.md) | Enforce current email-change authority | ready-for-agent | [TICKET-00067](../tickets/00067-TICKET.md) |
-| [TASK-00279](00279-TASK.md) | Inspect current pending changes safely | ready-for-agent | [TICKET-00067](../tickets/00067-TICKET.md) |
-| [TASK-00280](00280-TASK.md) | Request an own-address change through the account journey | ready-for-agent | [TICKET-00067](../tickets/00067-TICKET.md) |
-| [TASK-00281](00281-TASK.md) | Cancel a pending change without affecting a successor | ready-for-agent | [TICKET-00067](../tickets/00067-TICKET.md) |
-| [TASK-00282](00282-TASK.md) | Administer another user's email change from user detail | ready-for-agent | [TICKET-00067](../tickets/00067-TICKET.md) |
-| [TASK-00283](00283-TASK.md) | Protect email-change issuance material | ready-for-agent | [TICKET-00068](../tickets/00068-TICKET.md) |
-| [TASK-00284](00284-TASK.md) | Enroll one shared real mail transport | needs-info | [TICKET-00068](../tickets/00068-TICKET.md) |
-| [TASK-00285](00285-TASK.md) | Deliver one exact new-mailbox confirmation link | ready-for-agent | [TICKET-00068](../tickets/00068-TICKET.md) |
-| [TASK-00286](00286-TASK.md) | Recover and inspect email-change credential work | ready-for-agent | [TICKET-00068](../tickets/00068-TICKET.md) |
-| [TASK-00287](00287-TASK.md) | Operate scheduled new-mailbox delivery and recovery | needs-info | [TICKET-00068](../tickets/00068-TICKET.md) |
-| [TASK-00288](00288-TASK.md) | Open confirmation links without changing account state | ready-for-agent | [TICKET-00069](../tickets/00069-TICKET.md) |
-| [TASK-00289](00289-TASK.md) | Confirm explicitly and return to fresh login | ready-for-agent | [TICKET-00069](../tickets/00069-TICKET.md) |
-| [TASK-00290](00290-TASK.md) | Discover complete Feature references for exact code scopes | ready-for-agent | [TICKET-00070](../tickets/00070-TICKET.md) |
-| [TASK-00291](00291-TASK.md) | Provision missing Features atomically through protected operations | ready-for-agent | [TICKET-00070](../tickets/00070-TICKET.md) |
-| [TASK-00292](00292-TASK.md) | Inspect fresh candidate preparation against the intended target | ready-for-agent | [TICKET-00070](../tickets/00070-TICKET.md) |
-| [TASK-00293](00293-TASK.md) | Guard matched HTTP Actions with current Feature availability | ready-for-agent | [TICKET-00071](../tickets/00071-TICKET.md) |
-| [TASK-00294](00294-TASK.md) | Enforce registered Feature checks outside HTTP Actions | ready-for-agent | [TICKET-00071](../tickets/00071-TICKET.md) |
-| [TASK-00295](00295-TASK.md) | Read a complete authenticated Feature catalog | ready-for-agent | [TICKET-00072](../tickets/00072-TICKET.md) |
-| [TASK-00296](00296-TASK.md) | Gate browser Feature presentation with current catalog availability | ready-for-agent | [TICKET-00072](../tickets/00072-TICKET.md) |
-| [TASK-00297](00297-TASK.md) | Manage the testing audience and rollout state for AI template proposals | needs-info | [TICKET-00073](../tickets/00073-TICKET.md) |
-| [TASK-00298](00298-TASK.md) | Retire Feature settings safely after deployed reference removal | needs-info | [TICKET-00074](../tickets/00074-TICKET.md) |
-| [TASK-00299](00299-TASK.md) | Initialize database-owned Agent templates without source overwrite | needs-info | [TICKET-00075](../tickets/00075-TICKET.md) |
-| [TASK-00300](00300-TASK.md) | Author and publish human-reviewed Agent templates | needs-info | [TICKET-00076](../tickets/00076-TICKET.md) |
-| [TASK-00301](00301-TASK.md) | Review ancestor updates and restore retained template revisions | ready-for-agent | [TICKET-00076](../tickets/00076-TICKET.md) |
-| [TASK-00302](00302-TASK.md) | Generate and review real AI template proposals behind controlled rollout | needs-info | [TICKET-00077](../tickets/00077-TICKET.md) |
-| [TASK-00303](00303-TASK.md) | Review and explicitly reconcile an Agent's template Permission drift | needs-info | [TICKET-00078](../tickets/00078-TICKET.md) |
-| [TASK-00304](00304-TASK.md) | Create and use a custom-template Agent for bounded manual work | needs-info | [TICKET-00079](../tickets/00079-TICKET.md) |
-| [TASK-00305](00305-TASK.md) | Establish qualified consumer coverage for the maintainer handoff | needs-info | [TICKET-00080](../tickets/00080-TICKET.md) |
 | [TASK-00306](00306-TASK.md) | Add a local build coordinator through automatic PR publication | done | [TICKET-00084](../tickets/00084-TICKET.md) |
-| [TASK-00307](00307-TASK.md) | Document the qualified backend API and browser integration reference | ready-for-agent | [TICKET-00081](../tickets/00081-TICKET.md) |
-| [TASK-00308](00308-TASK.md) | Publish the immutable qualified reference bundle to the five starter maintainers | needs-info | [TICKET-00082](../tickets/00082-TICKET.md) |
 | [TASK-00309](00309-TASK.md) | Activate and enforce visible file screening across Pi workflow sessions | done | [TICKET-00039](../tickets/00039-TICKET.md) |
-| [TASK-00310](00310-TASK.md) | Execute bounded finding-driven revisions | ready-for-agent | [TICKET-00083](../tickets/00083-TICKET.md) |
-| [TASK-00311](00311-TASK.md) | Authorize exact-subject acceptance | ready-for-agent | [TICKET-00083](../tickets/00083-TICKET.md) |
 | [TASK-00312](00312-TASK.md) | Verify accepted behavior through managed QA | ready-for-agent | [TICKET-00083](../tickets/00083-TICKET.md) |
-| [TASK-00313](00313-TASK.md) | Preserve applicability across mechanical reconciliation | ready-for-agent | [TICKET-00083](../tickets/00083-TICKET.md) |
-| [TASK-00314](00314-TASK.md) | Prepare the exact publication candidate | ready-for-agent | [TICKET-00083](../tickets/00083-TICKET.md) |
 | [TASK-00315](00315-TASK.md) | Publish one recoverable GitHub PR | ready-for-agent | [TICKET-00083](../tickets/00083-TICKET.md) |
 | [TASK-00316](00316-TASK.md) | Verify evidence and finish human PR handoff | ready-for-agent | [TICKET-00083](../tickets/00083-TICKET.md) |
-| [TASK-00317](00317-TASK.md) | Reconcile trusted merge and downstream eligibility | ready-for-agent | [TICKET-00083](../tickets/00083-TICKET.md) |
-| [TASK-00318](00318-TASK.md) | Safely reconcile the enrolled local checkout | ready-for-agent | [TICKET-00083](../tickets/00083-TICKET.md) |
-| [TASK-00319](00319-TASK.md) | Inspect review-to-merge history in the Dashboard | needs-info | [TICKET-00083](../tickets/00083-TICKET.md) |
-| [TASK-00320](00320-TASK.md) | Forecast remaining work through PR handoff | ready-for-agent | [TICKET-00083](../tickets/00083-TICKET.md) |
 | [TASK-00321](00321-TASK.md) | Install and maintain exact Harness releases | done | [TICKET-00085](../tickets/00085-TICKET.md) |
-| [TASK-00322](00322-TASK.md) | Configure trusted machine-local connections | ready-for-agent | [TICKET-00085](../tickets/00085-TICKET.md) |
-| [TASK-00323](00323-TASK.md) | Manage revisioned user Harness profiles | ready-for-agent | [TICKET-00085](../tickets/00085-TICKET.md) |
-| [TASK-00324](00324-TASK.md) | Connect through qualified protected credential storage | ready-for-agent | [TICKET-00085](../tickets/00085-TICKET.md) |
-| [TASK-00325](00325-TASK.md) | Show unmistakable identity and switch through linked continuations | needs-info | [TICKET-00085](../tickets/00085-TICKET.md) |
-| [TASK-00326](00326-TASK.md) | Deliver guided Harness setup and diagnostics | ready-for-agent | [TICKET-00085](../tickets/00085-TICKET.md) |
-| [TASK-00327](00327-TASK.md) | Reconcile and inspect managed static Skills | ready-for-agent | [TICKET-00086](../tickets/00086-TICKET.md) |
-| [TASK-00328](00328-TASK.md) | Create and revise scoped custom Skills | ready-for-agent | [TICKET-00086](../tickets/00086-TICKET.md) |
-| [TASK-00329](00329-TASK.md) | Manage versioned prompts and personas | ready-for-agent | [TICKET-00086](../tickets/00086-TICKET.md) |
-| [TASK-00330](00330-TASK.md) | Manage versioned themes | ready-for-agent | [TICKET-00086](../tickets/00086-TICKET.md) |
-| [TASK-00331](00331-TASK.md) | Retire resources and select retained revisions | ready-for-agent | [TICKET-00086](../tickets/00086-TICKET.md) |
-| [TASK-00332](00332-TASK.md) | Deliver the attributed Writing for Agents Skill to real Planning | needs-info | [TICKET-00086](../tickets/00086-TICKET.md) |
-| [TASK-00333](00333-TASK.md) | Establish explicit first-party Skill trust | ready-for-agent | [TICKET-00087](../tickets/00087-TICKET.md) |
-| [TASK-00334](00334-TASK.md) | Inspect effective Skill aliases and resolve collisions | ready-for-agent | [TICKET-00087](../tickets/00087-TICKET.md) |
-| [TASK-00335](00335-TASK.md) | Serve authorized static Skill manifests and bytes | ready-for-agent | [TICKET-00087](../tickets/00087-TICKET.md) |
-| [TASK-00336](00336-TASK.md) | Load verified Skills and supporting resources in Pi | needs-info | [TICKET-00087](../tickets/00087-TICKET.md) |
-| [TASK-00337](00337-TASK.md) | Reuse verified cached content safely | ready-for-agent | [TICKET-00087](../tickets/00087-TICKET.md) |
-| [TASK-00338](00338-TASK.md) | Remove first-party trust and reconcile owned cleanup | ready-for-agent | [TICKET-00087](../tickets/00087-TICKET.md) |
-| [TASK-00339](00339-TASK.md) | Resolve and inspect exact Harness configuration | ready-for-agent | [TICKET-00088](../tickets/00088-TICKET.md) |
-| [TASK-00340](00340-TASK.md) | Retain immutable Harness snapshot bindings | ready-for-agent | [TICKET-00088](../tickets/00088-TICKET.md) |
-| [TASK-00341](00341-TASK.md) | Hold protected work on Harness drift | ready-for-agent | [TICKET-00088](../tickets/00088-TICKET.md) |
-| [TASK-00342](00342-TASK.md) | Resume and explicitly continue real sessions | needs-info | [TICKET-00088](../tickets/00088-TICKET.md) |
-| [TASK-00343](00343-TASK.md) | Configure and inspect allowed provider choices | ready-for-agent | [TICKET-00089](../tickets/00089-TICKET.md) |
-| [TASK-00344](00344-TASK.md) | Admit disclosure-approved budgeted generation | ready-for-agent | [TICKET-00089](../tickets/00089-TICKET.md) |
-| [TASK-00345](00345-TASK.md) | Inspect and reconcile original generation outcomes | ready-for-agent | [TICKET-00089](../tickets/00089-TICKET.md) |
-| [TASK-00346](00346-TASK.md) | Generate through protected OpenRouter | needs-info | [TICKET-00089](../tickets/00089-TICKET.md) |
-| [TASK-00347](00347-TASK.md) | Generate through protected local Codex | needs-info | [TICKET-00089](../tickets/00089-TICKET.md) |
-| [TASK-00348](00348-TASK.md) | Record bounded assignments and conversation identities | ready-for-agent | [TICKET-00090](../tickets/00090-TICKET.md) |
-| [TASK-00349](00349-TASK.md) | Persist input and fence original attempts | ready-for-agent | [TICKET-00090](../tickets/00090-TICKET.md) |
-| [TASK-00350](00350-TASK.md) | Open and fence protected runtime sessions | needs-info | [TICKET-00090](../tickets/00090-TICKET.md) |
-| [TASK-00351](00351-TASK.md) | Execute admitted turns through one protected runtime | ready-for-agent | [TICKET-00090](../tickets/00090-TICKET.md) |
-| [TASK-00352](00352-TASK.md) | Attach and inspect the same conversation | ready-for-agent | [TICKET-00090](../tickets/00090-TICKET.md) |
-| [TASK-00353](00353-TASK.md) | Stop and recover original conversation work | ready-for-agent | [TICKET-00090](../tickets/00090-TICKET.md) |
-| [TASK-00354](00354-TASK.md) | Retain and narrowly redact protected conversation content | ready-for-agent | [TICKET-00090](../tickets/00090-TICKET.md) |
-| [TASK-00355](00355-TASK.md) | Request inspect and recover protected proposals | ready-for-agent | [TICKET-00091](../tickets/00091-TICKET.md) |
-| [TASK-00356](00356-TASK.md) | Record human Planning answers and operation boundaries | ready-for-agent | [TICKET-00091](../tickets/00091-TICKET.md) |
-| [TASK-00357](00357-TASK.md) | Prepare and inspect typed Planning candidates | ready-for-agent | [TICKET-00091](../tickets/00091-TICKET.md) |
-| [TASK-00358](00358-TASK.md) | Explicitly create or apply reviewed Planning changes | ready-for-agent | [TICKET-00091](../tickets/00091-TICKET.md) |
-| [TASK-00359](00359-TASK.md) | Apply multi-record Planning proposals atomically | ready-for-agent | [TICKET-00091](../tickets/00091-TICKET.md) |
-| [TASK-00360](00360-TASK.md) | Reconcile rejected proposals without silent application | ready-for-agent | [TICKET-00091](../tickets/00091-TICKET.md) |
-| [TASK-00361](00361-TASK.md) | Start and continue Project Planning intake | ready-for-agent | [TICKET-00092](../tickets/00092-TICKET.md) |
-| [TASK-00362](00362-TASK.md) | Conduct Wayfinder interviews and create reviewed maps | ready-for-agent | [TICKET-00092](../tickets/00092-TICKET.md) |
-| [TASK-00363](00363-TASK.md) | Review and apply artifact Planning operations | ready-for-agent | [TICKET-00092](../tickets/00092-TICKET.md) |
-| [TASK-00364](00364-TASK.md) | Conduct bounded AFK Planning preparation | needs-info | [TICKET-00092](../tickets/00092-TICKET.md) |
-| [TASK-00365](00365-TASK.md) | Resume stop and abandon Planning conversations | ready-for-agent | [TICKET-00092](../tickets/00092-TICKET.md) |
-| [TASK-00366](00366-TASK.md) | Share and hand off protected Planning history | ready-for-agent | [TICKET-00092](../tickets/00092-TICKET.md) |
-| [TASK-00367](00367-TASK.md) | Explicitly continue after context or provider changes | ready-for-agent | [TICKET-00092](../tickets/00092-TICKET.md) |
 | [TASK-00368](00368-TASK.md) | Enroll and inspect the installation Runner | ready-for-agent | [TICKET-00093](../tickets/00093-TICKET.md) |
-| [TASK-00369](00369-TASK.md) | Admit work against shared capacity and commitments | ready-for-agent | [TICKET-00093](../tickets/00093-TICKET.md) |
 | [TASK-00370](00370-TASK.md) | Deliver and reconcile original Workflow dispatch intents | ready-for-agent | [TICKET-00093](../tickets/00093-TICKET.md) |
 | [TASK-00371](00371-TASK.md) | Execute bounded work through one-shot consumers | ready-for-agent | [TICKET-00093](../tickets/00093-TICKET.md) |
-| [TASK-00372](00372-TASK.md) | Drain or halt Runner admission explicitly | ready-for-agent | [TICKET-00093](../tickets/00093-TICKET.md) |
 | [TASK-00373](00373-TASK.md) | Reconcile Runner restart and expose safe recovery | ready-for-agent | [TICKET-00093](../tickets/00093-TICKET.md) |
-| [TASK-00374](00374-TASK.md) | Store and reconcile verified private Artifacts | ready-for-agent | [TICKET-00094](../tickets/00094-TICKET.md) |
-| [TASK-00375](00375-TASK.md) | Record attributable contribution provenance | ready-for-agent | [TICKET-00094](../tickets/00094-TICKET.md) |
-| [TASK-00376](00376-TASK.md) | Capture immutable Git evidence subjects | ready-for-agent | [TICKET-00094](../tickets/00094-TICKET.md) |
-| [TASK-00377](00377-TASK.md) | Retain exact check receipts | ready-for-agent | [TICKET-00094](../tickets/00094-TICKET.md) |
-| [TASK-00378](00378-TASK.md) | Inspect and retrieve protected evidence | ready-for-agent | [TICKET-00094](../tickets/00094-TICKET.md) |
-| [TASK-00379](00379-TASK.md) | Retain held evidence and purge eligible transient content | ready-for-agent | [TICKET-00094](../tickets/00094-TICKET.md) |
-| [TASK-00380](00380-TASK.md) | Redact prohibited content across retained copies | ready-for-agent | [TICKET-00094](../tickets/00094-TICKET.md) |
-| [TASK-00381](00381-TASK.md) | Admit exact web content through Jev | ready-for-agent | [TICKET-00095](../tickets/00095-TICKET.md) |
-| [TASK-00382](00382-TASK.md) | Search through protected Brave access | ready-for-agent | [TICKET-00095](../tickets/00095-TICKET.md) |
-| [TASK-00383](00383-TASK.md) | Retrieve separately authorized public pages | ready-for-agent | [TICKET-00095](../tickets/00095-TICKET.md) |
-| [TASK-00384](00384-TASK.md) | Retain and safely reuse web evidence | ready-for-agent | [TICKET-00095](../tickets/00095-TICKET.md) |
 | [TASK-00385](00385-TASK.md) | Inspect rebuildable authoritative Workflow history | ready-for-agent | [TICKET-00096](../tickets/00096-TICKET.md) |
-| [TASK-00386](00386-TASK.md) | Capture and inspect sanitized phase activity | ready-for-agent | [TICKET-00096](../tickets/00096-TICKET.md) |
-| [TASK-00387](00387-TASK.md) | Search stable history and scope-labelled summaries | ready-for-agent | [TICKET-00096](../tickets/00096-TICKET.md) |
-| [TASK-00388](00388-TASK.md) | Retain and redact history across derived copies | ready-for-agent | [TICKET-00096](../tickets/00096-TICKET.md) |
 | [TASK-00389](00389-TASK.md) | Follow committed Workflow updates through Mercure | ready-for-agent | [TICKET-00096](../tickets/00096-TICKET.md) |
-| [TASK-00390](00390-TASK.md) | Control Workflow visibility without hiding running work | ready-for-agent | [TICKET-00097](../tickets/00097-TICKET.md) |
 | [TASK-00391](00391-TASK.md) | Find and follow Workflows in the sessions Dashboard | ready-for-agent | [TICKET-00097](../tickets/00097-TICKET.md) |
-| [TASK-00392](00392-TASK.md) | Inspect immutable changes and retained evidence | ready-for-agent | [TICKET-00097](../tickets/00097-TICKET.md) |
-| [TASK-00393](00393-TASK.md) | Drill into sanitized phase activity | ready-for-agent | [TICKET-00097](../tickets/00097-TICKET.md) |
 | [TASK-00394](00394-TASK.md) | Intervene through existing Workflow and Runner controls | ready-for-agent | [TICKET-00097](../tickets/00097-TICKET.md) |
-| [TASK-00395](00395-TASK.md) | Follow existing Start and Pending start intents | ready-for-agent | [TICKET-00097](../tickets/00097-TICKET.md) |
-| [TASK-00396](00396-TASK.md) | Inspect attributable execution usage | ready-for-agent | [TICKET-00098](../tickets/00098-TICKET.md) |
-| [TASK-00397](00397-TASK.md) | Inspect known execution time | ready-for-agent | [TICKET-00098](../tickets/00098-TICKET.md) |
-| [TASK-00398](00398-TASK.md) | Explain usage and time in Workflow detail | ready-for-agent | [TICKET-00098](../tickets/00098-TICKET.md) |
-| [TASK-00399](00399-TASK.md) | Inspect independently scoped provider allowance | needs-info | [TICKET-00098](../tickets/00098-TICKET.md) |
-| [TASK-00400](00400-TASK.md) | Explain remaining time through Awaiting review | ready-for-agent | [TICKET-00098](../tickets/00098-TICKET.md) |
 | [TASK-00401](00401-TASK.md) | Administer the scoped starter catalog | ready-for-agent | [TICKET-00099](../tickets/00099-TICKET.md) |
 | [TASK-00402](00402-TASK.md) | Install verified immutable starter snapshots | needs-info | [TICKET-00099](../tickets/00099-TICKET.md) |
-| [TASK-00403](00403-TASK.md) | Install private starters through protected GitHub access | needs-info | [TICKET-00099](../tickets/00099-TICKET.md) |
-| [TASK-00404](00404-TASK.md) | Withdraw starters and resolve conflicts without losing attempts | ready-for-agent | [TICKET-00099](../tickets/00099-TICKET.md) |
-| [TASK-00405](00405-TASK.md) | Associate exact recommended development profiles | ready-for-agent | [TICKET-00099](../tickets/00099-TICKET.md) |
-| [TASK-00406](00406-TASK.md) | Inspect exact local-generation feasibility | ready-for-agent | [TICKET-00100](../tickets/00100-TICKET.md) |
-| [TASK-00407](00407-TASK.md) | Materialize pinned source into one owned destination | needs-info | [TICKET-00100](../tickets/00100-TICKET.md) |
+| [TASK-00407](00407-TASK.md) | Materialize pinned source into one owned destination | ready-for-agent | [TICKET-00100](../tickets/00100-TICKET.md) |
 | [TASK-00408](00408-TASK.md) | Initialize and reconcile one fresh Git repository | ready-for-agent | [TICKET-00100](../tickets/00100-TICKET.md) |
-| [TASK-00409](00409-TASK.md) | Run and recover the declared preparation command | needs-info | [TICKET-00100](../tickets/00100-TICKET.md) |
-| [TASK-00410](00410-TASK.md) | Clean separately authorized local creation resources | needs-info | [TICKET-00100](../tickets/00100-TICKET.md) |
-| [TASK-00411](00411-TASK.md) | Preview and admit one immutable creation attempt | needs-info | [TICKET-00101](../tickets/00101-TICKET.md) |
-| [TASK-00412](00412-TASK.md) | Fence original stage admission delivery and outcomes | ready-for-agent | [TICKET-00101](../tickets/00101-TICKET.md) |
-| [TASK-00413](00413-TASK.md) | Bind and fence separately confirmed cleanup authority | ready-for-agent | [TICKET-00101](../tickets/00101-TICKET.md) |
-| [TASK-00414](00414-TASK.md) | Advance and inspect the actual creation stages | needs-info | [TICKET-00101](../tickets/00101-TICKET.md) |
 | [TASK-00415](00415-TASK.md) | Create from the complete browser preview | ready-for-agent | [TICKET-00101](../tickets/00101-TICKET.md) |
-| [TASK-00416](00416-TASK.md) | Inspect and recover the original attempt in the browser | ready-for-agent | [TICKET-00101](../tickets/00101-TICKET.md) |
-| [TASK-00417](00417-TASK.md) | Preview execute and reconcile explicit cleanup | needs-info | [TICKET-00101](../tickets/00101-TICKET.md) |
-| [TASK-00418](00418-TASK.md) | Inspect protected GitHub publication feasibility | needs-info | [TICKET-00102](../tickets/00102-TICKET.md) |
 | [TASK-00419](00419-TASK.md) | Create and reconcile the exact confirmed repository | ready-for-agent | [TICKET-00102](../tickets/00102-TICKET.md) |
-| [TASK-00420](00420-TASK.md) | Publish and verify the original initial commit | needs-info | [TICKET-00102](../tickets/00102-TICKET.md) |
-| [TASK-00421](00421-TASK.md) | Inspect and clean separately authorized remote resources | ready-for-agent | [TICKET-00102](../tickets/00102-TICKET.md) |
-| [TASK-00422](00422-TASK.md) | Inspect and bind registration/context feasibility | needs-info | [TICKET-00103](../tickets/00103-TICKET.md) |
-| [TASK-00423](00423-TASK.md) | Protect registration and context references from cleanup | ready-for-agent | [TICKET-00103](../tickets/00103-TICKET.md) |
+| [TASK-00420](00420-TASK.md) | Publish and verify the original initial commit | ready-for-agent | [TICKET-00102](../tickets/00102-TICKET.md) |
 | [TASK-00424](00424-TASK.md) | Register and link the exact generated checkout | ready-for-agent | [TICKET-00103](../tickets/00103-TICKET.md) |
 | [TASK-00425](00425-TASK.md) | Initialize configuration and resolve the first database context | needs-info | [TICKET-00103](../tickets/00103-TICKET.md) |
 | [TASK-00426](00426-TASK.md) | Deliver the durable creation receipt and Dashboard handoff | ready-for-agent | [TICKET-00103](../tickets/00103-TICKET.md) |
-| [TASK-00427](00427-TASK.md) | Explain failures with versioned playbooks and safe diagnostics | ready-for-agent | [TICKET-00104](../tickets/00104-TICKET.md) |
-| [TASK-00428](00428-TASK.md) | Request and recover a bounded support explanation | needs-info | [TICKET-00104](../tickets/00104-TICKET.md) |
-| [TASK-00429](00429-TASK.md) | Ask for support safely from the creation browser | ready-for-agent | [TICKET-00104](../tickets/00104-TICKET.md) |
-| [TASK-00430](00430-TASK.md) | Inspect effective instructions through bounded designated-checkout queries | needs-info | [TICKET-00105](../tickets/00105-TICKET.md) |
-| [TASK-00431](00431-TASK.md) | Browse effective instructions in the Project Dashboard | ready-for-agent | [TICKET-00105](../tickets/00105-TICKET.md) |
-| [TASK-00432](00432-TASK.md) | Save, delete and reconcile exact instruction-file changes | needs-info | [TICKET-00106](../tickets/00106-TICKET.md) |
-| [TASK-00433](00433-TASK.md) | Edit and recover instruction changes in the Dashboard | ready-for-agent | [TICKET-00106](../tickets/00106-TICKET.md) |
-| [TASK-00434](00434-TASK.md) | Request and recover bounded instruction suggestions | ready-for-agent | [TICKET-00107](../tickets/00107-TICKET.md) |
-| [TASK-00435](00435-TASK.md) | Review instruction suggestions in the existing Dashboard form | ready-for-agent | [TICKET-00107](../tickets/00107-TICKET.md) |
-| [TASK-00436](00436-TASK.md) | Preview and admit exact instruction publication | needs-info | [TICKET-00108](../tickets/00108-TICKET.md) |
-| [TASK-00437](00437-TASK.md) | Create and recover the selected-file commit | needs-info | [TICKET-00108](../tickets/00108-TICKET.md) |
-| [TASK-00438](00438-TASK.md) | Push and reconcile one exact GitHub PR | needs-info | [TICKET-00108](../tickets/00108-TICKET.md) |
-| [TASK-00439](00439-TASK.md) | Return the published checkout safely to default | ready-for-agent | [TICKET-00108](../tickets/00108-TICKET.md) |
-| [TASK-00440](00440-TASK.md) | Publish and recover instruction changes in the Dashboard | ready-for-agent | [TICKET-00108](../tickets/00108-TICKET.md) |
-| [TASK-00441](00441-TASK.md) | Check and inspect designated-checkout update availability | needs-info | [TICKET-00109](../tickets/00109-TICKET.md) |
-| [TASK-00442](00442-TASK.md) | Fast-forward and reconcile the designated checkout safely | needs-info | [TICKET-00109](../tickets/00109-TICKET.md) |
-| [TASK-00443](00443-TASK.md) | Configure and run currently authorized scheduled synchronization | needs-info | [TICKET-00109](../tickets/00109-TICKET.md) |
-| [TASK-00444](00444-TASK.md) | Synchronize from the Dashboard and complete the instruction-change journey | ready-for-agent | [TICKET-00109](../tickets/00109-TICKET.md) |
-| [TASK-00445](00445-TASK.md) | Record independent managed Reviews | needs-info | [TICKET-00083](../tickets/00083-TICKET.md) |
+| [TASK-00445](00445-TASK.md) | Record independent managed Reviews | ready-for-agent | [TICKET-00083](../tickets/00083-TICKET.md) |
 | [TASK-00446](00446-TASK.md) | Restore one glob-loaded service container and trusted console commands | done | — |
 | [TASK-00447](00447-TASK.md) | Work in the responsive Pi terminal workspace | done | [TICKET-00110](../tickets/00110-TICKET.md) |
 | [TASK-00448](00448-TASK.md) | Observe the selected local child agent in the terminal workspace | done | [TICKET-00110](../tickets/00110-TICKET.md) |
 | [TASK-00449](00449-TASK.md) | Display the existing main-checkout Docker logs in the terminal workspace | done | [TICKET-00110](../tickets/00110-TICKET.md) |
 | [TASK-00450](00450-TASK.md) | Keep Pi Jev setup valid without periodic renewal | done | — |
-| [TASK-00451](00451-TASK.md) | Emit useful native diagnostics without disrupting operations | needs-info | [TICKET-00111](../tickets/00111-TICKET.md) |
-| [TASK-00452](00452-TASK.md) | Explain HTTP failures without changing public responses | ready-for-agent | [TICKET-00111](../tickets/00111-TICKET.md) |
-| [TASK-00453](00453-TASK.md) | Observe every command query and event dispatch | ready-for-agent | [TICKET-00111](../tickets/00111-TICKET.md) |
-| [TASK-00454](00454-TASK.md) | Attribute console and worker failures to the correct operation | needs-info | [TICKET-00111](../tickets/00111-TICKET.md) |
-| [TASK-00455](00455-TASK.md) | Resolve native collection and privilege blockers | needs-info | [TICKET-00112](../tickets/00112-TICKET.md) |
-| [TASK-00456](00456-TASK.md) | Expose collection degradation independently of logging | needs-info | [TICKET-00112](../tickets/00112-TICKET.md) |
-| [TASK-00457](00457-TASK.md) | Preserve pending deliveries within bounded hold-aware queues | needs-info | [TICKET-00112](../tickets/00112-TICKET.md) |
-| [TASK-00458](00458-TASK.md) | Capture and recover enrolled operational sources | needs-info | [TICKET-00112](../tickets/00112-TICKET.md) |
-| [TASK-00459](00459-TASK.md) | Deliver captured logs to private search with truthful receipts | needs-info | [TICKET-00112](../tickets/00112-TICKET.md) |
-| [TASK-00460](00460-TASK.md) | Deliver captured logs independently to verified archives | needs-info | [TICKET-00112](../tickets/00112-TICKET.md) |
-| [TASK-00461](00461-TASK.md) | Provide private Loki ingestion with truthful receipt contracts | needs-info | [TICKET-00113](../tickets/00113-TICKET.md) |
 | [TASK-00462](00462-TASK.md) | Reconcile the four protected log capabilities | done | [TICKET-00113](../tickets/00113-TICKET.md) |
-| [TASK-00463](00463-TASK.md) | Search current logs in the native workspace | needs-info | [TICKET-00113](../tickets/00113-TICKET.md) |
-| [TASK-00464](00464-TASK.md) | Inspect exact diagnostic content and surrounding context | ready-for-agent | [TICKET-00113](../tickets/00113-TICKET.md) |
-| [TASK-00465](00465-TASK.md) | Follow live logs with bounded pause and recovery | needs-info | [TICKET-00113](../tickets/00113-TICKET.md) |
-| [TASK-00466](00466-TASK.md) | Navigate from real failures and runs into diagnosis | ready-for-agent | [TICKET-00113](../tickets/00113-TICKET.md) |
-| [TASK-00467](00467-TASK.md) | Bind operational logs to preservation and disclosure authority | needs-info | [TICKET-00114](../tickets/00114-TICKET.md) |
-| [TASK-00468](00468-TASK.md) | Write and verify immutable operational archives | needs-info | [TICKET-00114](../tickets/00114-TICKET.md) |
-| [TASK-00469](00469-TASK.md) | Preview and apply independent log-retention policies | needs-info | [TICKET-00114](../tickets/00114-TICKET.md) |
-| [TASK-00470](00470-TASK.md) | Inspect authorized archive coverage and availability | ready-for-agent | [TICKET-00114](../tickets/00114-TICKET.md) |
-| [TASK-00471](00471-TASK.md) | Expire eligible live and archived copies safely | needs-info | [TICKET-00114](../tickets/00114-TICKET.md) |
-| [TASK-00472](00472-TASK.md) | Apply authorized exposure-response purge across log copies | needs-info | [TICKET-00114](../tickets/00114-TICKET.md) |
-| [TASK-00473](00473-TASK.md) | Recover archive coverage without reconstructing authority | needs-info | [TICKET-00114](../tickets/00114-TICKET.md) |
-| [TASK-00474](00474-TASK.md) | Admit requester-owned restores with bounded lifecycle authority | needs-info | [TICKET-00115](../tickets/00115-TICKET.md) |
-| [TASK-00475](00475-TASK.md) | Prepare verified isolated archive-search scopes | needs-info | [TICKET-00115](../tickets/00115-TICKET.md) |
-| [TASK-00476](00476-TASK.md) | Investigate restored incidents in native Logs | ready-for-agent | [TICKET-00115](../tickets/00115-TICKET.md) |
-| [TASK-00477](00477-TASK.md) | Retire and reclaim temporary restore scopes safely | needs-info | [TICKET-00115](../tickets/00115-TICKET.md) |
-| [TASK-00478](00478-TASK.md) | Export selected live diagnostics with bounded current-authority output | needs-info | [TICKET-00116](../tickets/00116-TICKET.md) |
-| [TASK-00479](00479-TASK.md) | Download verified archives through the native authorized catalog | needs-info | [TICKET-00116](../tickets/00116-TICKET.md) |
-| [TASK-00480](00480-TASK.md) | Export selected requester-owned restored diagnostics | ready-for-agent | [TICKET-00116](../tickets/00116-TICKET.md) |
-| [TASK-00481](00481-TASK.md) | Bind and preflight authorized observability operations | needs-info | [TICKET-00117](../tickets/00117-TICKET.md) |
-| [TASK-00482](00482-TASK.md) | Enroll isolated operational storage with enforced physical limits | needs-info | [TICKET-00117](../tickets/00117-TICKET.md) |
-| [TASK-00483](00483-TASK.md) | Supervise enrolled capture and lifecycle workers | needs-info | [TICKET-00117](../tickets/00117-TICKET.md) |
-| [TASK-00484](00484-TASK.md) | Launch and reclaim bounded temporary restore runtimes | needs-info | [TICKET-00117](../tickets/00117-TICKET.md) |
-| [TASK-00485](00485-TASK.md) | Support bounded authenticated log streaming and extraction | needs-info | [TICKET-00117](../tickets/00117-TICKET.md) |
-| [TASK-00486](00486-TASK.md) | Inspect and recover observability through the existing operator guide | ready-for-agent | [TICKET-00117](../tickets/00117-TICKET.md) |
-| [TASK-00487](00487-TASK.md) | Complete the supported live-and-archived operator journey | ready-for-agent | [TICKET-00117](../tickets/00117-TICKET.md) |
 | [TASK-00488](00488-TASK.md) | Repair Pi screening, workflow access and runtime compatibility | done | — |
 | [TASK-00489](00489-TASK.md) | Use authorized repository worktrees across Pi skills without repeated approval | done | — |
 | [TASK-00490](00490-TASK.md) | Recover shared Jev enrollment after connection setup | done | — |
 | [TASK-00491](00491-TASK.md) | Restore Build child confirmations and reduce routine command prompts | done | — |
 | [TASK-00492](00492-TASK.md) | Remove Jev command gating and plan autonomous policy authorization | done | — |
-| [TASK-00493](00493-TASK.md) | Visually configure Workflow stages, Agent assignments and tool policies | needs-info | [TICKET-00097](../tickets/00097-TICKET.md) |
 | [TASK-00494](00494-TASK.md) | Read installed Pi examples through the authorized file reader | done | — |
 | [TASK-00495](00495-TASK.md) | Standardize Pi extension and integration naming | done | — |
-| [TASK-00496](00496-TASK.md) | Manage versioned standing execution policy | needs-info | [TICKET-00032](../tickets/00032-TICKET.md) |
 | [TASK-00497](00497-TASK.md) | Restore optional-Jev workspace startup and child QA instruction reads | done | — |
 | [TASK-00498](00498-TASK.md) | Grant and revoke Project access for Users | ready-for-agent | [TICKET-00024](../tickets/00024-TICKET.md) |
 | [TASK-00499](00499-TASK.md) | Remove harness denials from native file reads | done | — |
@@ -522,20 +213,13 @@
 | [TASK-00517](00517-TASK.md) | Represent and validate current delivery handoffs offline | done | [TICKET-00119](../tickets/00119-TICKET.md) |
 | [TASK-00518](00518-TASK.md) | Verify live handoffs and route corrections to Land | done | [TICKET-00119](../tickets/00119-TICKET.md) |
 | [TASK-00519](00519-TASK.md) | Adopt integrated delivery reconciliation across the nine active projects | done | [TICKET-00120](../tickets/00120-TICKET.md) |
-| [TASK-00520](00520-TASK.md) | Manage your protected OpenRouter connections | ready-for-agent | [TICKET-00089](../tickets/00089-TICKET.md) |
-| [TASK-00521](00521-TASK.md) | Inspect optional allowance in connection settings | ready-for-agent | [TICKET-00089](../tickets/00089-TICKET.md) |
 | [TASK-00522](00522-TASK.md) | Package a runnable immutable production application | needs-info | [TICKET-00121](../tickets/00121-TICKET.md) |
 | [TASK-00523](00523-TASK.md) | Build and deliver the exact production candidate through GitHub CI | ready-for-agent | [TICKET-00121](../tickets/00121-TICKET.md) |
 | [TASK-00524](00524-TASK.md) | Run the staging application behind real HTTPS | ready-for-agent | [TICKET-00122](../tickets/00122-TICKET.md) |
 | [TASK-00525](00525-TASK.md) | Operate staging's protected services and diagnosis | ready-for-agent | [TICKET-00122](../tickets/00122-TICKET.md) |
-| [TASK-00526](00526-TASK.md) | Operate the isolated production target with Managed PostgreSQL | ready-for-agent | [TICKET-00122](../tickets/00122-TICKET.md) |
-| [TASK-00527](00527-TASK.md) | Deliver real invitation and password-reset email in staging | ready-for-agent | [TICKET-00123](../tickets/00123-TICKET.md) |
-| [TASK-00528](00528-TASK.md) | Operate scheduled account-mail recovery across both environments | ready-for-agent | [TICKET-00123](../tickets/00123-TICKET.md) |
 | [TASK-00529](00529-TASK.md) | Back up and restore coherent staging state | ready-for-agent | [TICKET-00124](../tickets/00124-TICKET.md) |
-| [TASK-00530](00530-TASK.md) | Recover production state through Managed PostgreSQL and Spaces | ready-for-agent | [TICKET-00124](../tickets/00124-TICKET.md) |
 | [TASK-00531](00531-TASK.md) | Await asynchronous authentication-result focus in acceptance checks | done | — |
 | [TASK-00532](00532-TASK.md) | Stage and recover an exact release candidate | ready-for-agent | [TICKET-00125](../tickets/00125-TICKET.md) |
-| [TASK-00533](00533-TASK.md) | Promote the approved release and deliver browser Wayfinder | ready-for-agent | [TICKET-00125](../tickets/00125-TICKET.md) |
 | [TASK-00534](00534-TASK.md) | Complete Land resource cleanup and reconcile project closeout | done | — |
 | [TASK-00535](00535-TASK.md) | Launch native Pi with workspace panes already open | done | [TICKET-00110](../tickets/00110-TICKET.md) |
 | [TASK-00536](00536-TASK.md) | Remove the legacy fight-terminal command | done | — |
@@ -602,11 +286,6 @@
 | [TASK-00597](00597-TASK.md) | Browse Users through shared stateful tables and URL-backed queries | done | [TICKET-00143](../tickets/00143-TICKET.md) |
 | [TASK-00598](00598-TASK.md) | Integrate the shared frontend candidate into the Symfony skeleton | done | [TICKET-00144](../tickets/00144-TICKET.md) |
 | [TASK-00599](00599-TASK.md) | Publish the first shared frontend package and scoped skeleton handoff | done | [TICKET-00144](../tickets/00144-TICKET.md) |
-| [TASK-00600](00600-TASK.md) | Adopt the shared React frontend in the Slim skeleton | ready-for-agent | [TICKET-00144](../tickets/00144-TICKET.md) |
-| [TASK-00601](00601-TASK.md) | Adopt the shared React frontend in the Laravel skeleton | ready-for-agent | [TICKET-00144](../tickets/00144-TICKET.md) |
-| [TASK-00602](00602-TASK.md) | Adopt the shared React frontend in the Yii skeleton | ready-for-agent | [TICKET-00144](../tickets/00144-TICKET.md) |
-| [TASK-00603](00603-TASK.md) | Adopt the shared React frontend in the CodeIgniter skeleton | ready-for-agent | [TICKET-00144](../tickets/00144-TICKET.md) |
-| [TASK-00604](00604-TASK.md) | Isolate the bundled Git-detection test from the current directory | ready-for-human | — |
 | [TASK-00605](00605-TASK.md) | Keep standalone Pi skills separate from Fight workflow selection | done | — |
 | [TASK-00606](00606-TASK.md) | Simplify numeric settings in the Pi subagent extension | done | — |
 | [TASK-00607](00607-TASK.md) | Separate workflow run bookkeeping from the Pi subagent installer | done | — |
@@ -675,12 +354,6 @@
 | [TASK-00670](00670-TASK.md) | Preserve agent-pane pins through discovery failures and concurrent updates | done | — |
 | [TASK-00671](00671-TASK.md) | Batch macOS worktree protection checks without weakening them | done | — |
 | [TASK-00672](00672-TASK.md) | Sort unranked Board tasks after every ranked task | done | — |
-| [TASK-00673](00673-TASK.md) | Improve Roles and establish the pilot guide | ready-for-agent | [TICKET-00159](../tickets/00159-TICKET.md) |
-| [TASK-00674](00674-TASK.md) | Improve Users using the pilot guide | ready-for-agent | [TICKET-00159](../tickets/00159-TICKET.md) |
-| [TASK-00675](00675-TASK.md) | Improve the read-only Permissions catalog | ready-for-agent | [TICKET-00159](../tickets/00159-TICKET.md) |
-| [TASK-00676](00676-TASK.md) | Improve sign-in and document public form patterns | ready-for-agent | [TICKET-00160](../tickets/00160-TICKET.md) |
-| [TASK-00677](00677-TASK.md) | Improve password reset from request to completion | ready-for-agent | [TICKET-00160](../tickets/00160-TICKET.md) |
-| [TASK-00678](00678-TASK.md) | Improve activation and its recovery guidance | ready-for-agent | [TICKET-00160](../tickets/00160-TICKET.md) |
 | [TASK-00679](00679-TASK.md) | Ship matching Gruvbox Dark and Light themes for Pi and agnoster | done | [TICKET-00161](../tickets/00161-TICKET.md) |
 | [TASK-00680](00680-TASK.md) | Ship matching Pi and agnoster themes for the remaining built-in Herdr palettes | done | [TICKET-00162](../tickets/00162-TICKET.md) |
 | [TASK-00681](00681-TASK.md) | Qualify Herdr theme tracking and ship it only if supported | done | [TICKET-00163](../tickets/00163-TICKET.md) |
@@ -717,7 +390,6 @@
 | [TASK-00712](00712-TASK.md) | Use descriptive names and standardize PHP message handling | done | — |
 | [TASK-00713](00713-TASK.md) | Set Gruvbox Dark and Light workspace defaults with fight-theme on macOS | done | [TICKET-00164](../tickets/00164-TICKET.md) |
 | [TASK-00714](00714-TASK.md) | Extend fight-theme to the remaining qualified Herdr palettes on macOS | done | [TICKET-00164](../tickets/00164-TICKET.md) |
-| [TASK-00715](00715-TASK.md) | Persist the web theme choice per signed-in user | ready-for-agent | [TICKET-00166](../tickets/00166-TICKET.md) |
 | [TASK-00716](00716-TASK.md) | Resume a Pi Build after Land publishes a planning closeout | done | — |
 | [TASK-00717](00717-TASK.md) | Resume a reopened Build after its PR merged and its worktree was retired | done | — |
 | [TASK-00718](00718-TASK.md) | Preserve protected Role API admission and return the exact rename result | done | — |
@@ -730,12 +402,6 @@
 | [TASK-00725](00725-TASK.md) | Inventory historical run directories and prove reversible cleanup | done | [TICKET-00167](../tickets/00167-TICKET.md) |
 | [TASK-00726](00726-TASK.md) | Choose a unique project prefix in web setup | ready-for-agent | [TICKET-00029](../tickets/00029-TICKET.md) |
 | [TASK-00727](00727-TASK.md) | Allocate project task keys and resolve them across the harness | ready-for-agent | [TICKET-00026](../tickets/00026-TICKET.md) |
-| [TASK-00728](00728-TASK.md) | Prove empty activation and recovery on staging | ready-for-agent | [TICKET-00028](../tickets/00028-TICKET.md) |
-| [TASK-00729](00729-TASK.md) | Prepare the retirement of tracked planning documents | ready-for-agent | [TICKET-00028](../tickets/00028-TICKET.md) |
-| [TASK-00730](00730-TASK.md) | Bridge file-based skills to hosted Planning | ready-for-agent | [TICKET-00028](../tickets/00028-TICKET.md) |
-| [TASK-00731](00731-TASK.md) | Expose project and Planning operations to the custom harness | ready-for-agent | [TICKET-00061](../tickets/00061-TICKET.md) |
-| [TASK-00732](00732-TASK.md) | Resume authorized run coordination and handoffs through hosted tools | ready-for-agent | [TICKET-00061](../tickets/00061-TICKET.md) |
-| [TASK-00733](00733-TASK.md) | Connect scoped memory and trusted skills to the hosted harness | ready-for-agent | [TICKET-00061](../tickets/00061-TICKET.md) |
 | [TASK-00734](00734-TASK.md) | Finish cleanup when a verified read-only mount hides retired runtime state | done | — |
 | [TASK-00735](00735-TASK.md) | Rename the static Pi audit to audit-code | done | [TICKET-00168](../tickets/00168-TICKET.md) |
 | [TASK-00736](00736-TASK.md) | Hand off selectable audit findings without authorizing changes | done | [TICKET-00168](../tickets/00168-TICKET.md) |
@@ -796,7 +462,7 @@
 | [TASK-00791](00791-TASK.md) | Charge Build repairs only for confirmed defects | done | — |
 | [TASK-00792](00792-TASK.md) | Retire fight-workspace and keep subagent streams in Pi | done | — |
 | [TASK-00793](00793-TASK.md) | Expose an exact-checkout ingress lookup and plan v3 adoption | done | — |
-| [TASK-00794](00794-TASK.md) | Adopt atomic Super Admin bootstrap in Fight Agent OS | needs-info | — |
+| [TASK-00794](00794-TASK.md) | Adopt atomic Super Admin bootstrap in Fight Agent OS | ready-for-agent | — |
 | [TASK-00795](00795-TASK.md) | Recover independent Review after an interrupted Engineer advances HEAD | done | — |
 | [TASK-00796](00796-TASK.md) | Accept multiline Build scope decisions and explain invalid records | done | — |
 | [TASK-00797](00797-TASK.md) | Adopt an operator-approved commit during an active Build | done | — |
@@ -806,18 +472,6 @@
 | [TASK-00801](00801-TASK.md) | Retire the PHP stage renderer and obsolete Sync guidance | done | — |
 | [TASK-00802](00802-TASK.md) | Reuse one verification handoff across independent delivery roles | done | — |
 | [TASK-00803](00803-TASK.md) | Shorten the ordinary Build Work Land and Sync paths | done | — |
-| [TASK-00804](00804-TASK.md) | Shorten read-only routing comparison and writing skills | needs-info | — |
-| [TASK-00805](00805-TASK.md) | Derive repair accounting inside Pi stage admission | ready-for-agent | — |
-| [TASK-00806](00806-TASK.md) | Use only the explicit command for Build repair increases | needs-info | — |
-| [TASK-00807](00807-TASK.md) | Bind Build repair intent without parsing new assignment prose | ready-for-agent | — |
-| [TASK-00808](00808-TASK.md) | Bind Simplify limits without interpreting exact English phrases | needs-info | — |
-| [TASK-00809](00809-TASK.md) | Stop repeating verified project context in worker prompts | needs-info | — |
-| [TASK-00810](00810-TASK.md) | Replace blanket project orientation with applicable guidance | needs-info | — |
-| [TASK-00811](00811-TASK.md) | Retire historical skill comparison and qualification from active guidance | needs-info | — |
-| [TASK-00812](00812-TASK.md) | Retire the historical foundation inventory from live navigation | needs-info | — |
-| [TASK-00813](00813-TASK.md) | Keep future TASK completion notes concise and durable | needs-info | — |
-| [TASK-00814](00814-TASK.md) | Require maintained diagrams only for lasting architecture evidence | needs-info | — |
-| [TASK-00815](00815-TASK.md) | Clarify shared workflow and released contract references for starter projects | needs-info | — |
 | [TASK-00816](00816-TASK.md) | Require QA screenshots only for visual acceptance criteria | done | — |
 | [TASK-00817](00817-TASK.md) | Allow cleanup when an unrelated Docker container restarts | done | — |
 | [TASK-00818](00818-TASK.md) | Make adversarial testing opt-in for routine delivery | done | — |
@@ -844,5 +498,4 @@
 | [TASK-00839](00839-TASK.md) | Make QA responsible for preparing and retiring disposable fixtures | done | — |
 | [TASK-00840](00840-TASK.md) | Support private HTTPS tools and multiple named apps per project | ready-for-agent | — |
 | [TASK-00841](00841-TASK.md) | Isolate ingress fixtures in Work and QA | done | — |
-| [TASK-00842](00842-TASK.md) | Release empty Build reservations when initial checkout selection fails | ready-for-agent | — |
 <!-- /planning:records -->

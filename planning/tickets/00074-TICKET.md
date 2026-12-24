@@ -2,7 +2,7 @@
 id: TICKET-00074
 epic: EPIC-00016
 title: Retire only currently unreferenced Features and reintroduce safely
-status: ready-for-agent
+status: wontfix
 ---
 
 # Retire only currently unreferenced Features and reintroduce safely
@@ -80,7 +80,7 @@ arbitrary scanner/SQL/exception details.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00298](../tasks/00298-TASK.md) | Retire Feature settings safely after deployed reference removal | needs-info |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -113,7 +113,7 @@ change, honest absence and current server evaluation. Do not patch browser avail
 retired identity; affected data/late results must be fenced. These catalog primitives do not establish deployed
 CURRENT absence or authorize retirement, and neither waits for this completed cleanup journey.
 
-TICKET-00073 now maps [TASK-00297](../tasks/00297-TASK.md)'s complete management authority/detail/confirmation
+TICKET-00073 now maps [TASK-00297](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00297-TASK.md)'s complete management authority/detail/confirmation
 and mutation invalidation path, after TASK-00036/TASK-00296. Consume its approved `MANAGE_FEATURES` ADMIN_SAFE
 policy rather than duplicating authorization. Its trusted rollout/active-repair holds are not retirement evidence;
 this TICKET still owns actual CURRENT absence and protection of that observation. No cleanup TASK or removal is
@@ -121,7 +121,7 @@ authorized merely because `ai-template-proposals` has been selected.
 
 ### Approved TASK decomposition
 
-[TASK-00298](../tasks/00298-TASK.md) supplies one complete retirement browser/server path after TASK-00297.
+[TASK-00298](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00298-TASK.md) supplies one complete retirement browser/server path after TASK-00297.
 Its dependency chain supplies discovery, shared persistence, management authority and catalog invalidation;
 no separate scanning, confirmation, reintroduction or proof-only TASK is needed. Reuse package `RemoveFeature`
 with stable ID/positive revision, complete CURRENT discovery, final full-state comparison and atomic reference

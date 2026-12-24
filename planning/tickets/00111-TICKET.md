@@ -2,7 +2,7 @@
 id: TICKET-00111
 epic: EPIC-00019
 title: Explain application activity and failures with useful diagnostics
-status: ready-for-agent
+status: wontfix
 ---
 
 # Explain application activity and failures with useful diagnostics
@@ -104,10 +104,7 @@ not permission to claim complete source coverage. Do not reverse-block existing 
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00451](../tasks/00451-TASK.md) | Emit useful native diagnostics without disrupting operations | needs-info |
-| [TASK-00452](../tasks/00452-TASK.md) | Explain HTTP failures without changing public responses | ready-for-agent |
-| [TASK-00453](../tasks/00453-TASK.md) | Observe every command query and event dispatch | ready-for-agent |
-| [TASK-00454](../tasks/00454-TASK.md) | Attribute console and worker failures to the correct operation | needs-info |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -123,10 +120,10 @@ four-outcome proposal. These four TASKs are written/accepted and cover this TICK
 
 | Slice | TASK / delivered outcome | Dependencies and current gate |
 |---|---|---|
-| A | [TASK-00451 — Emit useful native diagnostics without disrupting operations](../tasks/00451-TASK.md) | `needs-info`: explicit TASK-00455/00456 suppliers now map early capture/framing and independent failure-status; actual contracts/qualification still required, not whole-pipeline completion |
-| B | [TASK-00452 — Explain HTTP failures without changing public responses](../tasks/00452-TASK.md) | Decision-complete, blocked by TASK-00451; completed HTTP foundations remain in force |
-| C | [TASK-00453 — Observe every command query and event dispatch](../tasks/00453-TASK.md) | Decision-complete, blocked by TASK-00451; uses existing Common seams/shared graph |
-| D | [TASK-00454 — Attribute console and worker failures to the correct operation](../tasks/00454-TASK.md) | `needs-info`, blocked by TASK-00451/00453 plus unresolved concrete managed-runtime context/lifetime supplier under TICKET-00032 |
+| A | [TASK-00451 — Emit useful native diagnostics without disrupting operations](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00451-TASK.md) | `needs-info`: explicit TASK-00455/00456 suppliers now map early capture/framing and independent failure-status; actual contracts/qualification still required, not whole-pipeline completion |
+| B | [TASK-00452 — Explain HTTP failures without changing public responses](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00452-TASK.md) | Decision-complete, blocked by TASK-00451; completed HTTP foundations remain in force |
+| C | [TASK-00453 — Observe every command query and event dispatch](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00453-TASK.md) | Decision-complete, blocked by TASK-00451; uses existing Common seams/shared graph |
+| D | [TASK-00454 — Attribute console and worker failures to the correct operation](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00454-TASK.md) | `needs-info`, blocked by TASK-00451/00453 plus unresolved concrete managed-runtime context/lifetime supplier under TICKET-00032 |
 
 A supplies native record/context/failure handling and producer-to-capture compatibility; B owns public HTTP parity
 and expected/direct/unexpected failure diagnostics; C owns complete bus/event observations and nested restoration;

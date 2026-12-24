@@ -2,7 +2,7 @@
 id: TICKET-00046
 epic: EPIC-00011
 title: Keep scoped private Agent memory
-status: ready-for-agent
+status: wontfix
 ---
 
 # Keep scoped private Agent memory
@@ -85,8 +85,7 @@ owns Domain/Application/Adapter policy placement; ADR 0002 owns guarded PostgreS
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00185](../tasks/00185-TASK.md) | Remember and curate an Agent's scoped private memory | ready-for-agent |
-| [TASK-00186](../tasks/00186-TASK.md) | Inspect private memory under scoped oversight | needs-info |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -99,8 +98,8 @@ acceptance. TASK decomposition is separate.
 
 ### Approved TASK decomposition — 2026-10-10
 
-John approved [TASK-00185 — Remember and curate an Agent's scoped private memory](../tasks/00185-TASK.md)
-and [TASK-00186 — Inspect private memory under scoped oversight](../tasks/00186-TASK.md) as two complete,
+John approved [TASK-00185 — Remember and curate an Agent's scoped private memory](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00185-TASK.md)
+and [TASK-00186 — Inspect private memory under scoped oversight](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00186-TASK.md) as two complete,
 independently reviewable outcomes, not schema/MCP layers or a formal test for every note. TASK-00185 follows
 the accepted Repository identity, assigned-Agent and authenticated MCP caller capabilities. TASK-00186
 follows TASK-00185 and the managed-policy baseline, but remains `needs-info` until a real explicit audit-TASK

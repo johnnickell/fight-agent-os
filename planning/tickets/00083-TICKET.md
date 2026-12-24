@@ -65,18 +65,10 @@ new generic supplier TASKs establish ownership, not runtime qualification.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00310](../tasks/00310-TASK.md) | Execute bounded finding-driven revisions | ready-for-agent |
-| [TASK-00311](../tasks/00311-TASK.md) | Authorize exact-subject acceptance | ready-for-agent |
 | [TASK-00312](../tasks/00312-TASK.md) | Verify accepted behavior through managed QA | ready-for-agent |
-| [TASK-00313](../tasks/00313-TASK.md) | Preserve applicability across mechanical reconciliation | ready-for-agent |
-| [TASK-00314](../tasks/00314-TASK.md) | Prepare the exact publication candidate | ready-for-agent |
 | [TASK-00315](../tasks/00315-TASK.md) | Publish one recoverable GitHub PR | ready-for-agent |
 | [TASK-00316](../tasks/00316-TASK.md) | Verify evidence and finish human PR handoff | ready-for-agent |
-| [TASK-00317](../tasks/00317-TASK.md) | Reconcile trusted merge and downstream eligibility | ready-for-agent |
-| [TASK-00318](../tasks/00318-TASK.md) | Safely reconcile the enrolled local checkout | ready-for-agent |
-| [TASK-00319](../tasks/00319-TASK.md) | Inspect review-to-merge history in the Dashboard | needs-info |
-| [TASK-00320](../tasks/00320-TASK.md) | Forecast remaining work through PR handoff | ready-for-agent |
-| [TASK-00445](../tasks/00445-TASK.md) | Record independent managed Reviews | needs-info |
+| [TASK-00445](../tasks/00445-TASK.md) | Record independent managed Reviews | ready-for-agent |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -103,17 +95,17 @@ path, normally one PR, with recovery and current authority owned inside the rele
 | Slice | Accepted owner | Requirements covered |
 |---|---|---|
 | A | [TASK-00445](../tasks/00445-TASK.md) | Same-Workflow fresh independent Review, exact immutable subject, findings, finalization and annotations |
-| B | [TASK-00310](../tasks/00310-TASK.md) | Shared technical/QA revision allowance, Engineer lineage, fresh re-review, limits and human continuation |
-| C | [TASK-00311](../tasks/00311-TASK.md) | PHP semantic acceptance, current checks/criteria/findings, invalidation and retained provenance |
+| B | [TASK-00310](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00310-TASK.md) | Shared technical/QA revision allowance, Engineer lineage, fresh re-review, limits and human continuation |
+| C | [TASK-00311](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00311-TASK.md) | PHP semantic acceptance, current checks/criteria/findings, invalidation and retained provenance |
 | D | [TASK-00312](../tasks/00312-TASK.md) | Independent managed behavioral QA, actual captures, justified applicability and publication gate |
-| E | [TASK-00313](../tasks/00313-TASK.md) | Verified mechanical reconciliation and Review/QA applicability bridges without cycle charge |
-| F | [TASK-00314](../tasks/00314-TASK.md) | Release Manager admission, database Planning closeout, bounded administrative candidate and final checks |
+| E | [TASK-00313](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00313-TASK.md) | Verified mechanical reconciliation and Review/QA applicability bridges without cycle charge |
+| F | [TASK-00314](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00314-TASK.md) | Release Manager admission, database Planning closeout, bounded administrative candidate and final checks |
 | G | [TASK-00315](../tasks/00315-TASK.md) | Protected source-host broker, durable publication intent, non-force push/PR and exact-effect recovery |
 | H | [TASK-00316](../tasks/00316-TASK.md) | Audience-accessible evidence, exact final PR, safe owned cleanup, claim release, stop and real production continuation |
-| I | [TASK-00317](../tasks/00317-TASK.md) | Trusted merge/base inclusion, Complete/delivery projections and canonical dependent eligibility |
-| J | [TASK-00318](../tasks/00318-TASK.md) | Separately authorized safe local fast-forward and exact merged-branch retirement |
-| K | [TASK-00319](../tasks/00319-TASK.md) | Existing Dashboard Summary/Changes/Activity/Evidence extensions, safe history and optional intervention |
-| L | [TASK-00320](../tasks/00320-TASK.md) | Existing usage/forecast extension through PR handoff, honest ranges and calibration |
+| I | [TASK-00317](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00317-TASK.md) | Trusted merge/base inclusion, Complete/delivery projections and canonical dependent eligibility |
+| J | [TASK-00318](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00318-TASK.md) | Separately authorized safe local fast-forward and exact merged-branch retirement |
+| K | [TASK-00319](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00319-TASK.md) | Existing Dashboard Summary/Changes/Activity/Evidence extensions, safe history and optional intervention |
+| L | [TASK-00320](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00320-TASK.md) | Existing usage/forecast extension through PR handoff, honest ranges and calibration |
 
 TASK-00445 remains `needs-info` for exact lower-level session/admission/evidence mappings under
 TICKET-00088/00093/00094. TASK-00264's contribution/phase/fresh-session suppliers must remain below the Review

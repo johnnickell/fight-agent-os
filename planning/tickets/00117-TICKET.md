@@ -2,7 +2,7 @@
 id: TICKET-00117
 epic: EPIC-00019
 title: Operate and recover the observability installation
-status: ready-for-agent
+status: wontfix
 ---
 
 # Operate and recover the observability installation
@@ -119,11 +119,11 @@ The approved split now maps exact early suppliers, retaining every receiving `ne
 
 | Early supplier | Receivers / required capability |
 |---|---|
-| [TASK-00481](../tasks/00481-TASK.md) | TASK-00455/00458 installation inventory/privilege inputs; TASK-00467/00469/00473 narrow operator/authority bindings |
-| [TASK-00482](../tasks/00482-TASK.md) | TASK-00455/00461/00468/00471/00472 actual physical storage, isolation, removal accounting and copy/version/backup limits |
-| [TASK-00483](../tasks/00483-TASK.md) | TASK-00456/00458/00461/00468/00471/00473 actual supervision, scoped runtime execution and residual accounting |
-| [TASK-00484](../tasks/00484-TASK.md) | TASK-00474/00475/00477 native temporary reservation/launch/isolation/lifetime/removal capabilities |
-| [TASK-00485](../tasks/00485-TASK.md) | TASK-00465/00478/00479 actual authenticated streaming/transfer ingress, buffering, cancellation and resource binding |
+| [TASK-00481](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00481-TASK.md) | TASK-00455/00458 installation inventory/privilege inputs; TASK-00467/00469/00473 narrow operator/authority bindings |
+| [TASK-00482](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00482-TASK.md) | TASK-00455/00461/00468/00471/00472 actual physical storage, isolation, removal accounting and copy/version/backup limits |
+| [TASK-00483](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00483-TASK.md) | TASK-00456/00458/00461/00468/00471/00473 actual supervision, scoped runtime execution and residual accounting |
+| [TASK-00484](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00484-TASK.md) | TASK-00474/00475/00477 native temporary reservation/launch/isolation/lifetime/removal capabilities |
+| [TASK-00485](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00485-TASK.md) | TASK-00465/00478/00479 actual authenticated streaming/transfer ingress, buffering, cancellation and resource binding |
 
 These sixteen receiving TASKs now have true metadata edges, not whole-TICKET waits. TASK-00455 consumes A/B and
 supplies C's native design; C never reverse-blocks that design. D consumes the qualified backend, not completed
@@ -155,13 +155,7 @@ off-machine operational archives and non-admin delegation remain deferred withou
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00481](../tasks/00481-TASK.md) | Bind and preflight authorized observability operations | needs-info |
-| [TASK-00482](../tasks/00482-TASK.md) | Enroll isolated operational storage with enforced physical limits | needs-info |
-| [TASK-00483](../tasks/00483-TASK.md) | Supervise enrolled capture and lifecycle workers | needs-info |
-| [TASK-00484](../tasks/00484-TASK.md) | Launch and reclaim bounded temporary restore runtimes | needs-info |
-| [TASK-00485](../tasks/00485-TASK.md) | Support bounded authenticated log streaming and extraction | needs-info |
-| [TASK-00486](../tasks/00486-TASK.md) | Inspect and recover observability through the existing operator guide | ready-for-agent |
-| [TASK-00487](../tasks/00487-TASK.md) | Complete the supported live-and-archived operator journey | ready-for-agent |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -177,13 +171,13 @@ The complete agreed installation/operator/qualification scope is now written/acc
 
 | Slice | TASK / outcome | Dependencies and current gate |
 |---|---|---|
-| A | [TASK-00481 — Bind and preflight authorized observability operations](../tasks/00481-TASK.md) | `needs-info`; TASK-00446 plus actual existing-owner authority inputs |
-| B | [TASK-00482 — Enroll isolated operational storage with enforced physical limits](../tasks/00482-TASK.md) | `needs-info`; A and TASK-00374; native physical/private-storage mechanisms remain unqualified |
-| C | [TASK-00483 — Supervise enrolled capture and lifecycle workers](../tasks/00483-TASK.md) | `needs-info`; A/B and TASK-00455; actual scoped native supervision/registration inputs remain gated |
-| D | [TASK-00484 — Launch and reclaim bounded temporary restore runtimes](../tasks/00484-TASK.md) | `needs-info`; B/C and TASK-00461; narrow launcher/removal/isolation mechanisms remain unqualified |
-| E | [TASK-00485 — Support bounded authenticated log streaming and extraction](../tasks/00485-TASK.md) | `needs-info`; C and TASK-00072; actual ingress/worker/buffering/cancellation fit remains gated |
-| F | [TASK-00486 — Inspect and recover observability through the existing operator guide](../tasks/00486-TASK.md) | Decision-complete; TASK-00074/00075/00456/00460/00469/00472/00473/00477 |
-| G | [TASK-00487 — Complete the supported live-and-archived operator journey](../tasks/00487-TASK.md) | Decision-complete; F and TASK-00466/00480, transitively all earlier observability slices |
+| A | [TASK-00481 — Bind and preflight authorized observability operations](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00481-TASK.md) | `needs-info`; TASK-00446 plus actual existing-owner authority inputs |
+| B | [TASK-00482 — Enroll isolated operational storage with enforced physical limits](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00482-TASK.md) | `needs-info`; A and TASK-00374; native physical/private-storage mechanisms remain unqualified |
+| C | [TASK-00483 — Supervise enrolled capture and lifecycle workers](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00483-TASK.md) | `needs-info`; A/B and TASK-00455; actual scoped native supervision/registration inputs remain gated |
+| D | [TASK-00484 — Launch and reclaim bounded temporary restore runtimes](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00484-TASK.md) | `needs-info`; B/C and TASK-00461; narrow launcher/removal/isolation mechanisms remain unqualified |
+| E | [TASK-00485 — Support bounded authenticated log streaming and extraction](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00485-TASK.md) | `needs-info`; C and TASK-00072; actual ingress/worker/buffering/cancellation fit remains gated |
+| F | [TASK-00486 — Inspect and recover observability through the existing operator guide](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00486-TASK.md) | Decision-complete; TASK-00074/00075/00456/00460/00469/00472/00473/00477 |
+| G | [TASK-00487 — Complete the supported live-and-archived operator journey](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00487-TASK.md) | Decision-complete; F and TASK-00466/00480, transitively all earlier observability slices |
 
 A–E deliver concrete early product blockers/mechanisms; F integrates real status/recovery into the existing operator
 guide; G contains mandatory composed workload/resource/operator acceptance and supported handoff reconciliation.

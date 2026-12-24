@@ -115,13 +115,7 @@ No credentials, source-host tokens, raw environment or hidden reasoning enter pr
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00411](../tasks/00411-TASK.md) | Preview and admit one immutable creation attempt | needs-info |
-| [TASK-00412](../tasks/00412-TASK.md) | Fence original stage admission delivery and outcomes | ready-for-agent |
-| [TASK-00413](../tasks/00413-TASK.md) | Bind and fence separately confirmed cleanup authority | ready-for-agent |
-| [TASK-00414](../tasks/00414-TASK.md) | Advance and inspect the actual creation stages | needs-info |
 | [TASK-00415](../tasks/00415-TASK.md) | Create from the complete browser preview | ready-for-agent |
-| [TASK-00416](../tasks/00416-TASK.md) | Inspect and recover the original attempt in the browser | ready-for-agent |
-| [TASK-00417](../tasks/00417-TASK.md) | Preview execute and reconcile explicit cleanup | needs-info |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -140,13 +134,13 @@ participants precede their execution/browser consumers; these are concrete deliv
 
 | Slice | Accepted owner | Exact known blockers | Delivered boundary |
 |---|---|---|---|
-| A | [TASK-00411](../tasks/00411-TASK.md) | TASK-00406, TASK-00405, TASK-00418, TASK-00422; actual initial-mode/first-link qualification held | Complete server preview, one immutable confirmation/attempt and atomic retained inputs |
-| B | [TASK-00412](../tasks/00412-TASK.md) | TASK-00411 | Original stage admission, bounded delivery/claims and verified expected-state outcomes |
-| C | [TASK-00413](../tasks/00413-TASK.md) | TASK-00412, TASK-00423; actual shared reference composition required | Separate exact cleanup consent and shared durable resource/reference exclusion |
-| D | [TASK-00414](../tasks/00414-TASK.md) | TASK-00412, TASK-00409, TASK-00420, TASK-00425; initial-mode/actual stage composition held | Actual selected-stage advancement, reconciliation and safe durable progress |
+| A | [TASK-00411](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00411-TASK.md) | TASK-00406, TASK-00405, TASK-00418, TASK-00422; actual initial-mode/first-link qualification held | Complete server preview, one immutable confirmation/attempt and atomic retained inputs |
+| B | [TASK-00412](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00412-TASK.md) | TASK-00411 | Original stage admission, bounded delivery/claims and verified expected-state outcomes |
+| C | [TASK-00413](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00413-TASK.md) | TASK-00412, TASK-00423; actual shared reference composition required | Separate exact cleanup consent and shared durable resource/reference exclusion |
+| D | [TASK-00414](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00414-TASK.md) | TASK-00412, TASK-00409, TASK-00420, TASK-00425; initial-mode/actual stage composition held | Actual selected-stage advancement, reconciliation and safe durable progress |
 | E | [TASK-00415](../tasks/00415-TASK.md) | TASK-00411, TASK-00051 | Production independent inputs, complete preview and exact browser confirmation |
-| F | [TASK-00416](../tasks/00416-TASK.md) | TASK-00414, TASK-00415 | Durable browser progress and explicit original-attempt retry/continuation/cancellation |
-| G | [TASK-00417](../tasks/00417-TASK.md) | TASK-00413, TASK-00416, TASK-00410, TASK-00421; actual reference composition and inherited host/process/provider holds | Complete impact preview, separately admitted cleanup and truthful partial recovery |
+| F | [TASK-00416](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00416-TASK.md) | TASK-00414, TASK-00415 | Durable browser progress and explicit original-attempt retry/continuation/cancellation |
+| G | [TASK-00417](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00417-TASK.md) | TASK-00413, TASK-00416, TASK-00410, TASK-00421; actual reference composition and inherited host/process/provider holds | Complete impact preview, separately admitted cleanup and truthful partial recovery |
 
 TASK-00411/00414 stay `needs-info` for initial-mode and actual first-link/stage composition after TASK-00422/00425
 resolve allocations. TASK-00413 gains TASK-00423 and becomes ready behind suppliers: only reference allocation

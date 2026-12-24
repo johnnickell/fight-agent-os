@@ -110,8 +110,8 @@ TICKET-00121–00125. It consumes these owners rather than duplicating provider 
 usage, mail, storage or diagnosis. That subsequent allocation is separate from this report's historical checks.
 
 The added complete per-user provider-connection lifecycle/storage/API/UI is now assigned to
-[TASK-00520](../../tasks/00520-TASK.md), with optional allowance settings in
-[TASK-00521](../../tasks/00521-TASK.md), under existing TICKET-00089. John separately approved those two additions
+[TASK-00520](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00520-TASK.md), with optional allowance settings in
+[TASK-00521](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00521-TASK.md), under existing TICKET-00089. John separately approved those two additions
 and the bounded owner references. TASK-00344 gains TASK-00520 as its concrete connection-authority dependency;
 TASK-00343/00346/00399 retain their behavior and actual qualification holds. TASK-00345 remains unchanged and
 inherits the lifecycle through admission. No new provider, ledger or readiness project is introduced.

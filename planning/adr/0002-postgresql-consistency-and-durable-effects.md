@@ -111,7 +111,7 @@ Keep `agents`. Name its direct Permission join table `agent_permissions`, matchi
 [Version20261011021031](../../database/migrations/Version20261011021031.php) created
 `agent_permission_assignments` with a primary key on `(agent_id, permission_id)`, `ON DELETE RESTRICT`
 foreign keys to both authorities, and the `idx_agent_permission_assignments_permission` lookup index.
-[TASK-00229](../tasks/00229-TASK.md) adds a **new forward Doctrine migration** with PostgreSQL
+[TASK-00229](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00229-TASK.md) adds a **new forward Doctrine migration** with PostgreSQL
 `ALTER TABLE agent_permission_assignments RENAME TO agent_permissions`. The same relation keeps its rows,
 keys, restrictions and index; existing constraint and index names can stay. Do not edit the applied migration,
 copy rows, or add a compatibility view, second table or second reader. The old name in TASK-00126's receipt
@@ -254,9 +254,9 @@ write access on any deployed target.
   if they can separate the qualified binaries' non-owner connection route from retired binaries' routes.
   If they share write access, the smallest correction is to separate those roles/routes and remove the old
   sessions and effective write access at the database or trusted connection boundary. A new-code check alone
-  cannot exclude old code. [TASK-00228](../tasks/00228-TASK.md) supplies the missing per-operation witness
-  check at the shared repository boundary; [TASK-00231](../tasks/00231-TASK.md) brings every relevant writer
-  under the fence. The affected switch and readmission wait for [TASK-00232](../tasks/00232-TASK.md) and
+  cannot exclude old code. [TASK-00228](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00228-TASK.md) supplies the missing per-operation witness
+  check at the shared repository boundary; [TASK-00231](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00231-TASK.md) brings every relevant writer
+  under the fence. The affected switch and readmission wait for [TASK-00232](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00232-TASK.md) and
   deployment/DB owners to prove, on the authorized target, that retired binaries cannot recover write
   authority on restart, existing sessions and transactions are resolved, and qualified callers obtain fresh
   revocable admission bound to the actual attachment.
@@ -359,15 +359,15 @@ keep that route held rather than weakening the protected boundary.
 
 | Slice | Deliver and prove |
 |---|---|
-| [TASK-00228](../tasks/00228-TASK.md) | Shared cohort resolver and fence on the one DBAL connection; both repositories agree or reject mismatched, stale, missing and uncertain independent evidence. Prove against real competing PostgreSQL connections; do not open the runtime gate. |
-| [TASK-00229](../tasks/00229-TASK.md) | Own the forward `agent_permissions` rename, matching adapter/fixture changes, and exact original issuance/retirement and audit schema. Verify the preserving upgrade on existing rows with Doctrine/PostgreSQL directly. Exercise assignment existence, ordered hydration and atomic replacement; reject missing, stale or unsafe references, tier escalation and removal of assigned Permissions; verify unchanged Role/Feature safeguards and unreferenced removal. Retain same-key, slot order, audit rollback and commit-uncertainty checks. |
-| [TASK-00230](../tasks/00230-TASK.md) | Exact delivery/maintenance snapshots and safe bounded reads, full-key reference accounting and permanent tombstones; prove races with stale claims and closed keys. |
-| [TASK-00231](../tasks/00231-TASK.md) | Complete actual writer and participant inventory and fence adoption; prove direct/no-op/regrant races through real entries and independent connections. Incorporate the recorded Team and protected-use dependencies. |
-| [TASK-00232](../tasks/00232-TASK.md) | Operate the protected stop/switch protocol, including the schema/binary boundary: prove old-binary restart exclusion, session/worker/effect drain, independent capture and crash-safe generation publication on the exact installed boundary. |
-| [TASK-00233](../tasks/00233-TASK.md) | Authorized separate-target PostgreSQL backup/restore drill behind real sink history; witness, delayed effects, receipt/cleanup, activation and current-use denial, plus exact protected reconciliation and failure stops. Prove the separate existing-HMAC recovery rule above. |
+| [TASK-00228](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00228-TASK.md) | Shared cohort resolver and fence on the one DBAL connection; both repositories agree or reject mismatched, stale, missing and uncertain independent evidence. Prove against real competing PostgreSQL connections; do not open the runtime gate. |
+| [TASK-00229](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00229-TASK.md) | Own the forward `agent_permissions` rename, matching adapter/fixture changes, and exact original issuance/retirement and audit schema. Verify the preserving upgrade on existing rows with Doctrine/PostgreSQL directly. Exercise assignment existence, ordered hydration and atomic replacement; reject missing, stale or unsafe references, tier escalation and removal of assigned Permissions; verify unchanged Role/Feature safeguards and unreferenced removal. Retain same-key, slot order, audit rollback and commit-uncertainty checks. |
+| [TASK-00230](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00230-TASK.md) | Exact delivery/maintenance snapshots and safe bounded reads, full-key reference accounting and permanent tombstones; prove races with stale claims and closed keys. |
+| [TASK-00231](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00231-TASK.md) | Complete actual writer and participant inventory and fence adoption; prove direct/no-op/regrant races through real entries and independent connections. Incorporate the recorded Team and protected-use dependencies. |
+| [TASK-00232](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00232-TASK.md) | Operate the protected stop/switch protocol, including the schema/binary boundary: prove old-binary restart exclusion, session/worker/effect drain, independent capture and crash-safe generation publication on the exact installed boundary. |
+| [TASK-00233](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00233-TASK.md) | Authorized separate-target PostgreSQL backup/restore drill behind real sink history; witness, delayed effects, receipt/cleanup, activation and current-use denial, plus exact protected reconciliation and failure stops. Prove the separate existing-HMAC recovery rule above. |
 
 [TICKET-00060](../tickets/00060-TICKET.md) supplies real enrolled holder/destination/key and ordered sink,
-worker delivery, receipt recovery and maintenance/cleanup controls; its [TASK-00241](../tasks/00241-TASK.md)
+worker delivery, receipt recovery and maintenance/cleanup controls; its [TASK-00241](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00241-TASK.md)
 final composition follows restoration work. [TICKET-00061](../tickets/00061-TICKET.md) supplies actual signed
 request/replay protection, exact activation, current broker use and protected MCP entries; successful
 cryptographic authentication alone grants no continuing use. Keep the runtime `UNAVAILABLE` until both sets,

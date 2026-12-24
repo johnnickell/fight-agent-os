@@ -2,7 +2,7 @@
 id: TICKET-00045
 epic: EPIC-00006
 title: Assess PHPUnit test usefulness
-status: ready-for-agent
+status: wontfix
 ---
 
 # Assess PHPUnit test usefulness
@@ -107,9 +107,7 @@ This TICKET defines automatic assessment, not a guaranteed numerical measure of 
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00181](../tasks/00181-TASK.md) | Assess changed PHPUnit cases before Engineer handoff | ready-for-agent |
-| [TASK-00182](../tasks/00182-TASK.md) | Assess the owned PHPUnit suite during architectural review | ready-for-agent |
-| [TASK-00183](../tasks/00183-TASK.md) | Refresh test assessments when cases or contracts change | ready-for-agent |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -123,13 +121,13 @@ provider, changed no tests or gates and granted no publication or production aut
 
 John approved three independently reviewable outcomes targeting **Pi 1.1.0**:
 
-- [TASK-00181](../tasks/00181-TASK.md): automatic changed-case usefulness assessment, blocked by TASK-00178.
+- [TASK-00181](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00181-TASK.md): automatic changed-case usefulness assessment, blocked by TASK-00178.
   Reuse its actual handoff/subject/report capabilities with PHPUnit case identities and the four established
   contract, defect-sensitivity, independent-expectation and refactor-resilience criteria.
-- [TASK-00182](../tasks/00182-TASK.md): explicitly scoped whole-owned-suite architectural assessment, blocked by
+- [TASK-00182](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00182-TASK.md): explicitly scoped whole-owned-suite architectural assessment, blocked by
   TASK-00181. Reuse bounded staged investigation with truthful inventory, progress and criterion denominators;
   do not turn ordinary review into an automatic full-suite audit.
-- [TASK-00183](../tasks/00183-TASK.md): case/contract/context-sensitive refresh and reuse, blocked by
+- [TASK-00183](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00183-TASK.md): case/contract/context-sensitive refresh and reuse, blocked by
   TASK-00181/TASK-00179. Revalidate providers, fixtures, expectations, related behavior and current authority,
   remove deleted cases from current coverage and retain original provenance on reused outcomes.
 

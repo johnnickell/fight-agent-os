@@ -2,7 +2,7 @@
 id: TICKET-00027
 epic: EPIC-00005
 title: Deliver the canonical Planning queue and Roadmap
-status: ready-for-agent
+status: wontfix
 ---
 
 # Deliver the canonical Planning queue and Roadmap
@@ -73,10 +73,7 @@ express a specific command intent but cannot apply or simulate a successful auth
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00094](../tasks/00094-TASK.md) | Version authoritative Roadmap ordering | ready-for-agent |
-| [TASK-00095](../tasks/00095-TASK.md) | Version TASK sequencing and queue overrides | ready-for-agent |
-| [TASK-00096](../tasks/00096-TASK.md) | Resolve canonical executable TASK eligibility | ready-for-agent |
-| [TASK-00097](../tasks/00097-TASK.md) | Expose canonical Roadmap and work-queue views | ready-for-agent |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
