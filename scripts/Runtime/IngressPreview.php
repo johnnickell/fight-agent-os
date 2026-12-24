@@ -6,6 +6,7 @@ namespace Fight\Runtime;
 
 use Fight\Tooling\IngressSupplier;
 use RuntimeException;
+use Throwable;
 
 /**
  * Class IngressPreview
@@ -80,24 +81,34 @@ final class IngressPreview
             Native::require($backend[0] !== $website[0], 'Named app requires its own Compose backend service');
             $routes[$named['host']] = [$backend, self::APP_SUFFIX];
         }
-        foreach ($routes as $name => [[$service, $network, $port], $suffix]) {
-            IngressSupplier::https(
-                static fn () => Ingress::ready($supplier),
-                static fn (): string => Ingress::checkLeaf($supplier, $name),
-                static fn (string $leaf) => self::deploy(
-                    $target,
-                    $service,
-                    $network,
-                    $port,
-                    $name,
-                    $binding['id'] ?? '',
-                    $leaf,
-                    $suffix,
-                    $command,
-                    $environment
-                ),
-                static fn () => Ingress::live($supplier, $name, preview: true)
-            );
+        foreach ($routes as $name => [[$service, $network, $port, $publishIdentity], $suffix]) {
+            $identity = $publishIdentity && $selectedBinding !== null
+                ? self::identityFile($target, $suffix === '' ? 'primary' : 'named') : null;
+            try {
+                IngressSupplier::https(
+                    static fn () => Ingress::ready($supplier),
+                    static fn (): string => Ingress::checkLeaf($supplier, $name),
+                    static fn (string $leaf) => self::deploy(
+                        $target,
+                        $service,
+                        $network,
+                        $port,
+                        $name,
+                        $binding['id'] ?? '',
+                        $leaf,
+                        $suffix,
+                        $command,
+                        $environment,
+                        $identity
+                    ),
+                    static fn () => Ingress::live($supplier, $name, preview: true)
+                );
+            } catch (Throwable $error) {
+                if ($identity !== null) {
+                    self::removeIdentity($identity);
+                }
+                throw $error;
+            }
             $urls[] = 'https://'.$name;
         }
 
@@ -105,9 +116,9 @@ final class IngressPreview
     }
 
     /**
-     * Reads a Compose service, private network and port from the checkout profile
+     * Reads the Compose backend and relay identity opt-in from the checkout profile
      *
-     * @return array{string,string,int}
+     * @return array{string,string,int,bool}
      */
     public static function backend(mixed $profile): array
     {
@@ -115,11 +126,64 @@ final class IngressPreview
         $service = $profile['service'] ?? null;
         $network = $profile['network'] ?? null;
         $port = $profile['port'] ?? null;
+        $identity = array_key_exists('relay_identity', $profile) ? $profile['relay_identity'] : false;
         Native::require(is_string($service) && preg_match('/^[a-z0-9][a-z0-9-]*$/D', $service) === 1
             && is_string($network) && preg_match('/^[a-z0-9][a-z0-9-]*$/D', $network) === 1
             && is_int($port) && $port >= 1 && $port <= 65535, 'Invalid project preview profile');
+        Native::require(is_bool($identity), 'relay_identity must be true or false');
 
-        return [$service, $network, $port];
+        return [$service, $network, $port, $identity];
+    }
+
+    /**
+     * Clears previous relay identities before managed startup or shutdown
+     */
+    public static function clearIdentities(Installation $target): void
+    {
+        foreach (['primary', 'named'] as $route) {
+            self::removeIdentity(self::identityFile($target, $route));
+        }
+    }
+
+    /**
+     * Creates the directory an opted-in backend mounts before the relay exists
+     *
+     * @phpstan-param array<string,mixed> $profile
+     */
+    public static function prepareIdentityMounts(Installation $target, array $profile): void
+    {
+        foreach (['primary' => 'https_preview', 'named' => 'https_named_app'] as $route => $key) {
+            $declaration = $profile[$key] ?? null;
+            if (!is_array($declaration) || !array_key_exists('relay_identity', $declaration)) {
+                continue;
+            }
+            [, , , $enabled] = self::backend($declaration);
+            if ($enabled) {
+                $directory = dirname(self::identityFile($target, $route));
+                WorktreeLayout::check($directory);
+                Native::mkdir($directory);
+                Native::require(chmod($directory, 0755), 'Cannot make relay identity directory readable');
+            }
+        }
+    }
+
+    /**
+     * Selects one route's record under the checkout output
+     */
+    private static function identityFile(Installation $target, string $route): string
+    {
+        return $target->outputPath($target->checkout.'/var').'/preview-identity/'.$route.'/relay.json';
+    }
+
+    /**
+     * Removes only the selected identity, not its mounted directory
+     */
+    private static function removeIdentity(string $file): void
+    {
+        if (Native::exists($file)) {
+            WorktreeLayout::check(dirname($file));
+            Native::require(!is_link($file) && is_file($file) && unlink($file), 'Cannot remove relay identity: '.$file);
+        }
     }
 
     /**
@@ -138,7 +202,8 @@ final class IngressPreview
         string $certificateDirectory,
         string $suffix,
         ?array $command,
-        ?array $environment
+        ?array $environment,
+        ?string $identity
     ): void {
         $checkout = $target->checkout;
         $project = $target->project;
@@ -329,11 +394,50 @@ final class IngressPreview
             && ($private['external'] ?? false) === false,
             'Preview requires the gateway on shared ingress and the relay on the selected private bridge only'
         );
-        Native::run(
-            [...$preview, 'up', '--detach', '--no-deps', '--force-recreate', $relayService, $gatewayService],
+        $up = [...$preview, 'up', '--detach', '--no-deps', '--force-recreate'];
+        if ($identity === null) {
+            Native::run([...$up, $relayService, $gatewayService], $checkout, $environment);
+
+            return;
+        }
+        // Keep the old gateway off the replacement relay until the backend can read the new identity.
+        Native::run([...$preview, 'stop', $gatewayService], $checkout, $environment);
+        Native::run([...$up, $relayService], $checkout, $environment);
+        $relayIds = Native::lines(Native::run(
+            [...$preview, 'ps', '--status', 'running', '--quiet', $relayService],
             $checkout,
-            $environment
+            $environment,
+            capture: true
+        ));
+        Native::require(count($relayIds) === 1, 'Preview requires exactly one running relay');
+        [$relay] = Native::query([...$docker, 'inspect', '--type', 'container', $relayIds[0]], $checkout);
+        $relayNetworks = $relay['NetworkSettings']['Networks'] ?? [];
+        $relayEndpoint = $relayNetworks[$privateNetwork] ?? [];
+        $relayIp = $relayEndpoint['IPAddress'] ?? '';
+        $relayId = $relay['Id'] ?? '';
+        $relayLabels = $relay['Config']['Labels'] ?? [];
+        // Docker exposes the short container ID as a DNS name on this bridge; recreation cannot reuse it.
+        $relayAlias = substr($relayId, 0, 12);
+        Native::require(
+            ($relay['State']['Running'] ?? false) === true
+            && ($relayLabels['io.fight.checkout'] ?? null) === $checkout
+            && ($relayLabels['com.docker.compose.project'] ?? null) === $project
+            && ($relayLabels['com.docker.compose.service'] ?? null) === $relayService
+            && array_keys($relayNetworks) === [$privateNetwork]
+            && ($relayEndpoint['NetworkID'] ?? null) === $bridge['Id']
+            && filter_var($relayIp, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false
+            && preg_match('/^[a-f0-9]{64}$/D', $relayId) === 1
+            && in_array($relayAlias, $relayEndpoint['DNSNames'] ?? [], true),
+            'Preview relay requires an IPv4 address and an instance DNS name on the selected private bridge'
         );
+        WorktreeLayout::check(dirname($identity));
+        Native::writePrivate($identity, Native::json([
+            'host'      => $host,
+            'relay_ip'  => $relayIp,
+            'relay_dns' => $relayAlias
+        ])."\n");
+        Native::require(chmod($identity, 0444), 'Cannot make relay identity readable');
+        Native::run([...$up, $gatewayService], $checkout, $environment);
     }
 
     /**
