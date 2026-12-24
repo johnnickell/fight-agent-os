@@ -380,7 +380,12 @@ DockerProxy is optional. Unenrolled projects retain their direct/`.localhost` pa
 and project gateway are available. Use compatible operator tools and adopt the updated supplier for its
 existing mode through the supplier owner. In external mode the front door must already pass through the exact TLS name. In Herd mode follow the
 scoped include procedure for opt-in and opt-out; keep every peer block and the shared zone leaf. No new DNS
-or CA enrollment is needed. Framework starters and the generic app preview do not offer named tools.
+or CA enrollment is needed. Managed `fight-project up` can [offer declared and granted tools](PROJECT_ENVIRONMENTS.md#supply-selected-inputs-to-compose)
+from its selected checkout. Each managed tool has an exact TLS gateway and private relay in that checkout's
+Compose project. The renderer requires both the gateway's offer and the matching checkout-level grant;
+merely starting a backend service does not give it a route. Only that gateway and its relay are withdrawn
+when a managed tool declaration or grant is removed. For Herd or an external router, qualify the exact tool
+names at the front door before expecting `up` to verify them.
 
 For projects implementing the gateway contract:
 
@@ -437,7 +442,9 @@ for the exact name; verify that its policy permits that name without broadening 
 For Agent OS main, offer the inbox for this startup with `./bin/up --mailpit-inbox`. For an enrolled TASK
 worktree, run `./bin/up --worktree /absolute/checkout --mailpit-inbox`. Ordinary startup does not offer either
 inbox, even when the choice is saved. Other projects must adopt the [same gateway contract](local-mailpit/README.md)
-in their own runtime; the generic app preview does not offer Mailpit.
+in their own runtime. For a managed preview, declare `https_tools.mailpit` and grant `--mailpit on` on each
+intended checkout. Managed `fight-project up` then offers the inbox without `--mailpit-ui`; `stop` removes its
+live route, not its grant. Projects using the older application-owned startup keep the explicit flag.
 
 Open the exact inbox URL in the browser using normal DNS and port 443 after startup. Check default trust and
 readiness separately, without bypassing certificate checks:

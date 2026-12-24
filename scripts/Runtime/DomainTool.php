@@ -33,8 +33,10 @@ final class DomainTool
     public static function declaration(Installation $target, string $name): string
     {
         $profile = IngressClient::profile($target->checkout);
-        $names = $profile['https_tools'] ?? null;
-        Native::require(is_array($names) && array_is_list($names), 'No browser tools declared by selected checkout');
+        $declaredTools = $profile['https_tools'] ?? null;
+        Native::require(is_array($declaredTools), 'No browser tools declared by selected checkout');
+        // An older consumer may declare names and supply its own gateway.
+        $names = array_is_list($declaredTools) ? $declaredTools : array_diff(array_keys($declaredTools), ['mailpit']);
         foreach ($names as $declared) {
             Native::require(is_string($declared) && self::validName($declared), 'Invalid declared browser tool name');
         }
@@ -74,14 +76,13 @@ final class DomainTool
             foreach (isset($project['app']) ? [$project['app']] : ($project['reserved'] ?? []) as $slug) {
                 $apps[$slug.'.'.$zone] = true;
             }
-            $slug = $project['named_app'] ?? null;
-            if ($slug !== null) {
+            foreach ($project['named_apps'] ?? [] as $slug) {
                 $named[] = $slug.'.'.$zone;
             }
             foreach ($project['bindings'] as $binding) {
                 $apps[$binding['host']] = true;
-                if ($slug !== null && $binding['task'] !== null) {
-                    $named[] = DomainBinding::namedHost($zone, $binding, $slug);
+                if ($binding['task'] !== null) {
+                    array_push($named, ...array_values(DomainBinding::namedHosts($project, $binding)));
                 }
                 foreach (self::routes($binding) as $host => $_compose) {
                     Native::require(!isset($tools[$host]), 'Conflicting browser tool hostname: '.$host);
@@ -103,7 +104,7 @@ final class DomainTool
     /**
      * Checks a canonical tool label without accepting aliases or addresses
      */
-    private static function validName(string $name): bool
+    public static function validName(string $name): bool
     {
         return preg_match('/^[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/D', $name) === 1
             && !in_array($name, ['local', 'mail', 'task'], true)

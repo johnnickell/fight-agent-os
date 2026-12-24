@@ -16,7 +16,6 @@ final class IngressPreview
 {
     private const string GATEWAY = 'fight-https-preview';
     private const string RELAY = 'fight-preview-relay';
-    private const string APP_SUFFIX = '-app';
     private const string INGRESS_NETWORK = 'fight-ingress';
 
     /**
@@ -49,7 +48,6 @@ final class IngressPreview
         $urls = [];
         $project = $target->project;
         $profile = IngressClient::profile($target->checkout);
-        $website = self::backend($profile['https_preview'] ?? null);
         $recovery = '; run local-domain ensure again for the selected checkout';
         try {
             $binding = DomainBinding::current($target, $supplier);
@@ -62,25 +60,20 @@ final class IngressPreview
         // Compare only with a validated row for this checkout, never use caller input as an origin.
         $matches = $binding !== null && $expectedBinding === $binding['id'].':'.$binding['host'];
         Native::require($expectedBinding === null || $matches, 'Enrolled preview binding mismatch'.$recovery);
-        Native::require($selectedBinding === null || (
-            ($binding['instance'] ?? null) === $selectedBinding['instance']
-            && ($binding['named_app'] ?? null) === $selectedBinding['named_app']
-        ), 'Selected HTTPS binding changed before preview'.$recovery);
+        Native::require(
+            $selectedBinding === null || DomainBinding::lookup(
+                $supplier,
+                $target,
+                null,
+                includeInstance: true
+            )['binding'] === $selectedBinding,
+            'Selected HTTPS binding changed before preview'.$recovery
+        );
         Native::require($target->isolated || $binding !== null, 'Enroll the primary domain before preview');
-        $host = $binding['host'] ?? $project.'.localhost';
-        $routes = [$host => [$website, '']];
-        $named = $binding['named_app'] ?? null;
-        if ($named !== null) {
-            $declaration = $profile['https_named_app'] ?? null;
-            Native::require(
-                is_array($declaration) && ($declaration['slug'] ?? null) === $named['slug'],
-                'Declare the assigned named app in the selected checkout'
-            );
-            $backend = self::backend($declaration);
-            Native::require($backend[0] !== $website[0], 'Named app requires its own Compose backend service');
-            $routes[$named['host']] = [$backend, self::APP_SUFFIX];
-        }
-        foreach ($routes as $name => [[$service, $network, $port], $suffix]) {
+        $routes = self::routes($profile, $selectedBinding ?? [
+            'host' => $binding['host'] ?? $project.'.localhost', 'named_apps' => $binding['named_apps'] ?? []
+        ]);
+        foreach ($routes as $suffix => [$name, [$service, $network, $port], $tool]) {
             IngressSupplier::https(
                 static fn () => Ingress::ready($supplier),
                 static fn (): string => Ingress::checkLeaf($supplier, $name),
@@ -93,6 +86,7 @@ final class IngressPreview
                     $binding['id'] ?? '',
                     $leaf,
                     $suffix,
+                    $tool,
                     $command,
                     $environment
                 ),
@@ -102,6 +96,128 @@ final class IngressPreview
         }
 
         return $urls;
+    }
+
+    /**
+     * Matches declared backends to the exact app assignments and granted tool hosts
+     *
+     * @phpstan-param array<string,mixed> $profile
+     * @phpstan-param array<string,mixed> $binding
+     * @return array<string,array{string,array{string,string,int},string|null}>
+     */
+    public static function routes(array $profile, array $binding): array
+    {
+        $named = $profile['https_named_apps'] ?? [];
+        if (array_key_exists('https_named_app', $profile)) {
+            Native::require(!array_key_exists('https_named_apps', $profile), 'Declare named apps only once');
+            $named = [$profile['https_named_app']];
+        }
+        Native::require(is_array($named) && array_is_list($named), 'Declare named apps as a list');
+        $website = self::backend($profile['https_preview'] ?? null);
+        $routes = ['' => [$binding['host'], $website, null]];
+        $backends = [$website[0] => true];
+        $appHosts = $binding['named_apps'];
+        foreach ($named as $declaration) {
+            $slug = is_array($declaration) ? ($declaration['slug'] ?? null) : null;
+            Native::require(is_string($slug) && isset($appHosts[$slug]), 'Named HTTPS declaration is not assigned');
+            $backend = self::backend($declaration);
+            Native::require(!isset($backends[$backend[0]]), 'Each app requires its own Compose backend service');
+            $backends[$backend[0]] = true;
+            $routes['-app-'.$slug] = [$appHosts[$slug], $backend, null];
+            unset($appHosts[$slug]);
+        }
+        Native::require($appHosts === [], 'Declare each assigned named app in the selected checkout');
+        $tools = $profile['https_tools'] ?? [];
+        Native::require(is_array($tools), 'Invalid HTTPS tool declarations');
+        $grants = array_column($binding['tools'] ?? [], 'host', 'name');
+        $grants['mailpit'] = $binding['mailpit'] ?? null;
+        // A legacy list declares names for a project-owned gateway, not managed endpoints.
+        $endpoints = [];
+        foreach (array_is_list($tools) ? [] : $tools as $name => $declaration) {
+            Native::require(
+                is_string($name) && ($name === 'mailpit' || DomainTool::validName($name)),
+                'Invalid HTTPS tool name'
+            );
+            $backend = self::backend($declaration);
+            $endpoint = implode(':', $backend);
+            Native::require(
+                !isset($backends[$backend[0]]) && !isset($endpoints[$endpoint]),
+                'HTTPS tools require distinct private endpoints, separate from app services'
+            );
+            $endpoints[$endpoint] = true;
+            if (isset($grants[$name])) {
+                $routes['-tool-'.$name] = [$grants[$name], $backend, $name];
+            }
+        }
+
+        return $routes;
+    }
+
+    /**
+     * Lists the saved overlays for the selected checkout, including the legacy single app
+     *
+     * @return array<string,string>
+     */
+    public static function overlays(string $state): array
+    {
+        $files = [];
+        if (!is_dir($state)) {
+            return $files;
+        }
+        $entries = scandir($state);
+        Native::require($entries !== false, 'Cannot inspect the selected preview directory');
+        foreach ($entries as $directory) {
+            $path = $state.'/'.$directory.'/compose.json';
+            if (
+                preg_match('/^ingress-preview((?:-app|-(?:app|tool)-[a-z0-9-]+)?)$/D', $directory, $match)
+                && Native::exists($path)
+            ) {
+                Native::require(is_file($path) && realpath($path) === $path, 'Aliased Compose file: '.$path);
+                $files[$match[1]] = $path;
+            }
+        }
+
+        return $files;
+    }
+
+    /**
+     * Checks that a project does not claim names reserved for its generated overlays
+     *
+     * @phpstan-param array<string,mixed> $model
+     */
+    public static function checkModel(array $model): void
+    {
+        foreach (array_keys($model['services'] ?? []) as $key) {
+            Native::require(
+                !preg_match('/^(?:fight-https-preview|fight-preview-relay)(?:-|$)/D', (string) $key),
+                'Preview service key is already in use: '.$key
+            );
+        }
+        Native::require(
+            !array_key_exists(self::INGRESS_NETWORK, $model['networks'] ?? []),
+            'Preview network key is already in use: '.self::INGRESS_NETWORK
+        );
+    }
+
+    /**
+     * Removes obsolete gateways and relays on the exact selected Compose project
+     *
+     * @phpstan-param list<string> $command
+     * @phpstan-param array<string,string> $environment
+     * @phpstan-param array<string,mixed> $routes
+     */
+    public static function withdraw(
+        Installation $target,
+        string $state,
+        array $command,
+        array $environment,
+        array $routes
+    ): void {
+        foreach (array_diff_key(self::overlays($state), $routes) as $suffix => $overlay) {
+            Native::run([...$command, '--file', $overlay, 'rm', '--stop', '--force',
+                self::GATEWAY.$suffix, self::RELAY.$suffix], $target->checkout, $environment);
+            Native::require(unlink($overlay), 'Cannot remove withdrawn preview overlay');
+        }
     }
 
     /**
@@ -137,6 +253,7 @@ final class IngressPreview
         string $bindingId,
         string $certificateDirectory,
         string $suffix,
+        ?string $tool,
         ?array $command,
         ?array $environment
     ): void {
@@ -156,13 +273,7 @@ final class IngressPreview
         // Include inactive services: Compose can merge their keys before applying profiles.
         $model = Native::query([...$command, '--profile', '*', 'config', '--format=json'], $checkout, $environment);
         $services = $model['services'] ?? [];
-        foreach ([self::GATEWAY, self::RELAY, self::GATEWAY.self::APP_SUFFIX, self::RELAY.self::APP_SUFFIX] as $key) {
-            Native::require(!array_key_exists($key, $services), 'Preview service key is already in use: '.$key);
-        }
-        Native::require(
-            !array_key_exists(self::INGRESS_NETWORK, $model['networks'] ?? []),
-            'Preview network key is already in use: '.self::INGRESS_NETWORK
-        );
+        self::checkModel($model);
         $backend = $services[$service] ?? [];
         $privateNetwork = $project.'_'.$network;
         Native::require(
@@ -175,6 +286,7 @@ final class IngressPreview
                 || in_array((string) $port, $backend['expose'] ?? [], true)),
             'Preview profile must select the checkout-owned HTTP service, private network and port'
         );
+        Native::require($tool === null || empty($backend['ports']), 'HTTPS tool backends must not publish host ports');
         $ids = Native::lines(Native::run(
             [...$command, 'ps', '--status', 'running', '--quiet', $service],
             $checkout,
@@ -184,6 +296,10 @@ final class IngressPreview
         Native::require($ids !== [], 'Start the selected checkout before preview');
         Native::require(count($ids) === 1, 'Preview requires exactly one running container for the selected service');
         [$container] = Native::query([...$docker, 'inspect', '--type', 'container', $ids[0]], $checkout);
+        Native::require(
+            $tool === null || empty($container['HostConfig']['PortBindings']),
+            'Running HTTPS tool backend must not publish host ports'
+        );
         $labels = $container['Config']['Labels'] ?? [];
         $endpoint = $container['NetworkSettings']['Networks'][$privateNetwork] ?? [];
         $id = $container['Id'] ?? '';
@@ -225,6 +341,32 @@ final class IngressPreview
             fileowner($socket) === posix_getuid() && (fileperms($socket) & 0077) === 0,
             'Preview socket directory must be private to the runtime owner'
         );
+        $toolHeaders = '';
+        $toolOrigin = '';
+        if ($tool !== null) {
+            Native::writePrivate($config.'/proxy-headers.inc', Native::read(
+                dirname(__DIR__, 2).'/etc/docker/ingress/proxy-headers.conf'
+            ));
+            $toolOrigin = <<<NGINX
+                set \$tool_origin \$http_origin;
+                if (\$http_origin = "") { set \$tool_origin "https://$host"; }
+                if (\$tool_origin != "https://$host") { return 403; }
+                NGINX;
+            $toolHeaders = <<<'NGINX'
+                include /etc/fight-preview/proxy-headers.inc;
+                proxy_redirect off;
+                proxy_next_upstream off;
+                NGINX;
+            if ($tool === 'mailpit') {
+                $toolHeaders .= <<<'NGINX'
+                     proxy_http_version 1.1;
+                     proxy_set_header Upgrade $http_upgrade;
+                     proxy_set_header Connection "upgrade";
+                     proxy_set_header Sec-WebSocket-Key $http_sec_websocket_key;
+                     proxy_set_header Sec-WebSocket-Version $http_sec_websocket_version;
+                    NGINX;
+            }
+        }
         Native::writePrivate($config.'/nginx.conf', strtr(<<<'NGINX'
             pid /tmp/nginx.pid;
             error_log stderr;
@@ -243,13 +385,16 @@ final class IngressPreview
                     ssl_certificate_key /etc/nginx/certs/localhost-key.pem;
                     if ($http_host != "@HOST@") { return 421; }
                     if ($ssl_server_name != "@HOST@") { return 421; }
+                    if ($request !~ "^[^ ]+ /") { return 421; }
+                    @TOOL_ORIGIN@
                     location / {
                         proxy_pass http://unix:/run/fight-preview/backend.sock;
                         proxy_set_header Host $http_host;
+                        @TOOL_HEADERS@
                     }
                 }
             }
-            NGINX, ['@HOST@' => $host])."\n");
+            NGINX, ['@HOST@' => $host, '@TOOL_ORIGIN@' => $toolOrigin, '@TOOL_HEADERS@' => $toolHeaders])."\n");
         // Resolve the backend only inside the checkout bridge; the shared gateway has no backend DNS path.
         Native::writePrivate($config.'/relay.conf', strtr(<<<'NGINX'
             pid /tmp/nginx.pid;
@@ -285,6 +430,11 @@ final class IngressPreview
             rm -f /run/fight-preview/backend.sock
             exec nginx -c /etc/fight-preview/relay.conf -g 'daemon off;'
             SH;
+        $offer = match ($tool) {
+            null     => [],
+            'mailpit' => ['FIGHT_MAILPIT_CHECKOUT' => $bindingId],
+            default  => ['FIGHT_LOCAL_TOOLS' => $tool]
+        };
         Native::writePrivate($overlay, Native::json([
             'services' => [
                 $gatewayService => $common + [
@@ -295,7 +445,8 @@ final class IngressPreview
                         'FIGHT_LOCAL_CHECKOUT' => $bindingId,
                         'VIRTUAL_HOST'         => $host,
                         'VIRTUAL_PROTO'        => 'https',
-                        'VIRTUAL_PORT'         => '8443'
+                        'VIRTUAL_PORT'         => '8443',
+                        ...$offer
                     ],
                     'networks'    => [self::INGRESS_NETWORK],
                     'volumes'     => [
