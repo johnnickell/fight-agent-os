@@ -182,7 +182,9 @@ checkouts nor ordinary registration inherit or change it. Use `--mailpit off` wi
 plan withdrawal of only the inbox grant. For either change, follow [stop, apply and restart](#apply-a-tool-grant-change).
 The runtime must still offer the inbox; see the [Mailpit runbook](LOCAL_INGRESS.md#mailpit-inboxes).
 
-To pause a managed TASK inbox and keep its grant and stored mail, use `fight-project SLUG stop TASK-NNNNN`.
+To pause a managed TASK inbox, use `fight-project SLUG stop TASK-NNNNN`. It keeps the volumes, binding
+and grants, but stops Mailpit and discards any mail in memory-backed (`tmpfs`) storage. Save any captured
+mail you need before stopping unless the inbox stores it durably.
 An eligible managed TASK `down` instead removes disposable data and retires the binding and its grants;
 see the [managed runbook](PROJECT_ENVIRONMENTS.md) for authorized retirement. Application-owned worktree
 `bin/down` removes the disposable inbox but keeps its grant until [explicit retirement](#retire-a-worktree-binding).
@@ -215,7 +217,8 @@ declaration. For either change, follow [stop, apply and restart](#apply-a-tool-g
    grant while any of that checkout's HTTPS gateways is still running. Stop does not change the saved grant.
    - **Managed preview:** Run `fight-project SLUG stop TASK-NNNNN` (or `fight-project SLUG stop --main`).
      This stops the selected Compose project, including the site, named app and tool gateways. Stopping
-     just the tool gateway is not enough. Do not use `down`; keep the checkout, binding and data for restart.
+     just the tool gateway is not enough. Use `stop`, not `down`, to keep the checkout, binding, grants and
+     volumes for restart. Save any captured mail you need from a memory-backed inbox before stopping.
    - **Application-owned gateway:** Stop only the owning TLS gateway using the project's supported command.
      For Agent OS Mailpit, use the [application-owned gateway stop](LOCAL_INGRESS.md#mailpit-inboxes).
 2. From the same supplier, run `./bin/local-domain apply /absolute/path/printed/by/plan.json` with the reviewed

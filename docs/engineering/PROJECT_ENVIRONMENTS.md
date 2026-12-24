@@ -24,7 +24,7 @@ if it uses a separate existing domain supplier, set `FIGHT_INGRESS_SUPPLIER` to 
 | `fight-project project-symfony up TASK-00040` | Start services, wait for readiness, and report verified HTTPS URLs when enrolled. |
 | `fight-project project-symfony status TASK-00040` | Read service status without allocating or starting anything. |
 | `fight-project project-symfony logs TASK-00040` | Read recent service logs. Handle logs privately. |
-| `fight-project project-symfony stop TASK-00040` | Withdraw live routes; keep stored data, the binding and its grants, and the checkout for restart. |
+| `fight-project project-symfony stop TASK-00040` | Stop services and withdraw live routes. Keep the checkout, binding, grants and volumes, but not memory-backed (`tmpfs`) contents. |
 | `fight-project project-symfony down TASK-00040` | Withdraw live routes and remove disposable resources. With qualifying retirement evidence, retire the binding and its grants, then remove eligible source. |
 | `fight-project project-symfony exec TASK-00040 api php --version` | Run a command in the selected running service, without a terminal. Pass input, output and exit status through unchanged. |
 | `fight-project project-symfony output TASK-00040` | Report the selected host output directory as `runtime_output` in JSON. Do not create it. |
@@ -174,8 +174,8 @@ exact session: complete decisions are retained, and uncertain history must be re
 
 Own the Compose files, services and health checks in the project. Use default Compose names for owned images,
 volumes and networks. Declare shared storage and networks external. New isolated TASK volumes are disposable
-on `down` for both delivery and QA. Main `down` keeps its volumes and source. `stop` retains the environment,
-but tmpfs contents need not survive. Libraries without Compose can use Git alone.
+on `down` for both delivery and QA. Main `down` keeps its volumes and source. Save any captured Mailpit
+messages you need before `stop` unless the inbox stores them durably. Libraries without Compose can use Git alone.
 
 ### Supply selected inputs to Compose
 
