@@ -4,8 +4,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { Type } from 'typebox';
 import { SessionManager, type ExtensionAPI, type ExtensionContext } from '@earendil-works/pi-coding-agent';
 import { adoptCandidate, adoptScope, buildCheckpoint, buildProjectSelection, buildResumeHandoffs, buildTaskDir, checkBuildOwner, claimBuild, confirmedScopeEdits, intakeRun, intakeType, ownsBuild, pendingRevision, prepareReopening, prepareRestoration, projectSwitchType, recordedSimplifyLimits, recoveredPublications, releaseBuilds, releaseSettledSyncBuilds, resolveBuild, revisionEdits, selectBuildProject, workOwner } from './build/repair-owner.mjs';
-import { allowanceType, attemptEntry, buildRepairCount, historyCandidate, outstandingAttempt } from './build/history.mjs';
-import { directRepairIncrease, repairApprovalError, saveRepairAllowance } from './build/repair-approval.ts';
+import { attemptEntry, buildRepairCount, historyCandidate, outstandingAttempt } from './build/history.mjs';
 import { activeSimplify, simplifyAttempt, simplifyType } from './build/simplify.mjs';
 import { originRepo, simplifyPR } from './build/publication.mjs';
 import { git, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, worktreeRoots } from './build/target.mjs';
@@ -172,9 +171,8 @@ export default function installWorkflow(pi: ExtensionAPI) {
   type RecoveredBuild = Awaited<ReturnType<typeof resolveBuild>>;
   type Revision = { text: string; limits?: string };
   type SimplifyRequest = { text: string; noPush: boolean };
-  type RepairIncrease = NonNullable<ReturnType<typeof directRepairIncrease>>;
   type PendingBuild = { run: RecoveredBuild; requestedCheckout?: string; revision?: Revision; afterTurn?: boolean;
-    simplify?: SimplifyRequest; interpretedRequest?: string; increase?: RepairIncrease };
+    simplify?: SimplifyRequest; interpretedRequest?: string };
   type Recovery = false | { run: RecoveredBuild; approvedEdits?: string };
   let pendingBuild: PendingBuild | undefined;
   let candidateInput: { manager: ExtensionContext['sessionManager']; text: string } | undefined;
@@ -251,10 +249,10 @@ export default function installWorkflow(pi: ExtensionAPI) {
     const repairSteps = repairLimitSteps(run);
     return `${start} ${settled} Repair accounting for continuation: ${counts(run)}. Recovery does not debit a repair.${scope}${published} ${next} Do not repeat settled effects or infer acceptance from an outcome.${revision ? ` Carry every operator limit into the assignment and later stages. Confirmation of local work does not authorize publication.${revisionLimits(revision)}\n\nOperator's requested revision:\n${revision.text}` : ''}${repairSteps ? `\nOnly if a defect still needs a repair after the finding check and none are available, show the operator these steps. Use a different total if the operator explicitly requests a valid one. Do not enter the commands on their behalf.${repairSteps}` : ''}`;
   };
-  const locateBuild = (ctx: ExtensionContext, task: string, initialCheckout?: string, simplify = false, repairIncrease = false,
+  const locateBuild = (ctx: ExtensionContext, task: string, initialCheckout?: string, simplify = false,
     candidateApproval?: { head: string; paths: string[]; reason: string; decision: string }) => {
     const manager = ctx.sessionManager, directory = manager.getSessionDir();
-    return resolveBuild({ cwd: ctx.cwd, task, current: sessionId, initialCheckout, simplify, repairIncrease, candidateApproval,
+    return resolveBuild({ cwd: ctx.cwd, task, current: sessionId, initialCheckout, simplify, candidateApproval,
       find: (cwd: string, id: string) => (cwd === ctx.cwd && id === manager.getSessionId() ? manager.getSessionFile() : undefined) ??
         SessionManager.findById(cwd, id, directory) ?? SessionManager.findById(cwd, id) });
   };
@@ -322,31 +320,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
   };
   const restorationPath = (run: RecoveredBuild) => run.publication?.removed ||
     (run.restoration && run.restoration.afterEntry === run.latest);
-  const resumeRecovered = async (ctx: ExtensionContext, { run, requestedCheckout, revision, simplify, interpretedRequest, increase }: PendingBuild): Promise<Recovery> => {
-    if (increase) {
-      const manager = ctx.sessionManager, current = await locateBuild(ctx, run.task, undefined, false, true);
-      const entries = manager.getEntries();
-      const checkpoint = () => manager.getEntries().findLast(entry => entry.type === 'custom' && buildCheckpoint(entry) &&
-        entry.data?.task === run.task && (!attemptEntry(entry) || entry.data.workflow === 'build'))?.id;
-      if (!isDeepStrictEqual(run, current) || manager.getSessionId() !== run.parent || manager.getSessionFile() !== run.file ||
-          checkpoint() !== run.checkpoint || !ownsBuild(run.taskDir, run.parent, run.run)) {
-        throw Error('The original Build or its saved approval changed. Recheck the owning session before retrying.');
-      }
-      const replay = entries.findLast(entry => entry.type === 'custom' && entry.customType === allowanceType &&
-        entry.data?.task === run.task && entry.data?.inputKey === increase.key);
-      if (replay) {
-        ctx.ui.notify(`${run.task}: this increase was already recorded; nothing changed. ${counts(run)}.${repairLimitSteps(run)}`, 'info');
-        // Only continue a replay if nothing superseded the approval, including any stage dispatch.
-        if (!increase.resume || replay.id !== run.checkpoint) return false;
-      } else {
-        if (!Number.isSafeInteger(increase.amount) || increase.amount < 1) throw Error('build-repair-limit-invalid');
-        const total = increase.additive ? run.limit + increase.amount : increase.amount;
-        saveRepairAllowance(pi, ctx, run.task, total, increase.key);
-        run = { ...run, limit: total, checkpoint: checkpoint() };
-        if (!increase.resume) return false;
-      }
-      if (!hasSkill('build')) throw Error('The increase is saved. Load the Build skill before continuing.');
-    }
+  const resumeRecovered = async (ctx: ExtensionContext, { run, requestedCheckout, revision, simplify, interpretedRequest }: PendingBuild): Promise<Recovery> => {
     const checkCleanupLimits = (verified: RecoveredBuild, restoring = false) => {
       if (!simplify) return;
       const limits = recordedSimplifyLimits(verified.ledger, verified.task, ctx.sessionManager.getEntries(), interpretedRequest);
@@ -427,7 +401,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
       ctx.ui.notify('Build paused. No worker started and Pi did not change your edits.', 'info');
       return false;
     }
-    if (!await selectRecovered(ctx, current, requestedCheckout, { edits: approvedEdits, chooseProject: !revision && !simplify && !increase })) return false;
+    if (!await selectRecovered(ctx, current, requestedCheckout, { edits: approvedEdits, chooseProject: !revision && !simplify })) return false;
     if (pendingScope?.legacy) confirmedScopeEdits.set(manager, pendingScope);
     saveSimplify(current);
     return { run: current, approvedEdits };
@@ -549,8 +523,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
             adopted = true;
             showRecovered(next, recovered.run);
             await next.sendUserMessage(recoveryPrompt(next, recovered, revision));
-          } catch (error) { next.ui.notify(pending.increase ? repairApprovalError(error, run.task) :
-            error instanceof Error ? error.message : 'Build continuation unavailable.', 'warning'); }
+          } catch (error) { next.ui.notify(error instanceof Error ? error.message : 'Build continuation unavailable.', 'warning'); }
         } });
       } catch (error) { if (!adopted) ctx.ui.notify(error instanceof Error ? error.message : 'Pi session switch unavailable.', 'warning'); }
       finally {
@@ -583,7 +556,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
         throw Error('No current interactive operator request for candidate adoption in this terminal');
       }
       if (!hasSkill('build') || pendingBuild) throw Error('Load the Build skill in the original idle Build before adoption');
-      const run = await locateBuild(ctx, task, undefined, false, false, { head, paths, reason, decision: input.text });
+      const run = await locateBuild(ctx, task, undefined, false, { head, paths, reason, decision: input.text });
       if (signal?.aborted || input !== candidateInput || run.parent !== manager.getSessionId() || run.file !== manager.getSessionFile()) {
         throw Error('Candidate adoption needs the original saved Build. Open that session and continue there without changing Git.');
       }
@@ -616,28 +589,6 @@ export default function installWorkflow(pi: ExtensionAPI) {
     if (ctx.mode === 'tui' && event.source === 'interactive' && !childFactory && !event.images?.length &&
         !event.streamingBehavior && ctx.isIdle() && event.text.trim() && !event.text.startsWith('/')) {
       candidateInput = { manager: ctx.sessionManager, text: event.text };
-    }
-    const increase = ctx.mode === 'tui' && event.source === 'interactive' && !childFactory && !event.images?.length
-      ? directRepairIncrease(event.text) : undefined;
-    if (increase) {
-      const tasks = [...new Set(ctx.sessionManager.getEntries().flatMap(entry => attemptEntry(entry) && entry.type === 'custom' &&
-        entry.data?.workflow === 'build' && entry.data.parent === sessionId ? [entry.data.task as string] : []))];
-      const task = increase.task ?? (tasks.length === 1 && (!workflow.taskId || workflow.taskId === tasks[0]) ? tasks[0] : undefined);
-      try {
-        if (!task) throw Error('Which Build should receive the increase? Include its TASK ID (for example, “add three repairs for TASK-00001”).');
-        if (pendingBuild || !ctx.isIdle() || event.streamingBehavior) throw Error('Wait for the active Pi operation before increasing the repair allowance.');
-        if (!ctx.sessionManager.getSessionFile()) throw Error('A repair increase needs a saved Pi session.');
-        const run = await locateBuild(ctx, task, undefined, false, true);
-        if (!run.previous) throw Error('build-repair-history-required');
-        if (pendingBuild || !ctx.isIdle()) throw Error('Wait for the active Pi operation before increasing the repair allowance.');
-        checkBuildOwner(run.taskDir, sessionId);
-        if (run.parent !== sessionId) queueBuildSwitch({ run, increase });
-        else {
-          const recovered = await resumeHere(ctx, { run, increase });
-          if (recovered) return { action: 'transform' as const, text: recoveryPrompt(ctx, recovered) };
-        }
-      } catch (error) { ctx.ui.notify(repairApprovalError(error, task), 'warning'); }
-      return { action: 'handled' as const };
     }
     try {
       if (ctx.mode === 'tui' && event.source === 'interactive' && event.text.startsWith('/skill:work ')) {
