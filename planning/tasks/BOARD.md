@@ -27,6 +27,9 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
+| 6 | [TASK-00838](00838-TASK.md) | Expose verified relay identity for managed HTTPS previews | — (standalone chore) | ready-for-agent | — | — |
+| 6 | [TASK-00839](00839-TASK.md) | Make QA responsible for preparing and retiring disposable fixtures | — (standalone chore) | ready-for-agent | — | — |
+| 6 | [TASK-00840](00840-TASK.md) | Support private HTTPS tools and multiple named apps per project | — (standalone chore) | ready-for-agent | — | — |
 | 8 | [TASK-00086](00086-TASK.md) | Complete Wayfinder decisions and handoff readiness | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
 | 9 | [TASK-00088](00088-TASK.md) | Create and revise EPIC and TICKET artifacts | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
 | 11 | [TASK-00327](00327-TASK.md) | Reconcile and inspect managed static Skills | [TICKET-00086 — Manage versioned Harness resources](../tickets/00086-TICKET.md) | ready-for-agent | — | — |
