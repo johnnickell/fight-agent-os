@@ -843,4 +843,5 @@
 | [TASK-00838](00838-TASK.md) | Expose verified relay identity for managed HTTPS previews | ready-for-agent | — |
 | [TASK-00839](00839-TASK.md) | Make QA responsible for preparing and retiring disposable fixtures | done | — |
 | [TASK-00840](00840-TASK.md) | Support private HTTPS tools and multiple named apps per project | ready-for-agent | — |
+| [TASK-00841](00841-TASK.md) | Isolate ingress fixtures in Work and QA | ready-for-agent | — |
 <!-- /planning:records -->
