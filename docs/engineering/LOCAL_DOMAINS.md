@@ -82,8 +82,9 @@ checkout, never the zone owner's runtime or the shared DNS, trust, or certificat
 
 ### Assign a named app in the zone owner's checkout
 
-Bind the zone owner's primary checkout first. From the supplier checkout, preview and apply a separate
-same-checkout assignment. Only the local operator applies it:
+Bind the zone owner's primary checkout first. From the supplier checkout, preview a separate same-checkout
+assignment. Before applying, check whether the write requires a [registry upgrade](#upgrade-and-hold).
+Only the local operator applies it:
 
 ```sh
 ./bin/local-domain plan --project-root /absolute/zone-owner --app-slug architecture --same-checkout
@@ -92,54 +93,66 @@ same-checkout assignment. Only the local operator applies it:
 
 Check `zone_owner`, `app_slug`, `primary_name`, `worktree_name`, and `checkout_names` (existing website
 hosts mapped to their new app hosts). Without `--same-checkout` or `--app-project-root`, the preview still
-only reserves a name. `--same-checkout` cannot be combined with `--app-project-root`. Each zone owner can
-assign one same-checkout app. Apply saves the assignment without starting services or adding a binding,
+only reserves a name. `--same-checkout` cannot be combined with `--app-project-root`. Preview and apply
+once for each distinct app slug. Apply saves the assignment without starting services or adding a binding,
 Compose project or UUID. The website keeps its original name. For Fight Systems the app's primary name is
 `architecture.local.fight.systems` and its TASK name is `{wt-slug}-architecture.local.fight.systems`.
 Mailpit and named tools keep their own flags and names; conflicting names are refused.
 
-Keep the website's `https_preview` in the consumer's `etc/local-tooling.json`. Add an `https_named_app`
-object with `slug`, `service`, `network` and numeric `port`, for example:
+Keep the website's `https_preview` in the consumer's `etc/local-tooling.json`. Add each assigned app to
+`https_named_apps`, for example:
 
 ```json
-{"slug":"architecture","service":"catalog","network":"private","port":3000}
+{
+  "https_named_apps": [
+    {"slug":"architecture","service":"catalog","network":"private","port":3000},
+    {"slug":"docs","service":"docs","network":"private","port":8080}
+  ]
+}
 ```
+
+You can keep the `https_named_app` object for one app. Use `https_named_apps` instead when adding another.
 
 Use the real Compose service, checkout-owned private bridge, and declared container port. The app must use
 a different service from the website. Start both backends with the consumer's scoped `bin/up`. From the
 supplier checkout, use `local-domain ensure --project-root "$project_root" --worktree "$checkout"` and pass
 its `id:host` to `ingress preview --consumer-root "$project_root" --worktree "$checkout" --expect-binding "$binding_id:$binding_host"`.
-Omit `--worktree` for the primary. `ensure` returns `named_app.slug` and `named_app.host` when assigned;
-preview prints each URL only after its HTTPS check succeeds. Reuse the enrolled zone leaf. The two exact
-names have separate gateway and relay pairs in one Compose project. A stopped or missing backend can
-make its own URL unavailable; it does not send that hostname to the other backend. A failed preview can
-leave one or both pairs running. After replacing a backend, rerun preview. For external or Herd
-front doors, qualify or render both exact names before advertising them.
+Omit `--worktree` for the primary. `ensure` returns `named_apps`, a map from slug to exact hostname.
+For managed projects use [`fight-project up`](PROJECT_ENVIRONMENTS.md#supply-selected-inputs-to-compose)
+instead. Reuse the enrolled zone leaf. Each exact name has its own gateway and relay pair in one Compose
+project. A stopped or missing backend does not send its hostname to another backend, and no URL is reported
+as verified for a missing backend. A failed preview can leave earlier pairs running. After replacing a
+backend, rerun preview. For external or Herd front doors, qualify or render the exact names before advertising them.
 
-For a TASK, use the consumer's `bin/down --worktree "$checkout"`; its scoped teardown must remove Compose
-orphans (both preview pairs). Use [lookup](#look-up-one-existing-checkout-binding) for the exact checkout
-and read `binding.host` and `binding.named_app.host` from the bound result to verify both routes are gone.
-Down leaves the binding intact. To retire it, follow [the retirement procedure](#retire-a-worktree-binding),
-checking `previous_host` and `previous_named_app_host`. Retirement keeps the zone assignment and every peer binding.
+For a managed TASK, use `fight-project SLUG stop TASK-NNNNN` to withdraw routes and keep the binding for
+restart. Use the [managed runbook](PROJECT_ENVIRONMENTS.md) for authorized retirement. For a standalone TASK
+preview, use the consumer's `bin/down --worktree "$checkout"`; its scoped teardown must remove Compose
+orphans (all preview pairs). Use [lookup](#look-up-one-existing-checkout-binding) for the exact checkout
+and read `binding.host` and `binding.named_apps` from the bound result to verify its routes are gone.
+To retire a standalone binding after runtime teardown, follow [the retirement procedure](#retire-a-worktree-binding),
+checking `previous_host` and `previous_named_apps`. Retirement keeps the zone assignment and every peer binding.
 
 #### Upgrade and hold
 
-Existing v1 and v2 registries are readable and remain unchanged until an explicit write. Before first use,
-coordinate a maintenance window, back up the registry privately, and upgrade **all** registry readers,
-writers, ingress renderers, and launchers sharing that registry. Put the matching renderer in service for
-the installed front door before the first v3 apply. The old renderer cannot interpret v3's shared
-zone ownership and can still render legacy claims. Refresh any owner gateways that do not present their
-native binding ID before enabling the new assignment. Stop if any required consumer cannot upgrade.
+Existing v1–v3 registries remain readable without a write: the tools normalize v3's single `named_app`
+assignment in memory. The first same-checkout assignment upgrades a v1 or v2 registry to v3. Applying a
+second assignment for the same project upgrades the whole registry to v4 and writes all same-checkout
+assignments as `named_apps` lists. It does not rewrite checkout IDs, hosts or tool grants.
 
-The first same-checkout apply upgrades the entire shared registry to v3. Older PHP readers, writers, and
-preview launchers that only support v1 and v2 reject it. Re-preview older plans after the upgrade. Old
-front-door includes do not gain the new names automatically. No DNS, CA or leaf change is needed for an
-already enrolled zone.
+Before **either** upgrade, coordinate a maintenance window and back up the registry privately. Upgrade all
+registry readers, writers, launchers and ingress renderers sharing it. Put the matching supplier renderer
+into service in the existing front-door mode before applying. Readers that support only v1/v2 reject v3,
+and their renderers cannot interpret its shared-zone ownership. Refresh any owner gateways that do not
+present their native binding ID before the first v3 assignment. Readers that support only v1–v3 reject
+v4, and their renderers cannot authorize its managed routes. For a configured supplier, `apply` checks its
+local ingress configuration before writing v4. This does not check other readers or prove that the live
+renderer has reloaded. Stop if a required consumer cannot upgrade. Re-preview older plans after the
+upgrade and qualify new exact names at the front door. No DNS, CA or leaf change is needed for an enrolled zone.
 
-Before reverting tooling, check the current version of the shared registry and the installed front door.
-Revert without editing the registry only if the earlier tooling supports both. Once any zone owner has
-written v3 to the shared registry, **hold on compatible tooling**, even if you have not applied the
-assignment you are preparing. If needed, stop the affected previews with their scoped down commands.
+Before reverting tooling, check the current shared registry version and installed front door. **Hold on
+compatible tooling** after either upgrade, even if another zone owner applied it. Revert without editing
+the registry only if the earlier tooling supports both. If needed, use `fight-project stop` with the exact
+managed selection, or the application's scoped teardown for a standalone preview.
 Do not restore an older snapshot over later bindings or retirement results: that could resurrect a binding
 and discard its proof. Any registry restore needs a separately coordinated maintenance recovery with all
 dependents reconciled.
@@ -149,7 +162,9 @@ dependents reconciled.
 Every binding defaults to off, including existing TASK bindings. The primary name is `https://mail.local.{domain}`;
 for `https://{wt-slug}.local.{domain}`, the inbox is `https://mail-{wt-slug}.local.{domain}`.
 For an assigned app whose runtime already supports inboxes, `mail-` prefixes its full app label, if the
-result fits DNS limits. A generic project preview does not offer Mailpit.
+result fits DNS limits. Standalone `ingress preview` does not offer Mailpit. Managed `fight-project up`
+offers it when the selected checkout [declares a Mailpit endpoint](PROJECT_ENVIRONMENTS.md#supply-selected-inputs-to-compose)
+and has a current grant.
 Before applying the first worktree inbox choice (`on` or `off`), follow the
 [ingress rollout order](LOCAL_INGRESS.md#mailpit-inboxes). Older registry readers reject a worktree inbox
 setting even when it is off, so update the operator and consumer readers and the matching supplier before apply.
@@ -159,18 +174,21 @@ also add `--project-root /absolute/canonical/app` to `plan`:
 
 ```sh
 ./bin/local-domain plan --worktree /absolute/checkout --task TASK-NNNNN --mailpit on
-./bin/local-domain apply /absolute/path/printed/by/plan.json
 ```
 
 For the primary inbox, use `plan --primary --mailpit on` instead. Confirm the exact checkout, `mailpit_url`,
-and previous and next state before applying. The choice is tied to that binding and native Compose project;
-neither peer checkouts nor ordinary registration inherit or change it. Stop only the selected TLS gateway
-before applying a changed binding. DNS, certificates, trust and running containers are unchanged by apply.
-The runtime must separately offer the inbox; see the [ingress runbook](LOCAL_INGRESS.md#mailpit-inboxes).
+and previous and next state. The choice is tied to that binding and native Compose project; neither peer
+checkouts nor ordinary registration inherit or change it. Use `--mailpit off` with the same selection to
+plan withdrawal of only the inbox grant. For either change, follow [stop, apply and restart](#apply-a-tool-grant-change).
+The runtime must still offer the inbox; see the [Mailpit runbook](LOCAL_INGRESS.md#mailpit-inboxes).
 
-Use the same selection with `--mailpit off` and apply the fresh plan to withdraw only the inbox authorization.
-A normal stop or worktree down withdraws reachability without removing the choice. To remove the whole
-binding instead, follow [explicit retirement](#retire-a-worktree-binding). No alias or custom upstream is accepted.
+To pause a managed TASK inbox, use `fight-project SLUG stop TASK-NNNNN`. It keeps the volumes, binding
+and grants, but stops Mailpit and discards any mail in memory-backed (`tmpfs`) storage. Save any captured
+mail you need before stopping unless the inbox stores it durably.
+An eligible managed TASK `down` instead removes disposable data and retires the binding and its grants;
+see the [managed runbook](PROJECT_ENVIRONMENTS.md) for authorized retirement. Application-owned worktree
+`bin/down` removes the disposable inbox but keeps its grant until [explicit retirement](#retire-a-worktree-binding).
+No alias or custom upstream is accepted.
 
 ### Opt in to a named HTTPS tool
 
@@ -179,21 +197,36 @@ for that startup. Both are separate from the operator's authorization. No route 
 
 ```sh
 ./bin/local-domain plan --project-root /absolute/canonical/app --primary --tool s3 --tool-state on
-./bin/local-domain apply /absolute/path/printed/by/plan.json
 ```
 
 For a TASK, replace `--primary` with `--worktree /absolute/registered/checkout --task TASK-NNNNN`.
-Check the exact `checkout`, `tool_url`, and previous and next tool URL lists before applying. The primary
-gets `https://s3.local.{domain}` and a TASK gets `https://s3-{wt-slug}.local.{domain}`. An assigned child
-appends its slug before the zone, for example `https://s3-jobs.local.nickell.app` or
-`https://s3-task-00022-a1b2c3d4e5-jobs.local.nickell.app`.
+For Horizon, replace `--tool s3` with `--tool horizon`. Check the exact `checkout`, `tool_url`, and previous
+and next tool URL lists. The primary S3 tool gets `https://s3.local.{domain}` and a TASK gets
+`https://s3-{wt-slug}.local.{domain}`. An assigned child appends its slug before the zone, for example
+`https://s3-jobs.local.nickell.app` or `https://s3-task-00022-a1b2c3d4e5-jobs.local.nickell.app`.
 Names that collide with an app assignment, reservation, or another tool authorization are refused. Mailpit
 keeps its own names and flags. Tool plans accept a single declared label, not an alias, address or port.
 
-Stop the selected gateway before applying a change. To disable just that tool, preview and apply with
-`--tool-state off`; this still works if the project removed the declaration. Restart using the project's
-supported gateway command. Stopping the gateway alone leaves the saved choice intact. See [gateway
-setup and diagnosis](LOCAL_INGRESS.md#named-browser-tools).
+To disable just that tool, plan with `--tool-state off`; this still works if the project removed the
+declaration. For either change, follow [stop, apply and restart](#apply-a-tool-grant-change). See
+[gateway setup and diagnosis](LOCAL_INGRESS.md#named-browser-tools).
+
+### Apply a tool grant change
+
+1. If the selected checkout is running, stop it using the procedure for its gateway. Apply refuses a changed
+   grant while any of that checkout's HTTPS gateways is still running. Stop does not change the saved grant.
+   - **Managed preview:** Run `fight-project SLUG stop TASK-NNNNN` (or `fight-project SLUG stop --main`).
+     This stops the selected Compose project, including the site, named app and tool gateways. Stopping
+     just the tool gateway is not enough. Use `stop`, not `down`, to keep the checkout, binding, grants and
+     volumes for restart. Save any captured mail you need from a memory-backed inbox before stopping.
+   - **Application-owned gateway:** Stop only the owning TLS gateway using the project's supported command.
+     For Agent OS Mailpit, use the [application-owned gateway stop](LOCAL_INGRESS.md#mailpit-inboxes).
+2. From the same supplier, run `./bin/local-domain apply /absolute/path/printed/by/plan.json` with the reviewed
+   plan. Apply does not change DNS, certificates, trust or running containers. If it reports a stale plan,
+   make and review a fresh plan for the same checkout before retrying.
+3. After apply succeeds, start the same selection. For managed preview, run `fight-project SLUG up TASK-NNNNN`
+   (or `fight-project SLUG up --main`). It offers only the declared tools with current grants. For an
+   application-owned gateway, use the project's supported startup and any required tool option.
 
 ### Look up one existing checkout binding
 
@@ -230,8 +263,8 @@ Exit zero prints one JSON object:
 - `registry_id` is the registry UUID or null for a readable legacy registry with no identity. Pass a saved
   UUID as `--expect-registry` to require that registry; an identity-less legacy one cannot satisfy it.
 - A bound result has `binding.id` (checkout binding UUID), `binding.host` (exact website host), `binding.task`
-  (TASK ID or null for main) and `binding.compose_project`. `binding.named_app` is null or `{slug, host}`;
-  `binding.mailpit` is null or an exact hostname; `binding.tools` is a list of `{name, host}` objects. Inbox
+  (TASK ID or null for main) and `binding.compose_project`. `binding.named_apps` maps assigned slugs
+  to exact hostnames. `binding.mailpit` is null or an exact hostname; `binding.tools` is a list of `{name, host}` objects. Inbox
   and tool names are returned only when granted to that checkout's Compose project. These are not certificates,
   backend addresses or proof that any route is running. Do not infer a route from a missing grant.
 
@@ -247,16 +280,17 @@ use the saved proof and guarded retirement commands below.
 The [retirement flow](local-domains/README.md#worktree-binding-retirement) shows where the result commits and
 how the supplier holds verification through the consumer's cleanup.
 
-After [scoped worktree down](LOCAL_INGRESS.md#scoped-task-preparation-and-retirement) succeeds, run this from a
-compatible Fight supplier checkout while the selected worktree is still registered:
+Use the [managed runbook](PROJECT_ENVIRONMENTS.md) to retire a managed TASK. For application-owned
+teardown, after [scoped `bin/down`](LOCAL_INGRESS.md#scoped-task-preparation-and-retirement) succeeds,
+run this from a compatible Fight supplier checkout while the selected worktree is still registered:
 
 ```sh
 ./bin/local-domain plan --remove --worktree /absolute/registered/checkout
 ```
 
 For a different project add `--project-root /absolute/canonical/app` to `plan`. Confirm the exact `checkout`,
-`previous_host`, `previous_named_app_host`, `mailpit_url` and `previous_tool_urls`. Check that `next_host`
-and `next_named_app_host` are null and `next_tool_urls` is empty. **Before applying**, save the preview's complete `retirement` JSON object in private consumer state
+`previous_host`, `previous_named_apps`, `mailpit_url` and `previous_tool_urls`. Check that `next_host`
+is null and `next_named_apps` and `next_tool_urls` are empty. **Before applying**, save the preview's complete `retirement` JSON object in private consumer state
 outside disposable source. Keep it with the original supplier, repository, checkout, binding and runtime
 locator evidence. Do not reconstruct it from a hostname, Checkout UUID, plan filename or a later inventory.
 Run `./bin/local-domain apply /absolute/path/printed/by/plan.json` with the exact plan just reviewed. One

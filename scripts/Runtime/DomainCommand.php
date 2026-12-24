@@ -120,15 +120,15 @@ final class DomainCommand
             $toolUrl = 'https://'.DomainTool::host($choice['name'], $host);
             $effects = [$toolState === 'on' ? 'Authorize the selected browser tool' : 'Withdraw tool authorization'];
         }
-        $slug = $data['projects'][$target->main]['named_app'] ?? null;
-        $nextNamedHost = $desired === null || $slug === null ? null : DomainBinding::namedHost($zone, $desired, $slug);
+        $project = $data['projects'][$target->main] ?? null;
+        $nextNamedHosts = $desired === null || $project === null ? [] : DomainBinding::namedHosts($project, $desired);
         $result = [
             'plan'                       => $path,
             'checkout'                   => $target->checkout,
             'previous_host'              => $current['host'] ?? null,
             'next_host'                  => $desired['host'] ?? null,
-            'previous_named_app_host'    => $current['named_app']['host'] ?? null,
-            'next_named_app_host'        => $nextNamedHost,
+            'previous_named_apps'        => (object) ($current['named_apps'] ?? []),
+            'next_named_apps'            => (object) $nextNamedHosts,
             'mailpit_url'                => $inbox === null ? null : 'https://'.$inbox,
             'mailpit_previously_enabled' => $wasEnabled,
             'mailpit_enabled'            => $willBeEnabled,
@@ -236,6 +236,12 @@ final class DomainCommand
                     $appRepositoryId,
                     $proposal['version'] === 3
                 );
+                if (
+                    $next['version'] === 4 && $data['version'] !== 4
+                    && Native::exists(Ingress::state($supplier).'/compose.json')
+                ) {
+                    Ingress::validate($supplier);
+                }
                 if ($app !== null && $appRepositoryId !== null) {
                     [, $marker, $previous] = DomainBinding::native($app);
                     DomainBinding::claim($marker, $previous, $appRepositoryId);

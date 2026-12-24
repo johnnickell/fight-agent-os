@@ -24,8 +24,8 @@ if it uses a separate existing domain supplier, set `FIGHT_INGRESS_SUPPLIER` to 
 | `fight-project project-symfony up TASK-00040` | Start services, wait for readiness, and report verified HTTPS URLs when enrolled. |
 | `fight-project project-symfony status TASK-00040` | Read service status without allocating or starting anything. |
 | `fight-project project-symfony logs TASK-00040` | Read recent service logs. Handle logs privately. |
-| `fight-project project-symfony stop TASK-00040` | Withdraw live routes; keep the data, binding and checkout for restart. |
-| `fight-project project-symfony down TASK-00040` | Withdraw live routes, remove disposable resources and retire the binding and eligible source. |
+| `fight-project project-symfony stop TASK-00040` | Stop services and withdraw live routes. Keep the checkout, binding, grants and volumes, but not memory-backed (`tmpfs`) contents. |
+| `fight-project project-symfony down TASK-00040` | Withdraw live routes and remove disposable resources. With qualifying retirement evidence, retire the binding and its grants, then remove eligible source. |
 | `fight-project project-symfony exec TASK-00040 api php --version` | Run a command in the selected running service, without a terminal. Pass input, output and exit status through unchanged. |
 | `fight-project project-symfony output TASK-00040` | Report the selected host output directory as `runtime_output` in JSON. Do not create it. |
 
@@ -276,8 +276,8 @@ exact session: complete decisions are retained, and uncertain history must be re
 
 Own the Compose files, services and health checks in the project. Use default Compose names for owned images,
 volumes and networks. Declare shared storage and networks external. New isolated TASK volumes are disposable
-on `down` for both delivery and QA. Main `down` keeps its volumes and source. `stop` retains the environment,
-but tmpfs contents need not survive. Libraries without Compose can use Git alone.
+on `down` for both delivery and QA. Main `down` keeps its volumes and source. Save any captured Mailpit
+messages you need before `stop` unless the inbox stores them durably. Libraries without Compose can use Git alone.
 
 ### Supply selected inputs to Compose
 
@@ -290,7 +290,8 @@ the upper-case `project` name (hyphens become underscores) and an underscore. Va
 | `{checkout}` | Checkout directory |
 | `{git_common}` | Git common directory; bind it read-only at the same absolute path if worktree Git commands need it |
 | `{runtime_output}` | Checkout `var/` for main, or `output/` in the selected isolated runtime directory |
-| `{primary_host}`, `{named_host}` | Bare hostnames from the exact binding, or unset when the route is not selected |
+| `{primary_host}`, `{named_host:SLUG}` | Bare hostnames from the exact binding, or empty when not selected |
+| `{named_host}` | Bare hostname of the first assigned app for existing single-app consumers |
 
 `up` creates a declared output directory as the host user. Inspection does not create it. Declare bind mounts
 in Compose with `create_host_path: false`, and use `FIGHT_AGENT_OS_DEFAULT_USER` for the host UID and GID
@@ -298,9 +299,34 @@ when a service writes checkout files. Keep secrets out of `environment`. Values 
 with the same names. If an input is missing, correct the selected project’s declaration and repeat the same action.
 
 For shared HTTPS, declare `https_preview` with a backend `service`, private Compose `network` key and HTTP
-`port`. For a second service in the same checkout, also declare `https_named_app` with those fields and its
-assigned `slug`. Set `https_required: true` if startup needs an existing binding. `up` refuses missing
-or mismatched bindings before preparation or Compose interpolation. An unbound optional preview has no route.
+`port`. Declare each [assigned app](LOCAL_DOMAINS.md#assign-a-named-app-in-the-zone-owners-checkout) in
+`https_named_apps` with those fields and its `slug`. The old `https_named_app` object still works for one app;
+use only one form. Each app has its own Compose service. Set `https_required: true` if startup needs an existing
+binding. `up` refuses a mismatched declaration before preparation or Compose interpolation. An unbound optional
+preview has no route. Gateways and relays stay in the same Compose allocation and use `-app-SLUG` to distinguish app routes.
+
+For managed private tools, give each provided tool its own backend under `https_tools`. For example:
+
+```json
+{
+  "https_tools": {
+    "mailpit": {"service":"mailcatcher","network":"private","port":8025},
+    "horizon": {"service":"queue-dashboard","network":"private","port":8080}
+  }
+}
+```
+
+These are project-owned HTTP endpoints. Declare the target port with Compose `expose`, not `ports`. Serve
+Mailpit at the inbox origin (including `/readyz` and WebSocket refresh), and let the dashboard's root open
+or redirect to its dashboard on the same origin. The tool grants are separate from the app assignments:
+[Mailpit](LOCAL_DOMAINS.md#opt-in-to-a-mailpit-inbox) uses `--mailpit on`; Horizon uses
+[`--tool horizon --tool-state on`](LOCAL_DOMAINS.md#opt-in-to-a-named-https-tool). With an existing grant,
+`fight-project SLUG up --main` or `fight-project SLUG up TASK-NNNNN` activates the matching tool automatically
+and returns its verified URL. A declaration without a current grant does not expose a tool. `stop` withdraws
+routes without changing grants. A subsequent `up` restores only the declared, still-granted tools.
+Use the [matching ingress supplier and front door](LOCAL_INGRESS.md#named-browser-tools). The command does not
+configure DNS or trust, grant access, or publish a tool port.
+
 `status` and `logs` use the selected Compose project without resolving HTTPS bindings or running application
 preparation. Use `${VARIABLE:-}` for hostname inputs so Compose can read the model without a binding, and
 require the hostname at application startup if needed. Don't set those variables in `.env`.
