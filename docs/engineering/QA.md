@@ -99,10 +99,11 @@ an unproven deployed build prevent a reviewed-subject PASS. Use a separately own
 do not rewind the user's current checkout. Keep secrets out of environment inspection output.
 
 Use target-owned wrappers and existing qualified tooling. Check resource ownership and port collisions before
-startup; do not repoint shared services at another checkout. When an earlier landing removed the worktree or
-runtime, recover the exact revision in an isolated environment within existing authority, or report what is missing.
-For this application, [human QA operations](HUMAN_QA.md) documents the initial `bin/qa up TASK-ID [--ref REVISION]`
-convenience layer (bounded Work browser qualification recorded; independent acceptance pending). Reuse its exact OID and synthetic
+startup; do not repoint shared services at another checkout. QA owns setup and retirement when a required
+scenario needs a disposable fixture, including when an earlier landing removed the runtime. For bound projects,
+use the [installed QA fixture procedure](PROJECT_ENVIRONMENTS.md#prepare-and-retire-a-disposable-qa-fixture).
+For operator-run QA in Agent OS, [human QA operations](HUMAN_QA.md) documents the separate
+`bin/qa up TASK-ID [--ref REVISION]` convenience layer (bounded Work browser qualification recorded; independent acceptance pending). Reuse its exact OID and synthetic
 scenario limits; readiness is not acceptance. Include the printed `bin/qa down /absolute/checkout` command in
 any retained human-QA handoff. Terminal/browser closure never supplies cleanup or permission to retain an
 original engineering environment. Use the shared [scoped ingress process](LOCAL_INGRESS.md#scoped-task-preparation-and-retirement)
@@ -288,8 +289,9 @@ when effective behavior/runtime and dependencies
 are unchanged and the provenance bridge proves this. Material changes rerun affected scenarios; explain why
 unaffected evidence remains applicable. Broad reruns need interaction risk or uncertainty, not just a changed OID.
 Retain reports/captures outside disposable worktrees. Stop only owned temporary processes and remove only proven
-disposable data when authorized; preserve useful failed-run environments for repair. Landing cleanup must not
-remove the only copy of QA evidence or leave required publication pending while claiming success.
+disposable data when authorized. Retire QA-owned fixtures even on failure; preserve other owners' environments
+for their own cleanup decisions. Landing cleanup must not remove the only copy of QA evidence or leave required
+publication pending while claiming success.
 
 Carry the existing [exact-subject cleanup inventory](LANDING.md#inventory-and-preserve) forward with each
 probe's creation provenance before its container disappears: exact mounts, named/anonymous volume identities,

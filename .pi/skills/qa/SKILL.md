@@ -29,11 +29,11 @@ Include required release scenarios and return to that coordinator; TASK routing 
    against the TASK or operator amendment. Separate walkthroughs from required live observations. A planning-only
    edit does not need the future application's scenarios or runtime. No UI does not mean no QA. Use the
    [visual-evidence rules](../../../docs/engineering/QA.md#visual-evidence) before preparing captures. When a
-   scenario needs a runtime, use the [installed project runbook](../../../docs/engineering/PROJECT_ENVIRONMENTS.md#use-from-pi)
-   for Work's assigned runtime, verified URLs and disposable QA retirement. Keep private smoke and shared
-   routing evidence separate.
-   Missing identity/prerequisites are INCOMPLETE, never another stack or shared/production fallback. Authorized
-   disposable settings/credentials/terminals need no repeated permission. No global installation or shared stop.
+   required scenario needs a disposable fixture, QA prepares, uses and retires it. For a bound project, follow the
+   [installed runbook's QA fixture procedure](../../../docs/engineering/PROJECT_ENVIRONMENTS.md#prepare-and-retire-a-disposable-qa-fixture).
+   Keep private smoke and shared routing evidence separate. Missing identity or prerequisites leave only the affected
+   scenarios INCOMPLETE, never another stack or shared/production fallback. Authorized disposable settings,
+   credentials and terminals need no repeated permission. No global installation or shared stop.
 3. **Exercise the scoped change.** For changed behavior use the real browser/API/CLI/PTY/library/worker interface
    or exercise executable guidance through its entrypoints. Do not use source-only claims or replayed logs as live proof.
    Own the applicable independent probes. For stale or missing scenario evidence, run a fresh focused probe or
