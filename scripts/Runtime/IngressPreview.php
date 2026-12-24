@@ -82,8 +82,10 @@ final class IngressPreview
             $routes[$named['host']] = [$backend, self::APP_SUFFIX];
         }
         foreach ($routes as $name => [[$service, $network, $port, $publishIdentity], $suffix]) {
-            $identity = $publishIdentity && $selectedBinding !== null
-                ? self::identityFile($target, $suffix === '' ? 'primary' : 'named') : null;
+            $identity = $publishIdentity && $selectedBinding !== null ? self::identityFile(
+                $target,
+                $suffix === '' ? 'primary' : 'named'
+            ) : null;
             try {
                 IngressSupplier::https(
                     static fn () => Ingress::ready($supplier),
@@ -168,7 +170,7 @@ final class IngressPreview
     }
 
     /**
-     * Selects one route's record under the checkout output
+     * Returns the path to one route's relay identity record
      */
     private static function identityFile(Installation $target, string $route): string
     {
