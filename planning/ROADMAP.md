@@ -82,9 +82,17 @@ selection and the original Build for work already underway.
    Keep stable promotion separate.
    [TASK-00822](tasks/00822-TASK.md) qualified Pi's installed command and shared runbook without
    activating the cutover on existing installations.
-3. Start [TASK-00773](tasks/00773-TASK.md) only after both closeout and installed workflow qualify.
-   Update the five existing adoption TASKs first. Start with Slim and Fight Common, then apply their
-   findings to CodeIgniter, Yii and Fight AccessControl. Reuse evidence for unchanged behavior.
+3. [TASK-00773](tasks/00773-TASK.md) qualified the shared command, managed installation, Pi Harness
+   and consumer handoff. The five consumer adoptions remain separate.
+   - [Fight Common TASK-00342](https://github.com/johnnickell/fight-common/blob/develop/planning/tasks/00342-TASK.md)
+     and [Slim TASK-00066](https://github.com/johnnickell/project-slim/blob/develop/planning/tasks/00066-TASK.md)
+     continue on their original allocations. Common can finish its own delivery; Slim continues its
+     application verification and independent acceptance before publication.
+   - Apply the first-wave findings before releasing CodeIgniter TASK-00043, Yii TASK-00048 and Fight
+     AccessControl TASK-00264. Keep the shared cleanup, offline planning and application checks in the
+     existing adoption records; reuse supplier proof where the behavior is unchanged.
+   - Symfony TASK-00049, Laravel TASK-00049 and Fight Systems TASK-00007 remain separate follow-ups.
+     Do not move existing allocations to adopt the new installation.
 
 Consider [repair counts](tasks/00805-TASK.md) and [chargeable intent](tasks/00807-TASK.md) together
 at stage admission. Preserve the [separate operator decision](tasks/00806-TASK.md) about limit changes.

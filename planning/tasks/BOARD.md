@@ -27,7 +27,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 7 | [TASK-00773](00773-TASK.md) | Roll out shared cleanup and align the remaining starters on PHP | — (standalone chore) | ready-for-agent | — | — |
 | 7 | [TASK-00837](00837-TASK.md) | Require additional verification to address a concrete risk | — (standalone chore) | ready-for-agent | — | — |
 | 8 | [TASK-00086](00086-TASK.md) | Complete Wayfinder decisions and handoff readiness | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
 | 9 | [TASK-00088](00088-TASK.md) | Create and revise EPIC and TICKET artifacts | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
@@ -598,6 +597,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 7 | [TASK-00667](00667-TASK.md) | Parse Build mode separately from the checkout path | — (standalone bug) | done | — | [PR #411](https://github.com/johnnickell/fight-agent-os/pull/411) |
 | 7 | [TASK-00707](00707-TASK.md) | Finish PHP encapsulation in directory and installation reads | — (standalone chore) | done | — | [PR #468](https://github.com/johnnickell/fight-agent-os/pull/468) |
 | 7 | [TASK-00752](00752-TASK.md) | Pilot reversible cleanup of historical Agent OS run evidence | — (standalone chore) | done | — | [PR #536](https://github.com/johnnickell/fight-agent-os/pull/536) |
+| 7 | [TASK-00773](00773-TASK.md) | Roll out shared cleanup and align the remaining starters on PHP | — (standalone chore) | done | — | [PR #652](https://github.com/johnnickell/fight-agent-os/pull/652) |
 | 7 | [TASK-00823](00823-TASK.md) | Find repeatable work in successful runs and measure what software takes over | — (standalone chore) | done | — | [PR #620](https://github.com/johnnickell/fight-agent-os/pull/620) |
 | 7 | [TASK-00825](00825-TASK.md) | Challenge unsupported Review blockers before charging a repair | — (standalone chore) | done | — | [PR #630](https://github.com/johnnickell/fight-agent-os/pull/630) |
 | 7 | [TASK-00826](00826-TASK.md) | Remove unsupported automation from the bundled Pi worker engine | — (standalone chore) | done | — | [PR #634](https://github.com/johnnickell/fight-agent-os/pull/634) |

@@ -25,21 +25,22 @@ admission. Unrelated peer activity does not hold cleanup.
 
 ![Ordinary Build resume checks allocation and passes the saved installation to the next worker](pi-build-installation-switch.png)
 
-**Existing implementation at `d67980882d9fdf94eea44000ae649f4187cbb1a8`.**
+**Existing implementation at `2853d97ec9fb0c4820124ea28f697f5822486c5e`.**
 [Editable Python](pi-build-installation-switch.py) · [Operator procedure](../PROJECT_ENVIRONMENTS.md#select-the-installation-for-isolated-builds).
-Retrieve the traced source with `git show d67980882d9fdf94eea44000ae649f4187cbb1a8:<path>`.
-Later corrections kept this interaction and made the native command the sole registration check for managed resume.
+Retrieve the traced source with `git show 2853d97ec9fb0c4820124ea28f697f5822486c5e:<path>`.
 The allocation query checks both the exact checkout label and the Compose project label. A disagreement
-holds the switch without adding checks to published cleanup.
+holds the change without adding checks to published cleanup.
 
 | Step | Source and effect |
 |---|---|
 | 1 | `selectRecovered` in [`workflow-extension.ts`](../../../harness/pi/src/workflow-extension.ts) checks the owning session and original checkpoint. [`selectBuildProject`](../../../harness/pi/src/build/repair-owner.mjs) uses the managed choice only when the saved project, checkout and Work history permit it. |
 | 2 | [`project-command.mjs`](../../../harness/pi/src/workflow/project-command.mjs) resolves the managed choice and passes the original assignment to [`ProjectEnvironment`](../../../scripts/Runtime/ProjectEnvironment.php). The native allocation query validates the bound registration, then [`ProjectCompose::allocated`](../../../scripts/Runtime/ProjectCompose.php) checks runtime state, ingress and Docker without allocating resources. |
-| 3a–3b | If unallocated, Pi rechecks the evidence and records the command and reason with `appendEntry`. An allocated or recovering Build keeps the original command. An uncertain result holds the change. A complete saved decision is reused on reopen. |
+| 3a–3b | If unallocated, Pi rechecks the evidence and appends a changed choice without discarding prior decisions. An allocated or recovering Build keeps the owning command. An uncertain result holds the change. An unchanged choice does not add an entry. |
 | 4 | [`prepareStage` and `runStage`](../../../harness/pi/src/build/stages.mjs) read the same saved selection at admission. Pi verifies the managed selection's registration natively and binds its command and matching guide. The worker's `fight_project` uses that binding. |
+| Separate owner action | `ProjectEnvironment::run` sends `down --runtime-only` through the selected Compose teardown and removes generated runtime settings. It skips source and binding retirement. After verified absence, ordinary resume can choose again. |
 
-This trace shows selection and worker binding, not startup, teardown, Sync, or a live runtime observation.
+This trace shows installation selection, worker binding and the separate runtime-only teardown decision. It does
+not cover startup, application `exec`, Sync, published cleanup or a live runtime observation.
 
 ## Pi assignment, retirement and restoration
 
@@ -67,6 +68,25 @@ individual reviewer handoffs. It is not runtime proof. QA-10 (bound Pi `up` foll
 navigation to its returned URLs over enrolled HTTPS) was not run by operator direction. Controlled
 URL transfer and native HTTPS were observed separately; the combined check belongs to the Slim
 rollout in [TASK-00773](../../../planning/tasks/00773-TASK.md#coordination).
+
+## Managed project startup
+
+![The shared command resolves existing bindings, runs project preparation and readiness around Compose, and verifies HTTPS](managed-startup.png)
+
+**Existing implementation at `d04469425584be4c8967e0fc6b2cd65feab8a520`.**
+[Editable Python](managed-startup.py) · [Project runbook](../PROJECT_ENVIRONMENTS.md#use-from-pi).
+Use `git show d04469425584be4c8967e0fc6b2cd65feab8a520:<path>` to read the exact source.
+
+| Step | Source and effect |
+|---|---|
+| 1–2 | [`ProjectEnvironment::run`](../../../scripts/Runtime/ProjectEnvironment.php) selects the checkout. [`ProjectCompose::run`](../../../scripts/Runtime/ProjectCompose.php) checks any declared HTTPS selection through [`ProjectRetirement::lookup`](../../../scripts/Runtime/ProjectRetirement.php) before preparation and supplies the verified hostnames as declared inputs. A required binding must already exist. |
+| 3 | `ProjectCompose::command` fixes the native Compose project, directory and files. The optional `startup` command receives that selection. Native Compose reads the checkout's `.env` when invoked, even if that hook just created it. `run` rechecks the binding and the file selection before validating the model. |
+| 4 | `ProjectCompose::start` starts the selected services with `up --wait` and runs the optional `readiness` hook. A readiness failure reports that the services started and leaves them available for recovery. |
+| 5–6 | With a binding, [`IngressPreview::start`](../../../scripts/Runtime/IngressPreview.php) rechecks it and verifies the exact HTTPS routes. `ProjectEnvironment::run` reports verified URLs, or an empty list when no binding is selected. |
+
+This view covers managed Compose startup only. It omits already-prepared Agent OS runtimes, engine and
+resource checks, shutdown and retirement. The historical view below explains the original retirement
+flow. These are source traces, not runtime results or independent acceptance.
 
 ## Native supplier view (historical)
 

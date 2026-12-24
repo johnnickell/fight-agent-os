@@ -26,6 +26,8 @@ if it uses a separate existing domain supplier, set `FIGHT_INGRESS_SUPPLIER` to 
 | `fight-project project-symfony logs TASK-00040` | Read recent service logs. Handle logs privately. |
 | `fight-project project-symfony stop TASK-00040` | Withdraw live routes; keep the data, binding and checkout for restart. |
 | `fight-project project-symfony down TASK-00040` | Withdraw live routes, remove disposable resources and retire the binding and eligible source. |
+| `fight-project project-symfony exec TASK-00040 api php --version` | Run a command in the selected running service, without a terminal. Pass input, output and exit status through unchanged. |
+| `fight-project project-symfony output TASK-00040` | Report the selected host output directory as `runtime_output` in JSON. Do not create it. |
 
 Report the checkout, Compose project, verified `urls` and `completed` steps from the final JSON line. On failure
 include the native error or hold. Don't probe for another checkout, guess a hostname, or fall back to main.
@@ -47,8 +49,30 @@ a draft for CI is not a cleanup request. For disposable QA, supply only the OID 
 Cancellation does not authorize removing unpublished source.
 
 If a native operation fails, report that operation and repeat the same `down` with the same inputs. It skips
-completed work and never republishes. A checkout that had no route needs no retirement proof, even if the
-parent project is enrolled. If only the unchanged QA ref remains, repeat reports `already_absent`.
+completed work and never republishes. If only the unchanged QA ref remains, repeat reports `already_absent`.
+
+### Execute application checks
+
+Project wrappers use `exec` and `output` with the selected project and TASK (or explicit `--main`). They
+reuse the same Compose files and environment without starting services, running preparation, or moving
+an allocation. Keep application commands in the project. For an older allocation, use a separately
+qualified executable for **only** `exec` and `output` if it works against the unchanged selection; keep
+using the saved executable for lifecycle and recovery. Never retry a lifecycle action with another executable.
+
+### Remove only the disposable runtime
+
+For an isolated Build with settled workers and no pending publication or retirement, its owner can run
+`fight-project SLUG down TASK-NNNNN --runtime-only` with the **saved executable and registration**, from
+outside the checkout. Set `FIGHT_PROJECT_ROOT`, `FIGHT_PROJECT_CHECKOUT` and `FIGHT_PROJECT_BRANCH` to the
+original assignment and keep the saved ingress supplier. Do not supply retirement inputs. Main, QA and
+prepared standalone runtimes do not use this option.
+
+This runs the same scoped Docker teardown. It removes the selected services and live routes, disposable
+storage and generated runtime output, but keeps the existing hostname binding, source, index, local ref,
+and Build evidence. Wait for `unallocated` in the result before resuming. If blocked or interrupted, keep
+this installation and repeat the same operation. If the saved release lacks `--runtime-only`, keep the
+allocation on that release: plain `down` without eligible source evidence is not a substitute, even when
+it reports `runtime_absent`.
 
 ## Use from Pi
 
@@ -66,10 +90,15 @@ For same-PR Sync, verify the original acceptance and use `fight_sync_checkout` b
 the original Build's lifecycle and verifies the live PR and branch before the command restores source.
 
 Land records the verified delivery outcome in the original handoff outside source, then calls `down` once.
-For a bound disposable QA checkout, QA calls `down` with its exact existing `qaCheckout`. Pi supplies any
-retirement inputs; do not set them by hand. Report the command result and any held step. On explicit Build
-resume, use the original assignment and finish only the outstanding action. Do not probe or use a second finish
-command. Keep evidence for unfinished work in the original handoff. Do not repeat a verified publication.
+Bound QA passes the absolute `qaCheckout` for `up`, `status`, `logs`, `stop` and `down` on its disposable
+registered `qa/task-nnnnn/FULL_OID` checkout at the reviewed commit. Supply that path for every fixture call;
+without it, ordinary inspection still selects the original assignment. Pi checks the registered source and
+supplies retirement inputs for `down`; do not set them by hand. Repeat interrupted teardown on the same
+checkout and saved installation. Report the command result and any held step.
+
+On explicit Build resume, use the original assignment and finish only the outstanding action. Do not probe
+or use a second finish command. Keep evidence for unfinished work in the original handoff. Do not repeat a
+verified publication.
 
 A registered project without the declaration keeps its own repository commands. Pi holds managed lifecycle
 until the project commits the declaration and has a working registered `fight-project` installation.
@@ -133,20 +162,74 @@ state without allocating anything. When eligible it records the command and reas
 and continues the same Build with the same pending files, index, scope and repairs. No switch command or
 confirmation is needed. The next worker receives that command and its matching runbook.
 
-A saved selection, allocated runtime (even with services stopped), or pending delivery and cleanup stays on
-its original installation. Main and standalone Work do not use the pilot selection. If the allocation cannot
-be verified or a required registration or installation is missing, Pi leaves the selection and edits untouched.
-Restore the named installation or reconcile the exact attempt and runtime, then resume the same session. Do not
-tear down to qualify for a new choice. After interrupted decision recording, reopen the exact session: complete
-decisions are retained, and uncertain history must be reconciled, not edited.
+A current allocation (even with services stopped), incomplete operation or pending retirement stays on its
+owning installation. Previous selections and completed runtime operations remain history, not a reason to keep
+using an older installation. After verified [runtime-only teardown](#remove-only-the-disposable-runtime), ordinary
+resume can select the latest qualified installation. An unchanged choice adds no history. Main and standalone
+Work do not use the pilot selection. If allocation, registration or the saved installation cannot be verified,
+restore the missing prerequisite and resume the same session. After an interrupted selection write, reopen the
+exact session: complete decisions are retained, and uncertain history must be reconciled, not edited.
 
-Projects supply Compose services and health checks, use external storage and networks for shared or persistent
-worktree data, and declare enrolled endpoints in `etc/local-tooling.json`. Native Compose preserves user overrides.
-The [domain registry](LOCAL_DOMAINS.md) and supplier must already support the routes: no DNS, enrollment, or trust
-changes run implicitly. Libraries without Compose can use Git alone. Existing prepared Agent OS runtimes retain
-[their application setup, private verification and recovery](RESOURCE_LIFECYCLE.md). The native wrappers, scoped
-Worktrunk hook and Human QA keep their existing callers; [TASK-00822](../../planning/tasks/00822-TASK.md) owns Pi
-adoption. Symfony illustrates the interface, not a migration claim.
+## Adopt the command in a project
+
+Own the Compose files, services and health checks in the project. Use default Compose names for owned images,
+volumes and networks. Declare shared storage and networks external. New isolated TASK volumes are disposable
+on `down` for both delivery and QA. Main `down` keeps its volumes and source. `stop` retains the environment,
+but tmpfs contents need not survive. Libraries without Compose can use Git alone.
+
+### Supply selected inputs to Compose
+
+Use the `environment` map in `etc/local-tooling.json` for Compose interpolation. Start names with
+the upper-case `project` name (hyphens become underscores) and an underscore. Values can use:
+
+| Placeholder | Exact selected value |
+|---|---|
+| `{project}` | Compose project name |
+| `{checkout}` | Checkout directory |
+| `{git_common}` | Git common directory; bind it read-only at the same absolute path if worktree Git commands need it |
+| `{runtime_output}` | Checkout `var/` for main, or `output/` in the selected isolated runtime directory |
+| `{primary_host}`, `{named_host}` | Bare hostnames from the exact binding, or unset when the route is not selected |
+
+`up` creates a declared output directory as the host user. Inspection does not create it. Declare bind mounts
+in Compose with `create_host_path: false`, and use `FIGHT_AGENT_OS_DEFAULT_USER` for the host UID and GID
+when a service writes checkout files. Keep secrets out of `environment`. Values override ambient variables
+with the same names. If an input is missing, correct the selected project’s declaration and repeat the same action.
+
+For shared HTTPS, declare `https_preview` with a backend `service`, private Compose `network` key and HTTP
+`port`. For a second service in the same checkout, also declare `https_named_app` with those fields and its
+assigned `slug`. Set `https_required: true` if startup needs an existing binding. `up` refuses missing
+or mismatched bindings before preparation or Compose interpolation. An unbound optional preview has no route.
+`status` and `logs` use the selected Compose project without resolving HTTPS bindings or running application
+preparation. Use `${VARIABLE:-}` for hostname inputs so Compose can read the model without a binding, and
+require the hostname at application startup if needed. Don't set those variables in `.env`.
+
+Use the existing [domain registry](LOCAL_DOMAINS.md); this command never enrolls a domain or changes DNS or trust.
+An isolated allocation retains its selected binding for restart. `stop` and `down` can shut down an allocation
+that was started unbound, even if startup now requires HTTPS. They still check the original allocation and
+honor the existing route and source retirement checks. Separate repositories in the same zone retain separate
+Compose projects and lifecycles.
+
+### Prepare the application and check readiness
+
+Prefer Compose health checks and dependency ordering. Add only the commands the project still needs to
+`etc/local-tooling.json`:
+
+- `startup`: optional argument list run in the checkout before the supplier reads the Compose model. Prepare
+  generated files or check prerequisites here; do not start containers. Slim can keep its existing actionable
+  `vendor/autoload.php` check.
+- `readiness`: optional argument list run after Compose `up --wait`, before shared ingress. Check or initialize
+  the running backend here. An error leaves the selected runtime available for inspection and retry.
+
+Both commands inherit the selected environment and receive the selected Compose command prefix as trailing
+arguments. Compose reads the checkout's optional `.env` on each invocation. If `startup` creates it, the
+hook's next `"$@" config` sees it on the first run. Keep the selected Compose file list unchanged during
+preparation. In `readiness`, `"$@" exec -T …` uses the running services. Do not allocate another runtime. Use one-shot Compose services and `service_completed_successfully` when an
+install or migration must finish before a dependent service starts. Verify the backend in `readiness`, not the
+not-yet-activated shared HTTPS URL. The command verifies and returns that URL afterward.
+
+Keep disposable generated files in the owned runtime output. Managed QA retains unexpected ignored source
+files. The separate [private Human QA procedure](RESOURCE_LIFECYCLE.md) owns its dependency retirement.
+Use the original tools for existing prepared Agent OS runtimes, legacy allocations and historical database recovery.
 
 See the [startup and retirement diagram and source trace](project-environments/README.md) for how the command
 hands off to Git, Compose, the domain supplier and Worktrunk.

@@ -35,6 +35,7 @@ final class IngressPreview
      *
      * @phpstan-param list<string>|null $command
      * @phpstan-param array<string,string>|null $environment
+     * @phpstan-param array<string,mixed>|null $selectedBinding
      * @return list<string>
      */
     public static function start(
@@ -42,7 +43,8 @@ final class IngressPreview
         Installation $target,
         ?string $expectedBinding,
         ?array $command = null,
-        ?array $environment = null
+        ?array $environment = null,
+        ?array $selectedBinding = null
     ): array {
         $urls = [];
         $project = $target->project;
@@ -60,6 +62,10 @@ final class IngressPreview
         // Compare only with a validated row for this checkout, never use caller input as an origin.
         $matches = $binding !== null && $expectedBinding === $binding['id'].':'.$binding['host'];
         Native::require($expectedBinding === null || $matches, 'Enrolled preview binding mismatch'.$recovery);
+        Native::require($selectedBinding === null || (
+            ($binding['instance'] ?? null) === $selectedBinding['instance']
+            && ($binding['named_app'] ?? null) === $selectedBinding['named_app']
+        ), 'Selected HTTPS binding changed before preview'.$recovery);
         Native::require($target->isolated || $binding !== null, 'Enroll the primary domain before preview');
         $host = $binding['host'] ?? $project.'.localhost';
         $routes = [$host => [$website, '']];
@@ -138,6 +144,7 @@ final class IngressPreview
         $project = $target->project;
         $runtime = $checkout.'/bin/runtime';
         $docker = ['docker'];
+        $managed = $command !== null;
         if ($command === null) {
             Native::require(
                 is_file($runtime) && !is_link($runtime),
@@ -159,7 +166,7 @@ final class IngressPreview
         $backend = $services[$service] ?? [];
         $privateNetwork = $project.'_'.$network;
         Native::require(
-            ($backend['labels']['io.fight.checkout'] ?? null) === $checkout
+            ($backend['labels']['io.fight.checkout'] ?? ($managed ? $checkout : null)) === $checkout
             && array_key_exists($network, $backend['networks'] ?? [])
             && ($model['networks'][$network]['name'] ?? null) === $privateNetwork
             && strlen($privateNetwork) <= 63
@@ -188,7 +195,8 @@ final class IngressPreview
         [$bridge] = Native::query([...$docker, 'network', 'inspect', $privateNetwork], $checkout);
         Native::require(
             ($container['State']['Running'] ?? false) === true
-            && ($labels['io.fight.checkout'] ?? null) === $checkout
+            && ($labels['io.fight.checkout'] ?? ($managed ? $checkout : null)) === $checkout
+            && (!$managed || ($labels['com.docker.compose.project.working_dir'] ?? null) === $checkout)
             && ($labels['com.docker.compose.project'] ?? null) === $project
             && ($labels['com.docker.compose.service'] ?? null) === $service
             && !empty($endpoint['IPAddress'])

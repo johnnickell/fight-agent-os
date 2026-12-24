@@ -1,5 +1,5 @@
-import { mkdirSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { lstatSync, mkdirSync, readFileSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { Type } from 'typebox';
 import { SessionManager, type ExtensionAPI, type ExtensionContext } from '@earendil-works/pi-coding-agent';
@@ -8,7 +8,7 @@ import { allowanceType, attemptEntry, buildRepairCount, historyCandidate, outsta
 import { directRepairIncrease, repairApprovalError, saveRepairAllowance } from './build/repair-approval.ts';
 import { activeSimplify, simplifyAttempt, simplifyType } from './build/simplify.mjs';
 import { originRepo, simplifyPR } from './build/publication.mjs';
-import { readCandidate, requireRegisteredCheckout, worktreeRoots } from './build/target.mjs';
+import { git, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, worktreeRoots } from './build/target.mjs';
 import { WorkflowAccess, skillEffects } from './workflow/access.mjs';
 import { requireCanonicalRunRoot, selectTaskCheckout } from './workflow/task-checkout.mjs';
 import { projectRunbook, projectLifecycle, requireProjectLifecycle, retireDelivery, runProject } from './workflow/project-command.mjs';
@@ -56,7 +56,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
       return { content: [{ type: 'text', text: JSON.stringify(value) }], details: value };
     } });
   pi.registerTool({ name: 'fight_project', label: 'Run the installed project command',
-    description: 'Run fight-project for the original project, TASK and checkout. Use the installed project runbook. Retirement is limited to bound Land or the exact disposable QA checkout.',
+    description: 'Run fight-project for the original assignment, or pass qaCheckout in bound QA to operate on its exact disposable checkout. Use the installed project runbook. Retirement is limited to bound Land or disposable QA.',
     parameters: Type.Object({ action: Type.Union([Type.Literal('up'), Type.Literal('status'), Type.Literal('logs'), Type.Literal('stop'), Type.Literal('down')]),
       qaCheckout: Type.Optional(Type.String()) }, { additionalProperties: false }),
     async execute(_id, { action, qaCheckout }, _signal, _update, ctx) {
@@ -85,12 +85,36 @@ export default function installWorkflow(pi: ExtensionAPI) {
         return { content: [{ type: 'text', text: JSON.stringify(result) }], details: {} };
       }
       if (!binding?.live || !binding.admitted || !binding.project) throw Error('No active adopted project assignment');
-      const qa = binding.role === 'qa' && action === 'down';
-      if (qa !== (qaCheckout !== undefined)) throw Error('Disposable QA retirement needs its exact existing checkout');
+      if ((qaCheckout !== undefined && binding.role !== 'qa') ||
+          (qaCheckout === undefined && binding.role === 'qa' && action === 'down')) {
+        throw Error('Only bound QA may select its exact disposable checkout; QA retirement requires it');
+      }
+      const qa = qaCheckout !== undefined;
       if (['stop', 'down'].includes(action) && !qa && !binding.effects.includes('owned-cleanup')) throw Error('Retirement is not in this assignment');
-      if (action === 'up' && binding.checkout === binding.base && !binding.effects.includes('source')) throw Error('This assignment does not authorize main startup');
-      const subject = qa ? { ...binding, checkout: qaCheckout, branch: `qa/${binding.task.toLowerCase()}/${binding.head}` } : binding;
-      if (qa && (qaCheckout === binding.base || !qaCheckout?.startsWith('/') || resolve(qaCheckout) !== qaCheckout)) throw Error('Select the exact disposable QA checkout');
+      if (action === 'up' && !qa && binding.checkout === binding.base && !binding.effects.includes('source')) throw Error('This assignment does not authorize main startup');
+      let subject = binding;
+      if (qa) {
+        const name = binding.task.toLowerCase(), branch = `qa/${name}/${binding.head}`;
+        if (!isAbsolute(qaCheckout) || resolve(qaCheckout) !== qaCheckout ||
+            qaCheckout === binding.base || qaCheckout === binding.checkout) throw Error('Select the exact disposable QA checkout');
+        if (action === 'down' && !lstatSync(qaCheckout, { throwIfNoEntry: false })) {
+          // With no source to verify, accept only the native QA slots (WorktreeLayout::qaSlots).
+          // Native down still verifies any locator, retained ref and runtime absence.
+          requireCanonicalDirectories(qaCheckout);
+          const { base, head } = binding, slot = `qa-${name}-${head}`, sibling = join(dirname(base), '.worktrees');
+          const ref = git(base, 'for-each-ref', '--format=%(refname) %(objectname)', `refs/heads/${branch}`);
+          if (![join(base, '.runs/worktrees', slot), join(sibling, slot), join(sibling, basename(base), 'source', slot)].includes(qaCheckout) ||
+              (ref !== '' && ref !== `refs/heads/${branch} ${head}`)) {
+            throw Error('Cannot verify the original disposable QA identity');
+          }
+        } else {
+          requireRegisteredCheckout(binding.base, { base: binding.base, checkout: qaCheckout });
+          if (!isDeepStrictEqual(readCandidate(qaCheckout), { branch, head: binding.head })) {
+            throw Error('The disposable QA checkout is not on the exact reviewed ref and commit');
+          }
+        }
+        subject = { ...binding, checkout: qaCheckout, branch };
+      }
       const delivery = action === 'down' && !qa;
       if (delivery) {
         if (binding.retirementStarted) throw Error('This assignment already ran or is running retirement');

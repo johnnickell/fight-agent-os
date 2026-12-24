@@ -9,7 +9,9 @@ require_once __DIR__.'/Runtime/autoload.php';
 umask(0077);
 $args = array_slice($argv ?? [], 1);
 if ($args === ['--help']) {
-    echo "Usage: fight-project SLUG {worktree|up|status|logs|stop|down|allocation} {TASK-NNNNN|--main}\n";
+    echo "Usage: fight-project SLUG {worktree|up|status|logs|stop|down|allocation|output} {TASK-NNNNN|--main}\n";
+    echo "       fight-project SLUG exec {TASK-NNNNN|--main} SERVICE COMMAND [ARG ...]\n";
+    echo "       fight-project SLUG down TASK-NNNNN --runtime-only\n";
     echo "       fight-project --registration CANONICAL-ROOT\n";
     exit(0);
 }

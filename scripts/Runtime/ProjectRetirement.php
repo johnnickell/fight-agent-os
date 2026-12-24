@@ -18,7 +18,13 @@ final class ProjectRetirement
      */
     public static function lookup(string $supplier, Installation $target, ?string $task): array
     {
-        $selection = DomainBinding::lookup($supplier, $target, null, allowMissing: !self::explicitSupplier());
+        $selection = DomainBinding::lookup(
+            $supplier,
+            $target,
+            null,
+            allowMissing: !self::explicitSupplier(),
+            includeInstance: true
+        );
         Native::require(($selection['binding']['task'] ?? $task) === $task, 'Binding belongs to another TASK');
 
         return $selection;
