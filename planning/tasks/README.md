@@ -839,5 +839,5 @@
 | [TASK-00834](00834-TASK.md) | Select the qualified fight-project installation automatically on Build resume | done | — |
 | [TASK-00835](00835-TASK.md) | Release the TASK lock when Sync stops or completes | done | — |
 | [TASK-00836](00836-TASK.md) | Make simplicity the default in Work, Review and Simplify | done | — |
-| [TASK-00837](00837-TASK.md) | Require additional verification to address a concrete risk | ready-for-agent | — |
+| [TASK-00837](00837-TASK.md) | Require additional verification to address a concrete risk | done | — |
 <!-- /planning:records -->

@@ -27,7 +27,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 7 | [TASK-00837](00837-TASK.md) | Require additional verification to address a concrete risk | — (standalone chore) | ready-for-agent | — | — |
 | 8 | [TASK-00086](00086-TASK.md) | Complete Wayfinder decisions and handoff readiness | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
 | 9 | [TASK-00088](00088-TASK.md) | Create and revise EPIC and TICKET artifacts | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
 | 11 | [TASK-00327](00327-TASK.md) | Reconcile and inspect managed static Skills | [TICKET-00086 — Manage versioned Harness resources](../tickets/00086-TICKET.md) | ready-for-agent | — | — |
@@ -605,6 +604,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 7 | [TASK-00828](00828-TASK.md) | Delete retired file interception from the Pi tool policy | — (standalone chore) | done | — | [PR #639](https://github.com/johnnickell/fight-agent-os/pull/639) |
 | 7 | [TASK-00829](00829-TASK.md) | Use native Pi presentation and retire the Fight theme suite | — (standalone chore) | done | — | [PR #636](https://github.com/johnnickell/fight-agent-os/pull/636) |
 | 7 | [TASK-00830](00830-TASK.md) | Use native Pi compaction and remove redundant resume helpers | — (standalone chore) | done | — | [PR #640](https://github.com/johnnickell/fight-agent-os/pull/640) |
+| 7 | [TASK-00837](00837-TASK.md) | Require additional verification to address a concrete risk | — (standalone chore) | done | — | [PR #653](https://github.com/johnnickell/fight-agent-os/pull/653) |
 | 8 | [TASK-00008](00008-TASK.md) | Replace inherited receipts with the Agent OS smoke baseline | [TICKET-00007 — Stabilize application dependencies and smoke baseline](../tickets/00007-TICKET.md) | done | — | [PR #12](https://github.com/johnnickell/fight-agent-os/pull/12) |
 | 8 | [TASK-00571](00571-TASK.md) | Reconcile operations and architecture plans and close portfolio coverage | [TICKET-00132 — Reconcile every unfinished product plan](../tickets/00132-TICKET.md) | done | — | [PR #230](https://github.com/johnnickell/fight-agent-os/pull/230) |
 | 8 | [TASK-00596](00596-TASK.md) | Run white-label account journeys from the shared React package | [TICKET-00142 — Share white-label React and Bootstrap account journeys](../tickets/00142-TICKET.md) | done | — | [PR #311](https://github.com/johnnickell/fight-agent-os/pull/311) |
