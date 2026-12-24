@@ -28,6 +28,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
 | 6 | [TASK-00838](00838-TASK.md) | Expose verified relay identity for managed HTTPS previews | — (standalone chore) | ready-for-agent | — | — |
+| 6 | [TASK-00843](00843-TASK.md) | Extract six provider-independent delivery skills | — (standalone chore) | ready-for-agent | — | — |
 | 7 | [TASK-00794](00794-TASK.md) | Adopt atomic Super Admin bootstrap in Fight Agent OS | — (standalone chore) | ready-for-agent | — | — |
 | 8 | [TASK-00086](00086-TASK.md) | Complete Wayfinder decisions and handoff readiness | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
 | 9 | [TASK-00088](00088-TASK.md) | Create and revise EPIC and TICKET artifacts | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
@@ -39,6 +40,9 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
+| 6 | [TASK-00844](00844-TASK.md) | Keep selected planning, design, engineering and delivery skills portable | — (standalone chore) | ready-for-agent | [TASK-00843](00843-TASK.md) | — |
+| 6 | [TASK-00845](00845-TASK.md) | Remove Pi installation from shared tooling and new project work | — (standalone chore) | ready-for-agent | [TASK-00844](00844-TASK.md) | — |
+| 6 | [TASK-00846](00846-TASK.md) | Delete the Pi harness, legacy skills and Pi-only verification | — (standalone chore) | ready-for-agent | [TASK-00845](00845-TASK.md) | — |
 | 15 | [TASK-00089](00089-TASK.md) | Create and revise implementation TASK artifacts | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | [TASK-00088](00088-TASK.md) | — |
 | 21 | [TASK-00523](00523-TASK.md) | Build and deliver the exact production candidate through GitHub CI | [TICKET-00121 — Build an immutable production application artifact](../tickets/00121-TICKET.md) | ready-for-agent | [TASK-00522](00522-TASK.md) | — |
 | 22 | [TASK-00524](00524-TASK.md) | Run the staging application behind real HTTPS | [TICKET-00122 — Operate isolated staging and production environments](../tickets/00122-TICKET.md) | ready-for-agent | [TASK-00523](00523-TASK.md) | — |
