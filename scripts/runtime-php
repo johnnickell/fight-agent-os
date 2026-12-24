@@ -3,6 +3,14 @@ set -eu
 root=$(CDPATH='' cd -P -- "$(dirname -- "$0")/.." && pwd -P)
 if [ "${1:-}" = --check-ingress-supplier ]; then
     shift
+    # Use the same physical spelling for the Git check and PHP dispatch.
+    case ${FIGHT_INGRESS_SUPPLIER-} in
+        /*/)
+            while [ "$FIGHT_INGRESS_SUPPLIER" != / ] && [ "${FIGHT_INGRESS_SUPPLIER%/}" != "$FIGHT_INGRESS_SUPPLIER" ]; do
+                FIGHT_INGRESS_SUPPLIER=${FIGHT_INGRESS_SUPPLIER%/}
+            done
+            ;;
+    esac
     # Check the primary Git registration before host-php can populate this checkout's cache.
     if [ "${FIGHT_INGRESS_SUPPLIER+x}" ] && ! bash -o pipefail -c '
         env -i PATH="$PATH" git -C "$1" worktree list --porcelain -z | {
