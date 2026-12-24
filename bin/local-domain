@@ -4,4 +4,4 @@ cd "$(dirname "$0")/.."
 case "${1:-}" in
     lookup|-h|--help) export FIGHT_RUNTIME_PHP_PREPARED_ONLY=1 ;;
 esac
-exec sh scripts/runtime-php scripts/local-network.php local-domain "$@"
+exec sh scripts/runtime-php --check-ingress-supplier scripts/local-network.php local-domain "$@"

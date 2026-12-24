@@ -1,0 +1,169 @@
+#!/usr/bin/env bash
+# Use the native disposable machine as the ownership and isolation boundary.
+set -euo pipefail
+umask 077
+unset ORBENV
+home=/home/fight
+supplier=$home/supplier
+die() { printf '%s\n' "$*" >&2; exit 1; }
+
+machine() { orbctl run -m "$id" -u fight -w "$home" "$@"; }
+owned() {
+    orbctl info "$id" --format json | jq -e --arg id "$id" '
+        .record | .id == $id and (.name | startswith("fight-ingress-")) and
+        .config.isolated and .config.isolate_network and
+        .config.default_username == "fight" and (.config.forward_ssh_agent | not) and
+        (.config.mounts // [] | length == 0) and .config.http_port == 0 and .config.https_port == 0
+    ' >/dev/null || die "Cannot verify the exact isolated fixture: $id"
+}
+transfer() {
+    local source=$1 destination=$2
+    git -C "$source" bundle create - HEAD | machine bash -ec '
+        test ! -e "$1" && test ! -L "$1"
+        bundle=$(mktemp)
+        trap '\''rm -f -- "$bundle"'\'' EXIT
+        tee "$bundle" >/dev/null
+        git clone --quiet --no-checkout "$bundle" "$1"
+        git -C "$1" remote remove origin
+        git -C "$1" checkout --quiet --detach "$(git bundle list-heads "$bundle" HEAD | cut -d " " -f1)"
+    ' -- "$destination"
+    [ "$(git -C "$source" rev-parse HEAD)" = "$(machine git -C "$destination" rev-parse HEAD)" ] ||
+        die 'Candidate changed during transfer; retire this fixture and start again'
+}
+
+if [ "${1:-}" != --inside ]; then
+    command -v orbctl >/dev/null && command -v jq >/dev/null || die 'Disposable ingress requires OrbStack with isolated machines and jq'
+    case "${1:-}" in
+        new)
+            [ "$#" = 2 ] || die 'Usage: fight-project --ingress-fixture new SUPPLIER-CHECKOUT'
+            git -C "$2" rev-parse --verify HEAD >/dev/null
+            name=fight-ingress-$(uuidgen | tr '[:upper:]' '[:lower:]')
+            printf 'Creating disposable fixture: %s\n' "$name" >&2
+            orbctl create --isolated --isolate-network --user fight --cpus 2 --memory 3G --disk 20G ubuntu:noble "$name"
+            id=$(orbctl info "$name" --format json | jq -er .record.id)
+            printf 'Fixture ID (use for all operations and cleanup): %s\n' "$id"
+            owned
+            machine bash -ec 'test ! -e /mnt/mac && test ! -S /run/docker.sock && test -z "${SSH_AUTH_SOCK:-}"' ||
+                die 'Fixture has a host mount, Docker socket or SSH agent before setup'
+            orbctl run -m "$id" -u root -w / sh -ec '
+                apt-get update -qq
+                DEBIAN_FRONTEND=noninteractive apt-get install -y -qq docker.io docker-compose-v2 docker-buildx git curl jq mkcert openssl ca-certificates dnsmasq-base
+                usermod -aG docker fight
+                systemctl enable --now docker
+                cp -L /etc/resolv.conf /run/fight-upstream-resolv.conf
+                dnsmasq --bind-interfaces --listen-address=127.0.0.1 --resolv-file=/run/fight-upstream-resolv.conf --address=/fixture.example/127.0.0.1
+                printf "nameserver 127.0.0.1\n" >/etc/fight-resolv.conf
+                mv -fT /etc/fight-resolv.conf /etc/resolv.conf
+            '
+            transfer "$2" "$supplier"
+            machine tee "$home/fixture" < "$0" >/dev/null
+            machine bash "$home/fixture" --inside prepare
+            ;;
+        '') die 'Usage: fight-project --ingress-fixture {new SUPPLIER-CHECKOUT | FIXTURE-ID ACTION ...}' ;;
+        *)
+            id=$1; shift
+            [[ $id =~ ^[A-Z0-9]{26}$ ]] || die 'Use the exact fixture machine ID'
+            # Native absence is the only successful missing-machine result; other errors hold.
+            if [ "$#" = 1 ] && [ "$1" = retire ]; then
+                if output=$(orbctl info "$id" --format json 2>&1); then
+                    owned
+                    orbctl delete --force "$id"
+                elif [[ $output != "[-32098] machine not found: '$id'" ]]; then
+                    die "$output"
+                fi
+                printf 'Fixture retired: %s\n' "$id"
+                exit 0
+            fi
+            owned
+            if [ "${1:-}" = attach ]; then
+                [ "$#" = 4 ] || die 'Usage: fight-project --ingress-fixture FIXTURE-ID attach SLUG CHECKOUT {TASK-NNNNN|--main}'
+                [[ $2 =~ ^[a-z][a-z0-9]*(-[a-z0-9]+)*$ && ${#2} -le 63 ]] || die 'Invalid fixture project slug'
+                [[ $4 = --main || $4 =~ ^TASK-[0-9]{5}$ ]] || die 'Select the fixture TASK or explicit --main'
+                transfer "$3" "$home/$2"
+                machine bash "$home/fixture" --inside enroll "$2" "$4"
+            else
+                case "${1:-}" in
+                    project|local-domain|ingress|curl) machine bash "$home/fixture" --inside "$@" ;;
+                    *) die 'Select attach, project, local-domain, ingress, curl or retire' ;;
+                esac
+            fi
+            ;;
+    esac
+    exit
+fi
+shift
+[ "$(id -un)" = fight ] && [ "$PWD" = "$home" ] && [ ! -e /mnt/mac ] || die 'Not in the isolated fixture'
+export DOCKER_HOST=unix:///run/docker.sock DOCKER_CONFIG=$home/.docker
+unset DOCKER_CONTEXT COMPOSE_FILE COMPOSE_PROJECT_NAME
+[ -S /run/docker.sock ] && [ "$(realpath /run/docker.sock)" = /run/docker.sock ] &&
+    [ "$(systemctl show --property=MainPID --value docker)" -gt 0 ] &&
+    [ "$(docker info --format '{{.DockerRootDir}}')" = /var/lib/docker ] || die 'Fixture-local Docker engine missing'
+export FIGHT_PROJECT_INSTALLATION=$supplier FIGHT_INGRESS_SUPPLIER=$supplier
+export CAROOT=$home/ca CURL_CA_BUNDLE=$home/ca/bundle.pem
+[ -d "$supplier/.git" ] && [ "$(git -C "$supplier" rev-parse --absolute-git-dir)" = "$supplier/.git" ] &&
+    [ "$(realpath -m "$supplier/var/local-ingress/hosts.json")" = "$supplier/var/local-ingress/hosts.json" ] ||
+    die 'Fixture supplier or registry resolves outside its own Git root'
+for path in "$supplier/var/projects.json" "$CAROOT" "$CURL_CA_BUNDLE"; do
+    [ "$(realpath -m "$path")" = "$path" ] || die "Aliased fixture state: $path"
+done
+for tool in project local-domain ingress; do
+    [ "$(realpath "$supplier/bin/$tool")" = "$supplier/bin/$tool" ] || die "Aliased fixture executable: $tool"
+done
+domain() { "$supplier/bin/local-domain" "$@"; }
+ingress() { "$supplier/bin/ingress" "$@"; }
+
+case "${1:-}" in
+    prepare)
+        [ -z "$(docker network ls -q --filter 'name=^fight-local-ingress$')" ] &&
+            [ -z "$(docker ps -aq --filter 'label=com.docker.compose.project=fight-local-ingress')" ] ||
+            die 'Fixture Docker destination is not empty'
+        printf 'Fixture supplier: %s (%s); registry: %s; Docker: %s (%s)\n' \
+            "$supplier" "$(git -C "$supplier" rev-parse HEAD)" "$supplier/var/local-ingress/hosts.json" \
+            "$DOCKER_HOST" "$(docker info --format '{{.ID}}')"
+        mkdir -m 700 "$CAROOT"
+        # Generate a private CA without installing it in any trust store.
+        mkcert -cert-file "$CAROOT/initial.pem" -key-file "$CAROOT/initial-key.pem" fixture.example
+        rm -- "$CAROOT/initial.pem" "$CAROOT/initial-key.pem"
+        cp /etc/ssl/certs/ca-certificates.crt "$CURL_CA_BUNDLE"
+        tee -a "$CURL_CA_BUNDLE" < "$CAROOT/rootCA.pem" >/dev/null
+        domain initialize
+        printf '{}\n' > "$supplier/var/projects.json"
+        ingress setup --front-door independent
+        ingress up --bind-ports
+        ;;
+    enroll)
+        slug=$2 selector=$3 root=$home/$2
+        [ "$(realpath "$root")" = "$root" ] && [ -d "$root/.git" ] && [ "$root" != "$supplier" ] || die 'Invalid consumer fixture'
+        map=$supplier/var/projects.json
+        jq --arg slug "$slug" --arg root "$root" '. + {($slug):$root}' "$map" > "$map.new"
+        mv -f -- "$map.new" "$map"
+        plan=$(domain plan --namespace "local.$slug.fixture.example" --primary --project-root "$root" | jq -er .plan)
+        domain apply "$plan"
+        ingress certificate --certificate-action setup --consumer-root "$root"
+        if [ "$selector" != --main ]; then
+            task=${selector,,}
+            oid=$(git -C "$root" rev-parse HEAD)
+            checkout=$(sh "$supplier/scripts/runtime-php" -r '
+                require $argv[1]."/scripts/Runtime/autoload.php";
+                $slot = \Fight\Runtime\WorktreeLayout::allocationRoot($argv[2], $argv[2])."/".$argv[3];
+                \Fight\Runtime\WorktreeLayout::requireSourceAbsent($slot);
+                echo $slot;
+            ' -- "$supplier" "$root" "$task")
+            branch=feature/$task
+            git -C "$root" worktree add -b "$branch" "$checkout" "$oid"
+            plan=$(domain plan --project-root "$root" --worktree "$checkout" --task "$selector" | jq -er .plan)
+            domain apply "$plan"
+            printf 'Disposable checkout: %s; branch: %s; commit: %s\n' "$checkout" "$branch" "$oid"
+        fi
+        ;;
+    project|local-domain|ingress)
+        tool=$1; shift
+        exec "$supplier/bin/$tool" "$@"
+        ;;
+    curl)
+        shift
+        [[ $# = 1 && $1 =~ ^https://[a-z0-9.-]+\.fixture\.example(/[^[:space:]]*)?$ ]] || die 'Use the exact returned fixture HTTPS URL'
+        exec curl --disable --noproxy '*' --fail --show-error --silent "$1"
+        ;;
+    *) die 'Select attach, project, local-domain, ingress, curl or retire' ;;
+esac

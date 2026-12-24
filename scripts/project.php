@@ -13,6 +13,8 @@ if ($args === ['--help']) {
     echo "       fight-project SLUG exec {TASK-NNNNN|--main} SERVICE COMMAND [ARG ...]\n";
     echo "       fight-project SLUG down TASK-NNNNN --runtime-only\n";
     echo "       fight-project --registration CANONICAL-ROOT\n";
+    echo "       fight-project --ingress-fixture new SUPPLIER-CHECKOUT\n";
+    echo "       fight-project --ingress-fixture FIXTURE-ID {attach|project|local-domain|ingress|curl|retire} ...\n";
     exit(0);
 }
 try {
