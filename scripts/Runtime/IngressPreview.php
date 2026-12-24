@@ -151,24 +151,6 @@ final class IngressPreview
     }
 
     /**
-     * Reads named app declarations in either supported form
-     *
-     * @phpstan-param array<string,mixed> $profile
-     * @return list<mixed>
-     */
-    private static function namedDeclarations(array $profile): array
-    {
-        $named = $profile['https_named_apps'] ?? [];
-        if (array_key_exists('https_named_app', $profile)) {
-            Native::require(!array_key_exists('https_named_apps', $profile), 'Declare named apps only once');
-            $named = [$profile['https_named_app']];
-        }
-        Native::require(is_array($named) && array_is_list($named), 'Declare named apps as a list');
-
-        return $named;
-    }
-
-    /**
      * Reads managed tool endpoints independently of checkout grants
      *
      * @phpstan-param array<string,mixed> $profile
@@ -275,18 +257,6 @@ final class IngressPreview
     }
 
     /**
-     * Reads the optional relay identity flag from an app declaration
-     */
-    private static function identityEnabled(mixed $declaration): bool
-    {
-        $identity = is_array($declaration) && array_key_exists('relay_identity', $declaration) ?
-            $declaration['relay_identity'] : false;
-        Native::require(is_bool($identity), 'relay_identity must be true or false');
-
-        return $identity;
-    }
-
-    /**
      * Clears saved app records even when declarations change or the binding is missing
      */
     public static function clearIdentities(Installation $target): void
@@ -323,6 +293,38 @@ final class IngressPreview
             Native::mkdir($directory);
             Native::require(chmod($directory, 0755), 'Cannot make relay identity directory readable');
         }
+    }
+
+    /**
+     * Reads named app declarations in either supported form
+     *
+     * @phpstan-param array<string,mixed> $profile
+     * @return list<mixed>
+     */
+    private static function namedDeclarations(array $profile): array
+    {
+        $named = $profile['https_named_apps'] ?? [];
+        if (array_key_exists('https_named_app', $profile)) {
+            Native::require(!array_key_exists('https_named_apps', $profile), 'Declare named apps only once');
+            $named = [$profile['https_named_app']];
+        }
+        Native::require(is_array($named) && array_is_list($named), 'Declare named apps as a list');
+
+        return $named;
+    }
+
+    /**
+     * Reads the optional relay identity flag from an app declaration
+     */
+    private static function identityEnabled(mixed $declaration): bool
+    {
+        $identity = false;
+        if (is_array($declaration) && array_key_exists('relay_identity', $declaration)) {
+            $identity = $declaration['relay_identity'];
+        }
+        Native::require(is_bool($identity), 'relay_identity must be true or false');
+
+        return $identity;
     }
 
     /**
