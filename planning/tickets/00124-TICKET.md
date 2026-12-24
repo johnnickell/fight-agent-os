@@ -110,7 +110,7 @@ exists; missing production-specific evidence blocks only dependent production re
 | ID | Title | Status |
 |---|---|---|
 | [TASK-00529](../tasks/00529-TASK.md) | Back up and restore coherent staging state | ready-for-agent |
-| [TASK-00530](../tasks/00530-TASK.md) | Recover production state through Managed PostgreSQL and Spaces | ready-for-agent |
+| [TASK-00530](../tasks/00530-TASK.md) | Recover production state through Managed PostgreSQL and Spaces | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

@@ -2,7 +2,7 @@
 id: TICKET-00089
 epic: EPIC-00006
 title: Configure and qualify protected generative providers
-status: ready-for-agent
+status: wontfix
 ---
 
 # Configure and qualify protected generative providers
@@ -142,13 +142,13 @@ Qualified protected state may retain authorized content under its own access and
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00343](../tasks/00343-TASK.md) | Configure and inspect allowed provider choices | ready-for-agent |
-| [TASK-00344](../tasks/00344-TASK.md) | Admit disclosure-approved budgeted generation | ready-for-agent |
-| [TASK-00345](../tasks/00345-TASK.md) | Inspect and reconcile original generation outcomes | ready-for-agent |
-| [TASK-00346](../tasks/00346-TASK.md) | Generate through protected OpenRouter | needs-info |
-| [TASK-00347](../tasks/00347-TASK.md) | Generate through protected local Codex | needs-info |
-| [TASK-00520](../tasks/00520-TASK.md) | Manage your protected OpenRouter connections | ready-for-agent |
-| [TASK-00521](../tasks/00521-TASK.md) | Inspect optional allowance in connection settings | ready-for-agent |
+| [TASK-00343](../tasks/00343-TASK.md) | Configure and inspect allowed provider choices | wontfix |
+| [TASK-00344](../tasks/00344-TASK.md) | Admit disclosure-approved budgeted generation | wontfix |
+| [TASK-00345](../tasks/00345-TASK.md) | Inspect and reconcile original generation outcomes | wontfix |
+| [TASK-00346](../tasks/00346-TASK.md) | Generate through protected OpenRouter | wontfix |
+| [TASK-00347](../tasks/00347-TASK.md) | Generate through protected local Codex | wontfix |
+| [TASK-00520](../tasks/00520-TASK.md) | Manage your protected OpenRouter connections | wontfix |
+| [TASK-00521](../tasks/00521-TASK.md) | Inspect optional allowance in connection settings | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

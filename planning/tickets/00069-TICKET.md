@@ -2,7 +2,7 @@
 id: TICKET-00069
 epic: EPIC-00015
 title: Confirm email change explicitly and return to login
-status: ready-for-agent
+status: wontfix
 ---
 
 # Confirm email change explicitly and return to login
@@ -73,8 +73,8 @@ not authorize other commands, including reset or fresh login.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00288](../tasks/00288-TASK.md) | Open confirmation links without changing account state | ready-for-agent |
-| [TASK-00289](../tasks/00289-TASK.md) | Confirm explicitly and return to fresh login | ready-for-agent |
+| [TASK-00288](../tasks/00288-TASK.md) | Open confirmation links without changing account state | wontfix |
+| [TASK-00289](../tasks/00289-TASK.md) | Confirm explicitly and return to fresh login | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

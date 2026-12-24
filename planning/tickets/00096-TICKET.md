@@ -156,9 +156,9 @@ not cross Mercure. Status queries cannot launch replay or external work as a rea
 | ID | Title | Status |
 |---|---|---|
 | [TASK-00385](../tasks/00385-TASK.md) | Inspect rebuildable authoritative Workflow history | ready-for-agent |
-| [TASK-00386](../tasks/00386-TASK.md) | Capture and inspect sanitized phase activity | ready-for-agent |
-| [TASK-00387](../tasks/00387-TASK.md) | Search stable history and scope-labelled summaries | ready-for-agent |
-| [TASK-00388](../tasks/00388-TASK.md) | Retain and redact history across derived copies | ready-for-agent |
+| [TASK-00386](../tasks/00386-TASK.md) | Capture and inspect sanitized phase activity | wontfix |
+| [TASK-00387](../tasks/00387-TASK.md) | Search stable history and scope-labelled summaries | wontfix |
+| [TASK-00388](../tasks/00388-TASK.md) | Retain and redact history across derived copies | wontfix |
 | [TASK-00389](../tasks/00389-TASK.md) | Follow committed Workflow updates through Mercure | ready-for-agent |
 <!-- /planning:children -->
 

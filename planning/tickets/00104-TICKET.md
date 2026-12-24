@@ -2,7 +2,7 @@
 id: TICKET-00104
 epic: EPIC-00009
 title: Explain creation failures with bounded support assistance
-status: ready-for-agent
+status: wontfix
 ---
 
 # Explain creation failures with bounded support assistance
@@ -113,9 +113,9 @@ revocation, malformed output and uncertain billing cannot trigger fallback or au
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00427](../tasks/00427-TASK.md) | Explain failures with versioned playbooks and safe diagnostics | ready-for-agent |
-| [TASK-00428](../tasks/00428-TASK.md) | Request and recover a bounded support explanation | needs-info |
-| [TASK-00429](../tasks/00429-TASK.md) | Ask for support safely from the creation browser | ready-for-agent |
+| [TASK-00427](../tasks/00427-TASK.md) | Explain failures with versioned playbooks and safe diagnostics | wontfix |
+| [TASK-00428](../tasks/00428-TASK.md) | Request and recover a bounded support explanation | wontfix |
+| [TASK-00429](../tasks/00429-TASK.md) | Ask for support safely from the creation browser | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

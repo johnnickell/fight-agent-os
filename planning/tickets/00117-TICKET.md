@@ -2,7 +2,7 @@
 id: TICKET-00117
 epic: EPIC-00019
 title: Operate and recover the observability installation
-status: ready-for-agent
+status: wontfix
 ---
 
 # Operate and recover the observability installation
@@ -155,13 +155,13 @@ off-machine operational archives and non-admin delegation remain deferred withou
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00481](../tasks/00481-TASK.md) | Bind and preflight authorized observability operations | needs-info |
-| [TASK-00482](../tasks/00482-TASK.md) | Enroll isolated operational storage with enforced physical limits | needs-info |
-| [TASK-00483](../tasks/00483-TASK.md) | Supervise enrolled capture and lifecycle workers | needs-info |
-| [TASK-00484](../tasks/00484-TASK.md) | Launch and reclaim bounded temporary restore runtimes | needs-info |
-| [TASK-00485](../tasks/00485-TASK.md) | Support bounded authenticated log streaming and extraction | needs-info |
-| [TASK-00486](../tasks/00486-TASK.md) | Inspect and recover observability through the existing operator guide | ready-for-agent |
-| [TASK-00487](../tasks/00487-TASK.md) | Complete the supported live-and-archived operator journey | ready-for-agent |
+| [TASK-00481](../tasks/00481-TASK.md) | Bind and preflight authorized observability operations | wontfix |
+| [TASK-00482](../tasks/00482-TASK.md) | Enroll isolated operational storage with enforced physical limits | wontfix |
+| [TASK-00483](../tasks/00483-TASK.md) | Supervise enrolled capture and lifecycle workers | wontfix |
+| [TASK-00484](../tasks/00484-TASK.md) | Launch and reclaim bounded temporary restore runtimes | wontfix |
+| [TASK-00485](../tasks/00485-TASK.md) | Support bounded authenticated log streaming and extraction | wontfix |
+| [TASK-00486](../tasks/00486-TASK.md) | Inspect and recover observability through the existing operator guide | wontfix |
+| [TASK-00487](../tasks/00487-TASK.md) | Complete the supported live-and-archived operator journey | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

@@ -2,7 +2,7 @@
 id: TICKET-00064
 epic: EPIC-00014
 title: Select eligible Teams and Agents for authorized work
-status: ready-for-agent
+status: wontfix
 ---
 
 # Select eligible Teams and Agents for authorized work
@@ -72,11 +72,11 @@ verify dependencies or determine idle capacity is a hold, not a guess or client-
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00261](../tasks/00261-TASK.md) | Resolve current Agent eligibility for selected work | needs-info |
-| [TASK-00262](../tasks/00262-TASK.md) | Recommend fair default or alternate-Team intake | ready-for-agent |
-| [TASK-00263](../tasks/00263-TASK.md) | Bind Team selection at the authoritative start | needs-info |
-| [TASK-00264](../tasks/00264-TASK.md) | Enforce same-Team delegation and reviewer independence | needs-info |
-| [TASK-00265](../tasks/00265-TASK.md) | Operate withdrawable Pending start through existing entry paths | ready-for-agent |
+| [TASK-00261](../tasks/00261-TASK.md) | Resolve current Agent eligibility for selected work | wontfix |
+| [TASK-00262](../tasks/00262-TASK.md) | Recommend fair default or alternate-Team intake | wontfix |
+| [TASK-00263](../tasks/00263-TASK.md) | Bind Team selection at the authoritative start | wontfix |
+| [TASK-00264](../tasks/00264-TASK.md) | Enforce same-Team delegation and reviewer independence | wontfix |
+| [TASK-00265](../tasks/00265-TASK.md) | Operate withdrawable Pending start through existing entry paths | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

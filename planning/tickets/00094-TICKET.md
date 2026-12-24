@@ -2,7 +2,7 @@
 id: TICKET-00094
 epic: EPIC-00007
 title: Retain and protect immutable execution evidence
-status: ready-for-agent
+status: wontfix
 ---
 
 # Retain and protect immutable execution evidence
@@ -96,13 +96,13 @@ An uncertain storage/delete outcome remains unresolved until its original operat
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00374](../tasks/00374-TASK.md) | Store and reconcile verified private Artifacts | ready-for-agent |
-| [TASK-00375](../tasks/00375-TASK.md) | Record attributable contribution provenance | ready-for-agent |
-| [TASK-00376](../tasks/00376-TASK.md) | Capture immutable Git evidence subjects | ready-for-agent |
-| [TASK-00377](../tasks/00377-TASK.md) | Retain exact check receipts | ready-for-agent |
-| [TASK-00378](../tasks/00378-TASK.md) | Inspect and retrieve protected evidence | ready-for-agent |
-| [TASK-00379](../tasks/00379-TASK.md) | Retain held evidence and purge eligible transient content | ready-for-agent |
-| [TASK-00380](../tasks/00380-TASK.md) | Redact prohibited content across retained copies | ready-for-agent |
+| [TASK-00374](../tasks/00374-TASK.md) | Store and reconcile verified private Artifacts | wontfix |
+| [TASK-00375](../tasks/00375-TASK.md) | Record attributable contribution provenance | wontfix |
+| [TASK-00376](../tasks/00376-TASK.md) | Capture immutable Git evidence subjects | wontfix |
+| [TASK-00377](../tasks/00377-TASK.md) | Retain exact check receipts | wontfix |
+| [TASK-00378](../tasks/00378-TASK.md) | Inspect and retrieve protected evidence | wontfix |
+| [TASK-00379](../tasks/00379-TASK.md) | Retain held evidence and purge eligible transient content | wontfix |
+| [TASK-00380](../tasks/00380-TASK.md) | Redact prohibited content across retained copies | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

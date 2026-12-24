@@ -2,7 +2,7 @@
 id: TICKET-00061
 epic: EPIC-00014
 title: Authenticate and authorize current Agent tool use
-status: ready-for-agent
+status: wontfix
 ---
 
 # Authenticate and authorize current Agent tool use
@@ -80,15 +80,15 @@ Tool input to models, child environments, UI or audit.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00242](../tasks/00242-TASK.md) | Authenticate signed Agent requests with atomic replay protection | ready-for-agent |
-| [TASK-00243](../tasks/00243-TASK.md) | Activate only the exact currently authorized delivered credential | ready-for-agent |
-| [TASK-00244](../tasks/00244-TASK.md) | Authorize and broker each bounded Agent use | needs-info |
-| [TASK-00245](../tasks/00245-TASK.md) | Enforce current authority throughout first-party MCP discovery and invocation | needs-info |
-| [TASK-00246](../tasks/00246-TASK.md) | Deliver independently authorized self-profile read and rename Tools | ready-for-agent |
-| [TASK-00247](../tasks/00247-TASK.md) | Connect manual Explorer sessions to authenticated scoped tools | needs-info |
-| [TASK-00731](../tasks/00731-TASK.md) | Expose project and Planning operations to the custom harness | ready-for-agent |
-| [TASK-00732](../tasks/00732-TASK.md) | Resume authorized run coordination and handoffs through hosted tools | ready-for-agent |
-| [TASK-00733](../tasks/00733-TASK.md) | Connect scoped memory and trusted skills to the hosted harness | ready-for-agent |
+| [TASK-00242](../tasks/00242-TASK.md) | Authenticate signed Agent requests with atomic replay protection | wontfix |
+| [TASK-00243](../tasks/00243-TASK.md) | Activate only the exact currently authorized delivered credential | wontfix |
+| [TASK-00244](../tasks/00244-TASK.md) | Authorize and broker each bounded Agent use | wontfix |
+| [TASK-00245](../tasks/00245-TASK.md) | Enforce current authority throughout first-party MCP discovery and invocation | wontfix |
+| [TASK-00246](../tasks/00246-TASK.md) | Deliver independently authorized self-profile read and rename Tools | wontfix |
+| [TASK-00247](../tasks/00247-TASK.md) | Connect manual Explorer sessions to authenticated scoped tools | wontfix |
+| [TASK-00731](../tasks/00731-TASK.md) | Expose project and Planning operations to the custom harness | wontfix |
+| [TASK-00732](../tasks/00732-TASK.md) | Resume authorized run coordination and handoffs through hosted tools | wontfix |
+| [TASK-00733](../tasks/00733-TASK.md) | Connect scoped memory and trusted skills to the hosted harness | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

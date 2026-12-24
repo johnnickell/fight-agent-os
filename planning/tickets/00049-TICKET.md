@@ -2,7 +2,7 @@
 id: TICKET-00049
 epic: EPIC-00011
 title: Retrieve scoped memory selectively with Jev
-status: ready-for-agent
+status: wontfix
 ---
 
 # Retrieve scoped memory selectively with Jev
@@ -91,9 +91,9 @@ a distinct later exact read is its own authorized operation.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00193](../tasks/00193-TASK.md) | Ask typed questions about one permitted memory entry | ready-for-agent |
-| [TASK-00194](../tasks/00194-TASK.md) | Narrow a current memory scope to matching entry IDs | ready-for-agent |
-| [TASK-00195](../tasks/00195-TASK.md) | Extend selective lookup to published and historical scopes | ready-for-agent |
+| [TASK-00193](../tasks/00193-TASK.md) | Ask typed questions about one permitted memory entry | wontfix |
+| [TASK-00194](../tasks/00194-TASK.md) | Narrow a current memory scope to matching entry IDs | wontfix |
+| [TASK-00195](../tasks/00195-TASK.md) | Extend selective lookup to published and historical scopes | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

@@ -2,7 +2,7 @@
 id: TICKET-00112
 epic: EPIC-00019
 title: Collect operational logs with bounded recovery and visible loss
-status: ready-for-agent
+status: wontfix
 ---
 
 # Collect operational logs with bounded recovery and visible loss
@@ -113,12 +113,12 @@ and does not qualify coverage, retention or replay. Existing terminal/evidence w
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00455](../tasks/00455-TASK.md) | Resolve native collection and privilege blockers | needs-info |
-| [TASK-00456](../tasks/00456-TASK.md) | Expose collection degradation independently of logging | needs-info |
-| [TASK-00457](../tasks/00457-TASK.md) | Preserve pending deliveries within bounded hold-aware queues | needs-info |
-| [TASK-00458](../tasks/00458-TASK.md) | Capture and recover enrolled operational sources | needs-info |
-| [TASK-00459](../tasks/00459-TASK.md) | Deliver captured logs to private search with truthful receipts | needs-info |
-| [TASK-00460](../tasks/00460-TASK.md) | Deliver captured logs independently to verified archives | needs-info |
+| [TASK-00455](../tasks/00455-TASK.md) | Resolve native collection and privilege blockers | wontfix |
+| [TASK-00456](../tasks/00456-TASK.md) | Expose collection degradation independently of logging | wontfix |
+| [TASK-00457](../tasks/00457-TASK.md) | Preserve pending deliveries within bounded hold-aware queues | wontfix |
+| [TASK-00458](../tasks/00458-TASK.md) | Capture and recover enrolled operational sources | wontfix |
+| [TASK-00459](../tasks/00459-TASK.md) | Deliver captured logs to private search with truthful receipts | wontfix |
+| [TASK-00460](../tasks/00460-TASK.md) | Deliver captured logs independently to verified archives | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

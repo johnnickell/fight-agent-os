@@ -2,7 +2,7 @@
 id: TICKET-00105
 epic: EPIC-00010
 title: Inspect effective Project instructions
-status: ready-for-agent
+status: wontfix
 ---
 
 # Inspect effective Project instructions
@@ -93,8 +93,8 @@ work. Keep raw exceptions, credentials and unrelated content out of logs, teleme
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00430](../tasks/00430-TASK.md) | Inspect effective instructions through bounded designated-checkout queries | needs-info |
-| [TASK-00431](../tasks/00431-TASK.md) | Browse effective instructions in the Project Dashboard | ready-for-agent |
+| [TASK-00430](../tasks/00430-TASK.md) | Inspect effective instructions through bounded designated-checkout queries | wontfix |
+| [TASK-00431](../tasks/00431-TASK.md) | Browse effective instructions in the Project Dashboard | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

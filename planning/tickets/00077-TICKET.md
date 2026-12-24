@@ -2,7 +2,7 @@
 id: TICKET-00077
 epic: EPIC-00017
 title: Generate editable AI template proposals
-status: ready-for-agent
+status: wontfix
 ---
 
 # Generate editable AI template proposals
@@ -107,7 +107,7 @@ details and arbitrary provider errors out of browser responses, model context, l
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00302](../tasks/00302-TASK.md) | Generate and review real AI template proposals behind controlled rollout | needs-info |
+| [TASK-00302](../tasks/00302-TASK.md) | Generate and review real AI template proposals behind controlled rollout | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

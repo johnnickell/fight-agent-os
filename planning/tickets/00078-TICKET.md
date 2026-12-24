@@ -2,7 +2,7 @@
 id: TICKET-00078
 epic: EPIC-00017
 title: Review and reconcile existing Agent Permission drift
-status: ready-for-agent
+status: wontfix
 ---
 
 # Review and reconcile existing Agent Permission drift
@@ -90,7 +90,7 @@ credentials, protected operation internals and unauthorized prompt/Permission de
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00303](../tasks/00303-TASK.md) | Review and explicitly reconcile an Agent's template Permission drift | needs-info |
+| [TASK-00303](../tasks/00303-TASK.md) | Review and explicitly reconcile an Agent's template Permission drift | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

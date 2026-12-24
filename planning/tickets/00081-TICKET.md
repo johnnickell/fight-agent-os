@@ -2,7 +2,7 @@
 id: TICKET-00081
 epic: EPIC-00018
 title: Document reproducible backend API and browser references
-status: ready-for-agent
+status: wontfix
 ---
 
 # Document reproducible backend API and browser references
@@ -94,7 +94,7 @@ access distinct from reusable safe guidance, and never weaken Swagger permission
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00307](../tasks/00307-TASK.md) | Document the qualified backend API and browser integration reference | ready-for-agent |
+| [TASK-00307](../tasks/00307-TASK.md) | Document the qualified backend API and browser integration reference | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

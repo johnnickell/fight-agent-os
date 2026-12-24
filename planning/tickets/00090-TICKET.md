@@ -2,7 +2,7 @@
 id: TICKET-00090
 epic: EPIC-00006
 title: Run and recover authorized durable Agent conversations
-status: ready-for-agent
+status: wontfix
 ---
 
 # Run and recover authorized durable Agent conversations
@@ -124,13 +124,13 @@ state and the selected transcript runtime explicitly; no dual writer or claim of
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00348](../tasks/00348-TASK.md) | Record bounded assignments and conversation identities | ready-for-agent |
-| [TASK-00349](../tasks/00349-TASK.md) | Persist input and fence original attempts | ready-for-agent |
-| [TASK-00350](../tasks/00350-TASK.md) | Open and fence protected runtime sessions | needs-info |
-| [TASK-00351](../tasks/00351-TASK.md) | Execute admitted turns through one protected runtime | ready-for-agent |
-| [TASK-00352](../tasks/00352-TASK.md) | Attach and inspect the same conversation | ready-for-agent |
-| [TASK-00353](../tasks/00353-TASK.md) | Stop and recover original conversation work | ready-for-agent |
-| [TASK-00354](../tasks/00354-TASK.md) | Retain and narrowly redact protected conversation content | ready-for-agent |
+| [TASK-00348](../tasks/00348-TASK.md) | Record bounded assignments and conversation identities | wontfix |
+| [TASK-00349](../tasks/00349-TASK.md) | Persist input and fence original attempts | wontfix |
+| [TASK-00350](../tasks/00350-TASK.md) | Open and fence protected runtime sessions | wontfix |
+| [TASK-00351](../tasks/00351-TASK.md) | Execute admitted turns through one protected runtime | wontfix |
+| [TASK-00352](../tasks/00352-TASK.md) | Attach and inspect the same conversation | wontfix |
+| [TASK-00353](../tasks/00353-TASK.md) | Stop and recover original conversation work | wontfix |
+| [TASK-00354](../tasks/00354-TASK.md) | Retain and narrowly redact protected conversation content | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

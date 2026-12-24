@@ -2,7 +2,7 @@
 id: TICKET-00065
 epic: EPIC-00014
 title: Operate all eight managed Agents in their owned journeys
-status: ready-for-agent
+status: wontfix
 ---
 
 # Operate all eight managed Agents in their owned journeys
@@ -80,13 +80,13 @@ lineage without secrets. Manual Harness use is not an exemption from HMAC, broke
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00266](../tasks/00266-TASK.md) | Connect Project Manager to human-governed browser Planning | needs-info |
-| [TASK-00267](../tasks/00267-TASK.md) | Continue Team implementation into independent Senior Engineer review | needs-info |
-| [TASK-00268](../tasks/00268-TASK.md) | Integrate separate QA Engineer verification | needs-info |
-| [TASK-00269](../tasks/00269-TASK.md) | Integrate Release Manager PR publication and human handoff | needs-info |
-| [TASK-00270](../tasks/00270-TASK.md) | Complete the named Hotfix Engineer's controlled handoff | ready-for-agent |
-| [TASK-00271](../tasks/00271-TASK.md) | Integrate managed Agents with a qualified library release | needs-info |
-| [TASK-00272](../tasks/00272-TASK.md) | Integrate managed Agents with a qualified application release | needs-info |
+| [TASK-00266](../tasks/00266-TASK.md) | Connect Project Manager to human-governed browser Planning | wontfix |
+| [TASK-00267](../tasks/00267-TASK.md) | Continue Team implementation into independent Senior Engineer review | wontfix |
+| [TASK-00268](../tasks/00268-TASK.md) | Integrate separate QA Engineer verification | wontfix |
+| [TASK-00269](../tasks/00269-TASK.md) | Integrate Release Manager PR publication and human handoff | wontfix |
+| [TASK-00270](../tasks/00270-TASK.md) | Complete the named Hotfix Engineer's controlled handoff | wontfix |
+| [TASK-00271](../tasks/00271-TASK.md) | Integrate managed Agents with a qualified library release | wontfix |
+| [TASK-00272](../tasks/00272-TASK.md) | Integrate managed Agents with a qualified application release | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

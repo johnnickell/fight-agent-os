@@ -2,7 +2,7 @@
 id: TICKET-00067
 epic: EPIC-00015
 title: Request inspect and cancel a pending human email change
-status: ready-for-agent
+status: wontfix
 ---
 
 # Request inspect and cancel a pending human email change
@@ -74,11 +74,11 @@ responses; no silent overwrite. Audit distinguishes self request/cancel and admi
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00278](../tasks/00278-TASK.md) | Enforce current email-change authority | ready-for-agent |
-| [TASK-00279](../tasks/00279-TASK.md) | Inspect current pending changes safely | ready-for-agent |
-| [TASK-00280](../tasks/00280-TASK.md) | Request an own-address change through the account journey | ready-for-agent |
-| [TASK-00281](../tasks/00281-TASK.md) | Cancel a pending change without affecting a successor | ready-for-agent |
-| [TASK-00282](../tasks/00282-TASK.md) | Administer another user's email change from user detail | ready-for-agent |
+| [TASK-00278](../tasks/00278-TASK.md) | Enforce current email-change authority | wontfix |
+| [TASK-00279](../tasks/00279-TASK.md) | Inspect current pending changes safely | wontfix |
+| [TASK-00280](../tasks/00280-TASK.md) | Request an own-address change through the account journey | wontfix |
+| [TASK-00281](../tasks/00281-TASK.md) | Cancel a pending change without affecting a successor | wontfix |
+| [TASK-00282](../tasks/00282-TASK.md) | Administer another user's email change from user detail | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

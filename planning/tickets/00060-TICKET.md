@@ -2,7 +2,7 @@
 id: TICKET-00060
 epic: EPIC-00014
 title: Deliver protected Agent credential lifecycle and recovery
-status: ready-for-agent
+status: wontfix
 ---
 
 # Deliver protected Agent credential lifecycle and recovery
@@ -70,14 +70,14 @@ credential is not an activated or usable Agent until TICKET-00061 validates the 
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00234](../tasks/00234-TASK.md) | Enroll protected holders destinations and worker authority | ready-for-agent |
-| [TASK-00235](../tasks/00235-TASK.md) | Protect Agent credentials with independent encryption and key admission | ready-for-agent |
-| [TASK-00236](../tasks/00236-TASK.md) | Stage immutable credentials in the fixed protected sink | ready-for-agent |
-| [TASK-00237](../tasks/00237-TASK.md) | Deliver authorized lifecycle intent and safe original-operation status | ready-for-agent |
-| [TASK-00238](../tasks/00238-TASK.md) | Deliver and reconcile one exact credential attempt | ready-for-agent |
-| [TASK-00239](../tasks/00239-TASK.md) | Schedule finite recovery independently of events and callers | ready-for-agent |
-| [TASK-00240](../tasks/00240-TASK.md) | Maintain original material and hold unsafe key retirement | ready-for-agent |
-| [TASK-00241](../tasks/00241-TASK.md) | Integrate fail-closed lifecycle readiness and operator recovery | ready-for-agent |
+| [TASK-00234](../tasks/00234-TASK.md) | Enroll protected holders destinations and worker authority | wontfix |
+| [TASK-00235](../tasks/00235-TASK.md) | Protect Agent credentials with independent encryption and key admission | wontfix |
+| [TASK-00236](../tasks/00236-TASK.md) | Stage immutable credentials in the fixed protected sink | wontfix |
+| [TASK-00237](../tasks/00237-TASK.md) | Deliver authorized lifecycle intent and safe original-operation status | wontfix |
+| [TASK-00238](../tasks/00238-TASK.md) | Deliver and reconcile one exact credential attempt | wontfix |
+| [TASK-00239](../tasks/00239-TASK.md) | Schedule finite recovery independently of events and callers | wontfix |
+| [TASK-00240](../tasks/00240-TASK.md) | Maintain original material and hold unsafe key retirement | wontfix |
+| [TASK-00241](../tasks/00241-TASK.md) | Integrate fail-closed lifecycle readiness and operator recovery | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

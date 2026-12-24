@@ -2,7 +2,7 @@
 id: TICKET-00059
 epic: EPIC-00014
 title: Persist and fence current Agent credential operations
-status: ready-for-agent
+status: done
 ---
 
 # Persist and fence current Agent credential operations
@@ -72,12 +72,12 @@ Admin UI access is not admission. Actor/target/delegation checks remain mandator
 | ID | Title | Status |
 |---|---|---|
 | [TASK-00227](../tasks/00227-TASK.md) | Accept the Agent persistence and restoration design | done |
-| [TASK-00228](../tasks/00228-TASK.md) | Enforce shared cohort admission | ready-for-agent |
-| [TASK-00229](../tasks/00229-TASK.md) | Persist correlated issuance and credential retirement | ready-for-agent |
-| [TASK-00230](../tasks/00230-TASK.md) | Persist recoverable delivery and maintenance state | ready-for-agent |
-| [TASK-00231](../tasks/00231-TASK.md) | Fence every authority-changing writer | ready-for-agent |
-| [TASK-00232](../tasks/00232-TASK.md) | Operate controlled cohort changes and exclude old writers | ready-for-agent |
-| [TASK-00233](../tasks/00233-TASK.md) | Reconcile controlled restoration without resurrecting authority | ready-for-agent |
+| [TASK-00228](../tasks/00228-TASK.md) | Enforce shared cohort admission | wontfix |
+| [TASK-00229](../tasks/00229-TASK.md) | Persist correlated issuance and credential retirement | wontfix |
+| [TASK-00230](../tasks/00230-TASK.md) | Persist recoverable delivery and maintenance state | wontfix |
+| [TASK-00231](../tasks/00231-TASK.md) | Fence every authority-changing writer | wontfix |
+| [TASK-00232](../tasks/00232-TASK.md) | Operate controlled cohort changes and exclude old writers | wontfix |
+| [TASK-00233](../tasks/00233-TASK.md) | Reconcile controlled restoration without resurrecting authority | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

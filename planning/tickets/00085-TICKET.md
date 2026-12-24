@@ -2,7 +2,7 @@
 id: TICKET-00085
 epic: EPIC-00006
 title: Install and configure the versioned Harness
-status: ready-for-agent
+status: done
 ---
 
 # Install and configure the versioned Harness
@@ -99,11 +99,11 @@ recovery outside DB transactions. Native Pi package/configuration ownership rema
 | ID | Title | Status |
 |---|---|---|
 | [TASK-00321](../tasks/00321-TASK.md) | Install and maintain exact Harness releases | done |
-| [TASK-00322](../tasks/00322-TASK.md) | Configure trusted machine-local connections | ready-for-agent |
-| [TASK-00323](../tasks/00323-TASK.md) | Manage revisioned user Harness profiles | ready-for-agent |
-| [TASK-00324](../tasks/00324-TASK.md) | Connect through qualified protected credential storage | ready-for-agent |
-| [TASK-00325](../tasks/00325-TASK.md) | Show unmistakable identity and switch through linked continuations | needs-info |
-| [TASK-00326](../tasks/00326-TASK.md) | Deliver guided Harness setup and diagnostics | ready-for-agent |
+| [TASK-00322](../tasks/00322-TASK.md) | Configure trusted machine-local connections | wontfix |
+| [TASK-00323](../tasks/00323-TASK.md) | Manage revisioned user Harness profiles | wontfix |
+| [TASK-00324](../tasks/00324-TASK.md) | Connect through qualified protected credential storage | wontfix |
+| [TASK-00325](../tasks/00325-TASK.md) | Show unmistakable identity and switch through linked continuations | wontfix |
+| [TASK-00326](../tasks/00326-TASK.md) | Deliver guided Harness setup and diagnostics | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

@@ -2,7 +2,7 @@
 id: TICKET-00086
 epic: EPIC-00006
 title: Manage versioned Harness resources
-status: ready-for-agent
+status: wontfix
 ---
 
 # Manage versioned Harness resources
@@ -84,12 +84,12 @@ Keep secrets and unauthorized resource bodies out of ordinary logs/events. Provi
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00327](../tasks/00327-TASK.md) | Reconcile and inspect managed static Skills | ready-for-agent |
-| [TASK-00328](../tasks/00328-TASK.md) | Create and revise scoped custom Skills | ready-for-agent |
-| [TASK-00329](../tasks/00329-TASK.md) | Manage versioned prompts and personas | ready-for-agent |
-| [TASK-00330](../tasks/00330-TASK.md) | Manage versioned themes | ready-for-agent |
-| [TASK-00331](../tasks/00331-TASK.md) | Retire resources and select retained revisions | ready-for-agent |
-| [TASK-00332](../tasks/00332-TASK.md) | Deliver the attributed Writing for Agents Skill to real Planning | needs-info |
+| [TASK-00327](../tasks/00327-TASK.md) | Reconcile and inspect managed static Skills | wontfix |
+| [TASK-00328](../tasks/00328-TASK.md) | Create and revise scoped custom Skills | wontfix |
+| [TASK-00329](../tasks/00329-TASK.md) | Manage versioned prompts and personas | wontfix |
+| [TASK-00330](../tasks/00330-TASK.md) | Manage versioned themes | wontfix |
+| [TASK-00331](../tasks/00331-TASK.md) | Retire resources and select retained revisions | wontfix |
+| [TASK-00332](../tasks/00332-TASK.md) | Deliver the attributed Writing for Agents Skill to real Planning | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

@@ -2,7 +2,7 @@
 id: TICKET-00046
 epic: EPIC-00011
 title: Keep scoped private Agent memory
-status: ready-for-agent
+status: wontfix
 ---
 
 # Keep scoped private Agent memory
@@ -85,8 +85,8 @@ owns Domain/Application/Adapter policy placement; ADR 0002 owns guarded PostgreS
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00185](../tasks/00185-TASK.md) | Remember and curate an Agent's scoped private memory | ready-for-agent |
-| [TASK-00186](../tasks/00186-TASK.md) | Inspect private memory under scoped oversight | needs-info |
+| [TASK-00185](../tasks/00185-TASK.md) | Remember and curate an Agent's scoped private memory | wontfix |
+| [TASK-00186](../tasks/00186-TASK.md) | Inspect private memory under scoped oversight | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

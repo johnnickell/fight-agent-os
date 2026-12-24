@@ -2,7 +2,7 @@
 id: TICKET-00045
 epic: EPIC-00006
 title: Assess PHPUnit test usefulness
-status: ready-for-agent
+status: wontfix
 ---
 
 # Assess PHPUnit test usefulness
@@ -107,9 +107,9 @@ This TICKET defines automatic assessment, not a guaranteed numerical measure of 
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00181](../tasks/00181-TASK.md) | Assess changed PHPUnit cases before Engineer handoff | ready-for-agent |
-| [TASK-00182](../tasks/00182-TASK.md) | Assess the owned PHPUnit suite during architectural review | ready-for-agent |
-| [TASK-00183](../tasks/00183-TASK.md) | Refresh test assessments when cases or contracts change | ready-for-agent |
+| [TASK-00181](../tasks/00181-TASK.md) | Assess changed PHPUnit cases before Engineer handoff | wontfix |
+| [TASK-00182](../tasks/00182-TASK.md) | Assess the owned PHPUnit suite during architectural review | wontfix |
+| [TASK-00183](../tasks/00183-TASK.md) | Refresh test assessments when cases or contracts change | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

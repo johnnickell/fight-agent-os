@@ -2,7 +2,7 @@
 id: TICKET-00079
 epic: EPIC-00017
 title: Use published custom templates for real manual Agent work
-status: ready-for-agent
+status: wontfix
 ---
 
 # Use published custom templates for real manual Agent work
@@ -85,7 +85,7 @@ provider disclosure controls must be real; do not launch outside approved limits
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00304](../tasks/00304-TASK.md) | Create and use a custom-template Agent for bounded manual work | needs-info |
+| [TASK-00304](../tasks/00304-TASK.md) | Create and use a custom-template Agent for bounded manual work | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

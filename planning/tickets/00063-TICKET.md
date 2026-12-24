@@ -2,7 +2,7 @@
 id: TICKET-00063
 epic: EPIC-00014
 title: Administer named managed Agents and safe lifecycle intent
-status: ready-for-agent
+status: wontfix
 ---
 
 # Administer named managed Agents and safe lifecycle intent
@@ -70,11 +70,11 @@ success or leaked target detail. Self-profile Tools belong to TICKET-00061, not 
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00256](../tasks/00256-TASK.md) | Protect human Agent administration and name updates | ready-for-agent |
-| [TASK-00257](../tasks/00257-TASK.md) | Preview exact managed-Agent creation | ready-for-agent |
-| [TASK-00258](../tasks/00258-TASK.md) | Create one named Team-bound Agent from retained intent | needs-info |
-| [TASK-00259](../tasks/00259-TASK.md) | Inspect current Agents and manage lifecycle intent | ready-for-agent |
-| [TASK-00260](../tasks/00260-TASK.md) | Complete accessible managed-Agent administration | needs-info |
+| [TASK-00256](../tasks/00256-TASK.md) | Protect human Agent administration and name updates | wontfix |
+| [TASK-00257](../tasks/00257-TASK.md) | Preview exact managed-Agent creation | wontfix |
+| [TASK-00258](../tasks/00258-TASK.md) | Create one named Team-bound Agent from retained intent | wontfix |
+| [TASK-00259](../tasks/00259-TASK.md) | Inspect current Agents and manage lifecycle intent | wontfix |
+| [TASK-00260](../tasks/00260-TASK.md) | Complete accessible managed-Agent administration | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

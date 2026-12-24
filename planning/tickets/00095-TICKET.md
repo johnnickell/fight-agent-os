@@ -2,7 +2,7 @@
 id: TICKET-00095
 epic: EPIC-00007
 title: Provide bounded first-party web research
-status: ready-for-agent
+status: wontfix
 ---
 
 # Provide bounded first-party web research
@@ -129,10 +129,10 @@ or audit uses the canonical transaction boundary with external calls outside it.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00381](../tasks/00381-TASK.md) | Admit exact web content through Jev | ready-for-agent |
-| [TASK-00382](../tasks/00382-TASK.md) | Search through protected Brave access | ready-for-agent |
-| [TASK-00383](../tasks/00383-TASK.md) | Retrieve separately authorized public pages | ready-for-agent |
-| [TASK-00384](../tasks/00384-TASK.md) | Retain and safely reuse web evidence | ready-for-agent |
+| [TASK-00381](../tasks/00381-TASK.md) | Admit exact web content through Jev | wontfix |
+| [TASK-00382](../tasks/00382-TASK.md) | Search through protected Brave access | wontfix |
+| [TASK-00383](../tasks/00383-TASK.md) | Retrieve separately authorized public pages | wontfix |
+| [TASK-00384](../tasks/00384-TASK.md) | Retain and safely reuse web evidence | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

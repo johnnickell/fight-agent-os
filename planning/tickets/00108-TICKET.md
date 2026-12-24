@@ -2,7 +2,7 @@
 id: TICKET-00108
 epic: EPIC-00010
 title: Publish an instruction change through a recoverable PR
-status: ready-for-agent
+status: wontfix
 ---
 
 # Publish an instruction change through a recoverable PR
@@ -116,11 +116,11 @@ replay protect browser controls. Navigation to GitHub contains no credentials an
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00436](../tasks/00436-TASK.md) | Preview and admit exact instruction publication | needs-info |
-| [TASK-00437](../tasks/00437-TASK.md) | Create and recover the selected-file commit | needs-info |
-| [TASK-00438](../tasks/00438-TASK.md) | Push and reconcile one exact GitHub PR | needs-info |
-| [TASK-00439](../tasks/00439-TASK.md) | Return the published checkout safely to default | ready-for-agent |
-| [TASK-00440](../tasks/00440-TASK.md) | Publish and recover instruction changes in the Dashboard | ready-for-agent |
+| [TASK-00436](../tasks/00436-TASK.md) | Preview and admit exact instruction publication | wontfix |
+| [TASK-00437](../tasks/00437-TASK.md) | Create and recover the selected-file commit | wontfix |
+| [TASK-00438](../tasks/00438-TASK.md) | Push and reconcile one exact GitHub PR | wontfix |
+| [TASK-00439](../tasks/00439-TASK.md) | Return the published checkout safely to default | wontfix |
+| [TASK-00440](../tasks/00440-TASK.md) | Publish and recover instruction changes in the Dashboard | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

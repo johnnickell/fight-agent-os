@@ -2,7 +2,7 @@
 id: TICKET-00076
 epic: EPIC-00017
 title: Author and publish reviewed template revisions
-status: ready-for-agent
+status: wontfix
 ---
 
 # Author and publish reviewed template revisions
@@ -84,8 +84,8 @@ memory-only client state. Required revision/audit effects are atomic; no externa
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00300](../tasks/00300-TASK.md) | Author and publish human-reviewed Agent templates | needs-info |
-| [TASK-00301](../tasks/00301-TASK.md) | Review ancestor updates and restore retained template revisions | ready-for-agent |
+| [TASK-00300](../tasks/00300-TASK.md) | Author and publish human-reviewed Agent templates | wontfix |
+| [TASK-00301](../tasks/00301-TASK.md) | Review ancestor updates and restore retained template revisions | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

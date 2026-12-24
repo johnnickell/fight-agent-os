@@ -2,7 +2,7 @@
 id: TICKET-00042
 epic: EPIC-00006
 title: Answer typed questions across bounded evidence
-status: ready-for-agent
+status: wontfix
 ---
 
 # Answer typed questions across bounded evidence
@@ -112,9 +112,9 @@ planning; disclose any necessary unqualified runtime/authority guarantee as an a
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00171](../tasks/00171-TASK.md) | Expose authenticated typed judgments through MCP | ready-for-agent |
-| [TASK-00172](../tasks/00172-TASK.md) | Investigate large evidence sets through resumable stages | ready-for-agent |
-| [TASK-00173](../tasks/00173-TASK.md) | Reuse judgments when evidence and authority still match | ready-for-agent |
+| [TASK-00171](../tasks/00171-TASK.md) | Expose authenticated typed judgments through MCP | wontfix |
+| [TASK-00172](../tasks/00172-TASK.md) | Investigate large evidence sets through resumable stages | wontfix |
+| [TASK-00173](../tasks/00173-TASK.md) | Reuse judgments when evidence and authority still match | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

@@ -104,10 +104,10 @@ facilities; unavailable evidence remains unknown rather than an exactly-once pro
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00418](../tasks/00418-TASK.md) | Inspect protected GitHub publication feasibility | needs-info |
+| [TASK-00418](../tasks/00418-TASK.md) | Inspect protected GitHub publication feasibility | wontfix |
 | [TASK-00419](../tasks/00419-TASK.md) | Create and reconcile the exact confirmed repository | ready-for-agent |
-| [TASK-00420](../tasks/00420-TASK.md) | Publish and verify the original initial commit | needs-info |
-| [TASK-00421](../tasks/00421-TASK.md) | Inspect and clean separately authorized remote resources | ready-for-agent |
+| [TASK-00420](../tasks/00420-TASK.md) | Publish and verify the original initial commit | ready-for-agent |
+| [TASK-00421](../tasks/00421-TASK.md) | Inspect and clean separately authorized remote resources | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

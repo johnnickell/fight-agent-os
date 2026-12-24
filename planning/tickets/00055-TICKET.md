@@ -2,7 +2,7 @@
 id: TICKET-00055
 epic: EPIC-00013
 title: Define release TASKs and project release policy
-status: ready-for-agent
+status: wontfix
 ---
 
 # Define release TASKs and project release policy
@@ -72,9 +72,9 @@ Planning representations deliberately rather than rewriting history.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00211](../tasks/00211-TASK.md) | Create standalone release TASKs with guarded completion | ready-for-agent |
-| [TASK-00212](../tasks/00212-TASK.md) | Configure and preview project release policy | ready-for-agent |
-| [TASK-00213](../tasks/00213-TASK.md) | Resolve supported release eligibility and route | ready-for-agent |
+| [TASK-00211](../tasks/00211-TASK.md) | Create standalone release TASKs with guarded completion | wontfix |
+| [TASK-00212](../tasks/00212-TASK.md) | Configure and preview project release policy | wontfix |
+| [TASK-00213](../tasks/00213-TASK.md) | Resolve supported release eligibility and route | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

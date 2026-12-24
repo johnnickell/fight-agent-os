@@ -2,7 +2,7 @@
 id: TICKET-00091
 epic: EPIC-00006
 title: Prepare and explicitly apply structured Planning proposals
-status: ready-for-agent
+status: wontfix
 ---
 
 # Prepare and explicitly apply structured Planning proposals
@@ -103,12 +103,12 @@ retain bounded needs-human state when safe recovery is unsupported. Raw secrets/
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00355](../tasks/00355-TASK.md) | Request inspect and recover protected proposals | ready-for-agent |
-| [TASK-00356](../tasks/00356-TASK.md) | Record human Planning answers and operation boundaries | ready-for-agent |
-| [TASK-00357](../tasks/00357-TASK.md) | Prepare and inspect typed Planning candidates | ready-for-agent |
-| [TASK-00358](../tasks/00358-TASK.md) | Explicitly create or apply reviewed Planning changes | ready-for-agent |
-| [TASK-00359](../tasks/00359-TASK.md) | Apply multi-record Planning proposals atomically | ready-for-agent |
-| [TASK-00360](../tasks/00360-TASK.md) | Reconcile rejected proposals without silent application | ready-for-agent |
+| [TASK-00355](../tasks/00355-TASK.md) | Request inspect and recover protected proposals | wontfix |
+| [TASK-00356](../tasks/00356-TASK.md) | Record human Planning answers and operation boundaries | wontfix |
+| [TASK-00357](../tasks/00357-TASK.md) | Prepare and inspect typed Planning candidates | wontfix |
+| [TASK-00358](../tasks/00358-TASK.md) | Explicitly create or apply reviewed Planning changes | wontfix |
+| [TASK-00359](../tasks/00359-TASK.md) | Apply multi-record Planning proposals atomically | wontfix |
+| [TASK-00360](../tasks/00360-TASK.md) | Reconcile rejected proposals without silent application | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

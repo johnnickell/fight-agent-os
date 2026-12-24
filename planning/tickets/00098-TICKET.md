@@ -2,7 +2,7 @@
 id: TICKET-00098
 epic: EPIC-00007
 title: Explain execution usage and completion estimates
-status: ready-for-agent
+status: wontfix
 ---
 
 # Explain execution usage and completion estimates
@@ -142,11 +142,11 @@ paid generation. Source failure leaves explicit stale/unavailable state without 
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00396](../tasks/00396-TASK.md) | Inspect attributable execution usage | ready-for-agent |
-| [TASK-00397](../tasks/00397-TASK.md) | Inspect known execution time | ready-for-agent |
-| [TASK-00398](../tasks/00398-TASK.md) | Explain usage and time in Workflow detail | ready-for-agent |
-| [TASK-00399](../tasks/00399-TASK.md) | Inspect independently scoped provider allowance | needs-info |
-| [TASK-00400](../tasks/00400-TASK.md) | Explain remaining time through Awaiting review | ready-for-agent |
+| [TASK-00396](../tasks/00396-TASK.md) | Inspect attributable execution usage | wontfix |
+| [TASK-00397](../tasks/00397-TASK.md) | Inspect known execution time | wontfix |
+| [TASK-00398](../tasks/00398-TASK.md) | Explain usage and time in Workflow detail | wontfix |
+| [TASK-00399](../tasks/00399-TASK.md) | Inspect independently scoped provider allowance | wontfix |
+| [TASK-00400](../tasks/00400-TASK.md) | Explain remaining time through Awaiting review | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

@@ -2,7 +2,7 @@
 id: TICKET-00106
 epic: EPIC-00010
 title: Save and delete instruction files safely
-status: ready-for-agent
+status: wontfix
 ---
 
 # Save and delete instruction files safely
@@ -105,8 +105,8 @@ refresh. Render complete diffs safely with accessible confirmation/focus and exp
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00432](../tasks/00432-TASK.md) | Save, delete and reconcile exact instruction-file changes | needs-info |
-| [TASK-00433](../tasks/00433-TASK.md) | Edit and recover instruction changes in the Dashboard | ready-for-agent |
+| [TASK-00432](../tasks/00432-TASK.md) | Save, delete and reconcile exact instruction-file changes | wontfix |
+| [TASK-00433](../tasks/00433-TASK.md) | Edit and recover instruction changes in the Dashboard | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

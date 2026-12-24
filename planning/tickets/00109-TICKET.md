@@ -2,7 +2,7 @@
 id: TICKET-00109
 epic: EPIC-00010
 title: Synchronize the designated checkout safely
-status: ready-for-agent
+status: wontfix
 ---
 
 # Synchronize the designated checkout safely
@@ -131,10 +131,10 @@ uncertainty; no claim of exactly-once external effects or instantaneous client i
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00441](../tasks/00441-TASK.md) | Check and inspect designated-checkout update availability | needs-info |
-| [TASK-00442](../tasks/00442-TASK.md) | Fast-forward and reconcile the designated checkout safely | needs-info |
-| [TASK-00443](../tasks/00443-TASK.md) | Configure and run currently authorized scheduled synchronization | needs-info |
-| [TASK-00444](../tasks/00444-TASK.md) | Synchronize from the Dashboard and complete the instruction-change journey | ready-for-agent |
+| [TASK-00441](../tasks/00441-TASK.md) | Check and inspect designated-checkout update availability | wontfix |
+| [TASK-00442](../tasks/00442-TASK.md) | Fast-forward and reconcile the designated checkout safely | wontfix |
+| [TASK-00443](../tasks/00443-TASK.md) | Configure and run currently authorized scheduled synchronization | wontfix |
+| [TASK-00444](../tasks/00444-TASK.md) | Synchronize from the Dashboard and complete the instruction-change journey | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

@@ -2,7 +2,7 @@
 id: TICKET-00062
 epic: EPIC-00014
 title: Administer Project-linked Teams and Agent rosters
-status: ready-for-agent
+status: wontfix
 ---
 
 # Administer Project-linked Teams and Agent rosters
@@ -66,11 +66,11 @@ safe refetch/confirmation; never change another running session by changing the 
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00251](../tasks/00251-TASK.md) | Establish authorized Teams on registered Projects | ready-for-agent |
-| [TASK-00252](../tasks/00252-TASK.md) | Manage Project associations and preferred Teams | ready-for-agent |
-| [TASK-00253](../tasks/00253-TASK.md) | Enforce one-Team Agent membership and shared admission fences | needs-info |
-| [TASK-00254](../tasks/00254-TASK.md) | Transfer idle Agents and remove associations safely | needs-info |
-| [TASK-00255](../tasks/00255-TASK.md) | Operate Team and roster administration in the browser | ready-for-agent |
+| [TASK-00251](../tasks/00251-TASK.md) | Establish authorized Teams on registered Projects | wontfix |
+| [TASK-00252](../tasks/00252-TASK.md) | Manage Project associations and preferred Teams | wontfix |
+| [TASK-00253](../tasks/00253-TASK.md) | Enforce one-Team Agent membership and shared admission fences | wontfix |
+| [TASK-00254](../tasks/00254-TASK.md) | Transfer idle Agents and remove associations safely | wontfix |
+| [TASK-00255](../tasks/00255-TASK.md) | Operate Team and roster administration in the browser | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

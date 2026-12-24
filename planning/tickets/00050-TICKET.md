@@ -2,7 +2,7 @@
 id: TICKET-00050
 epic: EPIC-00011
 title: Inspect memory and remove prohibited content safely
-status: ready-for-agent
+status: wontfix
 ---
 
 # Inspect memory and remove prohibited content safely
@@ -85,9 +85,9 @@ copy/backup effects retain durable intent/reconciliation, not a claim that one D
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00196](../tasks/00196-TASK.md) | Contain and remove prohibited private and shared memory | ready-for-agent |
-| [TASK-00197](../tasks/00197-TASK.md) | Remove prohibited content across published lineage | ready-for-agent |
-| [TASK-00198](../tasks/00198-TASK.md) | Inspect and correct authorized memory in the browser | ready-for-agent |
+| [TASK-00196](../tasks/00196-TASK.md) | Contain and remove prohibited private and shared memory | wontfix |
+| [TASK-00197](../tasks/00197-TASK.md) | Remove prohibited content across published lineage | wontfix |
+| [TASK-00198](../tasks/00198-TASK.md) | Inspect and correct authorized memory in the browser | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

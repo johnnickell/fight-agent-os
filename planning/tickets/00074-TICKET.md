@@ -2,7 +2,7 @@
 id: TICKET-00074
 epic: EPIC-00016
 title: Retire only currently unreferenced Features and reintroduce safely
-status: ready-for-agent
+status: wontfix
 ---
 
 # Retire only currently unreferenced Features and reintroduce safely
@@ -80,7 +80,7 @@ arbitrary scanner/SQL/exception details.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00298](../tasks/00298-TASK.md) | Retire Feature settings safely after deployed reference removal | needs-info |
+| [TASK-00298](../tasks/00298-TASK.md) | Retire Feature settings safely after deployed reference removal | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

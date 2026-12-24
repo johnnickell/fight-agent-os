@@ -2,7 +2,7 @@
 id: TICKET-00107
 epic: EPIC-00010
 title: Prepare bounded AI instruction suggestions
-status: ready-for-agent
+status: wontfix
 ---
 
 # Prepare bounded AI instruction suggestions
@@ -107,8 +107,8 @@ owner, not ordinary Workflow history or a new transcript search surface.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00434](../tasks/00434-TASK.md) | Request and recover bounded instruction suggestions | ready-for-agent |
-| [TASK-00435](../tasks/00435-TASK.md) | Review instruction suggestions in the existing Dashboard form | ready-for-agent |
+| [TASK-00434](../tasks/00434-TASK.md) | Request and recover bounded instruction suggestions | wontfix |
+| [TASK-00435](../tasks/00435-TASK.md) | Review instruction suggestions in the existing Dashboard form | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

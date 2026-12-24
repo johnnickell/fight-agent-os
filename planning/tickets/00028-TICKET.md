@@ -2,7 +2,7 @@
 id: TICKET-00028
 epic: EPIC-00005
 title: Activate an empty hosted Planning workspace
-status: ready-for-agent
+status: wontfix
 ---
 
 # Activate an empty hosted Planning workspace
@@ -50,12 +50,12 @@ Keep acceptance in the activation record and reviewed PR. No legacy TASK must ex
 | [TASK-00099](../tasks/00099-TASK.md) | Map complete Markdown baseline events | wontfix |
 | [TASK-00100](../tasks/00100-TASK.md) | Rehearse and compare complete PostgreSQL import | wontfix |
 | [TASK-00101](../tasks/00101-TASK.md) | Approve an exact Planning migration rehearsal | wontfix |
-| [TASK-00102](../tasks/00102-TASK.md) | Activate an empty hosted Planning workspace atomically | ready-for-agent |
-| [TASK-00103](../tasks/00103-TASK.md) | Enforce database-only Planning consumers after activation | ready-for-agent |
-| [TASK-00104](../tasks/00104-TASK.md) | Activate hosted Planning for Fight Agent OS and retire its file backlog | ready-for-human |
-| [TASK-00728](../tasks/00728-TASK.md) | Prove empty activation and recovery on staging | ready-for-agent |
-| [TASK-00729](../tasks/00729-TASK.md) | Prepare the retirement of tracked planning documents | ready-for-agent |
-| [TASK-00730](../tasks/00730-TASK.md) | Bridge file-based skills to hosted Planning | ready-for-agent |
+| [TASK-00102](../tasks/00102-TASK.md) | Activate an empty hosted Planning workspace atomically | wontfix |
+| [TASK-00103](../tasks/00103-TASK.md) | Enforce database-only Planning consumers after activation | wontfix |
+| [TASK-00104](../tasks/00104-TASK.md) | Activate hosted Planning for Fight Agent OS and retire its file backlog | wontfix |
+| [TASK-00728](../tasks/00728-TASK.md) | Prove empty activation and recovery on staging | wontfix |
+| [TASK-00729](../tasks/00729-TASK.md) | Prepare the retirement of tracked planning documents | wontfix |
+| [TASK-00730](../tasks/00730-TASK.md) | Bridge file-based skills to hosted Planning | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

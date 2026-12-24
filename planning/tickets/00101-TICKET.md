@@ -115,13 +115,13 @@ No credentials, source-host tokens, raw environment or hidden reasoning enter pr
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00411](../tasks/00411-TASK.md) | Preview and admit one immutable creation attempt | needs-info |
-| [TASK-00412](../tasks/00412-TASK.md) | Fence original stage admission delivery and outcomes | ready-for-agent |
-| [TASK-00413](../tasks/00413-TASK.md) | Bind and fence separately confirmed cleanup authority | ready-for-agent |
-| [TASK-00414](../tasks/00414-TASK.md) | Advance and inspect the actual creation stages | needs-info |
+| [TASK-00411](../tasks/00411-TASK.md) | Preview and admit one immutable creation attempt | wontfix |
+| [TASK-00412](../tasks/00412-TASK.md) | Fence original stage admission delivery and outcomes | wontfix |
+| [TASK-00413](../tasks/00413-TASK.md) | Bind and fence separately confirmed cleanup authority | wontfix |
+| [TASK-00414](../tasks/00414-TASK.md) | Advance and inspect the actual creation stages | wontfix |
 | [TASK-00415](../tasks/00415-TASK.md) | Create from the complete browser preview | ready-for-agent |
-| [TASK-00416](../tasks/00416-TASK.md) | Inspect and recover the original attempt in the browser | ready-for-agent |
-| [TASK-00417](../tasks/00417-TASK.md) | Preview execute and reconcile explicit cleanup | needs-info |
+| [TASK-00416](../tasks/00416-TASK.md) | Inspect and recover the original attempt in the browser | wontfix |
+| [TASK-00417](../tasks/00417-TASK.md) | Preview execute and reconcile explicit cleanup | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

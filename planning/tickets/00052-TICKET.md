@@ -2,7 +2,7 @@
 id: TICKET-00052
 epic: EPIC-00012
 title: Configure routes and start normal work
-status: ready-for-agent
+status: wontfix
 ---
 
 # Configure routes and start normal work
@@ -76,9 +76,9 @@ Normal routing does not add a second eligibility algorithm or change the first a
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00203](../tasks/00203-TASK.md) | Configure and preview Project branching and normal routes | ready-for-agent |
-| [TASK-00204](../tasks/00204-TASK.md) | Start classified normal work from the terminal | ready-for-agent |
-| [TASK-00205](../tasks/00205-TASK.md) | Start normal work from a Ready-card intent | ready-for-agent |
+| [TASK-00203](../tasks/00203-TASK.md) | Configure and preview Project branching and normal routes | wontfix |
+| [TASK-00204](../tasks/00204-TASK.md) | Start classified normal work from the terminal | wontfix |
+| [TASK-00205](../tasks/00205-TASK.md) | Start normal work from a Ready-card intent | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

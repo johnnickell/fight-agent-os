@@ -2,7 +2,7 @@
 id: TICKET-00116
 epic: EPIC-00019
 title: Export and download authorized diagnostic material
-status: ready-for-agent
+status: wontfix
 ---
 
 # Export and download authorized diagnostic material
@@ -120,9 +120,9 @@ authorize planning only, not implementation or a live transfer.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00478](../tasks/00478-TASK.md) | Export selected live diagnostics with bounded current-authority output | needs-info |
-| [TASK-00479](../tasks/00479-TASK.md) | Download verified archives through the native authorized catalog | needs-info |
-| [TASK-00480](../tasks/00480-TASK.md) | Export selected requester-owned restored diagnostics | ready-for-agent |
+| [TASK-00478](../tasks/00478-TASK.md) | Export selected live diagnostics with bounded current-authority output | wontfix |
+| [TASK-00479](../tasks/00479-TASK.md) | Download verified archives through the native authorized catalog | wontfix |
+| [TASK-00480](../tasks/00480-TASK.md) | Export selected requester-owned restored diagnostics | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

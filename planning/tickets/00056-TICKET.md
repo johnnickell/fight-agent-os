@@ -2,7 +2,7 @@
 id: TICKET-00056
 epic: EPIC-00013
 title: Coordinate and authorize one release
-status: ready-for-agent
+status: wontfix
 ---
 
 # Coordinate and authorize one release
@@ -75,10 +75,10 @@ action; it never becomes a success because a process exited or a provider call w
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00214](../tasks/00214-TASK.md) | Start one recoverable release Workflow | ready-for-agent |
-| [TASK-00215](../tasks/00215-TASK.md) | Prepare and certify the exact release candidate | needs-info |
-| [TASK-00216](../tasks/00216-TASK.md) | Approve a bounded exact-candidate release plan | ready-for-agent |
-| [TASK-00217](../tasks/00217-TASK.md) | Hand off human signing and verify its result | ready-for-agent |
+| [TASK-00214](../tasks/00214-TASK.md) | Start one recoverable release Workflow | wontfix |
+| [TASK-00215](../tasks/00215-TASK.md) | Prepare and certify the exact release candidate | wontfix |
+| [TASK-00216](../tasks/00216-TASK.md) | Approve a bounded exact-candidate release plan | wontfix |
+| [TASK-00217](../tasks/00217-TASK.md) | Hand off human signing and verify its result | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

@@ -112,7 +112,7 @@ here. Ordinary local development and unrelated installations remain unchanged.
 |---|---|---|
 | [TASK-00524](../tasks/00524-TASK.md) | Run the staging application behind real HTTPS | ready-for-agent |
 | [TASK-00525](../tasks/00525-TASK.md) | Operate staging's protected services and diagnosis | ready-for-agent |
-| [TASK-00526](../tasks/00526-TASK.md) | Operate the isolated production target with Managed PostgreSQL | ready-for-agent |
+| [TASK-00526](../tasks/00526-TASK.md) | Operate the isolated production target with Managed PostgreSQL | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

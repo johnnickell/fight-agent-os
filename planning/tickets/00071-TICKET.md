@@ -2,7 +2,7 @@
 id: TICKET-00071
 epic: EPIC-00016
 title: Enforce current Feature availability at every registered entry
-status: ready-for-agent
+status: wontfix
 ---
 
 # Enforce current Feature availability at every registered entry
@@ -68,8 +68,8 @@ and business invariants remain enforced independently of transport admission.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00293](../tasks/00293-TASK.md) | Guard matched HTTP Actions with current Feature availability | ready-for-agent |
-| [TASK-00294](../tasks/00294-TASK.md) | Enforce registered Feature checks outside HTTP Actions | ready-for-agent |
+| [TASK-00293](../tasks/00293-TASK.md) | Guard matched HTTP Actions with current Feature availability | wontfix |
+| [TASK-00294](../tasks/00294-TASK.md) | Enforce registered Feature checks outside HTTP Actions | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

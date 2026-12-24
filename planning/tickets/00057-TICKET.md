@@ -2,7 +2,7 @@
 id: TICKET-00057
 epic: EPIC-00013
 title: Publish a library release
-status: ready-for-agent
+status: wontfix
 ---
 
 # Publish a library release
@@ -75,10 +75,10 @@ plan; no effect derives authority from a Jev classification or ordinary `land` g
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00218](../tasks/00218-TASK.md) | Verify the library candidate and publish its exact remote tag | ready-for-agent |
-| [TASK-00219](../tasks/00219-TASK.md) | Publish the project-required hosted library release | ready-for-agent |
-| [TASK-00220](../tasks/00220-TASK.md) | Verify library distribution against project policy | ready-for-agent |
-| [TASK-00221](../tasks/00221-TASK.md) | Finish library branch follow-through and release closeout | needs-info |
+| [TASK-00218](../tasks/00218-TASK.md) | Verify the library candidate and publish its exact remote tag | wontfix |
+| [TASK-00219](../tasks/00219-TASK.md) | Publish the project-required hosted library release | wontfix |
+| [TASK-00220](../tasks/00220-TASK.md) | Verify library distribution against project policy | wontfix |
+| [TASK-00221](../tasks/00221-TASK.md) | Finish library branch follow-through and release closeout | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

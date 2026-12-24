@@ -2,7 +2,7 @@
 id: TICKET-00087
 epic: EPIC-00006
 title: Discover and load trusted first-party Skills
-status: ready-for-agent
+status: wontfix
 ---
 
 # Discover and load trusted first-party Skills
@@ -86,12 +86,12 @@ remain explicitly unavailable; do not materialize remote Skills as ordinary trus
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00333](../tasks/00333-TASK.md) | Establish explicit first-party Skill trust | ready-for-agent |
-| [TASK-00334](../tasks/00334-TASK.md) | Inspect effective Skill aliases and resolve collisions | ready-for-agent |
-| [TASK-00335](../tasks/00335-TASK.md) | Serve authorized static Skill manifests and bytes | ready-for-agent |
-| [TASK-00336](../tasks/00336-TASK.md) | Load verified Skills and supporting resources in Pi | needs-info |
-| [TASK-00337](../tasks/00337-TASK.md) | Reuse verified cached content safely | ready-for-agent |
-| [TASK-00338](../tasks/00338-TASK.md) | Remove first-party trust and reconcile owned cleanup | ready-for-agent |
+| [TASK-00333](../tasks/00333-TASK.md) | Establish explicit first-party Skill trust | wontfix |
+| [TASK-00334](../tasks/00334-TASK.md) | Inspect effective Skill aliases and resolve collisions | wontfix |
+| [TASK-00335](../tasks/00335-TASK.md) | Serve authorized static Skill manifests and bytes | wontfix |
+| [TASK-00336](../tasks/00336-TASK.md) | Load verified Skills and supporting resources in Pi | wontfix |
+| [TASK-00337](../tasks/00337-TASK.md) | Reuse verified cached content safely | wontfix |
+| [TASK-00338](../tasks/00338-TASK.md) | Remove first-party trust and reconcile owned cleanup | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

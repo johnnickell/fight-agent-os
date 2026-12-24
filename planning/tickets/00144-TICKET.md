@@ -2,7 +2,7 @@
 id: TICKET-00144
 epic: EPIC-00027
 title: Release the shared frontend and adopt it in independent framework skeletons
-status: ready-for-agent
+status: done
 ---
 
 # Release the shared frontend and adopt it in independent framework skeletons
@@ -93,10 +93,10 @@ Use actual packed/published dependencies rather than symlink-only success or imp
 |---|---|---|
 | [TASK-00598](../tasks/00598-TASK.md) | Integrate the shared frontend candidate into the Symfony skeleton | done |
 | [TASK-00599](../tasks/00599-TASK.md) | Publish the first shared frontend package and scoped skeleton handoff | done |
-| [TASK-00600](../tasks/00600-TASK.md) | Adopt the shared React frontend in the Slim skeleton | ready-for-agent |
-| [TASK-00601](../tasks/00601-TASK.md) | Adopt the shared React frontend in the Laravel skeleton | ready-for-agent |
-| [TASK-00602](../tasks/00602-TASK.md) | Adopt the shared React frontend in the Yii skeleton | ready-for-agent |
-| [TASK-00603](../tasks/00603-TASK.md) | Adopt the shared React frontend in the CodeIgniter skeleton | ready-for-agent |
+| [TASK-00600](../tasks/00600-TASK.md) | Adopt the shared React frontend in the Slim skeleton | wontfix |
+| [TASK-00601](../tasks/00601-TASK.md) | Adopt the shared React frontend in the Laravel skeleton | wontfix |
+| [TASK-00602](../tasks/00602-TASK.md) | Adopt the shared React frontend in the Yii skeleton | wontfix |
+| [TASK-00603](../tasks/00603-TASK.md) | Adopt the shared React frontend in the CodeIgniter skeleton | wontfix |
 | [TASK-00659](../tasks/00659-TASK.md) | Manage roles from the Users list | done |
 | [TASK-00691](../tasks/00691-TASK.md) | Expose the current realtime grant from the public account session | done |
 | [TASK-00701](../tasks/00701-TASK.md) | Support safe realtime grant renewal across starter projects | done |

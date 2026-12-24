@@ -103,9 +103,9 @@ reuse qualified private storage capabilities, but catalog eligibility and releas
 |---|---|---|
 | [TASK-00401](../tasks/00401-TASK.md) | Administer the scoped starter catalog | ready-for-agent |
 | [TASK-00402](../tasks/00402-TASK.md) | Install verified immutable starter snapshots | needs-info |
-| [TASK-00403](../tasks/00403-TASK.md) | Install private starters through protected GitHub access | needs-info |
-| [TASK-00404](../tasks/00404-TASK.md) | Withdraw starters and resolve conflicts without losing attempts | ready-for-agent |
-| [TASK-00405](../tasks/00405-TASK.md) | Associate exact recommended development profiles | ready-for-agent |
+| [TASK-00403](../tasks/00403-TASK.md) | Install private starters through protected GitHub access | wontfix |
+| [TASK-00404](../tasks/00404-TASK.md) | Withdraw starters and resolve conflicts without losing attempts | wontfix |
+| [TASK-00405](../tasks/00405-TASK.md) | Associate exact recommended development profiles | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

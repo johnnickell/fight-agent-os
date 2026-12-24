@@ -2,7 +2,7 @@
 id: TICKET-00075
 epic: EPIC-00017
 title: Establish database-authoritative Agent templates
-status: ready-for-agent
+status: wontfix
 ---
 
 # Establish database-authoritative Agent templates
@@ -76,7 +76,7 @@ journal. Safe typed PHP Views are camelCase; entry adapters own protocol present
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00299](../tasks/00299-TASK.md) | Initialize database-owned Agent templates without source overwrite | needs-info |
+| [TASK-00299](../tasks/00299-TASK.md) | Initialize database-owned Agent templates without source overwrite | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

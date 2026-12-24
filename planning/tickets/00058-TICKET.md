@@ -2,7 +2,7 @@
 id: TICKET-00058
 epic: EPIC-00013
 title: Deploy an application release
-status: ready-for-agent
+status: wontfix
 ---
 
 # Deploy an application release
@@ -75,10 +75,10 @@ never merge unpublished/unrelated development into production.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00222](../tasks/00222-TASK.md) | Qualify and preflight an exact application deployment target | needs-info |
-| [TASK-00223](../tasks/00223-TASK.md) | Execute the approved application rollout and reconcile provider state | ready-for-agent |
-| [TASK-00224](../tasks/00224-TASK.md) | Verify production health and coordinate bounded recovery | ready-for-agent |
-| [TASK-00225](../tasks/00225-TASK.md) | Finish application branch follow-through and release closeout | needs-info |
+| [TASK-00222](../tasks/00222-TASK.md) | Qualify and preflight an exact application deployment target | wontfix |
+| [TASK-00223](../tasks/00223-TASK.md) | Execute the approved application rollout and reconcile provider state | wontfix |
+| [TASK-00224](../tasks/00224-TASK.md) | Verify production health and coordinate bounded recovery | wontfix |
+| [TASK-00225](../tasks/00225-TASK.md) | Finish application branch follow-through and release closeout | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

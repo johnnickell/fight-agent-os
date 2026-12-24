@@ -2,7 +2,7 @@
 id: TICKET-00066
 epic: EPIC-00015
 title: Durably notify the old mailbox of email-change request and completion
-status: ready-for-agent
+status: wontfix
 ---
 
 # Durably notify the old mailbox of email-change request and completion
@@ -70,11 +70,11 @@ enrolled before advertising the notices as operational.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00273](../tasks/00273-TASK.md) | Qualify supported atomic notice coordination | ready-for-agent |
-| [TASK-00274](../tasks/00274-TASK.md) | Record an old-mailbox notice with each accepted request | ready-for-agent |
-| [TASK-00275](../tasks/00275-TASK.md) | Record completion notices without losing the original recipient | ready-for-agent |
-| [TASK-00276](../tasks/00276-TASK.md) | Dispatch one notice with protected recoverable outcomes | ready-for-agent |
-| [TASK-00277](../tasks/00277-TASK.md) | Operate scheduled notice recovery and safe inspection | needs-info |
+| [TASK-00273](../tasks/00273-TASK.md) | Qualify supported atomic notice coordination | wontfix |
+| [TASK-00274](../tasks/00274-TASK.md) | Record an old-mailbox notice with each accepted request | wontfix |
+| [TASK-00275](../tasks/00275-TASK.md) | Record completion notices without losing the original recipient | wontfix |
+| [TASK-00276](../tasks/00276-TASK.md) | Dispatch one notice with protected recoverable outcomes | wontfix |
+| [TASK-00277](../tasks/00277-TASK.md) | Operate scheduled notice recovery and safe inspection | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

@@ -65,18 +65,18 @@ new generic supplier TASKs establish ownership, not runtime qualification.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00310](../tasks/00310-TASK.md) | Execute bounded finding-driven revisions | ready-for-agent |
-| [TASK-00311](../tasks/00311-TASK.md) | Authorize exact-subject acceptance | ready-for-agent |
+| [TASK-00310](../tasks/00310-TASK.md) | Execute bounded finding-driven revisions | wontfix |
+| [TASK-00311](../tasks/00311-TASK.md) | Authorize exact-subject acceptance | wontfix |
 | [TASK-00312](../tasks/00312-TASK.md) | Verify accepted behavior through managed QA | ready-for-agent |
-| [TASK-00313](../tasks/00313-TASK.md) | Preserve applicability across mechanical reconciliation | ready-for-agent |
-| [TASK-00314](../tasks/00314-TASK.md) | Prepare the exact publication candidate | ready-for-agent |
+| [TASK-00313](../tasks/00313-TASK.md) | Preserve applicability across mechanical reconciliation | wontfix |
+| [TASK-00314](../tasks/00314-TASK.md) | Prepare the exact publication candidate | wontfix |
 | [TASK-00315](../tasks/00315-TASK.md) | Publish one recoverable GitHub PR | ready-for-agent |
 | [TASK-00316](../tasks/00316-TASK.md) | Verify evidence and finish human PR handoff | ready-for-agent |
-| [TASK-00317](../tasks/00317-TASK.md) | Reconcile trusted merge and downstream eligibility | ready-for-agent |
-| [TASK-00318](../tasks/00318-TASK.md) | Safely reconcile the enrolled local checkout | ready-for-agent |
-| [TASK-00319](../tasks/00319-TASK.md) | Inspect review-to-merge history in the Dashboard | needs-info |
-| [TASK-00320](../tasks/00320-TASK.md) | Forecast remaining work through PR handoff | ready-for-agent |
-| [TASK-00445](../tasks/00445-TASK.md) | Record independent managed Reviews | needs-info |
+| [TASK-00317](../tasks/00317-TASK.md) | Reconcile trusted merge and downstream eligibility | wontfix |
+| [TASK-00318](../tasks/00318-TASK.md) | Safely reconcile the enrolled local checkout | wontfix |
+| [TASK-00319](../tasks/00319-TASK.md) | Inspect review-to-merge history in the Dashboard | wontfix |
+| [TASK-00320](../tasks/00320-TASK.md) | Forecast remaining work through PR handoff | wontfix |
+| [TASK-00445](../tasks/00445-TASK.md) | Record independent managed Reviews | ready-for-agent |
 <!-- /planning:children -->
 
 ## Decisions and progress

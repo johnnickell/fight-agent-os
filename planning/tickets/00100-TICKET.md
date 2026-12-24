@@ -100,11 +100,11 @@ On uncertain retry, inspect original effect ownership before deciding anything r
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00406](../tasks/00406-TASK.md) | Inspect exact local-generation feasibility | ready-for-agent |
-| [TASK-00407](../tasks/00407-TASK.md) | Materialize pinned source into one owned destination | needs-info |
+| [TASK-00406](../tasks/00406-TASK.md) | Inspect exact local-generation feasibility | wontfix |
+| [TASK-00407](../tasks/00407-TASK.md) | Materialize pinned source into one owned destination | ready-for-agent |
 | [TASK-00408](../tasks/00408-TASK.md) | Initialize and reconcile one fresh Git repository | ready-for-agent |
-| [TASK-00409](../tasks/00409-TASK.md) | Run and recover the declared preparation command | needs-info |
-| [TASK-00410](../tasks/00410-TASK.md) | Clean separately authorized local creation resources | needs-info |
+| [TASK-00409](../tasks/00409-TASK.md) | Run and recover the declared preparation command | wontfix |
+| [TASK-00410](../tasks/00410-TASK.md) | Clean separately authorized local creation resources | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

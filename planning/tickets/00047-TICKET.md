@@ -2,7 +2,7 @@
 id: TICKET-00047
 epic: EPIC-00011
 title: Share attributed Workflow and TASK learning
-status: ready-for-agent
+status: wontfix
 ---
 
 # Share attributed Workflow and TASK learning
@@ -79,9 +79,9 @@ Protect prohibited content through TICKET-00050, not an ordinary retraction that
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00187](../tasks/00187-TASK.md) | Curate attributed lessons within a Workflow | ready-for-agent |
-| [TASK-00188](../tasks/00188-TASK.md) | Carry TASK summaries across Workflow attempts | ready-for-agent |
-| [TASK-00189](../tasks/00189-TASK.md) | Inspect retained lessons under historical authority | needs-info |
+| [TASK-00187](../tasks/00187-TASK.md) | Curate attributed lessons within a Workflow | wontfix |
+| [TASK-00188](../tasks/00188-TASK.md) | Carry TASK summaries across Workflow attempts | wontfix |
+| [TASK-00189](../tasks/00189-TASK.md) | Inspect retained lessons under historical authority | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

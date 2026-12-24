@@ -2,7 +2,7 @@
 id: TICKET-00048
 epic: EPIC-00011
 title: Review and publish broader memory lessons
-status: ready-for-agent
+status: wontfix
 ---
 
 # Review and publish broader memory lessons
@@ -80,9 +80,9 @@ source contains prohibited material.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00190](../tasks/00190-TASK.md) | Propose broader guidance from permitted memory | ready-for-agent |
-| [TASK-00191](../tasks/00191-TASK.md) | Review and publish guidance at an authorized target | needs-info |
-| [TASK-00192](../tasks/00192-TASK.md) | Reassess published guidance when a source changes | ready-for-agent |
+| [TASK-00190](../tasks/00190-TASK.md) | Propose broader guidance from permitted memory | wontfix |
+| [TASK-00191](../tasks/00191-TASK.md) | Review and publish guidance at an authorized target | wontfix |
+| [TASK-00192](../tasks/00192-TASK.md) | Reassess published guidance when a source changes | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

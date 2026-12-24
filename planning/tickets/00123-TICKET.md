@@ -2,7 +2,7 @@
 id: TICKET-00123
 epic: EPIC-00021
 title: Deliver real account and recovery email
-status: ready-for-agent
+status: wontfix
 ---
 
 # Deliver real account and recovery email
@@ -93,8 +93,8 @@ rollout. No completed downstream release is a prerequisite for adapter developme
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00527](../tasks/00527-TASK.md) | Deliver real invitation and password-reset email in staging | ready-for-agent |
-| [TASK-00528](../tasks/00528-TASK.md) | Operate scheduled account-mail recovery across both environments | ready-for-agent |
+| [TASK-00527](../tasks/00527-TASK.md) | Deliver real invitation and password-reset email in staging | wontfix |
+| [TASK-00528](../tasks/00528-TASK.md) | Operate scheduled account-mail recovery across both environments | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

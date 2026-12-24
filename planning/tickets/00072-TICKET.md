@@ -2,7 +2,7 @@
 id: TICKET-00072
 epic: EPIC-00016
 title: Show a complete authenticated Feature catalog and availability
-status: ready-for-agent
+status: wontfix
 ---
 
 # Show a complete authenticated Feature catalog and availability
@@ -76,8 +76,8 @@ responses; client guarding never grants server access.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00295](../tasks/00295-TASK.md) | Read a complete authenticated Feature catalog | ready-for-agent |
-| [TASK-00296](../tasks/00296-TASK.md) | Gate browser Feature presentation with current catalog availability | ready-for-agent |
+| [TASK-00295](../tasks/00295-TASK.md) | Read a complete authenticated Feature catalog | wontfix |
+| [TASK-00296](../tasks/00296-TASK.md) | Gate browser Feature presentation with current catalog availability | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

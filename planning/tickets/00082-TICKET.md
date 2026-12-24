@@ -2,7 +2,7 @@
 id: TICKET-00082
 epic: EPIC-00018
 title: Publish and maintain the immutable maintainer handoff
-status: ready-for-agent
+status: wontfix
 ---
 
 # Publish and maintain the immutable maintainer handoff
@@ -92,7 +92,7 @@ transaction/outbox, automatic notification system or guarantee of exactly-once e
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00308](../tasks/00308-TASK.md) | Publish the immutable qualified reference bundle to the five starter maintainers | needs-info |
+| [TASK-00308](../tasks/00308-TASK.md) | Publish the immutable qualified reference bundle to the five starter maintainers | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

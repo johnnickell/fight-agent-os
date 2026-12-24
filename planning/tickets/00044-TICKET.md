@@ -2,7 +2,7 @@
 id: TICKET-00044
 epic: EPIC-00006
 title: Assess change quality before review handoff
-status: ready-for-agent
+status: wontfix
 ---
 
 # Assess change quality before review handoff
@@ -96,9 +96,9 @@ Unsupported automatic-hook coverage is a qualification gap, not a claim that pro
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00178](../tasks/00178-TASK.md) | Assess change quality automatically before Engineer handoff | ready-for-agent |
-| [TASK-00179](../tasks/00179-TASK.md) | Refresh assessments after changes with qualified reuse | ready-for-agent |
-| [TASK-00180](../tasks/00180-TASK.md) | Support independent reviewer follow-up judgments | ready-for-agent |
+| [TASK-00178](../tasks/00178-TASK.md) | Assess change quality automatically before Engineer handoff | wontfix |
+| [TASK-00179](../tasks/00179-TASK.md) | Refresh assessments after changes with qualified reuse | wontfix |
+| [TASK-00180](../tasks/00180-TASK.md) | Support independent reviewer follow-up judgments | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

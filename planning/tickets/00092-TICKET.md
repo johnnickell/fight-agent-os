@@ -2,7 +2,7 @@
 id: TICKET-00092
 epic: EPIC-00006
 title: Deliver the browser Planning Agent journey
-status: ready-for-agent
+status: wontfix
 ---
 
 # Deliver the browser Planning Agent journey
@@ -148,13 +148,13 @@ Human decisions remain required even during AFK work. Current revocation overrid
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00361](../tasks/00361-TASK.md) | Start and continue Project Planning intake | ready-for-agent |
-| [TASK-00362](../tasks/00362-TASK.md) | Conduct Wayfinder interviews and create reviewed maps | ready-for-agent |
-| [TASK-00363](../tasks/00363-TASK.md) | Review and apply artifact Planning operations | ready-for-agent |
-| [TASK-00364](../tasks/00364-TASK.md) | Conduct bounded AFK Planning preparation | needs-info |
-| [TASK-00365](../tasks/00365-TASK.md) | Resume stop and abandon Planning conversations | ready-for-agent |
-| [TASK-00366](../tasks/00366-TASK.md) | Share and hand off protected Planning history | ready-for-agent |
-| [TASK-00367](../tasks/00367-TASK.md) | Explicitly continue after context or provider changes | ready-for-agent |
+| [TASK-00361](../tasks/00361-TASK.md) | Start and continue Project Planning intake | wontfix |
+| [TASK-00362](../tasks/00362-TASK.md) | Conduct Wayfinder interviews and create reviewed maps | wontfix |
+| [TASK-00363](../tasks/00363-TASK.md) | Review and apply artifact Planning operations | wontfix |
+| [TASK-00364](../tasks/00364-TASK.md) | Conduct bounded AFK Planning preparation | wontfix |
+| [TASK-00365](../tasks/00365-TASK.md) | Resume stop and abandon Planning conversations | wontfix |
+| [TASK-00366](../tasks/00366-TASK.md) | Share and hand off protected Planning history | wontfix |
+| [TASK-00367](../tasks/00367-TASK.md) | Explicitly continue after context or provider changes | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

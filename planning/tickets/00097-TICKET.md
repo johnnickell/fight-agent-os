@@ -181,13 +181,13 @@ controls truthfully rather than adding fixtures to production.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00390](../tasks/00390-TASK.md) | Control Workflow visibility without hiding running work | ready-for-agent |
+| [TASK-00390](../tasks/00390-TASK.md) | Control Workflow visibility without hiding running work | wontfix |
 | [TASK-00391](../tasks/00391-TASK.md) | Find and follow Workflows in the sessions Dashboard | ready-for-agent |
-| [TASK-00392](../tasks/00392-TASK.md) | Inspect immutable changes and retained evidence | ready-for-agent |
-| [TASK-00393](../tasks/00393-TASK.md) | Drill into sanitized phase activity | ready-for-agent |
+| [TASK-00392](../tasks/00392-TASK.md) | Inspect immutable changes and retained evidence | wontfix |
+| [TASK-00393](../tasks/00393-TASK.md) | Drill into sanitized phase activity | wontfix |
 | [TASK-00394](../tasks/00394-TASK.md) | Intervene through existing Workflow and Runner controls | ready-for-agent |
-| [TASK-00395](../tasks/00395-TASK.md) | Follow existing Start and Pending start intents | ready-for-agent |
-| [TASK-00493](../tasks/00493-TASK.md) | Visually configure Workflow stages, Agent assignments and tool policies | needs-info |
+| [TASK-00395](../tasks/00395-TASK.md) | Follow existing Start and Pending start intents | wontfix |
+| [TASK-00493](../tasks/00493-TASK.md) | Visually configure Workflow stages, Agent assignments and tool policies | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

@@ -128,8 +128,8 @@ permission-filtered and secret-free. Browser navigation follows ADR 0003/0004 cu
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00422](../tasks/00422-TASK.md) | Inspect and bind registration/context feasibility | needs-info |
-| [TASK-00423](../tasks/00423-TASK.md) | Protect registration and context references from cleanup | ready-for-agent |
+| [TASK-00422](../tasks/00422-TASK.md) | Inspect and bind registration/context feasibility | wontfix |
+| [TASK-00423](../tasks/00423-TASK.md) | Protect registration and context references from cleanup | wontfix |
 | [TASK-00424](../tasks/00424-TASK.md) | Register and link the exact generated checkout | ready-for-agent |
 | [TASK-00425](../tasks/00425-TASK.md) | Initialize configuration and resolve the first database context | needs-info |
 | [TASK-00426](../tasks/00426-TASK.md) | Deliver the durable creation receipt and Dashboard handoff | ready-for-agent |

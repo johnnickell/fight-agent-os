@@ -2,7 +2,7 @@
 id: TICKET-00043
 epic: EPIC-00006
 title: Gather judgment evidence through authorized tools and analysis
-status: ready-for-agent
+status: wontfix
 ---
 
 # Gather judgment evidence through authorized tools and analysis
@@ -132,10 +132,10 @@ qualification before affected TASK acceptance. Do not block TICKET-00044/00045 s
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00174](../tasks/00174-TASK.md) | Gather MCP evidence under the invoking principal | ready-for-agent |
-| [TASK-00175](../tasks/00175-TASK.md) | Run qualified repository analysis for judgments | ready-for-agent |
-| [TASK-00176](../tasks/00176-TASK.md) | Inspect running applications for fresh judgments | ready-for-agent |
-| [TASK-00177](../tasks/00177-TASK.md) | Analyze data through constrained SQL access | ready-for-agent |
+| [TASK-00174](../tasks/00174-TASK.md) | Gather MCP evidence under the invoking principal | wontfix |
+| [TASK-00175](../tasks/00175-TASK.md) | Run qualified repository analysis for judgments | wontfix |
+| [TASK-00176](../tasks/00176-TASK.md) | Inspect running applications for fresh judgments | wontfix |
+| [TASK-00177](../tasks/00177-TASK.md) | Analyze data through constrained SQL access | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

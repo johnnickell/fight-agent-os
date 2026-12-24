@@ -73,6 +73,8 @@ with `kind: bug` or `kind: chore` and an empty `ticket` field. Do not reopen an 
 
 ## Delivery value before decomposition
 
+Plan implementation work for real gaps. Ship tests alongside the change. Do not schedule separate qualification, no-change sign-off or demonstration TASKs.
+
 Every proposed TASK must name the accepted product outcome it delivers or the concrete delivery blocker it
 removes, with an existing owning EPIC/TICKET and observable user/team benefit where applicable. State that
 connection in the proposal and record's Outcome/Coordination; do not add a parallel scorecard or planning queue.
@@ -80,20 +82,15 @@ Package API coverage, hypothetical reuse, demonstration screens and proving that
 sufficient reasons for new work. Keep necessary safety, reliability and verification within the real delivery
 path; this rule does not waive them. Reuse existing owners and defer optional surface area without a current use.
 
-Follow the [approved blended delivery strategy](ROADMAP.md#approved-blended-delivery-strategy): terminal,
-browser and shared-foundation work may interleave through their real dependencies. The Board's TASK metadata
-still owns execution priority; strategy prose does not reorder it. Preserve the first managed implementation
-proof: one approved TASK through Team Lead and Software Engineer to durable Awaiting review. Later product
-uses do not automatically become prerequisites to earlier outcomes, and early suppliers must not depend on
-completed downstream journeys. Scope, priority or dependency changes need recorded human approval; do not
-silently remove requirements, clear qualification holds or mass-close planned work. No TASK should be created
-merely to demonstrate this rule.
+Follow the [roadmap](ROADMAP.md#approved-blended-delivery-strategy) and Board. Deliver BootstrapSuperAdmin
+across the five starters and Agent OS first. Keep staging and removal of Pi dependencies moving in parallel.
+Use the first real feature to exercise the workflow. Record approved scope and priority changes in the owning records.
 
-## Upstream capability qualification
+## Using shared packages
 
 While Fight Access Control is pre-1.0, future consumer plans and UI dependencies name required capabilities,
 invariants and public contracts, not a prospective package version. At implementation, inspect available tagged
-releases, qualify the chosen release against those requirements and existing consumer integrations, and record
+releases, test the changed integration as part of the feature and record
 its exact version, source commit and Composer lock reference. Commit the deliberate manifest/lock update so
 installation remains reproducible; capability-based planning does not mean a floating runtime dependency.
 A missing guarantee blocks dependent behavior, not permission to infer it from a version number. Preserve

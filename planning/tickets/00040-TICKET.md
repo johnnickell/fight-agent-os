@@ -2,7 +2,7 @@
 id: TICKET-00040
 epic: EPIC-00006
 title: Preserve context through verified compaction and resume
-status: ready-for-agent
+status: done
 ---
 
 # Preserve context through verified compaction and resume
@@ -38,9 +38,9 @@ named in their TASKs. Native qualification and bounded repair require no Jev int
 | ID | Title | Status |
 |---|---|---|
 | [TASK-00164](../tasks/00164-TASK.md) | Preserve required context through compaction and validated resume | done |
-| [TASK-00165](../tasks/00165-TASK.md) | Select optional retained context with Jev | needs-info |
+| [TASK-00165](../tasks/00165-TASK.md) | Select optional retained context with Jev | wontfix |
 | [TASK-00166](../tasks/00166-TASK.md) | Recover missing context through selective source reads | done |
-| [TASK-00167](../tasks/00167-TASK.md) | Enforce checkpoint retention and recovery holds | needs-info |
+| [TASK-00167](../tasks/00167-TASK.md) | Enforce checkpoint retention and recovery holds | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

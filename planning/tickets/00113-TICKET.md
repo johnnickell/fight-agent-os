@@ -2,7 +2,7 @@
 id: TICKET-00113
 epic: EPIC-00019
 title: Diagnose current failures through authorized native Logs
-status: ready-for-agent
+status: done
 ---
 
 # Diagnose current failures through authorized native Logs
@@ -136,12 +136,12 @@ binding, avoiding a reverse cycle.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00461](../tasks/00461-TASK.md) | Provide private Loki ingestion with truthful receipt contracts | needs-info |
+| [TASK-00461](../tasks/00461-TASK.md) | Provide private Loki ingestion with truthful receipt contracts | wontfix |
 | [TASK-00462](../tasks/00462-TASK.md) | Reconcile the four protected log capabilities | done |
-| [TASK-00463](../tasks/00463-TASK.md) | Search current logs in the native workspace | needs-info |
-| [TASK-00464](../tasks/00464-TASK.md) | Inspect exact diagnostic content and surrounding context | ready-for-agent |
-| [TASK-00465](../tasks/00465-TASK.md) | Follow live logs with bounded pause and recovery | needs-info |
-| [TASK-00466](../tasks/00466-TASK.md) | Navigate from real failures and runs into diagnosis | ready-for-agent |
+| [TASK-00463](../tasks/00463-TASK.md) | Search current logs in the native workspace | wontfix |
+| [TASK-00464](../tasks/00464-TASK.md) | Inspect exact diagnostic content and surrounding context | wontfix |
+| [TASK-00465](../tasks/00465-TASK.md) | Follow live logs with bounded pause and recovery | wontfix |
+| [TASK-00466](../tasks/00466-TASK.md) | Navigate from real failures and runs into diagnosis | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

@@ -2,7 +2,7 @@
 id: TICKET-00053
 epic: EPIC-00012
 title: Execute a confirmed direct hotfix
-status: ready-for-agent
+status: wontfix
 ---
 
 # Execute a confirmed direct hotfix
@@ -76,9 +76,9 @@ Publishing remains a PR handoff; effect grants for release or production deploym
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00206](../tasks/00206-TASK.md) | Confirm and repair a direct hotfix | needs-info |
-| [TASK-00207](../tasks/00207-TASK.md) | Independently verify and hand off a hotfix PR | needs-info |
-| [TASK-00208](../tasks/00208-TASK.md) | Transfer an active normal bugfix to a linked hotfix | ready-for-agent |
+| [TASK-00206](../tasks/00206-TASK.md) | Confirm and repair a direct hotfix | wontfix |
+| [TASK-00207](../tasks/00207-TASK.md) | Independently verify and hand off a hotfix PR | wontfix |
+| [TASK-00208](../tasks/00208-TASK.md) | Transfer an active normal bugfix to a linked hotfix | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

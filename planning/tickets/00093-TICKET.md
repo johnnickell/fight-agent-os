@@ -101,10 +101,10 @@ Setup changes remain explicit operator actions and are qualified directly on sup
 | ID | Title | Status |
 |---|---|---|
 | [TASK-00368](../tasks/00368-TASK.md) | Enroll and inspect the installation Runner | ready-for-agent |
-| [TASK-00369](../tasks/00369-TASK.md) | Admit work against shared capacity and commitments | ready-for-agent |
+| [TASK-00369](../tasks/00369-TASK.md) | Admit work against shared capacity and commitments | wontfix |
 | [TASK-00370](../tasks/00370-TASK.md) | Deliver and reconcile original Workflow dispatch intents | ready-for-agent |
 | [TASK-00371](../tasks/00371-TASK.md) | Execute bounded work through one-shot consumers | ready-for-agent |
-| [TASK-00372](../tasks/00372-TASK.md) | Drain or halt Runner admission explicitly | ready-for-agent |
+| [TASK-00372](../tasks/00372-TASK.md) | Drain or halt Runner admission explicitly | wontfix |
 | [TASK-00373](../tasks/00373-TASK.md) | Reconcile Runner restart and expose safe recovery | ready-for-agent |
 <!-- /planning:children -->
 

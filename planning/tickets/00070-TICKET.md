@@ -2,7 +2,7 @@
 id: TICKET-00070
 epic: EPIC-00016
 title: Discover provision and prepare complete Feature references
-status: ready-for-agent
+status: wontfix
 ---
 
 # Discover provision and prepare complete Feature references
@@ -69,9 +69,9 @@ proof. No scanner/status/Permission error leaks arbitrary repository diagnostics
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00290](../tasks/00290-TASK.md) | Discover complete Feature references for exact code scopes | ready-for-agent |
-| [TASK-00291](../tasks/00291-TASK.md) | Provision missing Features atomically through protected operations | ready-for-agent |
-| [TASK-00292](../tasks/00292-TASK.md) | Inspect fresh candidate preparation against the intended target | ready-for-agent |
+| [TASK-00290](../tasks/00290-TASK.md) | Discover complete Feature references for exact code scopes | wontfix |
+| [TASK-00291](../tasks/00291-TASK.md) | Provision missing Features atomically through protected operations | wontfix |
+| [TASK-00292](../tasks/00292-TASK.md) | Inspect fresh candidate preparation against the intended target | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

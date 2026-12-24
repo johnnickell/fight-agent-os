@@ -2,7 +2,7 @@
 id: TICKET-00073
 epic: EPIC-00016
 title: Administer immutable Feature settings and safe rollout transitions
-status: ready-for-agent
+status: wontfix
 ---
 
 # Administer immutable Feature settings and safe rollout transitions
@@ -80,7 +80,7 @@ provider/key/credential material and arbitrary infrastructure messages.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00297](../tasks/00297-TASK.md) | Manage the testing audience and rollout state for AI template proposals | needs-info |
+| [TASK-00297](../tasks/00297-TASK.md) | Manage the testing audience and rollout state for AI template proposals | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

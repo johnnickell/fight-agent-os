@@ -213,11 +213,11 @@ The explicitly approved disposable experiment is limited evidence, not a second 
 | ID | Title | Status |
 |---|---|---|
 | [TASK-00138](../tasks/00138-TASK.md) | Define and qualify tool-mediated execution boundaries | done |
-| [TASK-00139](../tasks/00139-TASK.md) | Start and inspect an authorized TASK from the terminal | ready-for-agent |
+| [TASK-00139](../tasks/00139-TASK.md) | Start and inspect an authorized TASK from the project board | ready-for-agent |
 | [TASK-00140](../tasks/00140-TASK.md) | Prepare and recover owned worktrees containers and test databases | ready-for-agent |
-| [TASK-00141](../tasks/00141-TASK.md) | Delegate one TASK through Team Lead and Software Engineer in Pi | ready-for-agent |
-| [TASK-00142](../tasks/00142-TASK.md) | Prove parallel TASK isolation and interrupted execution recovery | ready-for-agent |
-| [TASK-00496](../tasks/00496-TASK.md) | Manage versioned standing execution policy | needs-info |
+| [TASK-00141](../tasks/00141-TASK.md) | Delegate one TASK through Team Lead and Software Engineer in Pi | wontfix |
+| [TASK-00142](../tasks/00142-TASK.md) | Prove parallel TASK isolation and interrupted execution recovery | wontfix |
+| [TASK-00496](../tasks/00496-TASK.md) | Manage versioned standing execution policy | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

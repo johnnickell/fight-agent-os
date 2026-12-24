@@ -2,7 +2,7 @@
 id: TICKET-00054
 epic: EPIC-00012
 title: Merge a verified hotfix back under one authorization
-status: ready-for-agent
+status: wontfix
 ---
 
 # Merge a verified hotfix back under one authorization
@@ -69,8 +69,8 @@ history into production, force-update a branch, or create a new Workflow to hide
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00209](../tasks/00209-TASK.md) | Offer a verified hotfix merge-back | needs-info |
-| [TASK-00210](../tasks/00210-TASK.md) | Authorize and reconcile the same-hotfix merge-back | ready-for-agent |
+| [TASK-00209](../tasks/00209-TASK.md) | Offer a verified hotfix merge-back | wontfix |
+| [TASK-00210](../tasks/00210-TASK.md) | Authorize and reconcile the same-hotfix merge-back | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

@@ -2,7 +2,7 @@
 id: TICKET-00080
 epic: EPIC-00018
 title: Account for complete consumer coverage and qualification
-status: ready-for-agent
+status: wontfix
 ---
 
 # Account for complete consumer coverage and qualification
@@ -88,7 +88,7 @@ event mechanism.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00305](../tasks/00305-TASK.md) | Establish qualified consumer coverage for the maintainer handoff | needs-info |
+| [TASK-00305](../tasks/00305-TASK.md) | Establish qualified consumer coverage for the maintainer handoff | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

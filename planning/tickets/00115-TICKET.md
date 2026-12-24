@@ -2,7 +2,7 @@
 id: TICKET-00115
 epic: EPIC-00019
 title: Investigate older incidents through temporary archive search
-status: ready-for-agent
+status: wontfix
 ---
 
 # Investigate older incidents through temporary archive search
@@ -128,10 +128,10 @@ All receiving qualification gates remain; IDs do not establish safe effects or p
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00474](../tasks/00474-TASK.md) | Admit requester-owned restores with bounded lifecycle authority | needs-info |
-| [TASK-00475](../tasks/00475-TASK.md) | Prepare verified isolated archive-search scopes | needs-info |
-| [TASK-00476](../tasks/00476-TASK.md) | Investigate restored incidents in native Logs | ready-for-agent |
-| [TASK-00477](../tasks/00477-TASK.md) | Retire and reclaim temporary restore scopes safely | needs-info |
+| [TASK-00474](../tasks/00474-TASK.md) | Admit requester-owned restores with bounded lifecycle authority | wontfix |
+| [TASK-00475](../tasks/00475-TASK.md) | Prepare verified isolated archive-search scopes | wontfix |
+| [TASK-00476](../tasks/00476-TASK.md) | Investigate restored incidents in native Logs | wontfix |
+| [TASK-00477](../tasks/00477-TASK.md) | Retire and reclaim temporary restore scopes safely | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

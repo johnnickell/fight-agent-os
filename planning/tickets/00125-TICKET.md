@@ -124,7 +124,7 @@ its independent acceptance/target holds. EPIC-00020's Board priority remains unc
 | ID | Title | Status |
 |---|---|---|
 | [TASK-00532](../tasks/00532-TASK.md) | Stage and recover an exact release candidate | ready-for-agent |
-| [TASK-00533](../tasks/00533-TASK.md) | Promote the approved release and deliver browser Wayfinder | ready-for-agent |
+| [TASK-00533](../tasks/00533-TASK.md) | Promote the approved release and deliver browser Wayfinder | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

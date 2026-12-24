@@ -2,7 +2,7 @@
 id: TICKET-00114
 epic: EPIC-00019
 title: Preserve and expire verified operational logs safely
-status: ready-for-agent
+status: wontfix
 ---
 
 # Preserve and expire verified operational logs safely
@@ -140,13 +140,13 @@ races still require joint owner evidence; naming TASKs does not establish a work
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00467](../tasks/00467-TASK.md) | Bind operational logs to preservation and disclosure authority | needs-info |
-| [TASK-00468](../tasks/00468-TASK.md) | Write and verify immutable operational archives | needs-info |
-| [TASK-00469](../tasks/00469-TASK.md) | Preview and apply independent log-retention policies | needs-info |
-| [TASK-00470](../tasks/00470-TASK.md) | Inspect authorized archive coverage and availability | ready-for-agent |
-| [TASK-00471](../tasks/00471-TASK.md) | Expire eligible live and archived copies safely | needs-info |
-| [TASK-00472](../tasks/00472-TASK.md) | Apply authorized exposure-response purge across log copies | needs-info |
-| [TASK-00473](../tasks/00473-TASK.md) | Recover archive coverage without reconstructing authority | needs-info |
+| [TASK-00467](../tasks/00467-TASK.md) | Bind operational logs to preservation and disclosure authority | wontfix |
+| [TASK-00468](../tasks/00468-TASK.md) | Write and verify immutable operational archives | wontfix |
+| [TASK-00469](../tasks/00469-TASK.md) | Preview and apply independent log-retention policies | wontfix |
+| [TASK-00470](../tasks/00470-TASK.md) | Inspect authorized archive coverage and availability | wontfix |
+| [TASK-00471](../tasks/00471-TASK.md) | Expire eligible live and archived copies safely | wontfix |
+| [TASK-00472](../tasks/00472-TASK.md) | Apply authorized exposure-response purge across log copies | wontfix |
+| [TASK-00473](../tasks/00473-TASK.md) | Recover archive coverage without reconstructing authority | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

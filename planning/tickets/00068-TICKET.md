@@ -2,7 +2,7 @@
 id: TICKET-00068
 epic: EPIC-00015
 title: Deliver and recover new-mailbox confirmation credentials
-status: ready-for-agent
+status: wontfix
 ---
 
 # Deliver and recover new-mailbox confirmation credentials
@@ -67,11 +67,11 @@ reported as successful delivery. Credential to the old mailbox is forbidden.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00283](../tasks/00283-TASK.md) | Protect email-change issuance material | ready-for-agent |
-| [TASK-00284](../tasks/00284-TASK.md) | Enroll one shared real mail transport | needs-info |
-| [TASK-00285](../tasks/00285-TASK.md) | Deliver one exact new-mailbox confirmation link | ready-for-agent |
-| [TASK-00286](../tasks/00286-TASK.md) | Recover and inspect email-change credential work | ready-for-agent |
-| [TASK-00287](../tasks/00287-TASK.md) | Operate scheduled new-mailbox delivery and recovery | needs-info |
+| [TASK-00283](../tasks/00283-TASK.md) | Protect email-change issuance material | wontfix |
+| [TASK-00284](../tasks/00284-TASK.md) | Enroll one shared real mail transport | wontfix |
+| [TASK-00285](../tasks/00285-TASK.md) | Deliver one exact new-mailbox confirmation link | wontfix |
+| [TASK-00286](../tasks/00286-TASK.md) | Recover and inspect email-change credential work | wontfix |
+| [TASK-00287](../tasks/00287-TASK.md) | Operate scheduled new-mailbox delivery and recovery | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

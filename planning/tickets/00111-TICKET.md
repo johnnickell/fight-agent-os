@@ -2,7 +2,7 @@
 id: TICKET-00111
 epic: EPIC-00019
 title: Explain application activity and failures with useful diagnostics
-status: ready-for-agent
+status: wontfix
 ---
 
 # Explain application activity and failures with useful diagnostics
@@ -104,10 +104,10 @@ not permission to claim complete source coverage. Do not reverse-block existing 
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00451](../tasks/00451-TASK.md) | Emit useful native diagnostics without disrupting operations | needs-info |
-| [TASK-00452](../tasks/00452-TASK.md) | Explain HTTP failures without changing public responses | ready-for-agent |
-| [TASK-00453](../tasks/00453-TASK.md) | Observe every command query and event dispatch | ready-for-agent |
-| [TASK-00454](../tasks/00454-TASK.md) | Attribute console and worker failures to the correct operation | needs-info |
+| [TASK-00451](../tasks/00451-TASK.md) | Emit useful native diagnostics without disrupting operations | wontfix |
+| [TASK-00452](../tasks/00452-TASK.md) | Explain HTTP failures without changing public responses | wontfix |
+| [TASK-00453](../tasks/00453-TASK.md) | Observe every command query and event dispatch | wontfix |
+| [TASK-00454](../tasks/00454-TASK.md) | Attribute console and worker failures to the correct operation | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

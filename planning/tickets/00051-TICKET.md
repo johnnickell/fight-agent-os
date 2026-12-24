@@ -2,7 +2,7 @@
 id: TICKET-00051
 epic: EPIC-00012
 title: Classify a selected TASK for routing
-status: ready-for-agent
+status: wontfix
 ---
 
 # Classify a selected TASK for routing
@@ -70,9 +70,9 @@ receipts. The recipient must revalidate current grants and eligibility before st
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00200](../tasks/00200-TASK.md) | Diagnose selected TASKs through a permission-limited Triage profile | needs-info |
-| [TASK-00201](../tasks/00201-TASK.md) | Classify every selected TASK with bounded Jev and safe fallback | ready-for-agent |
-| [TASK-00202](../tasks/00202-TASK.md) | Resolve material classification conflicts with human disposition | ready-for-agent |
+| [TASK-00200](../tasks/00200-TASK.md) | Diagnose selected TASKs through a permission-limited Triage profile | wontfix |
+| [TASK-00201](../tasks/00201-TASK.md) | Classify every selected TASK with bounded Jev and safe fallback | wontfix |
+| [TASK-00202](../tasks/00202-TASK.md) | Resolve material classification conflicts with human disposition | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress

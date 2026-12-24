@@ -2,7 +2,7 @@
 id: TICKET-00088
 epic: EPIC-00006
 title: Resolve immutable Harness session snapshots
-status: ready-for-agent
+status: wontfix
 ---
 
 # Resolve immutable Harness session snapshots
@@ -101,10 +101,10 @@ Reconcile unknown effects before dependent continuation; preserve explicit stops
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00339](../tasks/00339-TASK.md) | Resolve and inspect exact Harness configuration | ready-for-agent |
-| [TASK-00340](../tasks/00340-TASK.md) | Retain immutable Harness snapshot bindings | ready-for-agent |
-| [TASK-00341](../tasks/00341-TASK.md) | Hold protected work on Harness drift | ready-for-agent |
-| [TASK-00342](../tasks/00342-TASK.md) | Resume and explicitly continue real sessions | needs-info |
+| [TASK-00339](../tasks/00339-TASK.md) | Resolve and inspect exact Harness configuration | wontfix |
+| [TASK-00340](../tasks/00340-TASK.md) | Retain immutable Harness snapshot bindings | wontfix |
+| [TASK-00341](../tasks/00341-TASK.md) | Hold protected work on Harness drift | wontfix |
+| [TASK-00342](../tasks/00342-TASK.md) | Resume and explicitly continue real sessions | wontfix |
 <!-- /planning:children -->
 
 ## Decisions and progress
