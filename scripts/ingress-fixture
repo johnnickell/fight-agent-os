@@ -143,7 +143,12 @@ case "${1:-}" in
         if [ "$selector" != --main ]; then
             task=${selector,,}
             oid=$(git -C "$root" rev-parse HEAD)
-            checkout=$root/.runs/worktrees/$task
+            checkout=$(sh "$supplier/scripts/runtime-php" -r '
+                require $argv[1]."/scripts/Runtime/autoload.php";
+                $slot = \Fight\Runtime\WorktreeLayout::allocationRoot($argv[2], $argv[2])."/".$argv[3];
+                \Fight\Runtime\WorktreeLayout::requireSourceAbsent($slot);
+                echo $slot;
+            ' -- "$supplier" "$root" "$task")
             branch=feature/$task
             git -C "$root" worktree add -b "$branch" "$checkout" "$oid"
             plan=$(domain plan --project-root "$root" --worktree "$checkout" --task "$selector" | jq -er .plan)

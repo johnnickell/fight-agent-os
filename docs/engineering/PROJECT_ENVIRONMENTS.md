@@ -107,14 +107,23 @@ Use this path for enrollment, registry migration, rendering or routing changes. 
 verification for application checks and the existing bound QA procedure below for an established preview.
 This fixture takes committed Git source only; it does not move or start the original Build checkout.
 
-On macOS with OrbStack isolated machines and `jq`, run the installed command with the exact candidate
-supplier checkout. It starts a new Linux guest with its own Docker engine, candidate renderer, loopback
-listeners, fixture-only `.fixture.example` resolver and CA. No workstation paths, Docker socket, trust or
-ports are shared. The engine is separate because the existing supplier reserves a fixed project and
+On macOS with OrbStack isolated machines and `jq`, select the absolute `bin/project` path in the reviewed
+fixture tooling checkout (the candidate for this Build, or a separate verified installation for a saved
+Build). Check its help before starting: both `--ingress-fixture` forms must be present. If not, stop; do not
+fall back to the launcher on PATH. This selection is only for disposable fixtures; keep the original
+lifecycle executor, PATH and installation defaults unchanged.
+
+Pass the exact candidate supplier checkout to start a new Linux guest with its own Docker engine,
+candidate renderer, loopback listeners, fixture-only `.fixture.example` resolver and CA. No workstation
+paths, Docker socket, trust or ports are shared. The existing supplier reserves a fixed project and
 network and its generator watches Docker events across the engine. No existing engine or context is a fallback.
 
 ```sh
-fight-project --ingress-fixture new "$candidate_supplier"
+fixture_project=/absolute/qualified-fight-agent-os/bin/project
+fixture_help=$("$fixture_project" --help) &&
+  printf '%s\n' "$fixture_help" | grep -F -- '--ingress-fixture new SUPPLIER-CHECKOUT' &&
+  printf '%s\n' "$fixture_help" | grep -F -- '--ingress-fixture FIXTURE-ID' &&
+  "$fixture_project" --ingress-fixture new "$candidate_supplier"
 ```
 
 Record the returned machine ID in the existing Work or QA handoff, even if setup later fails. Attach a
@@ -124,20 +133,19 @@ Use `--main` instead of a TASK to bind only the disposable copy's primary checko
 another slug and attach its own copy to the same fixture.
 
 ```sh
-fight-project --ingress-fixture "$id" attach "$slug" "$consumer_checkout" "$task"
-fight-project --ingress-fixture "$id" project "$slug" up "$task"
-fight-project --ingress-fixture "$id" curl "$returned_url"
+"$fixture_project" --ingress-fixture "$id" attach "$slug" "$consumer_checkout" "$task"
+"$fixture_project" --ingress-fixture "$id" project "$slug" up "$task"
+"$fixture_project" --ingress-fixture "$id" curl "$returned_url"
 ```
 
-Run `project`, `local-domain` and `ingress` through the same ID for fixture operations. For domain plans
-use the fixture root `/home/fight/SLUG` and the exact linked path returned by `attach`, not the original
-checkout. Use only the URLs returned by startup; resolve them inside the guest and verify TLS with the
+Run `project`, `local-domain` and `ingress` through the same launcher and ID. For domain plans use the
+fixture root `/home/fight/SLUG` and the exact linked path returned by `attach`, not the original checkout. Use only the URLs returned by startup; resolve them inside the guest and verify TLS with the
 fixture's CA. Run URL clients in the guest, not through workstation DNS or browser trust. `project stop`
 withdraws the selected preview for a restart without shutting down a peer. The original assignment's
 bound `fight_project` tool still owns lifecycle on the original assignment; never use it to substitute for
 a fixture operation or supply publication/retirement inputs for the original source.
 
-Retire on success or failed setup with `fight-project --ingress-fixture "$id" retire`. Native deletion of
+Retire on success or failed setup with `"$fixture_project" --ingress-fixture "$id" retire`. Native deletion of
 that exact isolated guest retires all of its source copies, Docker resources, registry, DNS and CA, including
 partial setup. Repeat the same command after interruption; only confirmed absence is a successful repeat.
 If startup stopped before it printed the ID, recover the ID of the printed machine name with `orbctl info`,
