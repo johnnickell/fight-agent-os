@@ -71,22 +71,26 @@ rollout in [TASK-00773](../../../planning/tasks/00773-TASK.md#coordination).
 
 ## Managed project startup
 
-![The shared command resolves existing bindings, runs project preparation and readiness around Compose, and verifies HTTPS](managed-startup.png)
+![Managed startup clears old relay records, readies the backend, and publishes the new identity before starting its HTTPS gateway](managed-startup.png)
 
-**Existing implementation at `d04469425584be4c8967e0fc6b2cd65feab8a520`.**
-[Editable Python](managed-startup.py) · [Project runbook](../PROJECT_ENVIRONMENTS.md#use-from-pi).
-Use `git show d04469425584be4c8967e0fc6b2cd65feab8a520:<path>` to read the exact source.
+**Existing implementation at `63a653d8317aea586dd871a500d93948c75fb2ac`.**
+[Editable Python](managed-startup.py) · [Project runbook](../PROJECT_ENVIRONMENTS.md).
+Use `git show 63a653d8317aea586dd871a500d93948c75fb2ac:<path>` to read the inspected source.
+Dotted arrows show ordered runtime steps, including indirect calls.
 
 | Step | Source and effect |
 |---|---|
-| 1–2 | [`ProjectEnvironment::run`](../../../scripts/Runtime/ProjectEnvironment.php) selects the checkout. [`ProjectCompose::run`](../../../scripts/Runtime/ProjectCompose.php) checks any declared HTTPS selection through [`ProjectRetirement::lookup`](../../../scripts/Runtime/ProjectRetirement.php) before preparation and supplies the verified hostnames as declared inputs. A required binding must already exist. |
-| 3 | `ProjectCompose::command` fixes the native Compose project, directory and files. The optional `startup` command receives that selection. Native Compose reads the checkout's `.env` when invoked, even if that hook just created it. `run` rechecks the binding and the file selection before validating the model. |
-| 4 | `ProjectCompose::start` starts the selected services with `up --wait` and runs the optional `readiness` hook. A readiness failure reports that the services started and leaves them available for recovery. |
-| 5–6 | With a binding, [`IngressPreview::start`](../../../scripts/Runtime/IngressPreview.php) rechecks it and verifies the exact HTTPS routes. `ProjectEnvironment::run` reports verified URLs, or an empty list when no binding is selected. |
+| 1 | [`ProjectEnvironment::run`](../../../scripts/Runtime/ProjectEnvironment.php) selects the checkout. After checking the Docker engine, [`ProjectCompose::run`](../../../scripts/Runtime/ProjectCompose.php) calls [`IngressPreview::clearIdentities`](../../../scripts/Runtime/IngressPreview.php) to remove both old records for that checkout, leaving their directories in place. [`ProjectRetirement::lookup`](../../../scripts/Runtime/ProjectRetirement.php) checks any declared HTTPS selection. A required binding must already exist. `prepareIdentityMounts` creates the separate opted-in directories under `preview-identity/primary` and `preview-identity/named`, without `relay.json`. |
+| 2 | `ProjectCompose::run` passes the selected Compose project and files to the optional `startup` hook, then rechecks the binding and file selection. Compose reads the checkout's `.env`, including one just created by the hook. `ProjectCompose::start` runs Compose `up --wait` and the optional backend `readiness` hook before deploying a relay. The backend can mount an opted-in directory read-only, but initial readiness cannot depend on a record. |
+| 3a–3b | With a binding, `ProjectCompose::start` passes it to `IngressPreview::start`, which rechecks it and selects the primary and any named route separately. [`IngressSupplier::https`](../../../scripts/Tooling/IngressSupplier.php) checks supplier readiness and the certificate for the route before calling `deploy`. Without a binding, `ProjectCompose::start` returns an empty URL list and skips preview deployment. |
+| 4a–5 | For an opted-in managed route, `IngressPreview::deploy` stops its old gateway and recreates just the relay. It inspects the running relay and checks that the observed IPv4 address and Docker DNS name (the relay's short container ID) belong to the endpoint on the backend's private bridge. It writes `host`, `relay_ip` and `relay_dns` to that route's `relay.json` and makes the file read-only before starting the gateway. |
+| 4b | Without opt-in, `IngressPreview::deploy` starts the relay and gateway together without writing a record. |
+| 6–7a | After deployment, `IngressSupplier::https` calls [`Ingress::live`](../../../scripts/Runtime/Ingress.php) to verify HTTPS for the exact host. `IngressPreview::start` adds each URL only after its check succeeds; `ProjectEnvironment::run` reports the list only after all selected routes succeed. |
+| 7b | If the supplier readiness, certificate, deployment or live route check throws, `IngressPreview::start` removes the attempted route's record if present and propagates the failure. The catch only targets that route's file; it does not roll back a different route that already verified or tear down containers. |
 
-This view covers managed Compose startup only. It omits already-prepared Agent OS runtimes, engine and
-resource checks, shutdown and retirement. The historical view below explains the original retirement
-flow. These are source traces, not runtime results or independent acceptance.
+The diagram commit changes no runtime code. This source trace covers managed startup, not already-prepared Agent OS
+runtimes, shutdown and retirement, or the backend's request-time HTTPS decision. Live behavior on an enrolled
+shared preview remains unverified; the ordering shown here is not a live observation or independent acceptance.
 
 ## Native supplier view (historical)
 
