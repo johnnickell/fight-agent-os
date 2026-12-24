@@ -73,6 +73,9 @@ final readonly class ProjectCompose
             return [];
         }
         $pinned = $target->verifyComposeDaemon();
+        if (!$prepared && in_array($action, ['up', 'stop', 'down'], true)) {
+            IngressPreview::clearIdentities($target);
+        }
         if ($action === 'exec' && $target->isolated) {
             Native::require($pinned, 'No managed Compose allocation; use up on its owning installation');
         }
@@ -162,6 +165,7 @@ final readonly class ProjectCompose
             if ($output !== null) {
                 Native::mkdir($output);
             }
+            IngressPreview::prepareIdentityMounts($target, $profile);
             $this->applicationStep($profile, 'startup', $base, $environment);
             if ($binding !== null) {
                 Native::require(

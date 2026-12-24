@@ -337,6 +337,69 @@ that was started unbound, even if startup now requires HTTPS. They still check t
 honor the existing route and source retirement checks. Separate repositories in the same zone retain separate
 Compose projects and lifecycles.
 
+### Recognize HTTPS behind a preview relay
+
+Set `"relay_identity": true` on `https_preview` or on individual entries in `https_named_apps`.
+The single-app `https_named_app` declaration uses the same flag and slug-based path as a list entry.
+Only enrolled app routes started by managed `fight-project up` write a record. The flag defaults to false;
+private tools and standalone legacy preview commands do not write records. For example, a primary `web`
+service on the `private` network could declare:
+
+```json
+{"https_preview":{"service":"web","network":"private","port":8080,"relay_identity":true}}
+```
+
+Pass `{runtime_output}` through the project’s `environment` map and mount only that route’s directory in
+its backend. For example, with `EXAMPLE_RUNTIME_OUTPUT` mapped to `{runtime_output}`:
+
+```yaml
+volumes:
+  - type: bind
+    source: ${EXAMPLE_RUNTIME_OUTPUT}/preview-identity/primary
+    target: /run/preview-identity
+    read_only: true
+    bind:
+      create_host_path: false
+```
+
+Under the selected `{runtime_output}`, the primary record is `preview-identity/primary/relay.json`.
+For an assigned app with slug `admin`, it is `preview-identity/app-admin/relay.json`; use the declared slug,
+not the list position, service name or hostname. Mount only that app's directory, not the file, so
+replacements and removals are visible without restarting the backend. Do not expose it through the web
+server. `up` creates opted-in directories before Compose starts. Initial backend health and readiness
+checks must work without the file: the relay does not exist yet. An unbound optional preview never gets a record.
+
+The directory contains `relay.json` when the selected relay is ready for requests. It contains only the
+bound hostname, the relay’s IPv4 address on the backend’s private Compose bridge, and the Docker DNS name
+unique to that relay container. Illustrative values:
+
+```json
+{"host":"example.localhost","relay_ip":"192.0.2.23","relay_dns":"4da207be8b39"}
+```
+
+In the backend, read and validate the file for each request before deciding its scheme. Treat the request as
+coming from HTTPS only if its host matches `host`, its immediate socket peer matches `relay_ip`, and a current
+Docker DNS lookup of `relay_dns` on that bridge returns only that same address. Use an exact DNS name without
+search suffixes; do not use forwarded peer or scheme headers as evidence. A missing, unreadable, malformed,
+mismatched or unresolvable record establishes no HTTPS, nor does direct HTTP from another peer. Do not cache
+the record or DNS result across requests. This interface needs no Docker socket, credentials or other runtime
+settings in the backend.
+
+Managed `up` clears old records for the whole selected checkout, including apps no longer declared, before
+starting the backends. It writes a fresh record before starting each opted-in route's gateway. A failed
+activation or live check removes that route's new record. A selected sibling that has not restarted yet may
+still answer at its old URL with no record. Each recreated relay gets a new DNS name even if its hostname or
+IP stays the same. Managed `stop` and `down` remove all records for the selected checkout before stopping
+services. If a relay disappears outside the managed commands, a file can remain on disk; it is not evidence
+without the live peer and DNS checks. Other checkouts' routes and records are untouched.
+
+For Yii TASK-00048, use the primary declaration, mount and illustrative record above. Pin the verified Agent
+OS revision that contains this contract: use that revision's absolute `bin/project` and set
+`FIGHT_INGRESS_SUPPLIER` to the same physical checkout containing the matching supplier and renderer.
+For a fresh qualification, use that revision for both inputs to the
+[disposable ingress fixture](#test-ingress-in-a-disposable-fixture). A command found on PATH or an older
+single-app fixture pass does not qualify the combined revision. Do not switch an in-flight Build's executor.
+
 ### Prepare the application and check readiness
 
 Prefer Compose health checks and dependency ordering. Add only the commands the project still needs to

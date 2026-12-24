@@ -104,25 +104,32 @@ Retrieve exact source with `git show 045eb10c99ab93b6345e6169ffc602ece68ad6de:<p
 
 This is a source trace for managed startup and restart, not a live observation. It omits registry upgrades,
 standalone legacy refresh, HTTP and WebSocket header checks, and full `stop` and `down` teardown.
+It shows TASK-00840's route topology before relay records. See the [current startup trace](#managed-project-startup)
+for where identity publication and invalidation fit in that same flow.
 
 ## Managed project startup
 
-![The shared command resolves existing bindings, runs project preparation and readiness around Compose, and verifies HTTPS](managed-startup.png)
+![Managed startup clears old relay records, readies the backend, and publishes the new identity before starting its HTTPS gateway](managed-startup.png)
 
-**Existing implementation at `d04469425584be4c8967e0fc6b2cd65feab8a520`.**
-[Editable Python](managed-startup.py) · [Project runbook](../PROJECT_ENVIRONMENTS.md#use-from-pi).
-Use `git show d04469425584be4c8967e0fc6b2cd65feab8a520:<path>` to read the exact source.
+**Existing implementation at `36e5d806863f35c07949114faedbec3f740b5133`.**
+[Editable Python](managed-startup.py) · [Project runbook](../PROJECT_ENVIRONMENTS.md#recognize-https-behind-a-preview-relay).
+Use `git show 36e5d806863f35c07949114faedbec3f740b5133:<path>` to read the integrated source.
+The original single-app view remains in Git at `d4c26609b3c4e820c95d468832f97fb403046501`.
+Dotted arrows show ordered runtime steps, including indirect calls.
 
 | Step | Source and effect |
 |---|---|
-| 1–2 | [`ProjectEnvironment::run`](../../../scripts/Runtime/ProjectEnvironment.php) selects the checkout. [`ProjectCompose::run`](../../../scripts/Runtime/ProjectCompose.php) checks any declared HTTPS selection through [`ProjectRetirement::lookup`](../../../scripts/Runtime/ProjectRetirement.php) before preparation and supplies the verified hostnames as declared inputs. A required binding must already exist. |
-| 3 | `ProjectCompose::command` fixes the native Compose project, directory and files. The optional `startup` command receives that selection. Native Compose reads the checkout's `.env` when invoked, even if that hook just created it. `run` rechecks the binding and the file selection before validating the model. |
-| 4 | `ProjectCompose::start` starts the selected services with `up --wait` and runs the optional `readiness` hook. A readiness failure reports that the services started and leaves them available for recovery. |
-| 5–6 | With a binding, [`IngressPreview::start`](../../../scripts/Runtime/IngressPreview.php) rechecks it and verifies the exact HTTPS routes. `ProjectEnvironment::run` reports verified URLs, or an empty list when no binding is selected. |
+| 1 | [`ProjectEnvironment::run`](../../../scripts/Runtime/ProjectEnvironment.php) selects the checkout. After checking the Docker engine, [`ProjectCompose::run`](../../../scripts/Runtime/ProjectCompose.php) calls [`IngressPreview::clearIdentities`](../../../scripts/Runtime/IngressPreview.php) to remove all old app records for that checkout, even if an app is no longer declared. [`ProjectRetirement::lookup`](../../../scripts/Runtime/ProjectRetirement.php) checks any declared HTTPS selection. A required binding must already exist. `prepareIdentityMounts` creates empty opted-in directories under `preview-identity/primary` and `preview-identity/app-SLUG`. |
+| 2 | `ProjectCompose::run` passes the selected Compose project and files to the optional `startup` hook, then rechecks the binding and file selection. Compose reads the checkout's `.env`, including one just created by the hook. `ProjectCompose::start` uses `IngressPreview::routes` and removes obsolete pairs with `withdraw`, then runs Compose `up --wait` and the optional backend `readiness` hook before deploying relays. The backend can mount an opted-in directory read-only, but initial readiness cannot depend on a record. |
+| 3a–3b | With a binding, `ProjectCompose::start` passes it to `IngressPreview::start`, which rechecks it and uses the same route selection for the site, each assigned app by slug and the granted tools. [`IngressSupplier::https`](../../../scripts/Tooling/IngressSupplier.php) checks supplier readiness and the certificate for the route before calling `deploy`. Without a binding, `ProjectCompose::start` returns an empty URL list and skips preview deployment. |
+| 4a–5 | For an opted-in managed route, `IngressPreview::deploy` stops its old gateway and recreates just the relay. It inspects the running relay and checks that the observed IPv4 address and Docker DNS name (the relay's short container ID) belong to the endpoint on the backend's private bridge. It writes `host`, `relay_ip` and `relay_dns` to that route's `relay.json` and makes the file read-only before starting the gateway. |
+| 4b | For a site or app without opt-in, or for a tool, `IngressPreview::deploy` starts the relay and gateway together without writing a record. |
+| 6–7a | After deployment, `IngressSupplier::https` calls [`Ingress::live`](../../../scripts/Runtime/Ingress.php) to verify HTTPS for the exact host. `IngressPreview::start` adds each URL only after its check succeeds; `ProjectEnvironment::run` reports the list only after all selected routes succeed. |
+| 7b | If the supplier readiness, certificate, deployment or live route check throws, `IngressPreview::start` removes the attempted route's record if present and propagates the failure. The catch only targets that route's file; it does not roll back a different route that already verified or tear down containers. |
 
-This view covers managed Compose startup only. It omits already-prepared Agent OS runtimes, engine and
-resource checks, shutdown and retirement. The historical view below explains the original retirement
-flow. These are source traces, not runtime results or independent acceptance.
+The diagram commit changes no runtime code. This trace covers managed startup, not already-prepared Agent OS
+runtimes, shutdown or the backend's request-time HTTPS decision. Earlier isolated live checks cover their
+original revisions; this diagram is not evidence of the integrated multi-app flow on a live preview.
 
 ## Native supplier view (historical)
 
