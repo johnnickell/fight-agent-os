@@ -2,7 +2,7 @@
 id: TICKET-00062
 epic: EPIC-00014
 title: Administer Project-linked Teams and Agent rosters
-status: ready-for-agent
+status: wontfix
 ---
 
 # Administer Project-linked Teams and Agent rosters
@@ -66,11 +66,7 @@ safe refetch/confirmation; never change another running session by changing the 
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00251](../tasks/00251-TASK.md) | Establish authorized Teams on registered Projects | ready-for-agent |
-| [TASK-00252](../tasks/00252-TASK.md) | Manage Project associations and preferred Teams | ready-for-agent |
-| [TASK-00253](../tasks/00253-TASK.md) | Enforce one-Team Agent membership and shared admission fences | needs-info |
-| [TASK-00254](../tasks/00254-TASK.md) | Transfer idle Agents and remove associations safely | needs-info |
-| [TASK-00255](../tasks/00255-TASK.md) | Operate Team and roster administration in the browser | ready-for-agent |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -82,15 +78,15 @@ no Project grant, Team, Agent or association was created in planning.
 
 The maintainer approved five dependency-ordered TASKs:
 
-- [TASK-00251](../tasks/00251-TASK.md): authorized Team creation/inspection/name management on a real registered
+- [TASK-00251](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00251-TASK.md): authorized Team creation/inspection/name management on a real registered
   Project, with initial association/default and an explicit protected managed-policy extension.
-- [TASK-00252](../tasks/00252-TASK.md): additional associations, complete default/alternative views and explicit
+- [TASK-00252](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00252-TASK.md): additional associations, complete default/alternative views and explicit
   preferred-Team changes, without changing existing assignments or grants.
-- [TASK-00253](../tasks/00253-TASK.md): consistent one-Team initial Agent binding, roster/reference authority and
+- [TASK-00253](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00253-TASK.md): consistent one-Team initial Agent binding, roster/reference authority and
   shared transaction-duration admission fences.
-- [TASK-00254](../tasks/00254-TASK.md): confirmed genuinely idle transfer and safe unlink/reference removal under
+- [TASK-00254](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00254-TASK.md): confirmed genuinely idle transfer and safe unlink/reference removal under
   current commitment/default/reference checks.
-- [TASK-00255](../tasks/00255-TASK.md): accessible real browser Team/Project/default/roster administration,
+- [TASK-00255](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00255-TASK.md): accessible real browser Team/Project/default/roster administration,
   consuming the actual named-Agent creation owner rather than duplicating provisioning.
 
 TASK-00251/00252 are `ready-for-agent` behind their unfinished blockers. TASK-00253 retains `needs-info` for tagged

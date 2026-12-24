@@ -241,8 +241,12 @@ nor rendering allocates a QA worktree; neither produces a ready URL. QA up/down 
 For a Human QA checkout, retire it with `./bin/qa down /absolute/qa/checkout`. If a historical flat QA path
 has its own leaf to retire, stop its runtime first and unload its exact front-door blocks and leaf while the Git
 registration or teardown locator still proves ownership. An absent flat workspace path alone cannot identify
-which repository owned it. For engineering or qualification worktrees, use this order for explicit retirement. Ordinary stop or down only affects the runtime and
-keeps saved inbox and browser tool opt-ins.
+which repository owned it.
+
+For managed worktrees, use `fight-project SLUG stop TASK-NNNNN` to keep the binding and tool grants for
+restart. Follow the [managed runbook](PROJECT_ENVIRONMENTS.md) for eligible TASK `down`, which retires the
+binding and grants as well as the disposable runtime. For application-owned worktrees, `bin/down` removes
+only the runtime and keeps saved inbox and browser tool grants. To retire those worktrees, use this order:
 
 1. Run `./bin/down --worktree /absolute/registered/checkout`. Verify that the selected gateway, routes,
    containers (including Mailpit) and disposable storage are gone, without touching peers.
@@ -380,7 +384,12 @@ DockerProxy is optional. Unenrolled projects retain their direct/`.localhost` pa
 and project gateway are available. Use compatible operator tools and adopt the updated supplier for its
 existing mode through the supplier owner. In external mode the front door must already pass through the exact TLS name. In Herd mode follow the
 scoped include procedure for opt-in and opt-out; keep every peer block and the shared zone leaf. No new DNS
-or CA enrollment is needed. Framework starters and the generic app preview do not offer named tools.
+or CA enrollment is needed. Managed `fight-project up` can [offer declared and granted tools](PROJECT_ENVIRONMENTS.md#supply-selected-inputs-to-compose)
+from its selected checkout. Each managed tool has an exact TLS gateway and private relay in that checkout's
+Compose project. The renderer requires both the gateway's offer and the matching checkout-level grant;
+merely starting a backend service does not give it a route. Only that gateway and its relay are withdrawn
+when a managed tool declaration or grant is removed. For Herd or an external router, qualify the exact tool
+names at the front door before expecting `up` to verify them.
 
 For projects implementing the gateway contract:
 
@@ -437,7 +446,9 @@ for the exact name; verify that its policy permits that name without broadening 
 For Agent OS main, offer the inbox for this startup with `./bin/up --mailpit-inbox`. For an enrolled TASK
 worktree, run `./bin/up --worktree /absolute/checkout --mailpit-inbox`. Ordinary startup does not offer either
 inbox, even when the choice is saved. Other projects must adopt the [same gateway contract](local-mailpit/README.md)
-in their own runtime; the generic app preview does not offer Mailpit.
+in their own runtime. For a managed preview, declare `https_tools.mailpit` and grant `--mailpit on` on each
+intended checkout. Managed `fight-project up` then offers the inbox without `--mailpit-ui`; `stop` removes its
+live route, not its grant. Projects using the older application-owned startup keep the explicit flag.
 
 Open the exact inbox URL in the browser using normal DNS and port 443 after startup. Check default trust and
 readiness separately, without bypassing certificate checks:
@@ -453,10 +464,20 @@ leaf coverage and normal certificate trust. If the name reaches the gateway but 
 check the private `mailcatcher` service readiness and network in that checkout. Send only synthetic mail on
 its private SMTP endpoint when verifying. Never add a host port for either Mailpit UI or SMTP.
 
-To withdraw the inbox while preserving captured mail, stop only the owning TLS gateway (`./bin/runtime
---worktree /absolute/checkout docker compose --profile https stop https` for a worktree; omit `--worktree`
-from main). Preview and apply `--mailpit off` for that binding, then start the app normally. Worktree `down`
-disposes its Mailpit but keeps the opt-in; [explicit retirement](#scoped-task-preparation-and-retirement) also
+To withdraw the inbox, use the procedure for its gateway:
+
+- **Managed preview:** Run `fight-project SLUG stop TASK-NNNNN` (or `fight-project SLUG stop --main`).
+  This keeps the volumes, binding and grants, but stops Mailpit and discards any mail in memory-backed
+  (`tmpfs`) storage. Save any needed mail before stopping unless the inbox stores it durably. Preview and apply
+  `--mailpit off` for that exact binding, then run `fight-project SLUG up TASK-NNNNN`
+  (or `fight-project SLUG up --main`) to restore its other routes.
+- **Application-owned gateway:** Leave Mailpit running. Stop only the owning TLS gateway with
+  `./bin/runtime --worktree /absolute/checkout docker compose --profile https stop https`
+  (omit `--worktree /absolute/checkout` for main). Preview and apply `--mailpit off` for that binding,
+  then start the app normally.
+
+Application-owned worktree `down` disposes its Mailpit but keeps the opt-in;
+[explicit retirement](#scoped-task-preparation-and-retirement) also
 removes the binding. Verify the inbox no longer serves and peers still work. Retire its owned Herd block
 separately if applicable. Do not remove DNS enrollment, trust or a shared project leaf. The supplier does not
 serve HTTP for the inbox; an optional front-door HTTP handler may only redirect to the exact HTTPS origin.

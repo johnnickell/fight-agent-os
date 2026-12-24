@@ -2,7 +2,7 @@
 id: TICKET-00113
 epic: EPIC-00019
 title: Diagnose current failures through authorized native Logs
-status: ready-for-agent
+status: done
 ---
 
 # Diagnose current failures through authorized native Logs
@@ -126,7 +126,7 @@ runtime/storage constraints. TICKET-00115 reuses queries for isolated restored s
 export admission budget. Existing shell/authentication and run-reference suppliers remain concrete dependencies;
 unknown integration mechanisms stay blockers on dependent TASKs, not a blanket wait for completed sibling TICKETs.
 
-Receiving [TASK-00459](../tasks/00459-TASK.md) now explicitly depends on [TASK-00461](../tasks/00461-TASK.md)'s early
+Receiving [TASK-00459](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00459-TASK.md) now explicitly depends on [TASK-00461](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00461-TASK.md)'s early
 private ingestion/disposition/visibility contract, not completed Logs UI or this entire TICKET. Its `needs-info`
 gate remains until actual mechanisms/qualification are supplied. TASK-00461 does not depend on the finished collector
 binding, avoiding a reverse cycle.
@@ -136,12 +136,7 @@ binding, avoiding a reverse cycle.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00461](../tasks/00461-TASK.md) | Provide private Loki ingestion with truthful receipt contracts | needs-info |
 | [TASK-00462](../tasks/00462-TASK.md) | Reconcile the four protected log capabilities | done |
-| [TASK-00463](../tasks/00463-TASK.md) | Search current logs in the native workspace | needs-info |
-| [TASK-00464](../tasks/00464-TASK.md) | Inspect exact diagnostic content and surrounding context | ready-for-agent |
-| [TASK-00465](../tasks/00465-TASK.md) | Follow live logs with bounded pause and recovery | needs-info |
-| [TASK-00466](../tasks/00466-TASK.md) | Navigate from real failures and runs into diagnosis | ready-for-agent |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -157,12 +152,12 @@ are now written/accepted and cover this TICKET's complete agreed native live-dia
 
 | Slice | TASK / outcome | Dependencies and current gate |
 |---|---|---|
-| A | [TASK-00461 — Provide private Loki ingestion with truthful receipt contracts](../tasks/00461-TASK.md) | `needs-info`; TASK-00455/00467/00482/00483; actual storage/runtime/lifecycle/fence mechanisms remain unqualified |
+| A | [TASK-00461 — Provide private Loki ingestion with truthful receipt contracts](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00461-TASK.md) | `needs-info`; TASK-00455/00467/00482/00483; actual storage/runtime/lifecycle/fence mechanisms remain unqualified |
 | B | [TASK-00462 — Reconcile the four protected log capabilities](../tasks/00462-TASK.md) | Accepted catalog/operator implementation; activation and downstream operation enforcement remain separate |
-| C | [TASK-00463 — Search current logs in the native workspace](../tasks/00463-TASK.md) | `needs-info`; TASK-00461/00462/00459/00456/00467 and TASK-00051; mapped visibility/disclosure participants remain unqualified |
-| D | [TASK-00464 — Inspect exact diagnostic content and surrounding context](../tasks/00464-TASK.md) | Decision-complete, blocked by TASK-00463 |
-| E | [TASK-00465 — Follow live logs with bounded pause and recovery](../tasks/00465-TASK.md) | `needs-info`; TASK-00463/00464/00485; actual ingress/worker streaming mechanisms remain unqualified |
-| F | [TASK-00466 — Navigate from real failures and runs into diagnosis](../tasks/00466-TASK.md) | Decision-complete; TASK-00463/00464/00465, real producer TASK-00452/00454 and Summary owner TASK-00391 |
+| C | [TASK-00463 — Search current logs in the native workspace](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00463-TASK.md) | `needs-info`; TASK-00461/00462/00459/00456/00467 and TASK-00051; mapped visibility/disclosure participants remain unqualified |
+| D | [TASK-00464 — Inspect exact diagnostic content and surrounding context](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00464-TASK.md) | Decision-complete, blocked by TASK-00463 |
+| E | [TASK-00465 — Follow live logs with bounded pause and recovery](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00465-TASK.md) | `needs-info`; TASK-00463/00464/00485; actual ingress/worker streaming mechanisms remain unqualified |
+| F | [TASK-00466 — Navigate from real failures and runs into diagnosis](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00466-TASK.md) | Decision-complete; TASK-00463/00464/00465, real producer TASK-00452/00454 and Summary owner TASK-00391 |
 
 A supplies actual private ingestion early; B supplies protected definitions through the existing operator use case;
 C owns whole-window search, fresh fetch/release authority, typed query, shared admission, coverage and real native

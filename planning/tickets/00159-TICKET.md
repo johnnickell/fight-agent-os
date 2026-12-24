@@ -2,7 +2,7 @@
 id: TICKET-00159
 epic: EPIC-00030
 title: Ship the Fight design system pilot on Roles, Users, and Permissions
-status: ready-for-agent
+status: wontfix
 ---
 
 # Ship the Fight design system pilot on Roles, Users, and Permissions
@@ -40,9 +40,7 @@ Keep existing server authorization and validation. UI visibility does not grant 
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00673](../tasks/00673-TASK.md) | Improve Roles and establish the pilot guide | ready-for-agent |
-| [TASK-00674](../tasks/00674-TASK.md) | Improve Users using the pilot guide | ready-for-agent |
-| [TASK-00675](../tasks/00675-TASK.md) | Improve the read-only Permissions catalog | ready-for-agent |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress

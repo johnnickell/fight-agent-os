@@ -132,11 +132,9 @@ final readonly class ProjectCompose
                     !$required || $binding !== null,
                     'Select an existing HTTPS binding before using this Compose model'
                 );
-                $named = $profile['https_named_app']['slug'] ?? null;
-                Native::require(
-                    $binding === null || ($binding['named_app']['slug'] ?? null) === $named,
-                    'Named HTTPS binding differs from the selected checkout declaration'
-                );
+                if ($binding !== null) {
+                    IngressPreview::routes($profile, $binding);
+                }
             }
         } elseif ($action === 'exec' || (!$inspect && $task === null && isset($profile['https_preview']))) {
             $binding = ProjectRetirement::lookup($supplier, $target, $task)['binding'];
@@ -171,8 +169,9 @@ final readonly class ProjectCompose
             $this->applicationStep($profile, 'startup', $base, $environment);
             if ($binding !== null) {
                 Native::require(
-                    ProjectRetirement::lookup($supplier, $target, $task)['binding'] === $binding,
-                    'Selected HTTPS binding changed during preparation'
+                    ProjectRetirement::lookup($supplier, $target, $task)['binding'] === $binding
+                        && IngressClient::profile($checkout) === $profile,
+                    'Selected HTTPS binding or local tooling declaration changed during preparation'
                 );
             }
             clearstatcache(true);
@@ -253,19 +252,24 @@ final readonly class ProjectCompose
     ): array {
         $target = $this->target;
         $checkout = $target->checkout;
+        $routes = $binding === null ? [] : IngressPreview::routes($profile, $binding);
         $profiles = [];
-        if ($binding !== null) {
-            foreach (['https_preview', 'https_named_app'] as $key) {
-                if ($key === 'https_named_app' && !isset($profile[$key])) {
-                    continue;
-                }
-                [$service] = IngressPreview::backend($profile[$key] ?? null);
-                Native::require(isset($model['services'][$service]), 'Missing preview service: '.$service);
-                if (isset($model['services'][$service]['profiles'][0])) {
-                    $profiles[$model['services'][$service]['profiles'][0]] = true;
-                }
+        if ($routes !== [] || IngressPreview::overlays($this->previewState()) !== []) {
+            IngressPreview::checkModel($model);
+        }
+        foreach (IngressPreview::toolBackends($profile) as [$service]) {
+            Native::require(
+                empty($model['services'][$service]['ports']),
+                'HTTPS tool backends must not publish host ports'
+            );
+        }
+        foreach ($routes as [, [$service]]) {
+            Native::require(isset($model['services'][$service]), 'Missing preview service: '.$service);
+            if (isset($model['services'][$service]['profiles'][0])) {
+                $profiles[$model['services'][$service]['profiles'][0]] = true;
             }
         }
+        IngressPreview::withdraw($target, $this->previewState(), [...$base, '--profile', '*'], $environment, $routes);
         foreach (array_keys($profiles) as $composeProfile) {
             array_push($base, '--profile', $composeProfile);
         }
@@ -362,7 +366,7 @@ final readonly class ProjectCompose
         $base = ['docker', 'compose', '--project-name', $target->project, '--project-directory', $checkout];
         $layers = [$checkout.'/'.reset($files), $checkout.'/compose.override.yaml', $checkout.'/compose.override.yml'];
         if ($includePreview) {
-            array_push($layers, $state.'/ingress-preview/compose.json', $state.'/ingress-preview-app/compose.json');
+            array_push($layers, ...array_values(IngressPreview::overlays($state)));
         }
         foreach ($layers as $file) {
             if (Native::exists($file)) {
@@ -399,12 +403,23 @@ final readonly class ProjectCompose
         // Project inputs must not alter Docker selection or the launcher environment.
         $prefix = strtoupper(str_replace('-', '_', $project)).'_';
         $environment = [];
+        $named = $binding['named_apps'] ?? [];
         $inputs = [
             '{project}'      => $target->project,
             '{checkout}'     => $target->checkout,
             '{primary_host}' => $binding['host'] ?? '',
-            '{named_host}'   => $binding['named_app']['host'] ?? ''
+            '{named_host}'   => reset($named) ?: ''
         ];
+        $namedDeclarations = $profile['https_named_apps'] ?? [];
+        if (isset($profile['https_named_app'])) {
+            $namedDeclarations = [$profile['https_named_app']];
+        }
+        foreach (is_array($namedDeclarations) ? $namedDeclarations : [] as $declaration) {
+            $slug = is_array($declaration) ? ($declaration['slug'] ?? null) : null;
+            if (is_string($slug) && preg_match('/^[a-z0-9][a-z0-9-]{0,40}$/D', $slug)) {
+                $inputs['{named_host:'.$slug.'}'] = $named[$slug] ?? '';
+            }
+        }
         $resolve = [
             '{git_common}'     => static function () use ($target): string {
                 $path = Native::text([

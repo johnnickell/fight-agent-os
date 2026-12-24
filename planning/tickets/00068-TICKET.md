@@ -2,7 +2,7 @@
 id: TICKET-00068
 epic: EPIC-00015
 title: Deliver and recover new-mailbox confirmation credentials
-status: ready-for-agent
+status: wontfix
 ---
 
 # Deliver and recover new-mailbox confirmation credentials
@@ -67,11 +67,7 @@ reported as successful delivery. Credential to the old mailbox is forbidden.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00283](../tasks/00283-TASK.md) | Protect email-change issuance material | ready-for-agent |
-| [TASK-00284](../tasks/00284-TASK.md) | Enroll one shared real mail transport | needs-info |
-| [TASK-00285](../tasks/00285-TASK.md) | Deliver one exact new-mailbox confirmation link | ready-for-agent |
-| [TASK-00286](../tasks/00286-TASK.md) | Recover and inspect email-change credential work | ready-for-agent |
-| [TASK-00287](../tasks/00287-TASK.md) | Operate scheduled new-mailbox delivery and recovery | needs-info |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -89,11 +85,11 @@ The maintainer approved five independently reviewable slices:
 
 | TASK | Outcome | Blockers and holds |
 |---|---|---|
-| [TASK-00283](../tasks/00283-TASK.md) | Protect email-change issuance material | TASK-00024; secure generation and purpose-separated cipher, no unfinished request exposure |
-| [TASK-00284](../tasks/00284-TASK.md) | Enroll one shared real mail transport | TASK-00040; Resend Free HTTPS now selected; `needs-info` for actual account/provider qualification, sender/mailbox/environment scope and external-effect authority |
-| [TASK-00285](../tasks/00285-TASK.md) | Deliver one exact new-mailbox confirmation link | TASK-00283 and TASK-00040; direct package claim/invoke/outcome and fixed safe content/link contract |
-| [TASK-00286](../tasks/00286-TASK.md) | Recover and inspect email-change credential work | TASK-00285 and TASK-00024; bounded existing-runner extension, narrow audit provenance and independent expiry/status |
-| [TASK-00287](../tasks/00287-TASK.md) | Operate scheduled new-mailbox delivery and recovery | TASK-00284, TASK-00286 and TASK-00274; `needs-info` for actual deployment/schedule/worker/key/target authority and qualification |
+| [TASK-00283](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00283-TASK.md) | Protect email-change issuance material | TASK-00024; secure generation and purpose-separated cipher, no unfinished request exposure |
+| [TASK-00284](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00284-TASK.md) | Enroll one shared real mail transport | TASK-00040; Resend Free HTTPS now selected; `needs-info` for actual account/provider qualification, sender/mailbox/environment scope and external-effect authority |
+| [TASK-00285](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00285-TASK.md) | Deliver one exact new-mailbox confirmation link | TASK-00283 and TASK-00040; direct package claim/invoke/outcome and fixed safe content/link contract |
+| [TASK-00286](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00286-TASK.md) | Recover and inspect email-change credential work | TASK-00285 and TASK-00024; bounded existing-runner extension, narrow audit provenance and independent expiry/status |
+| [TASK-00287](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00287-TASK.md) | Operate scheduled new-mailbox delivery and recovery | TASK-00284, TASK-00286 and TASK-00274; `needs-info` for actual deployment/schedule/worker/key/target authority and qualification |
 
 The inspected cipher allowlists invitation/reset only, email generator/delivery handler/subscriber are unregistered,
 and the runner skips email delivery. TASK-00283 provides the small secure issuance prerequisite; TASK-00274 now
@@ -137,8 +133,8 @@ expanded sending authority follows.
 
 TASK-00524 gains TASK-00284 as an early prerequisite because required staging/production credential-provider startup
 cannot use a development fallback. TASK-00284 can qualify independently of that hosted target. TICKET-00123's
-[TASK-00527](../tasks/00527-TASK.md) then owns actual staging invitation/reset receipt, and
-[TASK-00528](../tasks/00528-TASK.md) scheduled account-mail recovery/production integration. Existing TASK-00277/00287
+[TASK-00527](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00527-TASK.md) then owns actual staging invitation/reset receipt, and
+[TASK-00528](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00528-TASK.md) scheduled account-mail recovery/production integration. Existing TASK-00277/00287
 retain notice/email-change operation; no final journey reverse-blocks shared transport, and no generic scheduler or
 lifecycle replacement is introduced. This is planning reconciliation, not fresh provider/runtime acceptance.
 

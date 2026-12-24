@@ -65,7 +65,7 @@ accessibility qualification belong with production delivery, not inherited proto
 ## Visual Workflow policy editor — approved plan 2026-10-18
 
 John requested a draggable visual representation and editor for the Workflows, Policies and associated Agents
-already planned. [TASK-00493](../tasks/00493-TASK.md) adds this bounded configuration surface under the existing
+already planned. [TASK-00493](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00493-TASK.md) adds this bounded configuration surface under the existing
 Dashboard owner. Preserve the compact runtime table and detail sections; open policy configuration separately.
 No full Wayfinder map, new executor or duplicate policy/Agent/tool registry is needed.
 
@@ -74,7 +74,7 @@ instructions, eligible Agent/role assignments, bounded policy and requested MCP 
 layout only, not execution order or topology. Provide keyboard/list-form equivalents and distinguish requested,
 eligible and effective tool access. Instructions cannot grant Permissions or weaken required gates/independence.
 Creating Workflows from scratch with custom stages/transitions is the v2 destination, not part of this TASK.
-John subsequently approved [database-driven configuration composition](../tasks/00496-TASK.md#approved-database-driven-configuration-composition):
+John subsequently approved [database-driven configuration composition](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00496-TASK.md#approved-database-driven-configuration-composition):
 immutable revisions chain ordered stage configurations and instruction components with exact existing resource
 references. The UI consumes that persisted model; v1 validation constrains composition instead of hardwiring the
 sequence into storage. Instruction supplements follow explicit inheritance/replacement rules and do not replace
@@ -95,17 +95,17 @@ resume keeps its pinned revision, and adopting another revision requires a new e
 inheritance and in-place policy migration are deferred to v2. These are planning decisions, not implemented behavior.
 
 Deliver inspection first, then typed draft edits, validation/diff and authorized publication/restore through these
-same owners. [TASK-00493's decision record](../tasks/00493-TASK.md#approved-v1-policy-decisions) owns the details;
-its [supplier contract trace](../tasks/00493-TASK.md#supplier-contract-trace-and-remaining-holds) distinguishes
-existing planned boundaries from missing amendments. John accepted the [policy ownership boundary](../tasks/00493-TASK.md#approved-policy-ownership-boundary):
+same owners. [TASK-00493's decision record](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00493-TASK.md#approved-v1-policy-decisions) owns the details;
+its [supplier contract trace](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00493-TASK.md#supplier-contract-trace-and-remaining-holds) distinguishes
+existing planned boundaries from missing amendments. John accepted the [policy ownership boundary](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00493-TASK.md#approved-policy-ownership-boundary):
 Execution owns policy semantics and the installation-policy lifecycle; Project configuration owns scoped
 overrides; the editor consumes their shared validation/publication contracts. The separately approved
-[TASK-00496](../tasks/00496-TASK.md) now owns the installation-policy lifecycle under TICKET-00032; TASK-00139 and
-TASK-00493 gain its explicit prerequisite edge. Its [approved management boundary](../tasks/00496-TASK.md#approved-management-authority)
+[TASK-00496](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00496-TASK.md) now owns the installation-policy lifecycle under TICKET-00032; TASK-00139 and
+TASK-00493 gain its explicit prerequisite edge. Its [approved management boundary](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00496-TASK.md#approved-management-authority)
 restricts installation changes to protected Super Admin authority and Project overrides to separate scoped
-management; neither grants execution rights. Its [engineering Permission/participant map](../tasks/00496-TASK.md#engineering-investigation-permission-mapping)
+management; neither grants execution rights. Its [engineering Permission/participant map](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00496-TASK.md#engineering-investigation-permission-mapping)
 records the accepted five-right mapping and traces current writer paths, without implementation or runtime qualification.
-The [Repository access model](../tasks/00496-TASK.md#approved-repository-access-model) permits explicit human/Agent
+The [Repository access model](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00496-TASK.md#approved-repository-access-model) permits explicit human/Agent
 access, all repositories for Super Admin and the initial Workspace's repositories through `ROLE_WORKSPACE_ADMIN`.
 Use existing Role assignment/removal; separate Workspace assignment is deferred until multi-workspace functionality,
 not a new administrative-membership type or current blocker. Operation Permissions remain separate. Humans and Agents may read/revise/restore Project configuration when granted the
@@ -116,20 +116,20 @@ Its separate `ADMIN_SAFE` read/manage access Permissions imply no Role defaults 
 and TASK-00139 gain its approved prerequisite; this editor consumes through them. Installation policy remains an
 independent owner, with no reverse dependency on the editor, Start or completed Agent delivery.
 
-The [ownership map](../tasks/00496-TASK.md#engineering-investigation-repository-access-and-administrator-role-owners)
+The [ownership map](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00496-TASK.md#engineering-investigation-repository-access-and-administrator-role-owners)
 now distinguishes that supplier from existing Role/Permission and Team writers. Workspace assignment remains
 deferred. `ROLE_REPOSITORY_ADMIN` and `ROLE_DEVELOPER` are
 [human Roles](../../docs/UBIQUITOUS_LANGUAGE.md#human-roles), not Agent templates or implicit access grants.
 Authenticated admission, compatible transactions and audit must work as part of implementation; John rejected an
 additional qualification phase. The configuration model and instruction-composition direction are now approved;
-the subsequent [TASK-00493 follow-through](../tasks/00493-TASK.md#runtime-team-and-observability-follow-through)
+the subsequent [TASK-00493 follow-through](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00493-TASK.md#runtime-team-and-observability-follow-through)
 records the bounded policy writer/audit trace and runtime/MCP, Team/independence and history ownership. Existing
 owners now distinguish narrowing-only Start allowance from later human extensions, and future-only publication
 from genuine pinned-input drift. John subsequently approved human repair extensions up to the run's pinned
 installation maximum, initially ten total cycles, preserving consumption and policy/instructions. This changes no
 separate process or resource limit. John also explicitly approved all five policy/configuration Permissions as
 managed Super Admin defaults, with no automatic memberships for other Roles or direct Agent assignments, as recorded
-in [TASK-00496](../tasks/00496-TASK.md#approved-policy-permission-memberships). Their tiers remain unchanged; separate
+in [TASK-00496](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00496-TASK.md#approved-policy-permission-memberships). Their tiers remain unchanged; separate
 Repository-access defaults and actual User/Agent assignments are outside that approval. The named #3–#5 policy
 decisions are resolved. Preserve the requested planning-only `needs-info` metadata, authored priorities and existing
 host/authority/Team holds; this is not a declaration of implementation readiness or an extra certification phase.
@@ -181,13 +181,8 @@ controls truthfully rather than adding fixtures to production.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00390](../tasks/00390-TASK.md) | Control Workflow visibility without hiding running work | ready-for-agent |
 | [TASK-00391](../tasks/00391-TASK.md) | Find and follow Workflows in the sessions Dashboard | ready-for-agent |
-| [TASK-00392](../tasks/00392-TASK.md) | Inspect immutable changes and retained evidence | ready-for-agent |
-| [TASK-00393](../tasks/00393-TASK.md) | Drill into sanitized phase activity | ready-for-agent |
 | [TASK-00394](../tasks/00394-TASK.md) | Intervene through existing Workflow and Runner controls | ready-for-agent |
-| [TASK-00395](../tasks/00395-TASK.md) | Follow existing Start and Pending start intents | ready-for-agent |
-| [TASK-00493](../tasks/00493-TASK.md) | Visually configure Workflow stages, Agent assignments and tool policies | needs-info |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -200,12 +195,12 @@ order/pr. This is implementation planning, not operational readiness or browser 
 
 | Slice | Accepted owner | Exact blockers | Delivered boundary |
 |---|---|---|---|
-| A | [TASK-00390](../tasks/00390-TASK.md) | TASK-00385 | Revision-checked visibility API/console operations and early independent-running safeguard |
+| A | [TASK-00390](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00390-TASK.md) | TASK-00385 | Revision-checked visibility API/console operations and early independent-running safeguard |
 | B | [TASK-00391](../tasks/00391-TASK.md) | TASK-00390, TASK-00052, TASK-00389 | Compact searched Current/Archived table, summary metrics, archive controls, Summary detail and real live following |
-| C | [TASK-00392](../tasks/00392-TASK.md) | TASK-00391 | Independently loaded immutable Changes and retained Evidence |
-| D | [TASK-00393](../tasks/00393-TASK.md) | TASK-00391 | Independent sanitized Activity, bounded search and selected-phase drill-down |
+| C | [TASK-00392](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00392-TASK.md) | TASK-00391 | Independently loaded immutable Changes and retained Evidence |
+| D | [TASK-00393](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00393-TASK.md) | TASK-00391 | Independent sanitized Activity, bounded search and selected-phase drill-down |
 | E | [TASK-00394](../tasks/00394-TASK.md) | TASK-00391, TASK-00373, TASK-00142 | Existing Workflow/Runner controls with current authority and original-outcome reconciliation |
-| F | [TASK-00395](../tasks/00395-TASK.md) | TASK-00391, TASK-00265 | Existing Ready-card/keyboard and Pending start navigation/status continuity |
+| F | [TASK-00395](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00395-TASK.md) | TASK-00391, TASK-00265 | Existing Ready-card/keyboard and Pending start navigation/status continuity |
 
 TASK-00390 is the exact early visibility/current-membership and independent-running supplier requested by
 TICKET-00096. TASK-00387 now also gains TASK-00396/00397's early measured usage/time and projection integration from
@@ -231,9 +226,9 @@ is not a prerequisite of independently useful lifecycle controls.
 [TICKET-00098's current handoff](00098-TICKET.md#approved-task-decomposition-and-current-handoff) maps
 TASK-00398's independent usage/timing breakdowns, TASK-00399's separate allowance and TASK-00400's explainable
 forecasts/comparisons into these surfaces. All consume TASK-00391, with early TASK-00396/00397 facts transitively.
-[TASK-00399](../tasks/00399-TASK.md) owns explicit refresh admission and sanitized observations; its accepted
-ordinary-key OpenRouter `GET /api/v1/key` source uses [TASK-00346](../tasks/00346-TASK.md)'s protected adapter and
-[TASK-00520](../tasks/00520-TASK.md)'s lifecycle/custody/current-generation contract inherited through
+[TASK-00399](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00399-TASK.md) owns explicit refresh admission and sanitized observations; its accepted
+ordinary-key OpenRouter `GET /api/v1/key` source uses [TASK-00346](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00346-TASK.md)'s protected adapter and
+[TASK-00520](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00520-TASK.md)'s lifecycle/custody/current-generation contract inherited through
 TASK-00346/00344. Keep `needs-info` for actual source semantics, host/credential/lifecycle composition and
 current-authority refresh/disclosure qualification, not unallocated suppliers. Shared quota is never a Project balance;
 its absence blocks neither useful history nor forecasts. Early measured facts never depend on final Dashboard,

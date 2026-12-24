@@ -103,9 +103,6 @@ reuse qualified private storage capabilities, but catalog eligibility and releas
 |---|---|---|
 | [TASK-00401](../tasks/00401-TASK.md) | Administer the scoped starter catalog | ready-for-agent |
 | [TASK-00402](../tasks/00402-TASK.md) | Install verified immutable starter snapshots | needs-info |
-| [TASK-00403](../tasks/00403-TASK.md) | Install private starters through protected GitHub access | needs-info |
-| [TASK-00404](../tasks/00404-TASK.md) | Withdraw starters and resolve conflicts without losing attempts | ready-for-agent |
-| [TASK-00405](../tasks/00405-TASK.md) | Associate exact recommended development profiles | ready-for-agent |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -126,9 +123,9 @@ unfinished suppliers; B/C retain distinct explicit prerequisites. D's sole alloc
 |---|---|---|---|
 | A | [TASK-00401](../tasks/00401-TASK.md) | TASK-00078, TASK-00117 | Scoped protected catalog administration and truthful unverified/unavailable inputs |
 | B | [TASK-00402](../tasks/00402-TASK.md) | TASK-00401, TASK-00374 | Public immutable snapshot installation/refresh, shared validated manifest and early pin/reference fences |
-| C | [TASK-00403](../tasks/00403-TASK.md) | TASK-00402; protected credential/access supplier unallocated | Actual private GitHub source integration through the same verified pipeline |
-| D | [TASK-00404](../tasks/00404-TASK.md) | TASK-00402, TASK-00411 | Withdrawal and explicit conflict resolution with actual attempt retention |
-| E | [TASK-00405](../tasks/00405-TASK.md) | TASK-00401, TASK-00249 | Exact existing managed/custom template recommendations and protected preview inputs |
+| C | [TASK-00403](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00403-TASK.md) | TASK-00402; protected credential/access supplier unallocated | Actual private GitHub source integration through the same verified pipeline |
+| D | [TASK-00404](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00404-TASK.md) | TASK-00402, TASK-00411 | Withdrawal and explicit conflict resolution with actual attempt retention |
+| E | [TASK-00405](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00405-TASK.md) | TASK-00401, TASK-00249 | Exact existing managed/custom template recommendations and protected preview inputs |
 
 TASK-00401 registers the five managed sources and custom entries without claiming eligibility from registration.
 TASK-00402 owns newest-stable selection, exact source/tag/commit/digest, safe bounded archive handling and the shared

@@ -246,7 +246,7 @@ export async function checkSyncRepairAccounting(ctx, request, find = () => undef
   return project;
 }
 
-export async function resolveBuild({ cwd, task, find, current, initialCheckout, sync, simplify, repairIncrease, candidateApproval }) {
+export async function resolveBuild({ cwd, task, find, current, initialCheckout, sync, simplify, candidateApproval }) {
   const roots = worktreeRoots(cwd), base = roots[0], taskDir = join(base, '.runs/build', task);
   const location = await realpath(taskDir).catch(error => { if (!missing(error)) throw error; });
   if (!location) return { taskDir };
@@ -453,7 +453,7 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
   if (active?.data.afterEntry === latest.id) return { ...withStart, merged: active.data.merged, latest: latest.id, reopening: active.data };
   const recover = result => {
     if (result.readinessHold && result.publication?.removed) return { ...result, retirement: { state: 'held', issue: result.readinessHold } };
-    if (simplify || simplification || repairIncrease || result.restoration || result.readinessHold || result.publicationIssue) return result;
+    if (simplify || simplification || result.restoration || result.readinessHold || result.publicationIssue) return result;
     // A revision attempt can reuse a ready PR as its baseline; it does not restart Land retirement.
     const verified = result.closeout?.publication ??
       (result.revisionReady && previous.role === 'land' || result.delivery ? result.publication : undefined);
@@ -465,7 +465,7 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
   let decision;
   try {
     decision = publicationDecision(related, saved.evidence, cwd, { simplify, simplification, reopening: active?.data,
-      cleanupRecovery: !simplify && !simplification && !repairIncrease });
+      cleanupRecovery: !simplify && !simplification });
   } catch (error) { hold(error.message); }
   const { closeout, restoration, retiredLand, settledNoOp, retiredNoOp, retirementPending, admissions, publication,
     revisionReady, delivery, deliveryHead, closeoutHead, readinessHold, landRefusal, retryWarning, publicationIssue } = decision;

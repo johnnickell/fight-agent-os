@@ -70,7 +70,7 @@ selects Common-owned canonical observations, best-effort secondary recording Com
 relationships/projections, not a mirrored raw ledger. Common TASK-00205 is approved planning for optional typed
 activity target/timing/result facts, not implementation acceptance or tagged availability. Required audit/reference/
 lifecycle guarantees and richer history/accounting remain separate consumer obligations with explicit holds.
-[TASK-00245](../../planning/tasks/00245-TASK.md#external-tool-supplier-and-scope) consumes AccessControl TASK-00084's
+[TASK-00245](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00245-TASK.md#external-tool-supplier-and-scope) consumes AccessControl TASK-00084's
 map-plus-attributes design and separate TASK-00089/00090 scoped reads. Current AccessControl source now supplies
 external bindings and scoped-read ports, superseding the earlier attribute-only observation. Actual tagged-release,
 Composer-adoption and consumer/host admission qualification remain open; source availability is not an installed

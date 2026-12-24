@@ -2,7 +2,7 @@
 id: TICKET-00104
 epic: EPIC-00009
 title: Explain creation failures with bounded support assistance
-status: ready-for-agent
+status: wontfix
 ---
 
 # Explain creation failures with bounded support assistance
@@ -113,9 +113,7 @@ revocation, malformed output and uncertain billing cannot trigger fallback or au
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00427](../tasks/00427-TASK.md) | Explain failures with versioned playbooks and safe diagnostics | ready-for-agent |
-| [TASK-00428](../tasks/00428-TASK.md) | Request and recover a bounded support explanation | needs-info |
-| [TASK-00429](../tasks/00429-TASK.md) | Ask for support safely from the creation browser | ready-for-agent |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -159,9 +157,9 @@ The maintainer approved three slices in `.runs/worktrees/ticket-00083-to-tasks` 
 
 | Slice | Accepted owner | Exact known blockers | Delivered boundary |
 |---|---|---|---|
-| A | [TASK-00427](../tasks/00427-TASK.md) | TASK-00075, TASK-00416 | Versioned playbooks, bounded safe evidence and explicit export in the existing failure view, without AI |
-| B | [TASK-00428](../tasks/00428-TASK.md) | TASK-00427, TASK-00250, TASK-00346, TASK-00354; pre-registration scope supplier unallocated | Protected actual OpenRouter support request, attributed advisory result and original-request recovery |
-| C | [TASK-00429](../tasks/00429-TASK.md) | TASK-00428 | Explicit browser disclosure/submission, same-conversation recovery and safe navigation to normal deterministic controls |
+| A | [TASK-00427](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00427-TASK.md) | TASK-00075, TASK-00416 | Versioned playbooks, bounded safe evidence and explicit export in the existing failure view, without AI |
+| B | [TASK-00428](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00428-TASK.md) | TASK-00427, TASK-00250, TASK-00346, TASK-00354; pre-registration scope supplier unallocated | Protected actual OpenRouter support request, attributed advisory result and original-request recovery |
+| C | [TASK-00429](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00429-TASK.md) | TASK-00428 | Explicit browser disclosure/submission, same-conversation recovery and safe navigation to normal deterministic controls |
 
 TASK-00428 starts `needs-info`. TASK-00250/00339/00348 and their Agent/Team/current-authority owners require real
 Project/checkout/context bindings, while creation failures can precede registration. Map an exact attempt/

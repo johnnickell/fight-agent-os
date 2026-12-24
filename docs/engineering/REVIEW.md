@@ -32,8 +32,8 @@ is not semantic review. Use one logical [SDK Review stage](../../harness/pi/SUBA
 Build or standalone TASK Review. Non-TASK and versioned release assessments follow their own guidance.
 
 Once both assessments have settled on that subject, the designated Reviewer publishes one canonical report through
-the bound dispatch. The publication preserves both assessments and their identities unchanged. A failure or evidence
-gap in either pass prevents acceptance. Missing or interrupted results cannot replace the canonical report. Preserve
+the bound dispatch. The publication preserves both assessments and their identities unchanged. Both passes must
+accept under the [verdict rule](#findings-and-verdict). Missing or interrupted results cannot replace the canonical report. Preserve
 the valid peer's result on same-subject recovery; a changed subject requires both passes. Work supplies outcome
 evidence, not independent approval. See the [paired Review flow and source trace](review/review-pair-view.md).
 
@@ -86,7 +86,7 @@ give criterion-specific reasons that no behavioral exercise applies. Label sugge
 No UI is not a reason to skip QA. Review and QA retain separate verdicts; QA need not repeat the structural
 quality assessment.
 
-For **each** ID record `Pass`, `Fail`, `Unverified`, or `N/A`, with an exact location, command/result or traceable evidence and any limitation. `N/A` needs a reason grounded in scope; silence or missing proof is not N/A. `Unverified` means necessary evidence is missing, not that a defect has been demonstrated. `Fail` needs a demonstrated violation. Account for all TASK criteria even when a checklist category contains several. A documentation-only change need not invent runtime paths or product tests; direct inspection, links, planning validation and an applicable gate receipt can establish its claims.
+For **each** ID record `Pass`, `Fail`, `Unverified`, or `N/A`, with an exact location, command/result or traceable evidence and any limitation. `N/A` needs a reason grounded in scope; silence or missing proof is not N/A. `Unverified` means evidence needed for the assessment is missing, not that a defect has been demonstrated. `Fail` needs a demonstrated violation. Account for all TASK criteria even when a checklist category contains several. A documentation-only change need not invent runtime paths or product tests; direct inspection, links, planning validation and an applicable gate receipt can establish its claims.
 
 Check server authority, secret handling, success/rejection/failure, persistence/transaction effects and protocol compatibility only where relevant, without inventing new policy or endpoints. Follow [engineering standards](STANDARDS.md) and the [ownership ADR](../../planning/adr/0001-application-ownership-and-orchestration.md); a passing dependency checker cannot prove package or business-policy ownership. Inspect actual diff and directly affected consumers, not unrelated debt. Challenge unsupported claims at the narrowest useful boundary; qualify existing gate evidence under the [reuse policy](EXECUTION.md#gate-evidence-reuse) before deciding a fresh complete run is necessary. Surface actual counts, warnings, skips and unverified areas. Do not fix implementation or change planning status while reviewing.
 
@@ -129,10 +129,10 @@ records or rewrite historical evidence or independent receipts as part of these 
 ## Local gate and optional hosted checks
 
 Apply [Execution's verification decision](EXECUTION.md#gate-evidence-reuse) to the Work handoff and the TASK
-criteria. Hosted check status alone does not change the verdict. When the TASK concerns CI behavior itself,
-evaluate that behavior and record any concrete evidence gap. Report observed failures accurately and route
-demonstrated defects to Work. Branch protection
-enforces required hosted checks at merge.
+criteria. When the TASK changes CI behavior, assess that behavior and record concrete gaps in the evidence
+Review needs. Record observed hosted runs against their tested revisions, including failures. A demonstrated
+in-scope defect still blocks. Under [landing rules](LANDING.md#verify-and-publish), hosted checks hold readiness
+only when explicitly required there; branch protection enforces required checks at merge.
 
 Each assessor verifies any [operator-directed local exclusions](EXECUTION.md#operator-directed-local-verification-exclusions)
 against the current subject. Preserve earlier evidence and confirmed findings. On an evidence-only hold followed
@@ -177,14 +177,14 @@ Build routes those IDs to Work under ordinary repair accounting. When both passe
 both citations and request one repair. Keep evidence gaps, advisories and cleared claims out of the list.
 
 `accept` requires **Pass on every applicable Spec and Standards criterion**, every TASK criterion accounted for,
-and no blockers; any Fail or Unverified requires `revise`. Do not average away a missing requirement or count N/A
-as a pass. A Review verdict does not approve a PR or authorize merge.
+and no technical blockers. A confirmed in-scope defect or missing evidence required at Review means `revise`.
+Do not count N/A as Pass or defer evidence Review actually needs.
 
-## Missing hosted evidence and focused continuation
-
-Record the observed run and tested revision where available. If CI reveals a specific defect, identify
-the affected criterion and route the finding to Work. Pending merge checks do not require another Review
-or Land invocation. See [Verify and publish](LANDING.md#verify-and-publish).
+If only a separately owned, subsequent QA or hosted CI check has not run, assess the implementation on the
+available technical evidence. Record the outstanding check, affected criterion and owner in the handoff, not
+as a Pass for the check or as a Review blocker. [Build](../../.pi/skills/build/SKILL.md#advance-by-evidence)
+keeps the obligation open at the QA, readiness or merge boundary that requires it. A Review verdict does not
+satisfy those checks, approve a PR or authorize merge.
 
 ## Durable handoff
 

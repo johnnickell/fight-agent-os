@@ -2,7 +2,7 @@
 id: TICKET-00054
 epic: EPIC-00012
 title: Merge a verified hotfix back under one authorization
-status: ready-for-agent
+status: wontfix
 ---
 
 # Merge a verified hotfix back under one authorization
@@ -69,8 +69,7 @@ history into production, force-update a branch, or create a new Workflow to hide
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00209](../tasks/00209-TASK.md) | Offer a verified hotfix merge-back | needs-info |
-| [TASK-00210](../tasks/00210-TASK.md) | Authorize and reconcile the same-hotfix merge-back | ready-for-agent |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -90,8 +89,8 @@ only for this approved post-PR boundary. No real branch or provider operation wa
 
 ### Approved TASK decomposition — 2026-10-10
 
-John approved [TASK-00209 — Offer a verified hotfix merge-back](../tasks/00209-TASK.md) and
-[TASK-00210 — Authorize and reconcile the same-hotfix merge-back](../tasks/00210-TASK.md). TASK-00209 depends
+John approved [TASK-00209 — Offer a verified hotfix merge-back](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00209-TASK.md) and
+[TASK-00210 — Authorize and reconcile the same-hotfix merge-back](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00210-TASK.md). TASK-00209 depends
 on TASK-00207's hotfix PR handoff and remains `needs-info` until EPIC-00008's actual managed trusted merge
 observation is qualified and its implementing TASK identified; EPIC-00008's `done` status and a local QA skill
 do not establish it. TASK-00210 depends on TASK-00209. Both are unranked, preserve the post-PR claim release,

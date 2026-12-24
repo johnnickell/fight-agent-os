@@ -5,7 +5,7 @@
 // Current repair accounting: use --repair-accounting instead. Run historical probes on the original installation.
 // Current one-shot admission recovery: use --admission-continuation with a copied candidate package.
 // Work and QA refusal orders using historical Review: use --work-refusal.
-// Direct repair input: use --repair-accounting --direct-add, --direct-total, or --direct-continue.
+// Slash-command repair limit and resume: use --repair-accounting --repair-command.
 // Approved candidate recovery: use --repair-accounting --adopt-candidate.
 import { exerciseSync } from './sync-stages.mjs';
 import assert from 'node:assert/strict';
@@ -271,7 +271,7 @@ if (admissionContinuation) {
 // below still runs the single-reviewer producer when qualifying old receipts.
 if (accountingOnly) {
   writeFileSync(join(root, '.git/info/exclude'), '/.runs/\n');
-  const direct = /^--direct-(add|total|continue)$/.exec(process.argv[6] ?? '')?.[1];
+  const repairCommand = process.argv[6] === '--repair-command';
   let continueOnce = false;
   const notices = [], tui = { mode: 'tui', notify: message => notices.push(message),
     ...(adoptCandidate && { extensionFactories: [pi => pi.on('agent_before_settle', event => {
@@ -280,7 +280,7 @@ if (accountingOnly) {
       return { continue: true, entries: [...event.entries, { type: 'custom_message', customType: 'fixture-follow-up',
         content: 'Controlled extension continuation, not operator input.', display: false }] };
     })] }) };
-  let { session: owner } = await create(undefined, direct || adoptCandidate ? tui : undefined);
+  let { session: owner } = await create(undefined, repairCommand || adoptCandidate ? tui : undefined);
   const file = owner.sessionManager.getSessionFile();
   const status = async (used, limit = 5) => assert.deepEqual(
     JSON.parse(text(await call(owner, 'fight_workflow_status', { task: 'TASK-00561' }))).recordedBuild.repairs, { used, limit });
@@ -509,16 +509,15 @@ if (accountingOnly) {
     } finally { await shutdown(); }
     process.exit(0);
   }
-  if (direct) {
+  if (repairCommand) {
     const ordinary = 'fight-build-sdk-attempt-v1', approval = 'fight-build-repair-allowance-v1', task = 'TASK-00561';
-    const used = direct === 'continue' ? 5 : 4;
+    const used = 5, parent = owner.sessionId;
     const rows = () => owner.sessionManager.getEntries().filter(entry => [ordinary, approval].includes(entry.customType));
     const approvals = () => rows().filter(entry => entry.customType === approval);
     const shutdown = async () => { await owner.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); owner.dispose(); };
     const input = (text, source = 'interactive') => owner.prompt(text, { source });
     let unexpectedTurns = 0;
     const unexpectedTurn = () => { unexpectedTurns++; return ai.fauxAssistantMessage('Unexpected model turn.'); };
-    let host;
     try {
       faux.setResponses([ai.fauxAssistantMessage('Save disposable coordinator history.')]);
       await input('Controlled Build fixture.');
@@ -533,149 +532,65 @@ if (accountingOnly) {
       const findings = readFileSync(canonical);
       const report = (limit, count = used) => assert.deepEqual(approvals().map(({ data }) => [data.repairsUsed, data.limit]), [[count, limit]]);
       // Ordinary model turns and lookalike text can never write an approval.
-      for (const [text, source] of [['continue'], ['Could we give it more?'], ['> Add three repairs'],
+      for (const [text, source] of [['continue'], ['Could we give it more?'], ['> Add three repairs'], ['Add three repairs'],
+        ['Set the total to seven'], ['Give it three more repairs and continue'],
         ['Set the total to twenty one not really'], ['Add three repairs', 'extension'], ['Add three repairs', 'rpc']]) {
         faux.setResponses([ai.fauxAssistantMessage('Controlled non-approval response.')]);
         await input(text, source);
         assert.deepEqual(rows(), before);
       }
-      if (direct !== 'continue') {
-        const text = direct === 'add' ? 'Add three repairs.' : 'Set the total to seven';
-        faux.setResponses([unexpectedTurn]);
-        if (direct === 'add') {
-          git('switch', '-c', 'topic/wrong-candidate-branch');
-          try {
-            await input(text);
-            assert.deepEqual(rows(), before);
-            assert.match(notices.at(-1), /checkout branch or HEAD differs/);
-          } finally { git('switch', lastReview.branch); }
-        }
-        await input(text);
-        const total = direct === 'add' ? 8 : 7;
-        await status(4, total);
-        report(total);
-        assert.match(notices.at(-1), new RegExp(`4 repairs used.*Approved total ${total}; ${total - 4} available`));
-        assert.deepEqual(rows().slice(0, -1), before);
-        if (direct === 'total') {
-          await input(`/fight-repair-limit ${task} 8`);
-          await status(4, 8);
-          assert.deepEqual(approvals().map(({ data }) => [data.repairsUsed, data.limit]), [[4, 7], [4, 8]]);
-        }
-        assert.equal(starts, started);
-        assert.deepEqual(readFileSync(canonical), findings);
-      } else {
-        const text = 'Give it three more repairs and continue';
-        const inspect = ({ messages }) => {
-          const last = messages.findLast(message => message.role === 'user');
-          assert.match(last.content.map(block => block.text).join('\n'), /5 used, 8 approved, 3 available/);
-        };
-        faux.setResponses([context => {
-          inspect(context);
-          return ai.fauxAssistantMessage([], { stopReason: 'aborted', errorMessage: 'Controlled interruption before dispatch' });
-        }]);
-        await input(text);
-        assert.equal(owner.messages.at(-1).stopReason, 'aborted');
-        report(8);
-        assert.equal(starts, started);
-        const parent = owner.sessionId;
-        await shutdown();
-        owner = undefined;
-        for (const key of ['FIGHT_WORKFLOW_PHASE', 'FIGHT_WORKFLOW_TASK', 'FIGHT_WORKFLOW_CHECKOUT']) delete process.env[key];
-        const incoming = sdk.SessionManager.create(root, settingsData.sessionDir);
-        host = await sdk.createAgentSessionRuntime(loadSession, { cwd: root, agentDir, sessionManager: incoming });
-        let switching;
-        const bind = session => session.bindExtensions({ mode: 'tui', onError: error => errors.push(error.message),
-          uiContext: { ...session.extensionRunner.getUIContext(), notify: message => notices.push(message) },
-          commandContextActions: { switchSession: (path, options) => {
-            assert.equal(path, file);
-            return switching = host.switchSession(path, options);
-          } } });
-        host.setRebindSession(bind);
-        await bind(host.session);
-        const repair = assignment({ ...fresh('resume-repair', 'engineer', 6, true), repairLimit: 8 }, named);
-        faux.setResponses([context => {
-          inspect(context);
-          return ai.fauxAssistantMessage([ai.fauxToolCall('fight_build_stage', repair)], { stopReason: 'toolUse' });
-        }, ai.fauxAssistantMessage('Controlled Engineer repair.'), ai.fauxAssistantMessage('Await independent assessment.')]);
-        await host.session.prompt(`Give ${task} three more repairs and continue`, { source: 'interactive' });
-        await new Promise(resolve => setImmediate(resolve)); // The native handoff command is queued outside the input handler.
-        assert.ok(switching, 'Pi should switch to the original Build');
-        await switching;
-        owner = host.session;
-        assert.equal(owner.sessionId, parent);
-        await status(6, 8);
-        report(8);
-        assert.equal(starts, started + 1);
-        const outcome = JSON.parse(readFileSync(join(repair.attempt, 'sdk-outcome.json'), 'utf8'));
-        assert.deepEqual([outcome.parent, outcome.admitted, outcome.executionSettled, outcome.repairsUsed, outcome.repairLimit, outcome.acceptance],
-          [parent, true, true, 6, 8, false]);
-        assert.deepEqual(outcome.repairEvidence[0].findings, ['SP-01', 'SP-02']);
-        const after = rows();
-        faux.setResponses([unexpectedTurn]);
-        await input(text);
-        assert.deepEqual(rows(), after);
-        assert.equal(starts, started + 1);
-        assert.doesNotMatch(notices.at(-1), /\/fight-repair-limit/);
-        assert.deepEqual(readFileSync(canonical), findings);
-        for (const used of [6, 7, 8]) {
-          await assess(`exhaustion-review-${used}`, used, { finding: true,
-            request: { ...fresh(`exhaustion-review-${used}`, 'reviewer', used), reviewBase, repairLimit: 8 } });
-          if (used < 8) await dispatch(assignment({ ...fresh(`exhaustion-repair-${used + 1}`, 'engineer', used + 1, true), repairLimit: 8 }, named));
-        }
-        await status(8, 8);
-        const exhausted = rows(), beforeReplay = starts;
-        const limitCommand = `/fight-repair-limit ${task} 9`, resumeCommand = `/skill:build ${task}`;
-        await input(text);
-        const replayNotice = notices.at(-1);
-        assert.deepEqual(rows(), exhausted);
-        assert.equal(starts, beforeReplay);
-        console.log(`Exhausted replay (no new approval or stage): ${replayNotice}`);
-        assert.match(replayNotice, /nothing changed.*8 used, 8 approved, 0 available/i);
-        assert.ok(replayNotice.includes(limitCommand) && replayNotice.indexOf(resumeCommand) > replayNotice.indexOf(limitCommand));
-
-        faux.setResponses([({ messages }) => {
-          const prompt = JSON.stringify(messages.findLast(message => message.role === 'user'));
-          assert.ok(prompt.includes(limitCommand) && prompt.includes(resumeCommand));
-          return ai.fauxAssistantMessage('Controlled exhausted Build, waiting for the operator.');
-        }]);
-        await input(resumeCommand);
-        assert.equal(owner.messages.at(-1).stopReason, 'stop');
-        assert.deepEqual(rows(), exhausted);
-        assert.equal(starts, beforeReplay);
-
-        faux.setResponses([unexpectedTurn]);
-        await input(limitCommand);
-        const approvalNotice = notices.at(-1);
-        assert.match(approvalNotice, /8 repairs used.*Approved total 9; 1 available.*No repair started/);
-        await status(8, 9);
-        assert.deepEqual(rows().slice(0, -1), exhausted);
-        assert.equal(starts, beforeReplay);
-        await input(limitCommand); // Repeating the same total cannot add a second credit.
-        assert.deepEqual(approvals().map(({ data }) => [data.repairsUsed, data.limit]), [[5, 8], [8, 9]]);
-
-        const next = assignment({ ...fresh('resume-after-exhaustion', 'engineer', 9, true), repairLimit: 9 }, named);
-        faux.setResponses([({ messages }) => {
-          assert.match(JSON.stringify(messages.findLast(message => message.role === 'user')), /8 used, 9 approved, 1 available/);
-          return ai.fauxAssistantMessage([ai.fauxToolCall('fight_build_stage', next)], { stopReason: 'toolUse' });
-        }, ai.fauxAssistantMessage('Controlled Engineer repair.'), ai.fauxAssistantMessage('Await independent assessment.')]);
-        await input(resumeCommand);
-        await status(9, 9);
-        const resumed = JSON.parse(readFileSync(join(next.attempt, 'sdk-outcome.json'), 'utf8'));
-        assert.deepEqual([resumed.parent, resumed.admitted, resumed.executionSettled, resumed.repairsUsed, resumed.repairLimit], [parent, true, true, 9, 9]);
-        assert.equal(starts, beforeReplay + 1);
-        console.log(`Approval: ${approvalNotice} Resume admitted one repair in the original Build (9 used, 9 approved, 0 available).`);
-        faux.setResponses([unexpectedTurn]);
-        await input('Set the total to eleven');
-        await status(9, 11);
-        assert.deepEqual(approvals().map(({ data }) => [data.repairsUsed, data.limit]), [[5, 8], [8, 9], [9, 11]]);
-        assert.equal(starts, beforeReplay + 1);
+      faux.setResponses([unexpectedTurn]);
+      await input(`/fight-repair-limit ${task} 8`);
+      await status(5, 8);
+      report(8);
+      assert.equal(starts, started);
+      assert.deepEqual(readFileSync(canonical), findings);
+      await dispatch(assignment({ ...fresh('resume-repair', 'engineer', 6, true), repairLimit: 8 }, named));
+      for (const used of [6, 7, 8]) {
+        await assess(`exhaustion-review-${used}`, used, { finding: true,
+          request: { ...fresh(`exhaustion-review-${used}`, 'reviewer', used), reviewBase, repairLimit: 8 } });
+        if (used < 8) await dispatch(assignment({ ...fresh(`exhaustion-repair-${used + 1}`, 'engineer', used + 1, true), repairLimit: 8 }, named));
       }
+      await status(8, 8);
+      const exhausted = rows(), beforeReplay = starts;
+      const limitCommand = `/fight-repair-limit ${task} 9`, resumeCommand = `/skill:build ${task}`;
+      faux.setResponses([({ messages }) => {
+        const prompt = JSON.stringify(messages.findLast(message => message.role === 'user'));
+        assert.ok(prompt.includes(limitCommand) && prompt.includes(resumeCommand));
+        return ai.fauxAssistantMessage('Controlled exhausted Build, waiting for the operator.');
+      }]);
+      await input(resumeCommand);
+      assert.equal(owner.messages.at(-1).stopReason, 'stop');
+      assert.deepEqual(rows(), exhausted);
+      assert.equal(starts, beforeReplay);
+
+      faux.setResponses([unexpectedTurn]);
+      await input(limitCommand);
+      const approvalNotice = notices.at(-1);
+      assert.match(approvalNotice, /8 repairs used.*Approved total 9; 1 available.*No repair started/);
+      await status(8, 9);
+      assert.deepEqual(rows().slice(0, -1), exhausted);
+      assert.equal(starts, beforeReplay);
+      await input(limitCommand); // Repeating the same total cannot add a second credit.
+      assert.deepEqual(approvals().map(({ data }) => [data.repairsUsed, data.limit]), [[5, 8], [8, 9]]);
+
+      const next = assignment({ ...fresh('resume-after-exhaustion', 'engineer', 9, true), repairLimit: 9 }, named);
+      faux.setResponses([({ messages }) => {
+        assert.match(JSON.stringify(messages.findLast(message => message.role === 'user')), /8 used, 9 approved, 1 available/);
+        return ai.fauxAssistantMessage([ai.fauxToolCall('fight_build_stage', next)], { stopReason: 'toolUse' });
+      }, ai.fauxAssistantMessage('Controlled Engineer repair.'), ai.fauxAssistantMessage('Await independent assessment.')]);
+      await input(resumeCommand);
+      await status(9, 9);
+      const resumed = JSON.parse(readFileSync(join(next.attempt, 'sdk-outcome.json'), 'utf8'));
+      assert.deepEqual([resumed.parent, resumed.admitted, resumed.executionSettled, resumed.repairsUsed, resumed.repairLimit], [parent, true, true, 9, 9]);
+      assert.equal(starts, beforeReplay + 1);
+      console.log(`Approval: ${approvalNotice} Resume admitted one repair in the original Build (9 used, 9 approved, 0 available).`);
       assert.equal(unexpectedTurns, 0);
       assert.deepEqual(errors, []);
-      writeFileSync(join(evidence, `direct-repair-${direct}.json`), JSON.stringify({ sdk: sdk.VERSION, fixtureOnly: true,
+      writeFileSync(join(evidence, 'repair-command.json'), JSON.stringify({ sdk: sdk.VERSION, fixtureOnly: true,
         approvals: approvals().map(({ data }) => data), newStages: rows().slice(before.length).filter(row => row.customType === ordinary).map(({ data }) => data) }, null, 2) + '\n');
-      console.log(`PASS: Pi ${sdk.VERSION} direct ${direct} repair input, ${used} used at the original limit of 5`);
-    } finally { if (host) await host.dispose(); else if (owner) await shutdown(); }
+      console.log(`PASS: Pi ${sdk.VERSION} slash command and resume, ${used} used at the original limit of 5`);
+    } finally { await shutdown(); }
     process.exit(0);
   }
   try {

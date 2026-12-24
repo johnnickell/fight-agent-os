@@ -2,7 +2,7 @@
 id: TICKET-00089
 epic: EPIC-00006
 title: Configure and qualify protected generative providers
-status: ready-for-agent
+status: wontfix
 ---
 
 # Configure and qualify protected generative providers
@@ -142,13 +142,7 @@ Qualified protected state may retain authorized content under its own access and
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00343](../tasks/00343-TASK.md) | Configure and inspect allowed provider choices | ready-for-agent |
-| [TASK-00344](../tasks/00344-TASK.md) | Admit disclosure-approved budgeted generation | ready-for-agent |
-| [TASK-00345](../tasks/00345-TASK.md) | Inspect and reconcile original generation outcomes | ready-for-agent |
-| [TASK-00346](../tasks/00346-TASK.md) | Generate through protected OpenRouter | needs-info |
-| [TASK-00347](../tasks/00347-TASK.md) | Generate through protected local Codex | needs-info |
-| [TASK-00520](../tasks/00520-TASK.md) | Manage your protected OpenRouter connections | ready-for-agent |
-| [TASK-00521](../tasks/00521-TASK.md) | Inspect optional allowance in connection settings | ready-for-agent |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -175,8 +169,8 @@ John accepted two additional independently reviewable slices and the bounded exi
 
 | Addition | Accepted TASK | Blockers | Complete delivered boundary |
 |---|---|---|---|
-| A | [TASK-00520 — Manage your protected OpenRouter connections](../tasks/00520-TASK.md) | TASK-00072, TASK-00343 | Browser/API create/list/inspect/replace/disconnect, encrypted server custody with separate keys, exact ownership/environment/generation, current-use fencing and original-mutation recovery |
-| B | [TASK-00521 — Inspect optional allowance in connection settings](../tasks/00521-TASK.md) | TASK-00520, TASK-00399 | Self-service recorded allowance and explicit refresh through existing owners, honest provenance/unknowns and browser race/recovery; optional for first production |
+| A | [TASK-00520 — Manage your protected OpenRouter connections](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00520-TASK.md) | TASK-00072, TASK-00343 | Browser/API create/list/inspect/replace/disconnect, encrypted server custody with separate keys, exact ownership/environment/generation, current-use fencing and original-mutation recovery |
+| B | [TASK-00521 — Inspect optional allowance in connection settings](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00521-TASK.md) | TASK-00520, TASK-00399 | Self-service recorded allowance and explicit refresh through existing owners, honest provenance/unknowns and browser race/recovery; optional for first production |
 
 TASK-00344 gains TASK-00520 as its real hosted connection-authority dependency. TASK-00345 inherits it through
 admission; TASK-00346/00399 consume that same lifecycle/custody participant through existing dependencies, without
@@ -235,11 +229,11 @@ and final conversation journeys; the two actual providers are independently usab
 
 | Slice | Accepted owner | Delivered boundary |
 |---|---|---|
-| A | [TASK-00343](../tasks/00343-TASK.md) | Protected revisioned provider/model choices and safe early compatibility/readiness inspection |
-| B | [TASK-00344](../tasks/00344-TASK.md) | Exact disclosure-approved admission with durable finite budget reservations before effects |
-| C | [TASK-00345](../tasks/00345-TASK.md) | Original outcome inspection/reconciliation, attributed usage and honest uncertainty/accounting |
-| D | [TASK-00346](../tasks/00346-TASK.md) | User-owned server-protected OpenRouter generation and bounded metadata adapters; real Planning consumption, not the complete self-service lifecycle |
-| E | [TASK-00347](../tasks/00347-TASK.md) | Actual Pi/provider-owned local openai-codex generation and real Planning consumption |
+| A | [TASK-00343](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00343-TASK.md) | Protected revisioned provider/model choices and safe early compatibility/readiness inspection |
+| B | [TASK-00344](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00344-TASK.md) | Exact disclosure-approved admission with durable finite budget reservations before effects |
+| C | [TASK-00345](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00345-TASK.md) | Original outcome inspection/reconciliation, attributed usage and honest uncertainty/accounting |
+| D | [TASK-00346](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00346-TASK.md) | User-owned server-protected OpenRouter generation and bounded metadata adapters; real Planning consumption, not the complete self-service lifecycle |
+| E | [TASK-00347](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00347-TASK.md) | Actual Pi/provider-owned local openai-codex generation and real Planning consumption |
 
 TASK-00343 consumes TASK-00322 and is `ready-for-agent` behind unfinished dependencies, not live support.
 TICKET-00090's subsequent approved split maps TASK-00349's early assignment/submission/attempt/cancellation and

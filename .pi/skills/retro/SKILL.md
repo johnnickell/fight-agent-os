@@ -53,8 +53,8 @@ problem stopped. Mark missing and contradictory evidence explicitly; unknown doe
   such as cache state. Give the observed denominator for each metric and say how many cases lack evidence or
   could not be matched. Compare quality (checks and defects, including rework) alongside time, human effort,
   model usage and cost. For Review comparisons, reuse [Audit Runs' finding dispositions](../audit-runs/SKILL.md#explain-what-happened)
-  from the selected evidence; don't count reassessment as repair or a withdrawal as a fixed defect. Keep measured costs and estimates separate. Do not treat a skipped or weakened check
-  as a saving, or a control or unmatched sample as an after result.
+  from the selected evidence; don't count reassessment as repair or a withdrawal as a fixed defect. Separate costs from estimates and keep unmatched samples out of after results.
+  Use [Execution's check rule](../../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable) to recommend which recurring checks to drop, not to count skipped or weakened verification as savings.
 
 ### If a selected improvement moves work into software
 

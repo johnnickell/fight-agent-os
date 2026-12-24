@@ -2,7 +2,7 @@
 id: TICKET-00088
 epic: EPIC-00006
 title: Resolve immutable Harness session snapshots
-status: ready-for-agent
+status: wontfix
 ---
 
 # Resolve immutable Harness session snapshots
@@ -101,10 +101,7 @@ Reconcile unknown effects before dependent continuation; preserve explicit stops
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00339](../tasks/00339-TASK.md) | Resolve and inspect exact Harness configuration | ready-for-agent |
-| [TASK-00340](../tasks/00340-TASK.md) | Retain immutable Harness snapshot bindings | ready-for-agent |
-| [TASK-00341](../tasks/00341-TASK.md) | Hold protected work on Harness drift | ready-for-agent |
-| [TASK-00342](../tasks/00342-TASK.md) | Resume and explicitly continue real sessions | needs-info |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -117,10 +114,10 @@ protected brokers and loaders can consume them without circular dependencies.
 
 | Slice | Accepted owner | Delivered boundary |
 |---|---|---|
-| A | [TASK-00339](../tasks/00339-TASK.md) | Deterministic authorized exact Harness configuration and safe reproducibility/readiness inspection |
-| B | [TASK-00340](../tasks/00340-TASK.md) | Immutable snapshot retention/binding with reference fencing, atomic required audit and fresh-query recovery |
-| C | [TASK-00341](../tasks/00341-TASK.md) | Exact drift/currentness inspection and reusable guard for new protected operations |
-| D | [TASK-00342](../tasks/00342-TASK.md) | Actual runtime binding/reconnect, explicit linked continuation and separately attributed reported identity |
+| A | [TASK-00339](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00339-TASK.md) | Deterministic authorized exact Harness configuration and safe reproducibility/readiness inspection |
+| B | [TASK-00340](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00340-TASK.md) | Immutable snapshot retention/binding with reference fencing, atomic required audit and fresh-query recovery |
+| C | [TASK-00341](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00341-TASK.md) | Exact drift/currentness inspection and reusable guard for new protected operations |
+| D | [TASK-00342](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00342-TASK.md) | Actual runtime binding/reconnect, explicit linked continuation and separately attributed reported identity |
 
 TASK-00339 consumes TASK-00323/00334/00083 and now TICKET-00089's TASK-00343 early model/provider catalog.
 That resolves its sole mapping hold: status is `ready-for-agent` behind unfinished dependencies, not live
@@ -171,8 +168,8 @@ Approved as area 4 of the remaining eight-TICKET EPIC-00006 decomposition. Consu
 [Pi Durable direction](00032-TICKET.md#pi-durable-integration-direction--2026-10-13).
 
 Consume TICKET-00085's approved [TASK-00321](../tasks/00321-TASK.md) package facts,
-[TASK-00322](../tasks/00322-TASK.md) exact connection/origin facts and
-[TASK-00323](../tasks/00323-TASK.md) owned profile revisions, plus TICKET-00086's exact resource owners
+[TASK-00322](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00322-TASK.md) exact connection/origin facts and
+[TASK-00323](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00323-TASK.md) owned profile revisions, plus TICKET-00086's exact resource owners
 TASK-00327/00329/00330, TICKET-00087's early TASK-00333 trust and TASK-00334 choice facts, TICKET-00089's TASK-00343
 model/compatibility facts and TICKET-00025 context. TASK-00335 owns actual protected MCP publication; its completed transport
 must not reverse-block the lower-level snapshot/admission facts required by TASK-00244/00245. Define exact
@@ -184,7 +181,7 @@ It retains `needs-info` for TASK-00350's exact operational host/broker participa
 loading/cache, final switching and onboarding. Actual verified selection provenance can then flow from the loader
 to its session consumer without a reverse prerequisite on the completed loader. No invented bootstrap grant,
 second session store or fixture substitutes for the unresolved admission/authority contracts.
-[TASK-00325](../tasks/00325-TASK.md) consumes this TICKET's snapshot/continuation primitives for terminal switching;
+[TASK-00325](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00325-TASK.md) consumes this TICKET's snapshot/continuation primitives for terminal switching;
 those primitives must not depend on that completed consumer or TASK-00326's onboarding journey. The new package/
 profile/model owner mappings are planning facts, not cleared remaining session/host holds or runtime qualification.
 Decompose early exact-reference contracts independently

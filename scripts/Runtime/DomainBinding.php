@@ -11,11 +11,11 @@ namespace Fight\Runtime;
  *
  * @phpstan-type Binding array{
  *     id: string, task: string|null, host: string, instance?: string,
- *     mailpit?: string|false, tools?: array<string,string>, named_app?: array{slug: string, host: string}
+ *     mailpit?: string|false, tools?: array<string,string>, named_apps?: array<array-key,string>
  * }
  * @phpstan-type Project array{
  *     namespace: string, bindings: array<string,Binding>, app?: string, reserved?: list<string>,
- *     repository_id?: string, primary_project?: string, named_app?: string
+ *     repository_id?: string, primary_project?: string, named_apps?: list<string>
  * }
  * @phpstan-type Registry array{
  *     version: int, projects: array<string,Project>, registry_id?: string,
@@ -157,7 +157,7 @@ final class DomainBinding
             'host'            => $binding['host'],
             'task'            => $binding['task'],
             'compose_project' => $target->project,
-            'named_app'       => $binding['named_app'] ?? null,
+            'named_apps'      => $binding['named_apps'] ?? [],
             'mailpit'         => $mailpit,
             'tools'           => $tools
         ] + ($includeInstance ? ['instance' => $binding['instance'] ?? null] : []);
@@ -173,6 +173,23 @@ final class DomainBinding
     public static function namedHost(string $zone, array $binding, string $slug): string
     {
         return self::host($zone, $binding['task'], $binding['id'], $slug);
+    }
+
+    /**
+     * Lists the exact app hosts on one checkout, keyed by assigned slug
+     *
+     * @phpstan-param Project $project
+     * @phpstan-param Binding $binding
+     * @return array<array-key,string>
+     */
+    public static function namedHosts(array $project, array $binding): array
+    {
+        $hosts = [];
+        foreach ($project['named_apps'] ?? [] as $slug) {
+            $hosts[$slug] = self::namedHost($project['namespace'], $binding, $slug);
+        }
+
+        return $hosts;
     }
 
     /**
@@ -335,7 +352,7 @@ final class DomainBinding
         self::qualifyZone($data['projects'], $root, $zone);
         $current = self::current($installation, $supplier, $next === null);
         $previous = $current;
-        unset($previous['instance'], $previous['named_app']);
+        unset($previous['instance'], $previous['named_apps']);
         if ($previous === $next) {
             return;
         }
@@ -352,7 +369,8 @@ final class DomainBinding
         foreach ($ids === [] ? [] : Native::query(['docker', 'inspect', ...$ids], $root) as $item) {
             $service = $item['Config']['Labels']['com.docker.compose.service'] ?? null;
             Native::require(
-                !in_array($service, ['https', 'fight-https-preview', 'fight-https-preview-app'], true),
+                !in_array($service, ['https', 'fight-https-preview'], true)
+                && !(is_string($service) && str_starts_with($service, 'fight-https-preview-')),
                 'Stop the selected HTTPS gateway before changing its canonical domain; preserve its data'
             );
         }
@@ -374,7 +392,11 @@ final class DomainBinding
                     );
                 }
             }
-            $data['projects'][$root]['bindings'][$key] = $next + ['instance' => Native::uuid()];
+            $sameBinding = $current !== null && $current['id'] === $next['id']
+                && $current['task'] === $next['task'] && $current['host'] === $next['host'];
+            $data['projects'][$root]['bindings'][$key] = $next + [
+                'instance' => ($sameBinding ? $current['instance'] ?? null : null) ?? Native::uuid()
+            ];
             foreach ($data['retirements'] ?? [] as $operation => $retirement) {
                 $proof = $retirement['proof'];
                 if (
@@ -421,6 +443,10 @@ final class DomainBinding
     {
         foreach ($data['projects'] as &$project) {
             $project['bindings'] = (object) $project['bindings'];
+            if ($data['version'] === 3 && isset($project['named_apps'])) {
+                $project['named_app'] = $project['named_apps'][0];
+                unset($project['named_apps']);
+            }
         }
         unset($project);
 
@@ -459,7 +485,7 @@ final class DomainBinding
             $document = Native::read($path);
             $object = json_decode($document, flags: JSON_THROW_ON_ERROR);
             Native::require(
-                is_object($object) && in_array($object->version ?? null, [1, 2, 3], true)
+                is_object($object) && in_array($object->version ?? null, [1, 2, 3, 4], true)
                 && is_object($object->projects ?? null),
                 'Unknown host registry; inspect before mutation'
             );
@@ -468,6 +494,10 @@ final class DomainBinding
                 Native::require(
                     !property_exists($project, 'reserved') || is_array($project->reserved),
                     'Invalid reservations'
+                );
+                Native::require(
+                    !property_exists($project, 'named_apps') || is_array($project->named_apps),
+                    'Invalid same-checkout assignments'
                 );
             }
             $identified = property_exists($object, 'registry_id') || property_exists($object, 'retirements');
@@ -491,7 +521,7 @@ final class DomainBinding
             );
         }
         $zones = $apps = $hosts = $ids = $instances = [];
-        foreach ($data['projects'] as $root => $project) {
+        foreach ($data['projects'] as $root => &$project) {
             $zone = $project['namespace'] ?? '';
             Native::require(
                 is_string($zone) && self::namespace($zone) === $zone && is_string($root) && str_starts_with($root, '/'),
@@ -500,9 +530,17 @@ final class DomainBinding
             $app = $project['app'] ?? null;
             Native::require(!array_key_exists('app', $project) || ($data['version'] >= 2
                 && is_string($app) && !array_key_exists('reserved', $project)), 'Invalid assigned project');
-            $named = $project['named_app'] ?? null;
-            Native::require(!array_key_exists('named_app', $project) || ($data['version'] === 3
-                && $app === null && is_string($named)), 'Invalid same-checkout assignment');
+            if (array_key_exists('named_app', $project)) {
+                Native::require($data['version'] === 3 && $app === null && is_string($project['named_app'])
+                    && !array_key_exists('named_apps', $project), 'Invalid same-checkout assignment');
+                $project['named_apps'] = [$project['named_app']];
+                unset($project['named_app']);
+            } else {
+                Native::require(!array_key_exists('named_apps', $project) || ($data['version'] === 4 && $app === null
+                    && is_array($project['named_apps']) && array_is_list($project['named_apps'])
+                    && $project['named_apps'] !== []), 'Invalid same-checkout assignments');
+            }
+            $named = $project['named_apps'] ?? [];
             if ($app === null) {
                 foreach ($zones as $peer => $_owner) {
                     Native::require($zone !== $peer && !str_ends_with($zone, '.'.$peer)
@@ -511,7 +549,7 @@ final class DomainBinding
                 $zones[$zone] = $root;
             }
             $reserved = $project['reserved'] ?? [];
-            $shared = $app !== null || $named !== null || array_key_exists('reserved', $project);
+            $shared = $app !== null || $named !== [] || array_key_exists('reserved', $project);
             $repositoryId = $project['repository_id'] ?? null;
             $primaryProject = $project['primary_project'] ?? null;
             if ($shared) {
@@ -522,7 +560,7 @@ final class DomainBinding
                     && !array_key_exists('primary_project', $project);
             }
             Native::require($validOwnership, 'Invalid shared-zone repository or primary Compose identity');
-            foreach ($app === null ? [...$reserved, ...($named === null ? [] : [$named])] : [$app] as $slug) {
+            foreach ($app === null ? [...$reserved, ...$named] : [$app] as $slug) {
                 Native::require(
                     is_string($slug) && self::validApp($zone, $slug) && !isset($apps[$zone][$slug]),
                     'Invalid or conflicting app slug'
@@ -554,7 +592,7 @@ final class DomainBinding
                     && self::administrativeKey((string) $key)
                     && (($key === '.') === ($binding['task'] === null))
                     && ($key !== '.' || !$shared || $id === $repositoryId)
-                    && !array_key_exists('named_app', $binding)
+                    && !array_key_exists('named_app', $binding) && !array_key_exists('named_apps', $binding)
                     && (!array_key_exists('mailpit', $binding) || $validInbox),
                     'Invalid or conflicting Checkout registration'
                 );
@@ -574,6 +612,7 @@ final class DomainBinding
             }
         }
 
+        unset($project);
         foreach ($apps as $zone => $_slugs) {
             Native::require(isset($zones[$zone]), 'Assigned app has no enrolled zone owner');
         }
@@ -607,23 +646,20 @@ final class DomainBinding
         Native::require(self::validApp($zone, $slug), 'Invalid or overlength app slug');
         Native::require($appRoot === null || !isset($data['projects'][$appRoot]), 'App repository already enrolled');
         Native::require(!in_array($slug, $project['reserved'] ?? [], true), 'App slug is reserved');
-        Native::require(($project['named_app'] ?? null) !== $slug, 'App slug already assigned');
-        Native::require(
-            !$sameCheckout || ($app === null && !isset($project['named_app'])),
-            'The zone owner already has a named app or another repository was selected'
-        );
+        Native::require(!in_array($slug, $project['named_apps'] ?? [], true), 'App slug already assigned');
+        Native::require(!$sameCheckout || $app === null, 'Select one checkout or a separate repository');
         foreach ($data['projects'] as $peer) {
             Native::require(
                 $peer['namespace'] !== $zone || ($peer['app'] ?? null) !== $slug,
                 'App slug already assigned'
             );
         }
-        $data['version'] = max($data['version'], $sameCheckout ? 3 : 2);
+        $data['version'] = max($data['version'], $sameCheckout ? (isset($project['named_apps']) ? 4 : 3) : 2);
         $project['repository_id'] = $ownerId;
         $project['primary_project'] = $owner->project;
         $project['reserved'] ??= [];
         if ($sameCheckout) {
-            $project['named_app'] = $slug;
+            $project['named_apps'][] = $slug;
         } elseif ($app === null) {
             $project['reserved'][] = $slug;
         } else {
@@ -737,10 +773,8 @@ final class DomainBinding
             'Checkout identity changed; explicitly retire stale registration'
         );
 
-        $slug = $project['named_app'] ?? null;
-
-        return $binding === null || $slug === null ? $binding : $binding + [
-            'named_app' => ['slug' => $slug, 'host' => self::namedHost($project['namespace'], $binding, $slug)]
+        return $binding === null ? null : $binding + [
+            'named_apps' => self::namedHosts($project, $binding)
         ];
     }
 

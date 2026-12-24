@@ -58,7 +58,7 @@ closed maps stay closed. Their historical approvals are not silently rewritten b
 | Concern | Existing owner to reuse | Unsettled boundary |
 |---|---|---|
 | Providers and original accounting | [TICKET-00089](../tickets/00089-TICKET.md) | Per-user browser credentials differ from its installation-held key; preserve local Codex development support |
-| Recorded usage / account allowance | [TICKET-00098](../tickets/00098-TICKET.md), [TASK-00399](../tasks/00399-TASK.md) | WF-044 documents `/key` candidate source and proposed TASK-00346 adapter/TASK-00399 refresh split; accepted mapping and qualification remain held; account wallet is unavailable without broader management authority |
+| Recorded usage / account allowance | [TICKET-00098](../tickets/00098-TICKET.md), [TASK-00399](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00399-TASK.md) | WF-044 documents `/key` candidate source and proposed TASK-00346 adapter/TASK-00399 refresh split; accepted mapping and qualification remain held; account wallet is unavailable without broader management authority |
 | Browser Planning / durable conversations | [TICKET-00092](../tickets/00092-TICKET.md), [TICKET-00090](../tickets/00090-TICKET.md), [TICKET-00091](../tickets/00091-TICKET.md) | Choose one accepted journey and per-user provider integration; no second conversation engine |
 | Browser support / instruction assistance | [TICKET-00104](../tickets/00104-TICKET.md), [TICKET-00107](../tickets/00107-TICKET.md) | TICKET-00104 explicitly requires an installation key; generic chat is not automatically owned by either |
 | Local installation / capability reporting | [TICKET-00023](../tickets/00023-TICKET.md) | Optional private routing and production-specific foundations are not proven by current local TLS |
@@ -380,8 +380,8 @@ the complete [five-TICKET split](../epics/00021-EPIC.md#approved-ticket-decompos
 [TICKET-00125](../tickets/00125-TICKET.md) approved promotion/recovery. These are written accepted requirements,
 not TASKs or delivered capabilities. No remaining map decision/new-EPIC/TICKET phase precedes TASK planning.
 
-John separately approved TICKET-00089's two additions: [TASK-00520](../tasks/00520-TASK.md) complete connection
-lifecycle/custody/API/UI after TASK-00072/00343, and [TASK-00521](../tasks/00521-TASK.md) optional allowance settings
+John separately approved TICKET-00089's two additions: [TASK-00520](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00520-TASK.md) complete connection
+lifecycle/custody/API/UI after TASK-00072/00343, and [TASK-00521](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00521-TASK.md) optional allowance settings
 after TASK-00520/00399. TASK-00344 consumes the lifecycle, with no reverse edge from it to admission/generation.
 TASK-00343/00346/00399's references now name the supplier; actual qualification holds remain. Both new orders are
 unranked. The amended TICKET is fully decomposed, not implemented. John subsequently approved TICKET-00121's
@@ -393,25 +393,25 @@ no existing CI trigger, TASK metadata or publication authority. John also approv
 [three-TASK environment split](../tickets/00122-TICKET.md#approved-task-decomposition-and-current-handoff):
 [TASK-00524](../tasks/00524-TASK.md) core staging HTTPS after TASK-00523/00063 and now the approved TASK-00284 supplier,
 [TASK-00525](../tasks/00525-TASK.md) enabled Planning services and diagnostics after TASK-00524, and
-[TASK-00526](../tasks/00526-TASK.md) isolated production with Managed PostgreSQL after TASK-00525.
+[TASK-00526](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00526-TASK.md) isolated production with Managed PostgreSQL after TASK-00525.
 Follow the [pilot scope](../tickets/00028-TICKET.md#first-hosted-delivery). Early mail/backup interfaces avoid reverse
 waits for completed delivery. This grants no provisioning, spending, DNS, credential or target-operation authority.
 John also approved TICKET-00123's [two-TASK mail split](../tickets/00123-TICKET.md#approved-task-decomposition-and-current-handoff):
-[TASK-00527](../tasks/00527-TASK.md) actual staging invitation/reset receipt after TASK-00524, then
-[TASK-00528](../tasks/00528-TASK.md) scheduled account-mail recovery across both environments after TASK-00527/00526.
-[TASK-00284](../tasks/00284-TASK.md)/TICKET-00068 retain the sole shared real transport/enrollment primitive, now with
+[TASK-00527](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00527-TASK.md) actual staging invitation/reset receipt after TASK-00524, then
+[TASK-00528](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00528-TASK.md) scheduled account-mail recovery across both environments after TASK-00527/00526.
+[TASK-00284](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00284-TASK.md)/TICKET-00068 retain the sole shared real transport/enrollment primitive, now with
 Resend Free HTTPS selected and actual account/target/effect holds unchanged. TASK-00524 adds TASK-00284 because
 real-provider startup cannot use a development fallback. The transport qualifies independently of hosted staging;
 no completed credential/notice journey reverse-blocks it, and no existing status/order changes.
 John also approved TICKET-00124's [two-TASK recovery split](../tickets/00124-TICKET.md#approved-task-decomposition-and-current-handoff):
 [TASK-00529](../tasks/00529-TASK.md) complete staging capture/restore after TASK-00525/00093, then
-[TASK-00530](../tasks/00530-TASK.md) managed-production recovery after TASK-00529/00528, inheriting TASK-00526.
+[TASK-00530](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00530-TASK.md) managed-production recovery after TASK-00529/00528, inheriting TASK-00526.
 Reconcile access, redaction and mail. If protected Agent state is present or uncertain, require TASK-00233. Spaces-only custody, human Bitwarden access,
 conditional retention and exact point/loss/target/resource approvals remain. Staging does not wait for production,
 and neither recovery slice performs first launch or the real Planning cutover.
 John also approved TICKET-00125's [two-TASK release split](../tickets/00125-TICKET.md#approved-task-decomposition-and-current-handoff):
 [TASK-00532](../tasks/00532-TASK.md) exact staging/reconciliation/compatible rollback after TASK-00529, then
-[TASK-00533](../tasks/00533-TASK.md) final candidate promotion/browser Wayfinder after TASK-00532/00530/00362/00365/00367/00346/00487/00233.
+[TASK-00533](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00533-TASK.md) final candidate promotion/browser Wayfinder after TASK-00532/00530/00362/00365/00367/00346/00487/00233.
 Final bytes must be re-staged after suppliers qualify; earlier candidate evidence is not final release approval.
 TASK-00104 remains the real human-operated Planning cutover owner, with early release/recovery readiness and no
 reverse dependency on final browser operation. Preserve frozen Markdown and use database authority for post-cutover

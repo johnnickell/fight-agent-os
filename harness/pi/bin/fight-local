@@ -4,23 +4,27 @@ import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join, resolve, sep } from 'node:path';
 
-function canonical(path) {
-  return typeof path === 'string' && isAbsolute(path) && !path.split(sep).includes('..') &&
-    realpathSync(path) === resolve(path);
+function canonicalPath(path) {
+  if (typeof path !== 'string' || !isAbsolute(path) || path.split(sep).includes('..')) return null;
+  const physical = realpathSync(path);
+  return physical === resolve(path) ? physical : null;
 }
 
 try {
-  let supplier = process.env.FIGHT_INGRESS_SUPPLIER;
+  const explicitSupplier = process.env.FIGHT_INGRESS_SUPPLIER;
+  let supplier = explicitSupplier;
   if (supplier === undefined) {
     const base = process.env.XDG_CONFIG_HOME ?? join(homedir(), '.config');
     const pointer = `${base}/fight/local-ingress.json`;
-    if (!isAbsolute(base) || !canonical(pointer)) throw new Error('Invalid local ingress configuration path');
+    if (!isAbsolute(base) || !canonicalPath(pointer)) throw new Error('Invalid local ingress configuration path');
     supplier = JSON.parse(readFileSync(pointer, 'utf8')).supplier;
   }
-  if (!canonical(supplier)) throw new Error('Local ingress supplier unavailable');
+  supplier = canonicalPath(supplier);
+  if (supplier === null) throw new Error('Local ingress supplier unavailable');
   const command = join(supplier, 'bin/local-domain');
   if (!statSync(command).isFile()) throw new Error('Local ingress supplier unavailable');
-  const result = spawnSync(command, process.argv.slice(2), { stdio: 'inherit' });
+  const env = explicitSupplier === undefined ? process.env : { ...process.env, FIGHT_INGRESS_SUPPLIER: supplier };
+  const result = spawnSync(command, process.argv.slice(2), { env, stdio: 'inherit' });
   if (result.error) throw result.error;
   if (result.signal) process.kill(process.pid, result.signal);
   process.exitCode = result.status ?? 1;

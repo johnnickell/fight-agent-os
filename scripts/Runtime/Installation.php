@@ -637,7 +637,8 @@ final class Installation
             $data = json_decode(self::locatorBytes($this->state().'/locator.json'), true, flags: JSON_THROW_ON_ERROR);
             $expected = $data['compose_binding'] ?? null;
             Native::require(
-                $expected === null || $expected === self::composeBinding($binding),
+                $expected === null || $expected === self::composeBinding($binding)
+                    || ($binding !== null && in_array($expected, self::legacyComposeBindings($binding), true)),
                 'Original HTTPS binding no longer matches the selected Compose allocation'
             );
         }
@@ -726,8 +727,28 @@ final class Installation
     private static function composeBinding(?array $binding): string
     {
         return hash('sha256', Native::json($binding === null ? null : [
-            $binding['id'], $binding['instance'], $binding['host'], $binding['named_app']
+            $binding['id'], $binding['instance'], $binding['host']
         ]));
+    }
+
+    /**
+     * Lists the old no-app or single-app pins for an unchanged checkout binding
+     *
+     * @phpstan-param array<string,mixed> $binding
+     * @return list<string>
+     */
+    private static function legacyComposeBindings(array $binding): array
+    {
+        $identity = [$binding['id'], $binding['instance'], $binding['host']];
+        $pins = [hash('sha256', Native::json([...$identity, null]))];
+        $slug = array_key_first($binding['named_apps']);
+        if ($slug !== null) {
+            $pins[] = hash('sha256', Native::json([...$identity, [
+                'slug' => (string) $slug, 'host' => $binding['named_apps'][$slug]
+            ]]));
+        }
+
+        return $pins;
     }
 
     /**

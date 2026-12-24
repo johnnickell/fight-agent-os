@@ -2,7 +2,7 @@
 id: TICKET-00048
 epic: EPIC-00011
 title: Review and publish broader memory lessons
-status: ready-for-agent
+status: wontfix
 ---
 
 # Review and publish broader memory lessons
@@ -80,9 +80,7 @@ source contains prohibited material.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00190](../tasks/00190-TASK.md) | Propose broader guidance from permitted memory | ready-for-agent |
-| [TASK-00191](../tasks/00191-TASK.md) | Review and publish guidance at an authorized target | needs-info |
-| [TASK-00192](../tasks/00192-TASK.md) | Reassess published guidance when a source changes | ready-for-agent |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -95,9 +93,9 @@ separate.
 ### Approved TASK decomposition — 2026-10-10
 
 John approved three independently reviewable outcomes:
-[TASK-00190 — Propose broader guidance from permitted memory](../tasks/00190-TASK.md),
-[TASK-00191 — Review and publish guidance at an authorized target](../tasks/00191-TASK.md), and
-[TASK-00192 — Reassess published guidance when a source changes](../tasks/00192-TASK.md).
+[TASK-00190 — Propose broader guidance from permitted memory](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00190-TASK.md),
+[TASK-00191 — Review and publish guidance at an authorized target](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00191-TASK.md), and
+[TASK-00192 — Reassess published guidance when a source changes](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00192-TASK.md).
 TASK-00191 remains `needs-info` until the real Repository and Workspace steward/target-write authority
 paths are identified; a title or TASK-00189's historical-read path is not publication authority. The
 records remain unranked. TICKET-00049 and TICKET-00050 still require separate TASK decomposition; this

@@ -105,23 +105,23 @@ The approved requirement split is [TICKET-00046 — Private Agent memory](../tic
 [TICKET-00048 — Broader publication](../tickets/00048-TICKET.md),
 [TICKET-00049 — Jev memory lookup](../tickets/00049-TICKET.md), and
 [TICKET-00050 — Human oversight and safety removal](../tickets/00050-TICKET.md).
-TICKET-00046 now has [TASK-00185 — Own private curation](../tasks/00185-TASK.md) and
-[TASK-00186 — Scoped oversight](../tasks/00186-TASK.md), the latter still `needs-info` for a real audit-TASK
-binding. TICKET-00047 now has [TASK-00187 — Workflow lessons](../tasks/00187-TASK.md),
-[TASK-00188 — TASK summaries](../tasks/00188-TASK.md), and
-[TASK-00189 — Historical inspection](../tasks/00189-TASK.md), the last still `needs-info` for real
+TICKET-00046 now has [TASK-00185 — Own private curation](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00185-TASK.md) and
+[TASK-00186 — Scoped oversight](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00186-TASK.md), the latter still `needs-info` for a real audit-TASK
+binding. TICKET-00047 now has [TASK-00187 — Workflow lessons](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00187-TASK.md),
+[TASK-00188 — TASK summaries](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00188-TASK.md), and
+[TASK-00189 — Historical inspection](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00189-TASK.md), the last still `needs-info` for real
 Project Manager and audit-TASK authority. TICKET-00048 now has
-[TASK-00190 — Scoped proposals](../tasks/00190-TASK.md),
-[TASK-00191 — Target review/publication](../tasks/00191-TASK.md), and
-[TASK-00192 — Derived-owner reassessment](../tasks/00192-TASK.md), with TASK-00191 still `needs-info` for
+[TASK-00190 — Scoped proposals](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00190-TASK.md),
+[TASK-00191 — Target review/publication](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00191-TASK.md), and
+[TASK-00192 — Derived-owner reassessment](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00192-TASK.md), with TASK-00191 still `needs-info` for
 real Repository and Workspace steward authority. TICKET-00049 now has
-[TASK-00193 — One-entry typed question](../tasks/00193-TASK.md),
-[TASK-00194 — Current-scope ID selection](../tasks/00194-TASK.md), and
-[TASK-00195 — Published/historical selection](../tasks/00195-TASK.md); the last retains explicit blockers
+[TASK-00193 — One-entry typed question](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00193-TASK.md),
+[TASK-00194 — Current-scope ID selection](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00194-TASK.md), and
+[TASK-00195 — Published/historical selection](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00195-TASK.md); the last retains explicit blockers
 on the separately qualified oversight, historical and publication paths. TICKET-00050 now has
-[TASK-00196 — Initial safety removal](../tasks/00196-TASK.md),
-[TASK-00197 — Published-lineage removal](../tasks/00197-TASK.md), and
-[TASK-00198 — Basic human oversight](../tasks/00198-TASK.md). All five requirement TICKETs now have
+[TASK-00196 — Initial safety removal](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00196-TASK.md),
+[TASK-00197 — Published-lineage removal](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00197-TASK.md), and
+[TASK-00198 — Basic human oversight](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00198-TASK.md). All five requirement TICKETs now have
 approved TASK decompositions. No runtime memory, live access, verified external erasure, Permission,
 Agent or provider use follows from this planning handoff.
 

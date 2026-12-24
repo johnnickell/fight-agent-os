@@ -24,8 +24,8 @@ if it uses a separate existing domain supplier, set `FIGHT_INGRESS_SUPPLIER` to 
 | `fight-project project-symfony up TASK-00040` | Start services, wait for readiness, and report verified HTTPS URLs when enrolled. |
 | `fight-project project-symfony status TASK-00040` | Read service status without allocating or starting anything. |
 | `fight-project project-symfony logs TASK-00040` | Read recent service logs. Handle logs privately. |
-| `fight-project project-symfony stop TASK-00040` | Withdraw live routes; keep the data, binding and checkout for restart. |
-| `fight-project project-symfony down TASK-00040` | Withdraw live routes, remove disposable resources and retire the binding and eligible source. |
+| `fight-project project-symfony stop TASK-00040` | Stop services and withdraw live routes. Keep the checkout, binding, grants and volumes, but not memory-backed (`tmpfs`) contents. |
+| `fight-project project-symfony down TASK-00040` | Withdraw live routes and remove disposable resources. With qualifying retirement evidence, retire the binding and its grants, then remove eligible source. |
 | `fight-project project-symfony exec TASK-00040 api php --version` | Run a command in the selected running service, without a terminal. Pass input, output and exit status through unchanged. |
 | `fight-project project-symfony output TASK-00040` | Report the selected host output directory as `runtime_output` in JSON. Do not create it. |
 
@@ -90,11 +90,7 @@ For same-PR Sync, verify the original acceptance and use `fight_sync_checkout` b
 the original Build's lifecycle and verifies the live PR and branch before the command restores source.
 
 Land records the verified delivery outcome in the original handoff outside source, then calls `down` once.
-Bound QA passes the absolute `qaCheckout` for `up`, `status`, `logs`, `stop` and `down` on its disposable
-registered `qa/task-nnnnn/FULL_OID` checkout at the reviewed commit. Supply that path for every fixture call;
-without it, ordinary inspection still selects the original assignment. Pi checks the registered source and
-supplies retirement inputs for `down`; do not set them by hand. Repeat interrupted teardown on the same
-checkout and saved installation. Report the command result and any held step.
+For bound QA, follow [the disposable fixture procedure](#prepare-and-retire-a-disposable-qa-fixture).
 
 On explicit Build resume, use the original assignment and finish only the outstanding action. Do not probe
 or use a second finish command. Keep evidence for unfinished work in the original handoff. Do not repeat a
@@ -104,6 +100,112 @@ A registered project without the declaration keeps its own repository commands. 
 until the project commits the declaration and has a working registered `fight-project` installation.
 Removing the declaration affects fresh assignments only. Keep the installation and registration available to
 in-flight runs. Never retry a failed command through another executor.
+
+### Test ingress in a disposable fixture
+
+Use this path for enrollment, registry migration, rendering or routing changes. Use ordinary private
+verification for application checks and the existing bound QA procedure below for an established preview.
+This fixture takes committed Git source only; it does not move or start the original Build checkout.
+
+On macOS with OrbStack isolated machines and `jq`, select the absolute `bin/project` path in the reviewed
+fixture tooling checkout (the candidate for this Build, or a separate verified installation for a saved
+Build). Check its help before starting: both `--ingress-fixture` forms must be present. If not, stop; do not
+fall back to the launcher on PATH. This selection is only for disposable fixtures; keep the original
+lifecycle executor, PATH and installation defaults unchanged.
+
+Pass the exact candidate supplier checkout to start a new Linux guest with its own Docker engine,
+candidate renderer, loopback listeners, fixture-only `.fixture.example` resolver and CA. No workstation
+paths, Docker socket, trust or ports are shared. The existing supplier reserves a fixed project and
+network and its generator watches Docker events across the engine. No existing engine or context is a fallback.
+
+```sh
+fixture_project=/absolute/qualified-fight-agent-os/bin/project
+fixture_help=$("$fixture_project" --help) &&
+  printf '%s\n' "$fixture_help" | grep -F -- '--ingress-fixture new SUPPLIER-CHECKOUT' &&
+  printf '%s\n' "$fixture_help" | grep -F -- '--ingress-fixture FIXTURE-ID' &&
+  "$fixture_project" --ingress-fixture new "$candidate_supplier"
+```
+
+Record the returned machine ID in the existing Work or QA handoff, even if setup later fails. Attach a
+consumer at its exact committed source; use an approved disposable project with a matching TASK record,
+local tooling profile and declared HTTPS backend. `attach` enrolls a private zone and issues the leaf.
+Use `--main` instead of a TASK to bind only the disposable copy's primary checkout. To test a peer, use
+another slug and attach its own copy to the same fixture.
+
+```sh
+"$fixture_project" --ingress-fixture "$id" attach "$slug" "$consumer_checkout" "$task"
+"$fixture_project" --ingress-fixture "$id" project "$slug" up "$task"
+"$fixture_project" --ingress-fixture "$id" curl "$returned_url"
+```
+
+Run `project`, `local-domain` and `ingress` through the same launcher and ID. For domain plans use the
+fixture root `/home/fight/SLUG` and the exact linked path returned by `attach`, not the original checkout. Use only the URLs returned by startup; resolve them inside the guest and verify TLS with the
+fixture's CA. Run URL clients in the guest, not through workstation DNS or browser trust. `project stop`
+withdraws the selected preview for a restart without shutting down a peer. The original assignment's
+bound `fight_project` tool still owns lifecycle on the original assignment; never use it to substitute for
+a fixture operation or supply publication/retirement inputs for the original source.
+
+Retire on success or failed setup with `"$fixture_project" --ingress-fixture "$id" retire`. Native deletion of
+that exact isolated guest retires all of its source copies, Docker resources, registry, DNS and CA, including
+partial setup. Repeat the same command after interruption; only confirmed absence is a successful repeat.
+If startup stopped before it printed the ID, recover the ID of the printed machine name with `orbctl info`,
+then use that ID. Missing isolation, host tools or a working guest package source is a hold, not authority
+to prepare a shared preview.
+
+### Prepare and retire a disposable QA fixture
+
+Bound QA owns the fixture from setup to retirement. Skip setup if the scenario needs no runtime or matching
+independent evidence already covers it. If setup is needed, use the authority already granted by the TASK and
+operator. Record the reviewed commit, fixture path, saved project installation and supplier in the existing QA
+report outside the checkout before setup. On resume, verify those identities and finish only the outstanding work.
+
+1. **Register the reviewed source.** In the bound project, use its [worktree layout](LOCAL_TOOLING.md#worktree-layout-support)
+   with the slot `qa-task-nnnnn-FULL_OID` and branch `qa/task-nnnnn/FULL_OID`. Use the actual lowercase
+   TASK ID and the full reviewed commit ID. Reuse only the clean, exact registered fixture owned by this QA run.
+   If no fixture is registered there, verify that the exact slot is vacant, unaliased and unregistered,
+   and that any effective checkout hooks are safe for this scope. From outside the fixture:
+
+   - If the ref is unused, create the branch and register the checkout:
+
+     ```sh
+     git -C "$root" worktree add -b "$qa_branch" "$qa_checkout" "$reviewed_oid"
+     ```
+
+   - If this QA run's verified retirement left the branch behind, use the existing QA report to confirm
+     ownership and the original slot. Verify that `refs/heads/$qa_branch` still points to `reviewed_oid` and
+     that no worktree has the branch registered. Attach it to its original slot:
+
+     ```sh
+     git -C "$root" worktree add "$qa_checkout" "$qa_branch"
+     ```
+
+   Here `root` is the bound canonical project root, `qa_branch` and `qa_checkout` are the branch and absolute
+   path above, and `reviewed_oid` is the full reviewed commit. Confirm Git lists that exact path, branch and
+   commit before use. Hold setup if the path or ref is foreign, ambiguous, occupied by another checkout or
+   changed, or if Git refuses the operation. Do not reset or force anything, or alter reviewed files.
+2. **Bind HTTPS only if needed and authorized.** Use [lookup](LOCAL_DOMAINS.md#look-up-one-existing-checkout-binding)
+   on the saved supplier with `--project-root "$root" --worktree "$qa_checkout"`. Reuse a matching owned binding.
+   For an unbound checkout in an already trusted enrollment, use the [domain plan and apply commands](LOCAL_DOMAINS.md#install-and-enroll)
+   with `--project-root "$root" --worktree "$qa_checkout" --task "$task"` on the plan (where `task` is the
+   uppercase TASK ID). Omit `--namespace` so the plan uses the existing enrollment. Verify the plan selects
+   only that checkout in the expected namespace, then apply the exact returned plan path. Do not enroll a new
+   namespace or change shared DNS, trust, certificates, gateway settings or peer services.
+3. **Start and observe.** Use the project's existing fixture-local preparation if needed, then call
+   `fight_project` with `action: "up"` and `qaCheckout` set to the exact absolute path. Pass that same path
+   for `status`, `logs`, `stop` and `down`; omitting it selects the original assignment for ordinary inspection.
+   Open the exact `urls` returned by `up` in the browser and record the destinations and relevant result.
+   Readiness is not a browser observation. Missing authority, supplier capability, trusted namespace or
+   returned URL leaves the affected scenario INCOMPLETE. Name the smallest missing prerequisite and continue
+   independent checks without substituting a shared environment or changing implementation.
+4. **Retire on success or failure, including failed setup.** Preserve evidence outside the fixture. Keep
+   generated files in the fixture's runtime output when supported. If setup or startup wrote disposable
+   settings or dependencies into source, stop the fixture with bound `fight_project` before removing only files
+   verified as created for that fixture. Leave unknown or changed files in place. Call bound `fight_project`
+   with `action: "down"` and the same `qaCheckout` from outside the disposable checkout. Pi supplies retirement
+   inputs; do not set them by hand. Use the result to verify retirement of the runtime, binding and checkout.
+   If interrupted, check the recorded outcome and repeat `down` only for unfinished teardown with the original
+   path and saved installation, even if source has already gone. Record completed steps and any held step in
+   the existing QA report. Do not use another executor or bypass a cleanup hold.
 
 ## Cut over at a safe boundary
 
@@ -174,8 +276,8 @@ exact session: complete decisions are retained, and uncertain history must be re
 
 Own the Compose files, services and health checks in the project. Use default Compose names for owned images,
 volumes and networks. Declare shared storage and networks external. New isolated TASK volumes are disposable
-on `down` for both delivery and QA. Main `down` keeps its volumes and source. `stop` retains the environment,
-but tmpfs contents need not survive. Libraries without Compose can use Git alone.
+on `down` for both delivery and QA. Main `down` keeps its volumes and source. Save any captured Mailpit
+messages you need before `stop` unless the inbox stores them durably. Libraries without Compose can use Git alone.
 
 ### Supply selected inputs to Compose
 
@@ -188,7 +290,8 @@ the upper-case `project` name (hyphens become underscores) and an underscore. Va
 | `{checkout}` | Checkout directory |
 | `{git_common}` | Git common directory; bind it read-only at the same absolute path if worktree Git commands need it |
 | `{runtime_output}` | Checkout `var/` for main, or `output/` in the selected isolated runtime directory |
-| `{primary_host}`, `{named_host}` | Bare hostnames from the exact binding, or unset when the route is not selected |
+| `{primary_host}`, `{named_host:SLUG}` | Bare hostnames from the exact binding, or empty when not selected |
+| `{named_host}` | Bare hostname of the first assigned app for existing single-app consumers |
 
 `up` creates a declared output directory as the host user. Inspection does not create it. Declare bind mounts
 in Compose with `create_host_path: false`, and use `FIGHT_AGENT_OS_DEFAULT_USER` for the host UID and GID
@@ -196,9 +299,34 @@ when a service writes checkout files. Keep secrets out of `environment`. Values 
 with the same names. If an input is missing, correct the selected project’s declaration and repeat the same action.
 
 For shared HTTPS, declare `https_preview` with a backend `service`, private Compose `network` key and HTTP
-`port`. For a second service in the same checkout, also declare `https_named_app` with those fields and its
-assigned `slug`. Set `https_required: true` if startup needs an existing binding. `up` refuses missing
-or mismatched bindings before preparation or Compose interpolation. An unbound optional preview has no route.
+`port`. Declare each [assigned app](LOCAL_DOMAINS.md#assign-a-named-app-in-the-zone-owners-checkout) in
+`https_named_apps` with those fields and its `slug`. The old `https_named_app` object still works for one app;
+use only one form. Each app has its own Compose service. Set `https_required: true` if startup needs an existing
+binding. `up` refuses a mismatched declaration before preparation or Compose interpolation. An unbound optional
+preview has no route. Gateways and relays stay in the same Compose allocation and use `-app-SLUG` to distinguish app routes.
+
+For managed private tools, give each provided tool its own backend under `https_tools`. For example:
+
+```json
+{
+  "https_tools": {
+    "mailpit": {"service":"mailcatcher","network":"private","port":8025},
+    "horizon": {"service":"queue-dashboard","network":"private","port":8080}
+  }
+}
+```
+
+These are project-owned HTTP endpoints. Declare the target port with Compose `expose`, not `ports`. Serve
+Mailpit at the inbox origin (including `/readyz` and WebSocket refresh), and let the dashboard's root open
+or redirect to its dashboard on the same origin. The tool grants are separate from the app assignments:
+[Mailpit](LOCAL_DOMAINS.md#opt-in-to-a-mailpit-inbox) uses `--mailpit on`; Horizon uses
+[`--tool horizon --tool-state on`](LOCAL_DOMAINS.md#opt-in-to-a-named-https-tool). With an existing grant,
+`fight-project SLUG up --main` or `fight-project SLUG up TASK-NNNNN` activates the matching tool automatically
+and returns its verified URL. A declaration without a current grant does not expose a tool. `stop` withdraws
+routes without changing grants. A subsequent `up` restores only the declared, still-granted tools.
+Use the [matching ingress supplier and front door](LOCAL_INGRESS.md#named-browser-tools). The command does not
+configure DNS or trust, grant access, or publish a tool port.
+
 `status` and `logs` use the selected Compose project without resolving HTTPS bindings or running application
 preparation. Use `${VARIABLE:-}` for hostname inputs so Compose can read the model without a binding, and
 require the hostname at application startup if needed. Don't set those variables in `.env`.
@@ -211,9 +339,11 @@ Compose projects and lifecycles.
 
 ### Recognize HTTPS behind a preview relay
 
-Set `"relay_identity": true` inside `https_preview`, `https_named_app`, or both. This optional flag applies
-only to enrolled previews started by managed `fight-project up`, not to legacy preview commands. Each
-route opts in separately. For example, a primary `web` service on the `private` network could declare:
+Set `"relay_identity": true` on `https_preview` or on individual entries in `https_named_apps`.
+The single-app `https_named_app` declaration uses the same flag and slug-based path as a list entry.
+Only enrolled app routes started by managed `fight-project up` write a record. The flag defaults to false;
+private tools and standalone legacy preview commands do not write records. For example, a primary `web`
+service on the `private` network could declare:
 
 ```json
 {"https_preview":{"service":"web","network":"private","port":8080,"relay_identity":true}}
@@ -232,10 +362,12 @@ volumes:
       create_host_path: false
 ```
 
-Use `preview-identity/named` for the named backend. Mount the directory, not the file, so replacements and
-removals are visible without restarting the backend. Do not expose the directory through the web server.
-`up` creates an opted-in directory before Compose starts. Initial backend health and readiness checks must
-work without the file: the relay does not exist yet. An unbound optional preview never gets a record.
+Under the selected `{runtime_output}`, the primary record is `preview-identity/primary/relay.json`.
+For an assigned app with slug `admin`, it is `preview-identity/app-admin/relay.json`; use the declared slug,
+not the list position, service name or hostname. Mount only that app's directory, not the file, so
+replacements and removals are visible without restarting the backend. Do not expose it through the web
+server. `up` creates opted-in directories before Compose starts. Initial backend health and readiness
+checks must work without the file: the relay does not exist yet. An unbound optional preview never gets a record.
 
 The directory contains `relay.json` when the selected relay is ready for requests. It contains only the
 bound hostname, the relay’s IPv4 address on the backend’s private Compose bridge, and the Docker DNS name
@@ -253,11 +385,20 @@ mismatched or unresolvable record establishes no HTTPS, nor does direct HTTP fro
 the record or DNS result across requests. This interface needs no Docker socket, credentials or other runtime
 settings in the backend.
 
-Managed `up` clears previous records before startup, then writes a fresh record before activating that route's
-HTTPS gateway. A failed route activation or live HTTPS check removes that route’s new record. Each recreate has
-a new DNS name even if the hostname or IP stays the same. Managed `stop` and `down` remove the records before
-stopping services. If a relay disappears outside the managed commands, a record can remain on disk; it is
-not evidence without the live peer and DNS checks. Other checkouts’ routes and records are untouched.
+Managed `up` clears old records for the whole selected checkout, including apps no longer declared, before
+starting the backends. It writes a fresh record before starting each opted-in route's gateway. A failed
+activation or live check removes that route's new record. A selected sibling that has not restarted yet may
+still answer at its old URL with no record. Each recreated relay gets a new DNS name even if its hostname or
+IP stays the same. Managed `stop` and `down` remove all records for the selected checkout before stopping
+services. If a relay disappears outside the managed commands, a file can remain on disk; it is not evidence
+without the live peer and DNS checks. Other checkouts' routes and records are untouched.
+
+For Yii TASK-00048, use the primary declaration, mount and illustrative record above. Pin the verified Agent
+OS revision that contains this contract: use that revision's absolute `bin/project` and set
+`FIGHT_INGRESS_SUPPLIER` to the same physical checkout containing the matching supplier and renderer.
+For a fresh qualification, use that revision for both inputs to the
+[disposable ingress fixture](#test-ingress-in-a-disposable-fixture). A command found on PATH or an older
+single-app fixture pass does not qualify the combined revision. Do not switch an in-flight Build's executor.
 
 ### Prepare the application and check readiness
 

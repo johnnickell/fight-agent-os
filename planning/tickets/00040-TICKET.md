@@ -2,7 +2,7 @@
 id: TICKET-00040
 epic: EPIC-00006
 title: Preserve context through verified compaction and resume
-status: ready-for-agent
+status: done
 ---
 
 # Preserve context through verified compaction and resume
@@ -38,9 +38,7 @@ named in their TASKs. Native qualification and bounded repair require no Jev int
 | ID | Title | Status |
 |---|---|---|
 | [TASK-00164](../tasks/00164-TASK.md) | Preserve required context through compaction and validated resume | done |
-| [TASK-00165](../tasks/00165-TASK.md) | Select optional retained context with Jev | needs-info |
 | [TASK-00166](../tasks/00166-TASK.md) | Recover missing context through selective source reads | done |
-| [TASK-00167](../tasks/00167-TASK.md) | Enforce checkpoint retention and recovery holds | needs-info |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -59,9 +57,9 @@ John approved four independently reviewable outcomes and explicitly confirmed **
 | TASK | Outcome | Required blockers |
 |---|---|---|
 | [TASK-00164](../tasks/00164-TASK.md) | Required checkpoint facts, protected native/companion activation and validated baseline resume | [TASK-00160](../tasks/00160-TASK.md), protecting configured checkpoint resources through supported Agent routes |
-| [TASK-00165](../tasks/00165-TASK.md) | Jev optional-context categories/ranking, budget fit and qualified native fallback | TASK-00164 and [TASK-00159](../tasks/00159-TASK.md) |
+| [TASK-00165](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00165-TASK.md) | Jev optional-context categories/ranking, budget fit and qualified native fallback | TASK-00164 and [TASK-00159](../tasks/00159-TASK.md) |
 | [TASK-00166](../tasks/00166-TASK.md) | Question-first source recovery and changed-support reconciliation with validated continuation | TASK-00164 and [TASK-00162](../tasks/00162-TASK.md) |
-| [TASK-00167](../tasks/00167-TASK.md) | Terminal checkpoint retention, recovery holds and guarded deletion with honest availability | TASK-00164 |
+| [TASK-00167](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00167-TASK.md) | Terminal checkpoint retention, recovery holds and guarded deletion with honest availability | TASK-00164 |
 
 Pi remains the model-context owner; additional required checkpoint state uses protected session-linked companion
 storage under operator policy outside the repository. Use a versioned format, predefined optional categories and

@@ -2,7 +2,7 @@
 id: TICKET-00063
 epic: EPIC-00014
 title: Administer named managed Agents and safe lifecycle intent
-status: ready-for-agent
+status: wontfix
 ---
 
 # Administer named managed Agents and safe lifecycle intent
@@ -70,11 +70,7 @@ success or leaked target detail. Self-profile Tools belong to TICKET-00061, not 
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00256](../tasks/00256-TASK.md) | Protect human Agent administration and name updates | ready-for-agent |
-| [TASK-00257](../tasks/00257-TASK.md) | Preview exact managed-Agent creation | ready-for-agent |
-| [TASK-00258](../tasks/00258-TASK.md) | Create one named Team-bound Agent from retained intent | needs-info |
-| [TASK-00259](../tasks/00259-TASK.md) | Inspect current Agents and manage lifecycle intent | ready-for-agent |
-| [TASK-00260](../tasks/00260-TASK.md) | Complete accessible managed-Agent administration | needs-info |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -87,15 +83,15 @@ human-edited template publication/drift actions. This planning record creates no
 
 The maintainer approved five dependency-ordered TASKs:
 
-- [TASK-00256](../tasks/00256-TASK.md): explicit protected human Agent-management rights and package name-only
+- [TASK-00256](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00256-TASK.md): explicit protected human Agent-management rights and package name-only
   updates, preserving complete policy, current authorization and actual acknowledgement/failure semantics.
-- [TASK-00257](../tasks/00257-TASK.md): read-only exact managed creation preview with complete reviewed desired
+- [TASK-00257](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00257-TASK.md): read-only exact managed creation preview with complete reviewed desired
   Permissions, Team/Project scope and registered holder/destination readiness, never a grant.
-- [TASK-00258](../tasks/00258-TASK.md): one named Team-bound Agent from retained intent, exact template/scope
+- [TASK-00258](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00258-TASK.md): one named Team-bound Agent from retained intent, exact template/scope
   binding and complete initial assignment through a supported qualified composition.
-- [TASK-00259](../tasks/00259-TASK.md): safe current directory/detail and original-operation status, confirmed
+- [TASK-00259](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00259-TASK.md): safe current directory/detail and original-operation status, confirmed
   rotation/revocation, separating issued, delivered, activated and bounded currently usable observations.
-- [TASK-00260](../tasks/00260-TASK.md): accessible real browser administration and creation from the eight
+- [TASK-00260](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00260-TASK.md): accessible real browser administration and creation from the eight
   reviewed managed templates, incorporating the separately owned Triage definition without claiming role work.
 
 TASK-00256/00257/00259 are `ready-for-agent` only behind unfinished blockers. TASK-00258 retains `needs-info`
@@ -144,7 +140,7 @@ or first manual Explorer use, and none resolves the supported creation/initial-a
 The separate TICKET-00034 detour does not complete older Harness planning.
 Next: `/skill:next` for read-only Board routing.
 
-TICKET-00075 now maps [TASK-00299](../tasks/00299-TASK.md)'s database-template initialization/history before
+TICKET-00075 now maps [TASK-00299](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00299-TASK.md)'s database-template initialization/history before
 TASK-00249 resolution and this TICKET's preview/creation. Required resource/reference and independent Triage-input
 mappings remain needs-info; completed diagnosis, creation or final UI cannot be a seed prerequisite.
 Implementation/worktree choice, fresh qualification, independent review, publication and live effects remain
