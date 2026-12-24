@@ -840,4 +840,5 @@
 | [TASK-00835](00835-TASK.md) | Release the TASK lock when Sync stops or completes | done | — |
 | [TASK-00836](00836-TASK.md) | Make simplicity the default in Work, Review and Simplify | done | — |
 | [TASK-00837](00837-TASK.md) | Require additional verification to address a concrete risk | ready-for-agent | — |
+| [TASK-00838](00838-TASK.md) | Expose verified relay identity for managed HTTPS previews | ready-for-agent | — |
 <!-- /planning:records -->
