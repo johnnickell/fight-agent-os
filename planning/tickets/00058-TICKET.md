@@ -2,7 +2,7 @@
 id: TICKET-00058
 epic: EPIC-00013
 title: Deploy an application release
-status: ready-for-agent
+status: wontfix
 ---
 
 # Deploy an application release
@@ -75,10 +75,7 @@ never merge unpublished/unrelated development into production.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00222](../tasks/00222-TASK.md) | Qualify and preflight an exact application deployment target | needs-info |
-| [TASK-00223](../tasks/00223-TASK.md) | Execute the approved application rollout and reconcile provider state | ready-for-agent |
-| [TASK-00224](../tasks/00224-TASK.md) | Verify production health and coordinate bounded recovery | ready-for-agent |
-| [TASK-00225](../tasks/00225-TASK.md) | Finish application branch follow-through and release closeout | needs-info |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -98,10 +95,10 @@ by requirement planning.
 
 ### Approved TASK decomposition — 2026-10-11
 
-John approved [TASK-00222 — Qualify and preflight an exact application deployment target](../tasks/00222-TASK.md),
-[TASK-00223 — Execute the approved application rollout and reconcile provider state](../tasks/00223-TASK.md),
-[TASK-00224 — Verify production health and coordinate bounded recovery](../tasks/00224-TASK.md), and
-[TASK-00225 — Finish application branch follow-through and release closeout](../tasks/00225-TASK.md). They
+John approved [TASK-00222 — Qualify and preflight an exact application deployment target](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00222-TASK.md),
+[TASK-00223 — Execute the approved application rollout and reconcile provider state](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00223-TASK.md),
+[TASK-00224 — Verify production health and coordinate bounded recovery](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00224-TASK.md), and
+[TASK-00225 — Finish application branch follow-through and release closeout](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00225-TASK.md). They
 are dependency-ordered implementation slices of the **same** release TASK and Workflow, not per-stage
 live release TASKs or new effect approvals. TASK-00222 consumes conditional human signing and the exact
 approved subject from TICKET-00056; the application path does not depend on TICKET-00057's library path.

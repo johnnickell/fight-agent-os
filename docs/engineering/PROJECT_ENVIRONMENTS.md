@@ -90,11 +90,7 @@ For same-PR Sync, verify the original acceptance and use `fight_sync_checkout` b
 the original Build's lifecycle and verifies the live PR and branch before the command restores source.
 
 Land records the verified delivery outcome in the original handoff outside source, then calls `down` once.
-Bound QA passes the absolute `qaCheckout` for `up`, `status`, `logs`, `stop` and `down` on its disposable
-registered `qa/task-nnnnn/FULL_OID` checkout at the reviewed commit. Supply that path for every fixture call;
-without it, ordinary inspection still selects the original assignment. Pi checks the registered source and
-supplies retirement inputs for `down`; do not set them by hand. Repeat interrupted teardown on the same
-checkout and saved installation. Report the command result and any held step.
+For bound QA, follow [the disposable fixture procedure](#prepare-and-retire-a-disposable-qa-fixture).
 
 On explicit Build resume, use the original assignment and finish only the outstanding action. Do not probe
 or use a second finish command. Keep evidence for unfinished work in the original handoff. Do not repeat a
@@ -104,6 +100,112 @@ A registered project without the declaration keeps its own repository commands. 
 until the project commits the declaration and has a working registered `fight-project` installation.
 Removing the declaration affects fresh assignments only. Keep the installation and registration available to
 in-flight runs. Never retry a failed command through another executor.
+
+### Test ingress in a disposable fixture
+
+Use this path for enrollment, registry migration, rendering or routing changes. Use ordinary private
+verification for application checks and the existing bound QA procedure below for an established preview.
+This fixture takes committed Git source only; it does not move or start the original Build checkout.
+
+On macOS with OrbStack isolated machines and `jq`, select the absolute `bin/project` path in the reviewed
+fixture tooling checkout (the candidate for this Build, or a separate verified installation for a saved
+Build). Check its help before starting: both `--ingress-fixture` forms must be present. If not, stop; do not
+fall back to the launcher on PATH. This selection is only for disposable fixtures; keep the original
+lifecycle executor, PATH and installation defaults unchanged.
+
+Pass the exact candidate supplier checkout to start a new Linux guest with its own Docker engine,
+candidate renderer, loopback listeners, fixture-only `.fixture.example` resolver and CA. No workstation
+paths, Docker socket, trust or ports are shared. The existing supplier reserves a fixed project and
+network and its generator watches Docker events across the engine. No existing engine or context is a fallback.
+
+```sh
+fixture_project=/absolute/qualified-fight-agent-os/bin/project
+fixture_help=$("$fixture_project" --help) &&
+  printf '%s\n' "$fixture_help" | grep -F -- '--ingress-fixture new SUPPLIER-CHECKOUT' &&
+  printf '%s\n' "$fixture_help" | grep -F -- '--ingress-fixture FIXTURE-ID' &&
+  "$fixture_project" --ingress-fixture new "$candidate_supplier"
+```
+
+Record the returned machine ID in the existing Work or QA handoff, even if setup later fails. Attach a
+consumer at its exact committed source; use an approved disposable project with a matching TASK record,
+local tooling profile and declared HTTPS backend. `attach` enrolls a private zone and issues the leaf.
+Use `--main` instead of a TASK to bind only the disposable copy's primary checkout. To test a peer, use
+another slug and attach its own copy to the same fixture.
+
+```sh
+"$fixture_project" --ingress-fixture "$id" attach "$slug" "$consumer_checkout" "$task"
+"$fixture_project" --ingress-fixture "$id" project "$slug" up "$task"
+"$fixture_project" --ingress-fixture "$id" curl "$returned_url"
+```
+
+Run `project`, `local-domain` and `ingress` through the same launcher and ID. For domain plans use the
+fixture root `/home/fight/SLUG` and the exact linked path returned by `attach`, not the original checkout. Use only the URLs returned by startup; resolve them inside the guest and verify TLS with the
+fixture's CA. Run URL clients in the guest, not through workstation DNS or browser trust. `project stop`
+withdraws the selected preview for a restart without shutting down a peer. The original assignment's
+bound `fight_project` tool still owns lifecycle on the original assignment; never use it to substitute for
+a fixture operation or supply publication/retirement inputs for the original source.
+
+Retire on success or failed setup with `"$fixture_project" --ingress-fixture "$id" retire`. Native deletion of
+that exact isolated guest retires all of its source copies, Docker resources, registry, DNS and CA, including
+partial setup. Repeat the same command after interruption; only confirmed absence is a successful repeat.
+If startup stopped before it printed the ID, recover the ID of the printed machine name with `orbctl info`,
+then use that ID. Missing isolation, host tools or a working guest package source is a hold, not authority
+to prepare a shared preview.
+
+### Prepare and retire a disposable QA fixture
+
+Bound QA owns the fixture from setup to retirement. Skip setup if the scenario needs no runtime or matching
+independent evidence already covers it. If setup is needed, use the authority already granted by the TASK and
+operator. Record the reviewed commit, fixture path, saved project installation and supplier in the existing QA
+report outside the checkout before setup. On resume, verify those identities and finish only the outstanding work.
+
+1. **Register the reviewed source.** In the bound project, use its [worktree layout](LOCAL_TOOLING.md#worktree-layout-support)
+   with the slot `qa-task-nnnnn-FULL_OID` and branch `qa/task-nnnnn/FULL_OID`. Use the actual lowercase
+   TASK ID and the full reviewed commit ID. Reuse only the clean, exact registered fixture owned by this QA run.
+   If no fixture is registered there, verify that the exact slot is vacant, unaliased and unregistered,
+   and that any effective checkout hooks are safe for this scope. From outside the fixture:
+
+   - If the ref is unused, create the branch and register the checkout:
+
+     ```sh
+     git -C "$root" worktree add -b "$qa_branch" "$qa_checkout" "$reviewed_oid"
+     ```
+
+   - If this QA run's verified retirement left the branch behind, use the existing QA report to confirm
+     ownership and the original slot. Verify that `refs/heads/$qa_branch` still points to `reviewed_oid` and
+     that no worktree has the branch registered. Attach it to its original slot:
+
+     ```sh
+     git -C "$root" worktree add "$qa_checkout" "$qa_branch"
+     ```
+
+   Here `root` is the bound canonical project root, `qa_branch` and `qa_checkout` are the branch and absolute
+   path above, and `reviewed_oid` is the full reviewed commit. Confirm Git lists that exact path, branch and
+   commit before use. Hold setup if the path or ref is foreign, ambiguous, occupied by another checkout or
+   changed, or if Git refuses the operation. Do not reset or force anything, or alter reviewed files.
+2. **Bind HTTPS only if needed and authorized.** Use [lookup](LOCAL_DOMAINS.md#look-up-one-existing-checkout-binding)
+   on the saved supplier with `--project-root "$root" --worktree "$qa_checkout"`. Reuse a matching owned binding.
+   For an unbound checkout in an already trusted enrollment, use the [domain plan and apply commands](LOCAL_DOMAINS.md#install-and-enroll)
+   with `--project-root "$root" --worktree "$qa_checkout" --task "$task"` on the plan (where `task` is the
+   uppercase TASK ID). Omit `--namespace` so the plan uses the existing enrollment. Verify the plan selects
+   only that checkout in the expected namespace, then apply the exact returned plan path. Do not enroll a new
+   namespace or change shared DNS, trust, certificates, gateway settings or peer services.
+3. **Start and observe.** Use the project's existing fixture-local preparation if needed, then call
+   `fight_project` with `action: "up"` and `qaCheckout` set to the exact absolute path. Pass that same path
+   for `status`, `logs`, `stop` and `down`; omitting it selects the original assignment for ordinary inspection.
+   Open the exact `urls` returned by `up` in the browser and record the destinations and relevant result.
+   Readiness is not a browser observation. Missing authority, supplier capability, trusted namespace or
+   returned URL leaves the affected scenario INCOMPLETE. Name the smallest missing prerequisite and continue
+   independent checks without substituting a shared environment or changing implementation.
+4. **Retire on success or failure, including failed setup.** Preserve evidence outside the fixture. Keep
+   generated files in the fixture's runtime output when supported. If setup or startup wrote disposable
+   settings or dependencies into source, stop the fixture with bound `fight_project` before removing only files
+   verified as created for that fixture. Leave unknown or changed files in place. Call bound `fight_project`
+   with `action: "down"` and the same `qaCheckout` from outside the disposable checkout. Pi supplies retirement
+   inputs; do not set them by hand. Use the result to verify retirement of the runtime, binding and checkout.
+   If interrupted, check the recorded outcome and repeat `down` only for unfinished teardown with the original
+   path and saved installation, even if source has already gone. Record completed steps and any held step in
+   the existing QA report. Do not use another executor or bypass a cleanup hold.
 
 ## Cut over at a safe boundary
 

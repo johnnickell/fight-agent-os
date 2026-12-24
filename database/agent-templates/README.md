@@ -4,7 +4,7 @@ This is the current eight-template **authoring catalog**. [TASK-00248](../../pla
 records acceptance of the [historical revision-2 catalog](#publication-and-acceptance-boundary).
 [TASK-00818](../../planning/tasks/00818-TASK.md) updates the [QA Engineer prompt](qa-engineer.md#role-prompt)
 in specification revision 3. The historical acceptance does not cover that update or approve the current
-catalog as seed input for [TASK-00299](../../planning/tasks/00299-TASK.md).
+catalog as seed input for [TASK-00299](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00299-TASK.md).
 
 The catalog is not a runtime registry, seed command, installed profile, Agent or grant.
 No loader consumes these files today.
@@ -30,7 +30,7 @@ Authorities: [Team roles](../../docs/engineering/TEAM.md),
 [WF-015](../../planning/wayfinder/tickets/WF-015-define-coordinated-task-authority-protocol.md), and their
 accepted amendments in [TICKET-00034](../../planning/tickets/00034-TICKET.md) and
 [EPIC-00006](../../planning/epics/00006-EPIC.md). Architect is a Senior Engineer specialization, not a
-separate identity. [Triage](../../planning/tasks/00200-TASK.md) is a separately approved extension, not a
+separate identity. [Triage](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00200-TASK.md) is a separately approved extension, not a
 ninth member of this required catalog.
 
 Source inspection at `0bd021867406f29a69077efa3916e17c7a86a32b` found no managed Agent-template identities
@@ -82,7 +82,7 @@ or Swagger access merely because those definitions exist. The necessary fine-gra
 Planning, Workflow, file, check, report and delivery requests below are not resolved to eligible Permission
 IDs/revisions here. Protected-tier administrative permissions are not substitutes for missing Agent requests.
 
-[TASK-00249](../../planning/tasks/00249-TASK.md) must resolve the **entire** requested set, exact scope,
+[TASK-00249](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00249-TASK.md) must resolve the **entire** requested set, exact scope,
 current eligible `ADMIN_SAFE` Permission IDs/revisions, resource identities/revisions/origins and model references
 through their owners, denying missing/ineligible/ambiguous inputs rather than dropping them. Actual Agents receive
 direct Permissions only through Access Control and assignment/provisioning owners. Delegated authority is capped

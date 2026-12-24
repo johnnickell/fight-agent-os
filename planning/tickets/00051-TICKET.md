@@ -2,7 +2,7 @@
 id: TICKET-00051
 epic: EPIC-00012
 title: Classify a selected TASK for routing
-status: ready-for-agent
+status: wontfix
 ---
 
 # Classify a selected TASK for routing
@@ -70,9 +70,7 @@ receipts. The recipient must revalidate current grants and eligibility before st
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00200](../tasks/00200-TASK.md) | Diagnose selected TASKs through a permission-limited Triage profile | needs-info |
-| [TASK-00201](../tasks/00201-TASK.md) | Classify every selected TASK with bounded Jev and safe fallback | ready-for-agent |
-| [TASK-00202](../tasks/00202-TASK.md) | Resolve material classification conflicts with human disposition | ready-for-agent |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -85,9 +83,9 @@ was created by approving the requirement.
 
 ### Approved TASK decomposition — 2026-10-10
 
-John approved [TASK-00200 — Diagnose selected TASKs through a permission-limited Triage profile](../tasks/00200-TASK.md),
-[TASK-00201 — Classify every selected TASK with bounded Jev and safe fallback](../tasks/00201-TASK.md), and
-[TASK-00202 — Resolve material classification conflicts with human disposition](../tasks/00202-TASK.md).
+John approved [TASK-00200 — Diagnose selected TASKs through a permission-limited Triage profile](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00200-TASK.md),
+[TASK-00201 — Classify every selected TASK with bounded Jev and safe fallback](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00201-TASK.md), and
+[TASK-00202 — Resolve material classification conflicts with human disposition](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00202-TASK.md).
 TASK-00200 depends on canonical eligibility (TASK-00096) and remains `needs-info` until the still-unplanned
 TICKET-00034 template implementation can be identified and qualified; no fictional blocker ID was assigned.
 TASK-00201 depends on TASK-00200 and the bounded Jev capability (TASK-00159); TASK-00202 depends on TASK-00201.

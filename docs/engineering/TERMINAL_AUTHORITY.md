@@ -70,7 +70,7 @@ effects and reconciles in-flight work. Execution rights confer no policy-managem
 existing grant. Humans and Agents may separately perform Repository configuration operations when granted the
 required Permissions and Repository access; likely read-only Agent assignments are not a capability restriction.
 Those Repository rights do not confer installation-policy management or inherited administrator authority; use
-[the explicit management boundary](../../planning/tasks/00496-TASK.md#approved-management-authority).
+[the explicit management boundary](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00496-TASK.md#approved-management-authority).
 A relevance judgment grants no Permission. MCP transports the same application checks; it is not authority itself.
 
 This is the required design for TASK-00139 and its consumers, not an installed policy or a claim of qualified

@@ -41,4 +41,4 @@ Compare one-worker and parallel answers on the same evidence. Repeat a mixed-pro
 
 ## Decisions and progress
 
-Keep the [file-based bridge](../tasks/00730-TASK.md) compatible. Qualifying hosted tools and scheduling recurring audits are separate decisions.
+Keep the [file-based bridge](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00730-TASK.md) compatible. Qualifying hosted tools and scheduling recurring audits are separate decisions.

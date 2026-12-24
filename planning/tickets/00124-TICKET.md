@@ -110,7 +110,6 @@ exists; missing production-specific evidence blocks only dependent production re
 | ID | Title | Status |
 |---|---|---|
 | [TASK-00529](../tasks/00529-TASK.md) | Back up and restore coherent staging state | ready-for-agent |
-| [TASK-00530](../tasks/00530-TASK.md) | Recover production state through Managed PostgreSQL and Spaces | ready-for-agent |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -127,7 +126,7 @@ target probes and independent acceptance remain delivery work.
 | Slice | Accepted TASK | Blockers | Delivered outcome |
 |---|---|---|---|
 | A | [TASK-00529 — Back up and restore coherent staging state](../tasks/00529-TASK.md) | TASK-00525, TASK-00093 | Actual consistent staging capture, protected Spaces points, isolated usable Planning/file restoration, independent human recovery access and measured loss/time/cost |
-| B | [TASK-00530 — Recover production state through Managed PostgreSQL and Spaces](../tasks/00530-TASK.md) | TASK-00529, TASK-00528 | Actual managed-production integration, coherent isolated restoration, qualified mail/provider suppression and owner reconciliation, exact approvals and resource disposition |
+| B | [TASK-00530 — Recover production state through Managed PostgreSQL and Spaces](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00530-TASK.md) | TASK-00529, TASK-00528 | Actual managed-production integration, coherent isolated restoration, qualified mail/provider suppression and owner reconciliation, exact approvals and resource disposition |
 
 Both are `feature` TASKs, `ready-for-agent` when their dependencies permit, with blank PR fields. Each owns
 a complete capture-and-restore path and its target evidence, not a layer-only component, documentation-only change

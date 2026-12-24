@@ -2,7 +2,7 @@
 id: TICKET-00082
 epic: EPIC-00018
 title: Publish and maintain the immutable maintainer handoff
-status: ready-for-agent
+status: wontfix
 ---
 
 # Publish and maintain the immutable maintainer handoff
@@ -92,7 +92,7 @@ transaction/outbox, automatic notification system or guarantee of exactly-once e
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00308](../tasks/00308-TASK.md) | Publish the immutable qualified reference bundle to the five starter maintainers | needs-info |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -103,14 +103,14 @@ immutable archive and authenticated controlled-access distribution direction. Co
 [EPIC-00018](../epics/00018-EPIC.md)'s post-qualification, independent-starter ownership boundary. No artifact
 was assembled/published, recipient access changed or maintainer contacted during decomposition.
 
-TICKET-00080 now maps [TASK-00305](../tasks/00305-TASK.md)'s complete exact-subject coverage assessment. Its final
+TICKET-00080 now maps [TASK-00305](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00305-TASK.md)'s complete exact-subject coverage assessment. Its final
 qualified matrix and approved operation dispositions are a publication prerequisite, not status inferred from
 closed EPICs or an internal draft. Preserve actual/reused evidence identity and refresh affected claims if the
 package/lock/consumer/API/configuration subject changes before packaging. TASK-00305 does not itself assemble or
 publish a bundle, settle recipient access or approve exclusions. This TICKET retains those existing delivery
 boundaries; publication is not a reverse prerequisite for coverage accounting.
 
-TICKET-00081 now maps [TASK-00307](../tasks/00307-TASK.md)'s coherent backend/API/browser reference set after
+TICKET-00081 now maps [TASK-00307](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00307-TASK.md)'s coherent backend/API/browser reference set after
 TASK-00305. Consume its exact qualified code/scenario subjects, private export source/content hashes, actual
 viewer pairing and redacted UI guidance. The exporter's bounded digest does not qualify the whole consumer, and
 local ignored output alone is not a delivered artifact. This TICKET retains immutable packaging, recipient access,
@@ -118,7 +118,7 @@ publication and successor handling; it does not introduce another viewer, refere
 
 ### Approved TASK decomposition
 
-The maintainer approved [TASK-00308](../tasks/00308-TASK.md), **Publish the immutable qualified reference bundle
+The maintainer approved [TASK-00308](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00308-TASK.md), **Publish the immutable qualified reference bundle
 to the five starter maintainers**, as one unranked chore blocked only by TASK-00307. TASK-00305's complete coverage
 is already upstream; no redundant or reverse dependencies are added. Keep `needs-info` for actual channel,
 publisher authority, recipient identities/access and retention selection/verification, with inherited holds intact.

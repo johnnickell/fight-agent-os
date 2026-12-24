@@ -2,7 +2,7 @@
 id: TICKET-00090
 epic: EPIC-00006
 title: Run and recover authorized durable Agent conversations
-status: ready-for-agent
+status: wontfix
 ---
 
 # Run and recover authorized durable Agent conversations
@@ -124,13 +124,7 @@ state and the selected transcript runtime explicitly; no dual writer or claim of
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00348](../tasks/00348-TASK.md) | Record bounded assignments and conversation identities | ready-for-agent |
-| [TASK-00349](../tasks/00349-TASK.md) | Persist input and fence original attempts | ready-for-agent |
-| [TASK-00350](../tasks/00350-TASK.md) | Open and fence protected runtime sessions | needs-info |
-| [TASK-00351](../tasks/00351-TASK.md) | Execute admitted turns through one protected runtime | ready-for-agent |
-| [TASK-00352](../tasks/00352-TASK.md) | Attach and inspect the same conversation | ready-for-agent |
-| [TASK-00353](../tasks/00353-TASK.md) | Stop and recover original conversation work | ready-for-agent |
-| [TASK-00354](../tasks/00354-TASK.md) | Retain and narrowly redact protected conversation content | ready-for-agent |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -155,13 +149,13 @@ identity, attempt and host contracts stay independent of completed provider-driv
 
 | Slice | Accepted owner | Delivered boundary |
 |---|---|---|
-| A | [TASK-00348](../tasks/00348-TASK.md) | Explicit bounded assignment and stable conversation identity without launch |
-| B | [TASK-00349](../tasks/00349-TASK.md) | Durable input/original attempts, single-owner fences and early cancellation/recovery state participants |
-| C | [TASK-00350](../tasks/00350-TASK.md) | Actual protected runtime/storage opening and session/host acting-window adapter |
-| D | [TASK-00351](../tasks/00351-TASK.md) | One production protected turn invocation path for independent provider integration |
-| E | [TASK-00352](../tasks/00352-TASK.md) | Same-conversation terminal/API attachment and owner-first history resynchronization |
-| F | [TASK-00353](../tasks/00353-TASK.md) | Actual stop/background-work/checkpoint/original-effect recovery and lineage primitives |
-| G | [TASK-00354](../tasks/00354-TASK.md) | Protected retention/holds, eligible cleanup and narrowly authorized redaction |
+| A | [TASK-00348](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00348-TASK.md) | Explicit bounded assignment and stable conversation identity without launch |
+| B | [TASK-00349](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00349-TASK.md) | Durable input/original attempts, single-owner fences and early cancellation/recovery state participants |
+| C | [TASK-00350](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00350-TASK.md) | Actual protected runtime/storage opening and session/host acting-window adapter |
+| D | [TASK-00351](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00351-TASK.md) | One production protected turn invocation path for independent provider integration |
+| E | [TASK-00352](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00352-TASK.md) | Same-conversation terminal/API attachment and owner-first history resynchronization |
+| F | [TASK-00353](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00353-TASK.md) | Actual stop/background-work/checkpoint/original-effect recovery and lineage primitives |
+| G | [TASK-00354](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00354-TASK.md) | Protected retention/holds, eligible cleanup and narrowly authorized redaction |
 
 TASK-00348 consumes TASK-00339/00253/00258/00234; TASK-00349 consumes TASK-00348/00340/00341. TASK-00350 consumes
 TASK-00349/00321/00138 and remains `needs-info` for precise reusable protected host/broker and operational storage/

@@ -2,7 +2,7 @@
 id: TICKET-00076
 epic: EPIC-00017
 title: Author and publish reviewed template revisions
-status: ready-for-agent
+status: wontfix
 ---
 
 # Author and publish reviewed template revisions
@@ -84,8 +84,7 @@ memory-only client state. Required revision/audit effects are atomic; no externa
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00300](../tasks/00300-TASK.md) | Author and publish human-reviewed Agent templates | needs-info |
-| [TASK-00301](../tasks/00301-TASK.md) | Review ancestor updates and restore retained template revisions | ready-for-agent |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -97,7 +96,7 @@ Approved as area 2 of EPIC-00017's five-TICKET split. Depends on
 [ADR 0001](../adr/0001-application-ownership-and-orchestration.md) preserves Harness versus AccessControl
 ownership. No template revision, browser editor or publication was implemented here.
 
-TICKET-00075 now maps [TASK-00299](../tasks/00299-TASK.md)'s single protected initialization/inspection and
+TICKET-00075 now maps [TASK-00299](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00299-TASK.md)'s single protected initialization/inspection and
 immutable database-template authority. Consume its approved managed `MANAGE_AGENT_TEMPLATES` SUPER_ADMIN_ONLY
 Permission through managed Super Admin and the same store/current-selection contracts, not a second catalog or
 policy. Its source-writer transition must be qualified before publication is enabled; its required resource/
@@ -108,11 +107,11 @@ prerequisite. This TICKET retains actual browser publication, history/rollback/a
 
 The maintainer approved two dependency-ordered vertical features, both unranked:
 
-- [TASK-00300](../tasks/00300-TASK.md): human browse/create/revise/review/publish through a complete browser/API
+- [TASK-00300](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00300-TASK.md): human browse/create/revise/review/publish through a complete browser/API
   path, with history/diff, authorized Agent impact and fresh-query recovery. Blocked by TASK-00249,
   TASK-00259 and TASK-00051; TASK-00299's database authority is upstream. Status `needs-info` until complete
   unpublished-candidate validation and final reference/expected-state/required-audit composition are qualified.
-- [TASK-00301](../tasks/00301-TASK.md): explicit retained-revision restoration and exact old-ancestor/new-ancestor/
+- [TASK-00301](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00301-TASK.md): explicit retained-revision restoration and exact old-ancestor/new-ancestor/
   custom review through that same publication boundary. Status `ready-for-agent`, blocked by TASK-00300 and its
   inherited holds. Keeping current mutates nothing; accepting changes never silently updates existing Agents.
 
@@ -133,7 +132,7 @@ approved TASK decompositions, not runtime acceptance. This map's planning is com
 managed review planning. Priorities, active work and the terminal-first milestone are unchanged.
 Next: `/skill:next` for read-only Board routing.
 
-TICKET-00077 now maps [TASK-00302](../tasks/00302-TASK.md)'s real AI suggestion → human prompt/Permission edits →
+TICKET-00077 now maps [TASK-00302](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00302-TASK.md)'s real AI suggestion → human prompt/Permission edits →
 explicit publication integration. It consumes TASK-00300 without TASK-00301 and retains its precise provider/
 protected-attempt recovery holds. Human authoring remains independent of AI Feature/provider availability.
 No editor, publication, template selection, Agent/grant/session change or provider effect occurred during planning.

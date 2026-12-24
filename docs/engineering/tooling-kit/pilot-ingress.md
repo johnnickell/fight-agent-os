@@ -2,6 +2,8 @@
 
 Use this procedure under each starter's TASK-00040. It qualifies the existing enrolled website path, not a v3 migration, optional tool routes, private browser smoke, or the hosted PHP installer. Do not use a workstation registry, front door, CA, DNS enrollment, or shared checkout.
 
+For Work or QA against changes to current ingress, use the [disposable ingress command](../PROJECT_ENVIRONMENTS.md#test-ingress-in-a-disposable-fixture). The manual preflight below is for the older starter wrappers and their pinned supplier.
+
 ## Preflight
 
 - Use clean disposable copies of the starter at its exact candidate and Agent OS at a full, qualified Git revision with [lookup, pinned preview and retirement](../LOCAL_DOMAINS.md#look-up-one-existing-checkout-binding). Merged Agent OS `b0894b3549a7ffb12238ecb785b5943ace813843` supplies those interfaces, but not the native Linux owner fix. For a new non-root Linux pilot, use supplier revision `10ede6027cb8bc6f8816d93cf6d2260b0e846b46` from Agent OS PR #586 once available, or a verified descendant. Prepare its stock CLI separately (`sh scripts/runtime-php --version`, from the supplier). Record the exact supplier commit, front-door mode, registry version and UUID. Separately record the starter's PHP tooling pair, API and CLI/provider digests. Neither the PHP action pin nor its kit selects the ingress supplier.

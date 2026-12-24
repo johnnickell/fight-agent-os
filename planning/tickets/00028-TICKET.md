@@ -2,7 +2,7 @@
 id: TICKET-00028
 epic: EPIC-00005
 title: Activate an empty hosted Planning workspace
-status: ready-for-agent
+status: wontfix
 ---
 
 # Activate an empty hosted Planning workspace
@@ -50,12 +50,6 @@ Keep acceptance in the activation record and reviewed PR. No legacy TASK must ex
 | [TASK-00099](../tasks/00099-TASK.md) | Map complete Markdown baseline events | wontfix |
 | [TASK-00100](../tasks/00100-TASK.md) | Rehearse and compare complete PostgreSQL import | wontfix |
 | [TASK-00101](../tasks/00101-TASK.md) | Approve an exact Planning migration rehearsal | wontfix |
-| [TASK-00102](../tasks/00102-TASK.md) | Activate an empty hosted Planning workspace atomically | ready-for-agent |
-| [TASK-00103](../tasks/00103-TASK.md) | Enforce database-only Planning consumers after activation | ready-for-agent |
-| [TASK-00104](../tasks/00104-TASK.md) | Activate hosted Planning for Fight Agent OS and retire its file backlog | ready-for-human |
-| [TASK-00728](../tasks/00728-TASK.md) | Prove empty activation and recovery on staging | ready-for-agent |
-| [TASK-00729](../tasks/00729-TASK.md) | Prepare the retirement of tracked planning documents | ready-for-agent |
-| [TASK-00730](../tasks/00730-TASK.md) | Bridge file-based skills to hosted Planning | ready-for-agent |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -68,10 +62,10 @@ This decision narrows the first release wherever earlier descriptions require th
 
 | Deliver now | When the deferred work becomes necessary |
 |---|---|
-| [User access](../tasks/00498-TASK.md) and the [Pi bridge](../tasks/00730-TASK.md) | Before independent Agent use, qualify signed authentication and typed Agent access in [terminal Start](../tasks/00139-TASK.md). |
-| [Durable evidence references](../tasks/00091-TASK.md) | [Research and prototypes](../tasks/00087-TASK.md) introduce managed files and their retention rules. |
-| [Operate the staging services](../tasks/00525-TASK.md) with direct health and failure inspection | Before [full browser Wayfinder promotion](../tasks/00533-TASK.md), qualify hosted generation and the complete live and archived diagnosis workflow. |
-| [Restore enabled state](../tasks/00529-TASK.md) and prove [production recovery](../tasks/00530-TASK.md) independently | If Agent state or effects exist or cannot be ruled out, require [controlled Agent restoration](../tasks/00233-TASK.md) before resumption. |
+| [User access](../tasks/00498-TASK.md) and the [Pi bridge](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00730-TASK.md) | Before independent Agent use, qualify signed authentication and typed Agent access in [terminal Start](../tasks/00139-TASK.md). |
+| [Durable evidence references](../tasks/00091-TASK.md) | [Research and prototypes](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00087-TASK.md) introduce managed files and their retention rules. |
+| [Operate the staging services](../tasks/00525-TASK.md) with direct health and failure inspection | Before [full browser Wayfinder promotion](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00533-TASK.md), qualify hosted generation and the complete live and archived diagnosis workflow. |
+| [Restore enabled state](../tasks/00529-TASK.md) and prove [production recovery](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00530-TASK.md) independently | If Agent state or effects exist or cannot be ruled out, require [controlled Agent restoration](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00233-TASK.md) before resumption. |
 
 Prove one delivery on staging with a second Project still using files. Require the same task, revision
 and recorded PR outcome in a fresh session. Keep independent Review and QA, human merge and explicit
@@ -80,7 +74,7 @@ authorized by this decision. Keep the deferred outcomes in the handoff before re
 
 ### Incoming new-Project authority capability gap
 
-[TASK-00102](../tasks/00102-TASK.md) supplies the existing-Project operation. [TASK-00422](../tasks/00422-TASK.md)
+[TASK-00102](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00102-TASK.md) supplies the existing-Project operation. [TASK-00422](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00422-TASK.md)
 and [TASK-00425](../tasks/00425-TASK.md) must still qualify a newly created Project, including registration,
 configuration and first context. Allocation alone does not settle their holds or grant either operation.
 

@@ -2,7 +2,7 @@
 id: TICKET-00025
 epic: EPIC-00005
 title: Resolve versioned Project context
-status: ready-for-agent
+status: wontfix
 ---
 
 # Resolve versioned Project context
@@ -75,10 +75,7 @@ unnecessary identifiers do not enter prompt projections.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00081](../tasks/00081-TASK.md) | Version Project configuration and rollback | ready-for-agent |
-| [TASK-00082](../tasks/00082-TASK.md) | Resolve deterministic Project context snapshots | ready-for-agent |
-| [TASK-00083](../tasks/00083-TASK.md) | Record narrowing context choices | ready-for-agent |
-| [TASK-00084](../tasks/00084-TASK.md) | Enforce snapshot drift and unavailable-authority boundaries | ready-for-agent |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress

@@ -2,7 +2,7 @@
 id: TICKET-00166
 epic: EPIC-00032
 title: Save web appearance as a user preference
-status: ready-for-agent
+status: wontfix
 ---
 
 # Save web appearance as a user preference
@@ -35,7 +35,7 @@ Show that the saved choice persists across fresh browser sessions for the same a
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00715](../tasks/00715-TASK.md) | Persist the web theme choice per signed-in user | ready-for-agent |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress

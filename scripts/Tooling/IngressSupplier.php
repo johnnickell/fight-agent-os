@@ -25,7 +25,14 @@ final class IngressSupplier
         $entries = Native::registrations($source);
         Native::require($entries !== [], 'Ingress supplier has no native Git registration');
 
-        return CheckoutSelection::main($source, $entries[0]['path']);
+        $root = CheckoutSelection::main($source, $entries[0]['path']);
+        $expected = getenv('FIGHT_INGRESS_SUPPLIER');
+        Native::require(
+            $expected === false || $expected === $root,
+            'Ingress executable resolves to a different supplier; use the exact supplier bin/ command'
+        );
+
+        return $root;
     }
 
     /**

@@ -1,5 +1,23 @@
 # Project TASK startup and retirement
 
+## Disposable ingress verification
+
+![The worker selects a guest that owns the supplier, engine, DNS and trust; no call reaches shared ingress](disposable-ingress.png)
+
+**Existing implementation at `abda004abb5281204ae6fa6dad4fe1dd14d237bb`.**
+[Editable Python](disposable-ingress.py) · [Fixture runbook](../PROJECT_ENVIRONMENTS.md#test-ingress-in-a-disposable-fixture).
+Use `git show abda004abb5281204ae6fa6dad4fe1dd14d237bb:<path>` to retrieve the exact source.
+
+| Step | Source and effect |
+|---|---|
+| 1 | [`bin/project`](../../../bin/project) directs `--ingress-fixture` to [`scripts/ingress-fixture`](../../../scripts/ingress-fixture). `owned` checks the machine's identity and isolation before `transfer` copies committed Git objects. It does not operate on the original checkout. |
+| 2 | The guest-side command checks its supplier paths and Docker destination. It calls the candidate's `local-domain`, `ingress` and `project` commands for enrollment, startup and verification. [`IngressSupplier::root`](../../../scripts/Tooling/IngressSupplier.php) refuses a mismatched explicit supplier. |
+| 3–4 | [`ProjectEnvironment::run`](../../../scripts/Runtime/ProjectEnvironment.php) returns verified URLs. The worker passes one to the separate `curl` action, which resolves it inside the guest and uses the fixture CA. |
+| Retirement | The fixture command checks the original machine ID and asks OrbStack to delete that guest. It does not retire an original project assignment or use shared ingress. |
+
+This is a source trace of the fixture boundary, not acceptance evidence. It omits package preparation,
+application-specific checks and the ordinary private and established preview paths.
+
 ## Published TASK cleanup
 
 ![Selected Compose teardown, optional route retirement, Worktrunk removal and retry](published-cleanup.png)

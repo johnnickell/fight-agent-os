@@ -298,30 +298,30 @@ On 2026-10-08 John separately approved the six-TICKET decomposition for this sel
 - [TICKET-00045 — Assess PHPUnit test usefulness](../tickets/00045-TICKET.md)
 
 All six requirements are accepted. On 2026-10-08 John separately approved TICKET-00040's
-[TASK-00164](../tasks/00164-TASK.md), [TASK-00165](../tasks/00165-TASK.md),
-[TASK-00166](../tasks/00166-TASK.md) and [TASK-00167](../tasks/00167-TASK.md) for required checkpoints, optional
+[TASK-00164](../tasks/00164-TASK.md), [TASK-00165](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00165-TASK.md),
+[TASK-00166](../tasks/00166-TASK.md) and [TASK-00167](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00167-TASK.md) for required checkpoints, optional
 selection, selective repair and retention/holds. Pi 1.1.0 is the explicitly confirmed target. These TASKs remain
 unranked, with recorded capability blockers; the original six first-milestone TASKs retain their scope and priority.
 John subsequently approved TICKET-00041's [TASK-00168](../tasks/00168-TASK.md),
-[TASK-00169](../tasks/00169-TASK.md) and [TASK-00170](../tasks/00170-TASK.md) for deterministic safe compaction,
+[TASK-00169](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00169-TASK.md) and [TASK-00170](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00170-TASK.md) for deterministic safe compaction,
 every-turn Jev evaluation and history/incident inspection, also targeting Pi 1.1.0 and remaining unranked.
-On 2026-10-09 John approved TICKET-00042's [TASK-00171](../tasks/00171-TASK.md),
-[TASK-00172](../tasks/00172-TASK.md) and [TASK-00173](../tasks/00173-TASK.md) for authenticated first-party typed
+On 2026-10-09 John approved TICKET-00042's [TASK-00171](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00171-TASK.md),
+[TASK-00172](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00172-TASK.md) and [TASK-00173](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00173-TASK.md) for authenticated first-party typed
 judgments, many-file resumable investigations and evidence/context/authority-bound reuse. They target Pi 1.1.0,
 remain unranked and preserve the shared evaluator/source-policy dependencies. Required actual MCP authority is an
 implementation deliverable; local tools alone do not establish it.
-On 2026-10-09 John approved TICKET-00043's [TASK-00174](../tasks/00174-TASK.md),
-[TASK-00175](../tasks/00175-TASK.md), [TASK-00176](../tasks/00176-TASK.md) and [TASK-00177](../tasks/00177-TASK.md)
+On 2026-10-09 John approved TICKET-00043's [TASK-00174](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00174-TASK.md),
+[TASK-00175](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00175-TASK.md), [TASK-00176](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00176-TASK.md) and [TASK-00177](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00177-TASK.md)
 for caller-preserving MCP composition, qualified repository analysis, fresh application inspection and constrained
 SQL. The latter three independently consume composition; all target Pi 1.1.0 and remain unranked. Production/replica
 qualification is route-specific and grants no access or provisioning authority through planning.
-On 2026-10-09 John approved TICKET-00044's [TASK-00178](../tasks/00178-TASK.md),
-[TASK-00179](../tasks/00179-TASK.md) and [TASK-00180](../tasks/00180-TASK.md) for automatic pre-handoff quality
+On 2026-10-09 John approved TICKET-00044's [TASK-00178](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00178-TASK.md),
+[TASK-00179](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00179-TASK.md) and [TASK-00180](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00180-TASK.md) for automatic pre-handoff quality
 assessment, qualified refresh/reuse and independent reviewer follow-ups. All target Pi 1.1.0 and remain unranked;
 actual automatic hooks and all rubric anchors require qualification. Scores stay advisory, gaps remain explicit
 and findings require independent source evidence.
-On 2026-10-09 John approved TICKET-00045's [TASK-00181](../tasks/00181-TASK.md),
-[TASK-00182](../tasks/00182-TASK.md) and [TASK-00183](../tasks/00183-TASK.md) for changed-case usefulness,
+On 2026-10-09 John approved TICKET-00045's [TASK-00181](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00181-TASK.md),
+[TASK-00182](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00182-TASK.md) and [TASK-00183](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00183-TASK.md) for changed-case usefulness,
 explicitly scoped whole-suite architectural assessment and context-sensitive refresh/reuse. All target Pi 1.1.0
 and remain unranked. Typed criterion outcomes, case/dataset coverage and independent verification remain distinct
 from execution evidence; no implicit test execution, mutation tooling or automatic test changes are introduced.
@@ -337,8 +337,8 @@ rank/start implementation or claim that older EPIC requirements and other map ha
 
 After the Jev handoff, the maintainer explicitly selected [TICKET-00034](../tickets/00034-TICKET.md) and approved
 [TASK-00248](../tasks/00248-TASK.md) for reviewed eight-role specifications,
-[TASK-00249](../tasks/00249-TASK.md) for exact authorized profile resolution and
-[TASK-00250](../tasks/00250-TASK.md) for immutable role-session integration. The last two retain explicit
+[TASK-00249](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00249-TASK.md) for exact authorized profile resolution and
+[TASK-00250](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00250-TASK.md) for immutable role-session integration. The last two retain explicit
 `needs-info` for actual template database, resource/model, session/snapshot and named-Agent primitives. Triage
 remains TASK-00200's separate extension. TASK-00200/00206/00247 now name the applicable concrete template/profile
 prerequisites without clearing their real remaining runtime holds or changing role-journey ownership.

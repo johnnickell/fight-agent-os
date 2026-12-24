@@ -2,7 +2,7 @@
 id: TICKET-00069
 epic: EPIC-00015
 title: Confirm email change explicitly and return to login
-status: ready-for-agent
+status: wontfix
 ---
 
 # Confirm email change explicitly and return to login
@@ -73,8 +73,7 @@ not authorize other commands, including reset or fresh login.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00288](../tasks/00288-TASK.md) | Open confirmation links without changing account state | ready-for-agent |
-| [TASK-00289](../tasks/00289-TASK.md) | Confirm explicitly and return to fresh login | ready-for-agent |
+| None | — | — |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -87,9 +86,9 @@ credential, then returns to [TICKET-00017](00017-TICKET.md)'s login or
 sessions and client authority. Neither the safe landing nor the product confirmation was implemented by this
 planning record.
 
-TICKET-00066's approved [TASK-00275](../tasks/00275-TASK.md) supplies atomic completion-notice capture,
+TICKET-00066's approved [TASK-00275](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00275-TASK.md) supplies atomic completion-notice capture,
 including TASK-00274's original-recipient binding and TASK-00273's still-unresolved supported contract;
-[TASK-00277](../tasks/00277-TASK.md) supplies qualified operational notice recovery. Map those concrete
+[TASK-00277](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00277-TASK.md) supplies qualified operational notice recovery. Map those concrete
 prerequisites alongside TICKET-00068's allocated credential primitives in the approved TASK split below. Its safe GET,
 explicit submit, public credential transport, session/client invalidation and login return remain owned here.
 The lower-level notice primitives do not depend on this completed browser journey. Actual provider delay never
@@ -123,8 +122,8 @@ credential/provider/recovery and authentication boundaries rather than adding a 
 
 | TASK | Outcome | Blockers and holds |
 |---|---|---|
-| [TASK-00288](../tasks/00288-TASK.md) | Open confirmation links without changing account state | TASK-00285 and TASK-00051; ready behind unfinished producer/public-frame foundations |
-| [TASK-00289](../tasks/00289-TASK.md) | Confirm explicitly and return to fresh login | TASK-00288, TASK-00275, TASK-00277, TASK-00287, TASK-00282 and TASK-00063; waits for notice capture and operational qualification |
+| [TASK-00288](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00288-TASK.md) | Open confirmation links without changing account state | TASK-00285 and TASK-00051; ready behind unfinished producer/public-frame foundations |
+| [TASK-00289](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00289-TASK.md) | Confirm explicitly and return to fresh login | TASK-00288, TASK-00275, TASK-00277, TASK-00287, TASK-00282 and TASK-00063; waits for notice capture and operational qualification |
 
 TASK-00288 consumes the fixed producer path/encoding and reuses TASK-00043's qualified fragment bootstrap through
 the existing public frame. Capture is bounded, volatile and promptly removed from history before ordinary page

@@ -20,8 +20,7 @@ verify the exact approved TASK and blockers (a TICKET alone cannot start work). 
 use the command and matching runbook Pi resolves from the [saved installation decision](../../../docs/engineering/PROJECT_ENVIRONMENTS.md#select-the-installation-for-isolated-builds),
 not a new choice from PATH or the historical intake context.
 For an unregistered project, use [its checkout rules](../../../docs/engineering/EXECUTION.md#branches-and-commits).
-Identify the [current deliverable and checks](../../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable).
-Give Work the comparison ref and verification goal; it resolves prerequisites, not a default application setup.
+Give Work the comparison ref and [checks for this deliverable](../../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable); it resolves prerequisites.
 
 In Pi's exact private run directory (or `.runs/build/<TASK-ID>/<run>/` for direct preparation), write `context.md`
 with resolved target facts and an `origin: ` URL, and `ledger.md` with the request, separate `- Operator limit:`
@@ -54,16 +53,15 @@ Missing support holds dispatch; use [safe-boundary adoption](../../../harness/pi
 
 Check actual settled reports/handoffs and live state: exact TASK, branch, base/head, independence, coverage,
 verdict, findings and limits. SDK completion is not acceptance; an older pass cannot override a current failure.
-Apply [gate evidence reuse](../../../docs/engineering/EXECUTION.md#gate-evidence-reuse), not another gate per role.
+[Reuse gate evidence](../../../docs/engineering/EXECUTION.md#gate-evidence-reuse) and [decline unsupported extra checks](../../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable) before assigning work.
 
 - **Engineer:** committed Work and qualifying verification → fresh independent Standards and Spec Review.
 - **Review:** current ACCEPT with both assessments → applicable [independent QA](../../../docs/engineering/QA.md#applicability).
   Incomplete pair → [focused Review recovery](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery).
 - **QA:** PASS or justified criterion-specific N/A → authorized Land. INCOMPLETE needs [evidence recovery](../../../docs/engineering/QA.md#recover-missing-evidence)
   or a recorded [scenario exclusion](../../../harness/pi/SUBAGENTS.md#local-verification-decisions), not a guessed pass.
-- **Review revise:** use the [finding standard](../../../docs/engineering/REVIEW.md#findings-and-verdict) before
-  assigning repair or requesting more repairs. Route unsupported blockers to focused `reviewRetry`, and required
-  evidence gaps to the evidence owner. On resume read the current dispositions, including what cleared prior claims.
+- **Review revise:** use the [finding standard](../../../docs/engineering/REVIEW.md#findings-and-verdict) to route unsupported
+  blockers to `reviewRetry` and required gaps to the evidence owner. On resume read what cleared prior claims.
 - **Demonstrated defect:** assign bounded Work with the current finding IDs and original
   [repair accounting](../../../harness/pi/SUBAGENTS.md#dispatch-one-stage).
 - **Hosted prerequisite:** only if required and authorized, assign [non-repair Work](../work/SKILL.md#supply-a-publication-prerequisite)

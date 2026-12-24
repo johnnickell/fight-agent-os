@@ -26,7 +26,7 @@ the logged-in user's own key, with honest usage and independently scoped allowan
 - Map proposed amendments to [TICKET-00089](../../tickets/00089-TICKET.md), its existing provider TASKs and
   [TICKET-00104](../../tickets/00104-TICKET.md)/TASK-00428; check inherited browser Planning/instruction consumers.
   Preserve local Pi/development providers; no need to configure both provider paths for browser launch.
-- Reuse [TICKET-00098](../../tickets/00098-TICKET.md)/[TASK-00399](../../tasks/00399-TASK.md). Identify the exact
+- Reuse [TICKET-00098](../../tickets/00098-TICKET.md)/[TASK-00399](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00399-TASK.md). Identify the exact
   supported safe source and protected refresh responsibility, or retain the source/owner gap explicitly.
   No fabricated supplier ID, credential scraping, inferred local-usage subtraction or unavailable-only completion.
 - Keep explicit bounded refresh separate from passive reads/reconnects. Preserve original operation identity,
