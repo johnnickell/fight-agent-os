@@ -159,7 +159,9 @@ dependents reconciled.
 Every binding defaults to off, including existing TASK bindings. The primary name is `https://mail.local.{domain}`;
 for `https://{wt-slug}.local.{domain}`, the inbox is `https://mail-{wt-slug}.local.{domain}`.
 For an assigned app whose runtime already supports inboxes, `mail-` prefixes its full app label, if the
-result fits DNS limits. A generic project preview does not offer Mailpit.
+result fits DNS limits. Standalone `ingress preview` does not offer Mailpit. Managed `fight-project up`
+offers it when the selected checkout [declares a Mailpit endpoint](PROJECT_ENVIRONMENTS.md#supply-selected-inputs-to-compose)
+and has a current grant.
 Before applying the first worktree inbox choice (`on` or `off`), follow the
 [ingress rollout order](LOCAL_INGRESS.md#mailpit-inboxes). Older registry readers reject a worktree inbox
 setting even when it is off, so update the operator and consumer readers and the matching supplier before apply.
@@ -169,16 +171,14 @@ also add `--project-root /absolute/canonical/app` to `plan`:
 
 ```sh
 ./bin/local-domain plan --worktree /absolute/checkout --task TASK-NNNNN --mailpit on
-./bin/local-domain apply /absolute/path/printed/by/plan.json
 ```
 
 For the primary inbox, use `plan --primary --mailpit on` instead. Confirm the exact checkout, `mailpit_url`,
-and previous and next state before applying. The choice is tied to that binding and native Compose project;
-neither peer checkouts nor ordinary registration inherit or change it. Stop only the selected TLS gateway
-before applying a changed binding. DNS, certificates, trust and running containers are unchanged by apply.
-The runtime must separately offer the inbox; see the [ingress runbook](LOCAL_INGRESS.md#mailpit-inboxes).
+and previous and next state. The choice is tied to that binding and native Compose project; neither peer
+checkouts nor ordinary registration inherit or change it. Use `--mailpit off` with the same selection to
+plan withdrawal of only the inbox grant. For either change, follow [stop, apply and restart](#apply-a-tool-grant-change).
+The runtime must still offer the inbox; see the [Mailpit runbook](LOCAL_INGRESS.md#mailpit-inboxes).
 
-Use the same selection with `--mailpit off` and apply the fresh plan to withdraw only the inbox authorization.
 A normal stop or worktree down withdraws reachability without removing the choice. To remove the whole
 binding instead, follow [explicit retirement](#retire-a-worktree-binding). No alias or custom upstream is accepted.
 
@@ -189,21 +189,35 @@ for that startup. Both are separate from the operator's authorization. No route 
 
 ```sh
 ./bin/local-domain plan --project-root /absolute/canonical/app --primary --tool s3 --tool-state on
-./bin/local-domain apply /absolute/path/printed/by/plan.json
 ```
 
 For a TASK, replace `--primary` with `--worktree /absolute/registered/checkout --task TASK-NNNNN`.
-Check the exact `checkout`, `tool_url`, and previous and next tool URL lists before applying. The primary
-gets `https://s3.local.{domain}` and a TASK gets `https://s3-{wt-slug}.local.{domain}`. An assigned child
-appends its slug before the zone, for example `https://s3-jobs.local.nickell.app` or
-`https://s3-task-00022-a1b2c3d4e5-jobs.local.nickell.app`.
+For Horizon, replace `--tool s3` with `--tool horizon`. Check the exact `checkout`, `tool_url`, and previous
+and next tool URL lists. The primary S3 tool gets `https://s3.local.{domain}` and a TASK gets
+`https://s3-{wt-slug}.local.{domain}`. An assigned child appends its slug before the zone, for example
+`https://s3-jobs.local.nickell.app` or `https://s3-task-00022-a1b2c3d4e5-jobs.local.nickell.app`.
 Names that collide with an app assignment, reservation, or another tool authorization are refused. Mailpit
 keeps its own names and flags. Tool plans accept a single declared label, not an alias, address or port.
 
-Stop the selected gateway before applying a change. To disable just that tool, preview and apply with
-`--tool-state off`; this still works if the project removed the declaration. Restart using the project's
-supported gateway command. Stopping the gateway alone leaves the saved choice intact. See [gateway
-setup and diagnosis](LOCAL_INGRESS.md#named-browser-tools).
+To disable just that tool, plan with `--tool-state off`; this still works if the project removed the
+declaration. For either change, follow [stop, apply and restart](#apply-a-tool-grant-change). See
+[gateway setup and diagnosis](LOCAL_INGRESS.md#named-browser-tools).
+
+### Apply a tool grant change
+
+1. If the selected checkout is running, stop it using the procedure for its gateway. Apply refuses a changed
+   grant while any of that checkout's HTTPS gateways is still running. Stop does not change the saved grant.
+   - **Managed preview:** Run `fight-project SLUG stop TASK-NNNNN` (or `fight-project SLUG stop --main`).
+     This stops the selected Compose project, including the site, named app and tool gateways. Stopping
+     just the tool gateway is not enough. Do not use `down`; keep the checkout, binding and data for restart.
+   - **Application-owned gateway:** Stop only the owning TLS gateway using the project's supported command.
+     For Agent OS Mailpit, use the [application-owned gateway stop](LOCAL_INGRESS.md#mailpit-inboxes).
+2. From the same supplier, run `./bin/local-domain apply /absolute/path/printed/by/plan.json` with the reviewed
+   plan. Apply does not change DNS, certificates, trust or running containers. If it reports a stale plan,
+   make and review a fresh plan for the same checkout before retrying.
+3. After apply succeeds, start the same selection. For managed preview, run `fight-project SLUG up TASK-NNNNN`
+   (or `fight-project SLUG up --main`). It offers only the declared tools with current grants. For an
+   application-owned gateway, use the project's supported startup and any required tool option.
 
 ### Look up one existing checkout binding
 
