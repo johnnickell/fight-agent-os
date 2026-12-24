@@ -111,16 +111,27 @@ report outside the checkout before setup. On resume, verify those identities and
 1. **Register the reviewed source.** In the bound project, use its [worktree layout](LOCAL_TOOLING.md#worktree-layout-support)
    with the slot `qa-task-nnnnn-FULL_OID` and branch `qa/task-nnnnn/FULL_OID`. Use the actual lowercase
    TASK ID and the full reviewed commit ID. Reuse only the clean, exact registered fixture owned by this QA run.
-   For fresh setup, verify the path and ref are unused and any effective checkout hooks are safe for this scope.
-   From outside the fixture, create its native Git registration:
+   If no fixture is registered there, verify that the exact slot is vacant, unaliased and unregistered,
+   and that any effective checkout hooks are safe for this scope. From outside the fixture:
 
-   ```sh
-   git -C "$root" worktree add -b "$qa_branch" "$qa_checkout" "$reviewed_oid"
-   ```
+   - If the ref is unused, create the branch and register the checkout:
+
+     ```sh
+     git -C "$root" worktree add -b "$qa_branch" "$qa_checkout" "$reviewed_oid"
+     ```
+
+   - If this QA run's verified retirement left the branch behind, use the existing QA report to confirm
+     ownership and the original slot. Verify that `refs/heads/$qa_branch` still points to `reviewed_oid` and
+     that no worktree has the branch registered. Attach it to its original slot:
+
+     ```sh
+     git -C "$root" worktree add "$qa_checkout" "$qa_branch"
+     ```
 
    Here `root` is the bound canonical project root, `qa_branch` and `qa_checkout` are the branch and absolute
    path above, and `reviewed_oid` is the full reviewed commit. Confirm Git lists that exact path, branch and
-   commit before use. Never reset an existing ref, assume ownership of an occupied path, or alter reviewed files.
+   commit before use. Hold setup if the path or ref is foreign, ambiguous, occupied by another checkout or
+   changed, or if Git refuses the operation. Do not reset or force anything, or alter reviewed files.
 2. **Bind HTTPS only if needed and authorized.** Use [lookup](LOCAL_DOMAINS.md#look-up-one-existing-checkout-binding)
    on the saved supplier with `--project-root "$root" --worktree "$qa_checkout"`. Reuse a matching owned binding.
    For an unbound checkout in an already trusted enrollment, use the [domain plan and apply commands](LOCAL_DOMAINS.md#install-and-enroll)
