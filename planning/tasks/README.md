@@ -841,6 +841,6 @@
 | [TASK-00836](00836-TASK.md) | Make simplicity the default in Work, Review and Simplify | done | — |
 | [TASK-00837](00837-TASK.md) | Require additional verification to address a concrete risk | done | — |
 | [TASK-00838](00838-TASK.md) | Expose verified relay identity for managed HTTPS previews | ready-for-agent | — |
-| [TASK-00839](00839-TASK.md) | Make QA responsible for preparing and retiring disposable fixtures | ready-for-agent | — |
+| [TASK-00839](00839-TASK.md) | Make QA responsible for preparing and retiring disposable fixtures | done | — |
 | [TASK-00840](00840-TASK.md) | Support private HTTPS tools and multiple named apps per project | ready-for-agent | — |
 <!-- /planning:records -->
