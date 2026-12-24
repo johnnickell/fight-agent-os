@@ -246,7 +246,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 6 | [TASK-00835](00835-TASK.md) | Release the TASK lock when Sync stops or completes | — (standalone bug) | done | — | [PR #650](https://github.com/johnnickell/fight-agent-os/pull/650) |
 | 6 | [TASK-00836](00836-TASK.md) | Make simplicity the default in Work, Review and Simplify | — (standalone chore) | done | — | [PR #649](https://github.com/johnnickell/fight-agent-os/pull/649) |
 | 6 | [TASK-00839](00839-TASK.md) | Make QA responsible for preparing and retiring disposable fixtures | — (standalone chore) | done | — | [PR #657](https://github.com/johnnickell/fight-agent-os/pull/657) |
-| 6 | [TASK-00840](00840-TASK.md) | Support private HTTPS tools and multiple named apps per project | — (standalone chore) | done | — | — |
+| 6 | [TASK-00840](00840-TASK.md) | Support private HTTPS tools and multiple named apps per project | — (standalone chore) | done | — | [PR #663](https://github.com/johnnickell/fight-agent-os/pull/663) |
 | 6 | [TASK-00841](00841-TASK.md) | Isolate ingress fixtures in Work and QA | — (standalone bug) | done | — | [PR #660](https://github.com/johnnickell/fight-agent-os/pull/660) |
 | 7 | [TASK-00007](00007-TASK.md) | Adopt and prove the stable dependency graph | [TICKET-00007 — Stabilize application dependencies and smoke baseline](../tickets/00007-TICKET.md) | done | — | — |
 | 7 | [TASK-00227](00227-TASK.md) | Accept the Agent persistence and restoration design | [TICKET-00059 — Persist and fence current Agent credential operations](../tickets/00059-TICKET.md) | done | — | [PR #507](https://github.com/johnnickell/fight-agent-os/pull/507) |
