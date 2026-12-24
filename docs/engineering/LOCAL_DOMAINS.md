@@ -82,8 +82,9 @@ checkout, never the zone owner's runtime or the shared DNS, trust, or certificat
 
 ### Assign a named app in the zone owner's checkout
 
-Bind the zone owner's primary checkout first. From the supplier checkout, preview and apply a separate
-same-checkout assignment. Only the local operator applies it:
+Bind the zone owner's primary checkout first. From the supplier checkout, preview a separate same-checkout
+assignment. Before applying, check whether the write requires a [registry upgrade](#upgrade-and-hold).
+Only the local operator applies it:
 
 ```sh
 ./bin/local-domain plan --project-root /absolute/zone-owner --app-slug architecture --same-checkout
@@ -131,22 +132,24 @@ checking `previous_host` and `previous_named_apps`. Retirement keeps the zone as
 
 #### Upgrade and hold
 
-Existing v1–v3 registries remain readable. Reading makes no changes: the tools normalize v3's single
-`named_app` assignment to the app collection in memory. The first same-checkout assignment uses v3.
-Applying a second assignment for the same project upgrades the whole registry to v4 and writes all
-same-checkout assignments as `named_apps` lists. It does not rewrite checkout IDs, hosts or tool grants.
+Existing v1–v3 registries remain readable without a write: the tools normalize v3's single `named_app`
+assignment in memory. The first same-checkout assignment upgrades a v1 or v2 registry to v3. Applying a
+second assignment for the same project upgrades the whole registry to v4 and writes all same-checkout
+assignments as `named_apps` lists. It does not rewrite checkout IDs, hosts or tool grants.
 
-Before that apply, coordinate a maintenance window and back up the registry privately. Upgrade **all**
-registry readers, writers, launchers and ingress renderers sharing it. Put the matching supplier template
-into service in its existing front-door mode. For a configured supplier, `apply` checks its local ingress
-configuration before writing v4. That does not check other readers or prove that the running renderer has
-reloaded. Old readers reject v4 and old renderers cannot authorize its managed routes. Stop if a required
-consumer cannot upgrade. Re-preview older plans after the upgrade and qualify any new exact names at the front door. No DNS, CA or leaf change is needed for an enrolled zone.
+Before **either** upgrade, coordinate a maintenance window and back up the registry privately. Upgrade all
+registry readers, writers, launchers and ingress renderers sharing it. Put the matching supplier renderer
+into service in the existing front-door mode before applying. Readers that support only v1/v2 reject v3,
+and their renderers cannot interpret its shared-zone ownership. Refresh any owner gateways that do not
+present their native binding ID before the first v3 assignment. Readers that support only v1–v3 reject
+v4, and their renderers cannot authorize its managed routes. For a configured supplier, `apply` checks its
+local ingress configuration before writing v4. This does not check other readers or prove that the live
+renderer has reloaded. Stop if a required consumer cannot upgrade. Re-preview older plans after the
+upgrade and qualify new exact names at the front door. No DNS, CA or leaf change is needed for an enrolled zone.
 
-Before reverting tooling, check the current version of the shared registry and the installed front door.
-Revert without editing the registry only if the earlier tooling supports both. Once any zone owner has
-written v4 to the shared registry, **hold on compatible tooling**, even if you have not applied the
-assignment you are preparing. If needed, stop the affected previews with their scoped down commands.
+Before reverting tooling, check the current shared registry version and installed front door. **Hold on
+compatible tooling** after either upgrade, even if another zone owner applied it. Revert without editing
+the registry only if the earlier tooling supports both. If needed, stop affected previews with their scoped down commands.
 Do not restore an older snapshot over later bindings or retirement results: that could resurrect a binding
 and discard its proof. Any registry restore needs a separately coordinated maintenance recovery with all
 dependents reconciled.

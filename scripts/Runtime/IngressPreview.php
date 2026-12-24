@@ -127,18 +127,10 @@ final class IngressPreview
             unset($appHosts[$slug]);
         }
         Native::require($appHosts === [], 'Declare each assigned named app in the selected checkout');
-        $tools = $profile['https_tools'] ?? [];
-        Native::require(is_array($tools), 'Invalid HTTPS tool declarations');
         $grants = array_column($binding['tools'] ?? [], 'host', 'name');
         $grants['mailpit'] = $binding['mailpit'] ?? null;
-        // A legacy list declares names for a project-owned gateway, not managed endpoints.
         $endpoints = [];
-        foreach (array_is_list($tools) ? [] : $tools as $name => $declaration) {
-            Native::require(
-                is_string($name) && ($name === 'mailpit' || DomainTool::validName($name)),
-                'Invalid HTTPS tool name'
-            );
-            $backend = self::backend($declaration);
+        foreach (self::toolBackends($profile) as $name => $backend) {
             $endpoint = implode(':', $backend);
             Native::require(
                 !isset($backends[$backend[0]]) && !isset($endpoints[$endpoint]),
@@ -151,6 +143,29 @@ final class IngressPreview
         }
 
         return $routes;
+    }
+
+    /**
+     * Reads managed tool endpoints independently of checkout grants
+     *
+     * @phpstan-param array<string,mixed> $profile
+     * @return array<string,array{string,string,int}>
+     */
+    public static function toolBackends(array $profile): array
+    {
+        $tools = $profile['https_tools'] ?? [];
+        Native::require(is_array($tools), 'Invalid HTTPS tool declarations');
+        // A legacy list declares names for a project-owned gateway, not managed endpoints.
+        $backends = [];
+        foreach (array_is_list($tools) ? [] : $tools as $name => $declaration) {
+            Native::require(
+                is_string($name) && ($name === 'mailpit' || DomainTool::validName($name)),
+                'Invalid HTTPS tool name'
+            );
+            $backends[$name] = self::backend($declaration);
+        }
+
+        return $backends;
     }
 
     /**
@@ -214,9 +229,7 @@ final class IngressPreview
         array $routes
     ): void {
         foreach (array_diff_key(self::overlays($state), $routes) as $suffix => $overlay) {
-            Native::run([...$command, '--file', $overlay, 'rm', '--stop', '--force',
-                self::GATEWAY.$suffix, self::RELAY.$suffix], $target->checkout, $environment);
-            Native::require(unlink($overlay), 'Cannot remove withdrawn preview overlay');
+            self::removeOverlay($target->checkout, $command, $environment, $suffix, $overlay);
         }
     }
 
@@ -480,11 +493,36 @@ final class IngressPreview
             && ($private['external'] ?? false) === false,
             'Preview requires the gateway on shared ingress and the relay on the selected private bridge only'
         );
+        if (!$managed && str_starts_with($suffix, '-app-')) {
+            $legacy = self::overlays($state)['-app'] ?? null;
+            if ($legacy !== null) {
+                // The supplier rejects duplicate claims for a hostname.
+                self::removeOverlay($checkout, $command, $environment, '-app', $legacy);
+            }
+        }
         Native::run(
             [...$preview, 'up', '--detach', '--no-deps', '--force-recreate', $relayService, $gatewayService],
             $checkout,
             $environment
         );
+    }
+
+    /**
+     * Removes one generated pair before forgetting its overlay
+     *
+     * @phpstan-param list<string> $command
+     * @phpstan-param array<string,string>|null $environment
+     */
+    private static function removeOverlay(
+        string $checkout,
+        array $command,
+        ?array $environment,
+        string $suffix,
+        string $overlay
+    ): void {
+        Native::run([...$command, '--file', $overlay, 'rm', '--stop', '--force',
+            self::GATEWAY.$suffix, self::RELAY.$suffix], $checkout, $environment);
+        Native::require(unlink($overlay), 'Cannot remove withdrawn preview overlay');
     }
 
     /**

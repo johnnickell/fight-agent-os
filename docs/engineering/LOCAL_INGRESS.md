@@ -460,10 +460,17 @@ leaf coverage and normal certificate trust. If the name reaches the gateway but 
 check the private `mailcatcher` service readiness and network in that checkout. Send only synthetic mail on
 its private SMTP endpoint when verifying. Never add a host port for either Mailpit UI or SMTP.
 
-To withdraw the inbox while preserving captured mail, stop only the owning TLS gateway (`./bin/runtime
---worktree /absolute/checkout docker compose --profile https stop https` for a worktree; omit `--worktree`
-from main). Preview and apply `--mailpit off` for that binding, then start the app normally. Worktree `down`
-disposes its Mailpit but keeps the opt-in; [explicit retirement](#scoped-task-preparation-and-retirement) also
+To withdraw the inbox while preserving captured mail, use the procedure for its gateway:
+
+- **Managed preview:** Run `fight-project SLUG stop TASK-NNNNN` (or `fight-project SLUG stop --main`).
+  Preview and apply `--mailpit off` for that exact binding, then run `fight-project SLUG up TASK-NNNNN`
+  (or `fight-project SLUG up --main`) to restore its other routes.
+- **Application-owned gateway:** Stop only the owning TLS gateway with `./bin/runtime --worktree
+  /absolute/checkout docker compose --profile https stop https` (omit `--worktree /absolute/checkout`
+  for main). Preview and apply `--mailpit off` for that binding, then start the app normally.
+
+Application-owned worktree `down` disposes its Mailpit but keeps the opt-in;
+[explicit retirement](#scoped-task-preparation-and-retirement) also
 removes the binding. Verify the inbox no longer serves and peers still work. Retire its owned Herd block
 separately if applicable. Do not remove DNS enrollment, trust or a shared project leaf. The supplier does not
 serve HTTP for the inbox; an optional front-door HTTP handler may only redirect to the exact HTTPS origin.

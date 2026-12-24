@@ -253,12 +253,14 @@ final readonly class ProjectCompose
         if ($routes !== [] || IngressPreview::overlays($this->previewState()) !== []) {
             IngressPreview::checkModel($model);
         }
-        foreach ($routes as [, [$service], $tool]) {
-            Native::require(isset($model['services'][$service]), 'Missing preview service: '.$service);
+        foreach (IngressPreview::toolBackends($profile) as [$service]) {
             Native::require(
-                $tool === null || empty($model['services'][$service]['ports']),
+                empty($model['services'][$service]['ports']),
                 'HTTPS tool backends must not publish host ports'
             );
+        }
+        foreach ($routes as [, [$service]]) {
+            Native::require(isset($model['services'][$service]), 'Missing preview service: '.$service);
             if (isset($model['services'][$service]['profiles'][0])) {
                 $profiles[$model['services'][$service]['profiles'][0]] = true;
             }
