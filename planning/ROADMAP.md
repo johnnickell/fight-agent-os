@@ -95,8 +95,9 @@ selection and the original Build for work already underway.
      Do not move existing allocations to adopt the new installation.
    - [TASK-00838](tasks/00838-TASK.md) gives managed previews an optional relay identity so Yii
      TASK-00048 can recognize HTTPS at the application without duplicating Docker discovery.
-   - [TASK-00839](tasks/00839-TASK.md) makes independent QA responsible for preparing and retiring
-     authorized disposable fixtures, including temporary HTTPS bindings in existing namespaces.
+   - Independent QA follows the [disposable fixture procedure](../docs/engineering/PROJECT_ENVIRONMENTS.md#prepare-and-retire-a-disposable-qa-fixture)
+     to prepare and retire authorized fixtures, including temporary HTTPS bindings in existing namespaces
+     ([TASK-00839](tasks/00839-TASK.md)).
    - [TASK-00840](tasks/00840-TASK.md) lets each project register multiple named apps and opt in
      to private HTTPS tools. Main and each isolated checkout can use their own Mailpit and Horizon when provided.
 

@@ -26,8 +26,11 @@ Include required release scenarios and return to that coordinator; TASK routing 
    applicable prior results, and assess the remaining scope without running the excluded scenario.
 2. **Select proportionate scenarios.** [Reuse applicable observations and check consequential gaps](../../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable).
    Follow the [QA scenario scope](../../../docs/engineering/QA.md#scenario-scope) and [visual-evidence rules](../../../docs/engineering/QA.md#visual-evidence).
-   If needed, use [Work's assigned runtime and verified URLs](../../../docs/engineering/PROJECT_ENVIRONMENTS.md#use-from-pi).
-   Separate private smoke from shared routing. Missing setup or identity is INCOMPLETE; do not use another stack.
+   When a required scenario needs a disposable fixture, QA prepares, uses and retires it. For a bound project, follow the
+   [installed runbook's QA fixture procedure](../../../docs/engineering/PROJECT_ENVIRONMENTS.md#prepare-and-retire-a-disposable-qa-fixture).
+   For other runtime checks, use [Work's assigned runtime and verified URLs](../../../docs/engineering/PROJECT_ENVIRONMENTS.md#use-from-pi) if needed.
+   Keep private smoke and shared routing evidence separate. Missing identity or prerequisites leave only the affected
+   scenarios INCOMPLETE; do not substitute another stack or a shared or production fallback.
    Use authorized disposable resources without repeated permission. No global installation or shared stop.
 3. **Exercise the scoped change.** For changed behavior use the real browser/API/CLI/PTY/library/worker interface
    or exercise executable guidance through its entrypoints. Do not use source-only claims or replayed logs as live proof.
