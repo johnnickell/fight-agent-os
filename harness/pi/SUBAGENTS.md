@@ -205,12 +205,7 @@ Call `fight_build_stage` with:
 Copy the original `request.md` unchanged when retrying a proven Engineer repair no-start. The coordinator
 never enters an operator repair-limit command on their behalf.
 
-Once the worker has settled, the operator can type “Add three repairs,” “Set the total to seven,” or
-“Give it three more repairs and continue” in Pi. Additive requests raise the approved total, not the used count.
-If the current session does not identify one Build, include its TASK ID: “Add three repairs for TASK-12345.”
-Pi can reopen the owning session from the same repository without starting a new Build. Questions, quoted or
-model-generated suggestions, and “continue” alone do not authorize an increase.
-
+Only the operator’s slash command can change the repair total. Chat messages cannot change it.
 If a confirmed defect still needs a repair at exhaustion, use the exact commands Pi recommends. For example,
 if a Build for TASK-12345 has 8 used and 8 approved:
 
