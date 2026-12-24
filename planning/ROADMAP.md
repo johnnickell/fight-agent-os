@@ -95,6 +95,8 @@ selection and the original Build for work already underway.
      Do not move existing allocations to adopt the new installation.
    - [TASK-00838](tasks/00838-TASK.md) gives managed previews an optional relay identity so Yii
      TASK-00048 can recognize HTTPS at the application without duplicating Docker discovery.
+   - [TASK-00839](tasks/00839-TASK.md) makes independent QA responsible for preparing and retiring
+     authorized disposable fixtures, including temporary HTTPS bindings in existing namespaces.
 
 Consider [repair counts](tasks/00805-TASK.md) and [chargeable intent](tasks/00807-TASK.md) together
 at stage admission. Preserve the [separate operator decision](tasks/00806-TASK.md) about limit changes.
