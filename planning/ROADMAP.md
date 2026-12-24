@@ -97,8 +97,8 @@ selection and the original Build for work already underway.
      TASK-00048 can recognize HTTPS at the application without duplicating Docker discovery.
    - [TASK-00839](tasks/00839-TASK.md) makes independent QA responsible for preparing and retiring
      authorized disposable fixtures, including temporary HTTPS bindings in existing namespaces.
-   - [TASK-00840](tasks/00840-TASK.md) brings opt-in private HTTPS tools to managed startup.
-     Laravel needs separate Mailpit inboxes on main and TASK checkouts and Horizon on main only.
+   - [TASK-00840](tasks/00840-TASK.md) lets each project register multiple named apps and opt in
+     to private HTTPS tools. Laravel needs Mailpit on main and TASK checkouts and Horizon on main only.
 
 Consider [repair counts](tasks/00805-TASK.md) and [chargeable intent](tasks/00807-TASK.md) together
 at stage admission. Preserve the [separate operator decision](tasks/00806-TASK.md) about limit changes.
