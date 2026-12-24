@@ -241,8 +241,12 @@ nor rendering allocates a QA worktree; neither produces a ready URL. QA up/down 
 For a Human QA checkout, retire it with `./bin/qa down /absolute/qa/checkout`. If a historical flat QA path
 has its own leaf to retire, stop its runtime first and unload its exact front-door blocks and leaf while the Git
 registration or teardown locator still proves ownership. An absent flat workspace path alone cannot identify
-which repository owned it. For engineering or qualification worktrees, use this order for explicit retirement. Ordinary stop or down only affects the runtime and
-keeps saved inbox and browser tool opt-ins.
+which repository owned it.
+
+For managed worktrees, use `fight-project SLUG stop TASK-NNNNN` to keep the binding and tool grants for
+restart. Follow the [managed runbook](PROJECT_ENVIRONMENTS.md) for eligible TASK `down`, which retires the
+binding and grants as well as the disposable runtime. For application-owned worktrees, `bin/down` removes
+only the runtime and keeps saved inbox and browser tool grants. To retire those worktrees, use this order:
 
 1. Run `./bin/down --worktree /absolute/registered/checkout`. Verify that the selected gateway, routes,
    containers (including Mailpit) and disposable storage are gone, without touching peers.

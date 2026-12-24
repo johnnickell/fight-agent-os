@@ -24,8 +24,8 @@ if it uses a separate existing domain supplier, set `FIGHT_INGRESS_SUPPLIER` to 
 | `fight-project project-symfony up TASK-00040` | Start services, wait for readiness, and report verified HTTPS URLs when enrolled. |
 | `fight-project project-symfony status TASK-00040` | Read service status without allocating or starting anything. |
 | `fight-project project-symfony logs TASK-00040` | Read recent service logs. Handle logs privately. |
-| `fight-project project-symfony stop TASK-00040` | Withdraw live routes; keep the data, binding and checkout for restart. |
-| `fight-project project-symfony down TASK-00040` | Withdraw live routes, remove disposable resources and retire the binding and eligible source. |
+| `fight-project project-symfony stop TASK-00040` | Withdraw live routes; keep stored data, the binding and its grants, and the checkout for restart. |
+| `fight-project project-symfony down TASK-00040` | Withdraw live routes and remove disposable resources. With qualifying retirement evidence, retire the binding and its grants, then remove eligible source. |
 | `fight-project project-symfony exec TASK-00040 api php --version` | Run a command in the selected running service, without a terminal. Pass input, output and exit status through unchanged. |
 | `fight-project project-symfony output TASK-00040` | Report the selected host output directory as `runtime_output` in JSON. Do not create it. |
 

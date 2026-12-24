@@ -124,10 +124,12 @@ project. A stopped or missing backend does not send its hostname to another back
 as verified for a missing backend. A failed preview can leave earlier pairs running. After replacing a
 backend, rerun preview. For external or Herd front doors, qualify or render the exact names before advertising them.
 
-For a TASK, use the consumer's `bin/down --worktree "$checkout"`; its scoped teardown must remove Compose
+For a managed TASK, use `fight-project SLUG stop TASK-NNNNN` to withdraw routes and keep the binding for
+restart. Use the [managed runbook](PROJECT_ENVIRONMENTS.md) for authorized retirement. For a standalone TASK
+preview, use the consumer's `bin/down --worktree "$checkout"`; its scoped teardown must remove Compose
 orphans (all preview pairs). Use [lookup](#look-up-one-existing-checkout-binding) for the exact checkout
 and read `binding.host` and `binding.named_apps` from the bound result to verify its routes are gone.
-To retire the binding after ordinary runtime teardown, follow [the retirement procedure](#retire-a-worktree-binding),
+To retire a standalone binding after runtime teardown, follow [the retirement procedure](#retire-a-worktree-binding),
 checking `previous_host` and `previous_named_apps`. Retirement keeps the zone assignment and every peer binding.
 
 #### Upgrade and hold
@@ -149,7 +151,8 @@ upgrade and qualify new exact names at the front door. No DNS, CA or leaf change
 
 Before reverting tooling, check the current shared registry version and installed front door. **Hold on
 compatible tooling** after either upgrade, even if another zone owner applied it. Revert without editing
-the registry only if the earlier tooling supports both. If needed, stop affected previews with their scoped down commands.
+the registry only if the earlier tooling supports both. If needed, use `fight-project stop` with the exact
+managed selection, or the application's scoped teardown for a standalone preview.
 Do not restore an older snapshot over later bindings or retirement results: that could resurrect a binding
 and discard its proof. Any registry restore needs a separately coordinated maintenance recovery with all
 dependents reconciled.
@@ -179,8 +182,11 @@ checkouts nor ordinary registration inherit or change it. Use `--mailpit off` wi
 plan withdrawal of only the inbox grant. For either change, follow [stop, apply and restart](#apply-a-tool-grant-change).
 The runtime must still offer the inbox; see the [Mailpit runbook](LOCAL_INGRESS.md#mailpit-inboxes).
 
-A normal stop or worktree down withdraws reachability without removing the choice. To remove the whole
-binding instead, follow [explicit retirement](#retire-a-worktree-binding). No alias or custom upstream is accepted.
+To pause a managed TASK inbox and keep its grant and stored mail, use `fight-project SLUG stop TASK-NNNNN`.
+An eligible managed TASK `down` instead removes disposable data and retires the binding and its grants;
+see the [managed runbook](PROJECT_ENVIRONMENTS.md) for authorized retirement. Application-owned worktree
+`bin/down` removes the disposable inbox but keeps its grant until [explicit retirement](#retire-a-worktree-binding).
+No alias or custom upstream is accepted.
 
 ### Opt in to a named HTTPS tool
 
@@ -271,8 +277,9 @@ use the saved proof and guarded retirement commands below.
 The [retirement flow](local-domains/README.md#worktree-binding-retirement) shows where the result commits and
 how the supplier holds verification through the consumer's cleanup.
 
-After [scoped worktree down](LOCAL_INGRESS.md#scoped-task-preparation-and-retirement) succeeds, run this from a
-compatible Fight supplier checkout while the selected worktree is still registered:
+Use the [managed runbook](PROJECT_ENVIRONMENTS.md) to retire a managed TASK. For application-owned
+teardown, after [scoped `bin/down`](LOCAL_INGRESS.md#scoped-task-preparation-and-retirement) succeeds,
+run this from a compatible Fight supplier checkout while the selected worktree is still registered:
 
 ```sh
 ./bin/local-domain plan --remove --worktree /absolute/registered/checkout
