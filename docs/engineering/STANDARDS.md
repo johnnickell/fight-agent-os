@@ -22,9 +22,25 @@ belong to this product.
 
 ### PHP use cases
 
-- Reuse the package's command, query, handler and Views. A starter supplies adapters. Add local Domain
-  or Application code only for behavior the host owns. A Console use case such as
-  `BootstrapSuperAdmin` needs no HTTP route, form or screen.
+Treat the application as a black box. An HTTP Action, MCP tool or Console command validates and maps
+input, checks caller and target access, builds a typed Command or Query and dispatches it directly
+through the injected `CommandBus` or `QueryBus`. Pass the safe result or known outcome to the Responder
+or transport output. Surface failures with a useful, safe message. Keep the package's
+[synchronous contract for sensitive inputs](#sensitive-synchronous-operations-and-supplier-qualification).
+
+- Fight AccessControl owns its use cases across starters. Reuse its Commands, Queries, handlers and
+  Views. The host supplies configuration, middleware, entry points, Responders, service adapters and
+  repository implementations. Question extra classes, especially services between the entry point
+  and the bus. Remove pass-through wrappers.
+- If another starter would need the same logic, check the installed package first. Use configuration
+  to wire existing capabilities. Raise missing integrations with AccessControl's adapter owner and
+  missing use cases or rules with its application or domain owner.
+- For example, a Role permissions Query should return assignments and revision together. Avoid
+  per-item lookups in the Action. Never predict a new revision or infer success from audit rows
+  in the starter.
+- Keep shared workflows, transaction boundaries and recovery decisions in the owning application.
+  Implement only host-owned behavior locally. A Console use case such as `BootstrapSuperAdmin`
+  needs no HTTP route, form or screen.
 - For owned behavior, group by bounded context and aggregate. Aggregates enforce invariants.
   Register one handler per command or query from its payload declaration. Command handlers coordinate
   writes and transactions. Queries return typed results without business writes. Name events for past
@@ -33,9 +49,7 @@ belong to this product.
   `GetUserById`, `UserView` and `$userRepository`. Reserve plurals for collections. Follow
   [PHP and naming](#php-and-naming) and the target's formatter.
 - Give each HTTP interaction one Action. Group Actions and Responders by surface, route version and URL
-  group where the framework allows. The Action maps validated input and the authenticated caller, checks
-  access to the target and dispatches the use case. A Responder maps safe results to status, headers and
-  body. Catch errors at the responsible boundary and give the user a useful, safe message.
+  group where the framework allows. The Responder maps safe results to status, headers and body.
 
 ### React components
 
@@ -171,9 +185,10 @@ including when the interface belongs to a package. Keep interfaces with their ow
 composition bindings and test doubles remain valid. Genuine audit, transaction, event-stream and runtime
 capability ports are not aggregate repositories. Do not rename a repository read as a forwarding service.
 
-Actions and their admission helpers may compose the necessary registered queries, including package user and
-role lookups. The entry adapter still owns authorization and safe failure mapping. Responders map complete safe
-Views without fetching.
+Use registered queries for caller and target admission. The existing Agent OS user and role reference
+lookups may stay in their Actions as agreed in [ADR 0001](../../planning/adr/0001-application-ownership-and-orchestration.md).
+For new reads, request a complete View through the [owning use case](#php-use-cases).
+Responders present that View without fetching.
 
 ### Handler-owned transactions and audit
 
