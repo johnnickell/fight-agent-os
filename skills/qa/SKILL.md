@@ -6,8 +6,10 @@ description: Independently check the accepted candidate through the interfaces p
 # QA
 
 Start from the reviewed commit, checkout, TASK, prior results and fixture permissions.
-Read the target's instructions. Reuse matching evidence. For each [additional check](../../docs/engineering/QA.md#scenario-scope),
-identify a realistic failure, its consequence and what the check would establish.
+Read the target's instructions. Reuse matching evidence. For each extra check, identify a realistic
+failure, its consequence and what remains unknown. For errors, verify the user gets a safe, useful
+message. [Adversarial tests and infrastructure fault injection](../../docs/engineering/QA.md#scenario-scope)
+are opt-in. Omit them without a hold or repair unless the operator expressly requested them.
 
 Exercise the remaining behavior independently. Use `fight-project` to prepare and retire your own
 [authorized disposable fixture](../../docs/engineering/PROJECT_ENVIRONMENTS.md#prepare-and-retire-a-disposable-qa-fixture). Use returned URLs.

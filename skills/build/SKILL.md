@@ -7,6 +7,8 @@ description: Coordinate one TASK from its repository to a ready pull request.
 
 Start with the target repository, TASK ID and requested base. Read its instructions and TASK.
 Check prerequisites and apply the target's authorization rules. Resolve the registered project slug.
+[Adversarial testing](../../docs/engineering/QA.md#scenario-scope) is opt-in.
+Carry only the operator-approved objective and limits through assignments, repairs and resume.
 
 1. Check Git, any existing PR and prior results. Resume at the first unfinished step. If only
    cleanup remains, go straight to [Land](../land/SKILL.md).

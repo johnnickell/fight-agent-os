@@ -9,6 +9,10 @@ Start with the requested scope, checkout, revision and permission to assess or e
 Read the target's instructions. Trace callers before proposing deletion. Look for unused paths,
 duplicate decisions and custom code already covered by native tools.
 
+Revisit [deliberate tradeoffs](../../docs/engineering/STANDARDS.md#module-depth-and-interface-simplicity).
+Keep justified shortcuts. Remove stale `shortcut:` comments and address reached limits within scope.
+Flag anything outside the assignment.
+
 For an assessment, return concrete opportunities and tradeoffs without editing.
 If authorized, make the smallest useful reduction through [Work](../work/SKILL.md).
 Preserve behavior, errors and data. Leave the code alone when no change helps.

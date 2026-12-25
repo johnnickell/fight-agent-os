@@ -8,8 +8,14 @@ description: Implement an authorized change and verify it in the assigned checko
 Read the assigned checkout's instructions and TASK. Confirm the starting revision, requested
 change and permission to edit. Preserve unrelated work.
 
-Prefer deletion, existing tools or a native feature. Make the [smallest change](../../docs/engineering/STANDARDS.md#module-depth-and-interface-simplicity)
-that meets the criteria. Test the behavior that changed. For a defect, reproduce it first.
+Before coding, ask what can be deleted or reused. Could the standard library, a native feature,
+an installed dependency or one clear line solve it? Stop at the [simplest complete solution](../../docs/engineering/STANDARDS.md#module-depth-and-interface-simplicity).
+Remove superseded code. Skip speculative abstractions, extra dependencies, boilerplate and duplicate checks.
+Reserve `shortcut:` for a deliberate tradeoff. Name its limit, when it matters and how to upgrade.
+
+Test changed behavior. Reproduce defects first. For errors, check that the application catches them
+and gives the user a useful, safe message. [Adversarial tests and fault injection](../../docs/engineering/QA.md#scenario-scope)
+require explicit operator approval.
 
 Run the target's [applicable checks](../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable).
 When services are needed, run `fight-project SLUG up TASK-ID` and use the

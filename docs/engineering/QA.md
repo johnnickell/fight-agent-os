@@ -120,10 +120,14 @@ ordinary invalid input, applicable permission denials and realistic failure or r
 change. Keep required project checks and existing regression coverage. Use the smallest set of scenarios
 that proves the outcomes; the examples below are not a checklist.
 
-Adversarial testing beyond that scope, such as exploratory security exercises, hypothetical races or exhaustive
-input combinations, is opt-in. The approved TASK or an explicit operator amendment must request it and name
-its objective and bounds. Do not add it by default in planning. “Be thorough,” a risk note or a suggested
-scenario does not opt in. Carry the approved scope through assignment, handoff, repair and resume. Explicit
+For ordinary error cases, check that the application handles the error and gives the user a useful,
+safe explanation. An existing test boundary is enough. A requirement to handle an uncertain commit,
+for example, does not require disconnecting a database.
+
+Adversarial testing, forced infrastructure faults, staged races and exhaustive input sweeps are opt-in.
+The operator must explicitly request the objective and bounds in the TASK or an amendment.
+Do not add these by default in planning. “Be thorough,” a risk note or a suggested scenario does not
+opt in. Carry the approved scope through assignment, handoff, repair and resume. Explicit
 scope does not expand authorization, provider safeguards or fixture limits, and does not replace the separate
 [security review process](../../.pi/skills/security-audit/SKILL.md).
 
