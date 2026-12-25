@@ -16,7 +16,8 @@ Check prerequisites and apply the target's authorization rules. Resolve the regi
 4. Send the commit for independent [Review](../review/SKILL.md), then independent [QA](../qa/SKILL.md)
    after acceptance. Use fresh agents or a [direct handoff](../README.md) to separate assessors.
    Never assess your own work. Return defects to Work and reassess affected behavior after fixes.
-5. After QA passes, give [Land](../land/SKILL.md) the accepted revision and delivery permissions.
+5. After QA passes or justifies N/A for each criterion, give [Land](../land/SKILL.md)
+   the accepted revision and delivery permissions.
 
 If evidence is missing, hand the specific check to its owner. Use an authorized draft for CI when needed.
 Return the PR and cleanup status, or hand back the exact revision, results and next unfinished action.

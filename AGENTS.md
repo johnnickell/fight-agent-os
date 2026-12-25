@@ -11,8 +11,8 @@ This routing path does not require reading README, architecture, full project co
 
 ## Deliver a TASK
 
-For a new delivery, start with the [shared skills](skills/README.md). Read them in place from any
-target repository. Keep existing Pi Builds on their original installation and workflow.
+Use the [shared skills](skills/README.md) from the target repository for the Symfony database
+change first, then for new Builds after that PR opens. Keep existing Pi Builds on their original installation.
 
 ## Project guidance
 

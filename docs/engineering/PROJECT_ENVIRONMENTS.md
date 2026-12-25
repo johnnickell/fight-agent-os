@@ -101,7 +101,7 @@ until the project commits the declaration and has a working registered `fight-pr
 Removing the declaration affects fresh assignments only. Keep the installation and registration available to
 in-flight runs. Never retry a failed command through another executor.
 
-### Test ingress in a disposable fixture
+## Test ingress in a disposable fixture
 
 Use this path for enrollment, registry migration, rendering or routing changes. Use ordinary private
 verification for application checks and the existing bound QA procedure below for an established preview.
@@ -152,9 +152,9 @@ If startup stopped before it printed the ID, recover the ID of the printed machi
 then use that ID. Missing isolation, host tools or a working guest package source is a hold, not authority
 to prepare a shared preview.
 
-### Prepare and retire a disposable QA fixture
+## Prepare and retire a disposable QA fixture
 
-Bound QA owns the fixture from setup to retirement. Skip setup if the scenario needs no runtime or matching
+QA owns the fixture from setup to retirement. Skip setup if the scenario needs no runtime or matching
 independent evidence already covers it. If setup is needed, use the authority already granted by the TASK and
 operator. Record the reviewed commit, fixture path, saved project installation and supplier in the existing QA
 report outside the checkout before setup. On resume, verify those identities and finish only the outstanding work.
@@ -190,19 +190,20 @@ report outside the checkout before setup. On resume, verify those identities and
    uppercase TASK ID). Omit `--namespace` so the plan uses the existing enrollment. Verify the plan selects
    only that checkout in the expected namespace, then apply the exact returned plan path. Do not enroll a new
    namespace or change shared DNS, trust, certificates, gateway settings or peer services.
-3. **Start and observe.** Use the project's existing fixture-local preparation if needed, then call
-   `fight_project` with `action: "up"` and `qaCheckout` set to the exact absolute path. Pass that same path
-   for `status`, `logs`, `stop` and `down`; omitting it selects the original assignment for ordinary inspection.
+3. **Start and observe.** Use the project's existing fixture-local preparation if needed. For each
+   `fight-project SLUG ACTION TASK-ID` call, set `FIGHT_PROJECT_CHECKOUT="$qa_checkout"` and
+   `FIGHT_PROJECT_BRANCH="$qa_branch"` for that command only. Use the same selection for `up`, `status`,
+   `logs`, `stop` and `down`. In Pi, use `fight_project` with `qaCheckout` set to the absolute fixture path instead.
    Open the exact `urls` returned by `up` in the browser and record the destinations and relevant result.
    Readiness is not a browser observation. Missing authority, supplier capability, trusted namespace or
    returned URL leaves the affected scenario INCOMPLETE. Name the smallest missing prerequisite and continue
    independent checks without substituting a shared environment or changing implementation.
 4. **Retire on success or failure, including failed setup.** Preserve evidence outside the fixture. Keep
    generated files in the fixture's runtime output when supported. If setup or startup wrote disposable
-   settings or dependencies into source, stop the fixture with bound `fight_project` before removing only files
-   verified as created for that fixture. Leave unknown or changed files in place. Call bound `fight_project`
-   with `action: "down"` and the same `qaCheckout` from outside the disposable checkout. Pi supplies retirement
-   inputs; do not set them by hand. Use the result to verify retirement of the runtime, binding and checkout.
+   settings or dependencies into source, stop the fixture before removing only files verified as created
+   for that fixture. Leave unknown or changed files in place. Run `down` from outside with the same selection.
+   For the CLI, supply only `FIGHT_PROJECT_RETIRE_OID="$reviewed_oid"` as retirement evidence. In Pi,
+   let the tool supply it. Verify retirement of the runtime, binding and checkout.
    If interrupted, check the recorded outcome and repeat `down` only for unfinished teardown with the original
    path and saved installation, even if source has already gone. Record completed steps and any held step in
    the existing QA report. Do not use another executor or bypass a cleanup hold.
