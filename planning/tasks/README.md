@@ -498,7 +498,7 @@
 | [TASK-00839](00839-TASK.md) | Make QA responsible for preparing and retiring disposable fixtures | done | — |
 | [TASK-00840](00840-TASK.md) | Support private HTTPS tools and multiple named apps per project | done | — |
 | [TASK-00841](00841-TASK.md) | Isolate ingress fixtures in Work and QA | done | — |
-| [TASK-00843](00843-TASK.md) | Extract six provider-independent delivery skills | ready-for-agent | — |
+| [TASK-00843](00843-TASK.md) | Extract six provider-independent delivery skills | done | — |
 | [TASK-00844](00844-TASK.md) | Keep selected planning, design, engineering and delivery skills portable | ready-for-agent | — |
 | [TASK-00845](00845-TASK.md) | Remove Pi installation from shared tooling and new project work | ready-for-agent | — |
 | [TASK-00846](00846-TASK.md) | Delete the Pi harness, legacy skills and Pi-only verification | ready-for-agent | — |

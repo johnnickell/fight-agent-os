@@ -29,9 +29,9 @@ React/TypeScript.
   without deleting local files. The [Wayfinder API](docs/engineering/wayfinder-authority/README.md)
   previews, creates and reads Project maps and tickets backed by PostgreSQL event streams. It does not
   switch existing records away from Markdown. Browser Planning and database cutover remain planned.
-- **Agent tooling:** the Fight package adds workflow roles, local skills and stage coordination to
-  Pi's native terminal interface. Complete managed execution, isolation, accounting and recovery remain under
-  development; a worktree or workflow role is not a security sandbox.
+- **Agent tooling:** [Start a TASK from another repository](skills/README.md) with six shared Markdown
+  skills. The optional Pi package adds terminal workflow tools and stage coordination. A worktree or
+  workflow role provides no security isolation.
 - **Local development:** Docker tooling, HTTPS, isolated worktree runtimes and optional local-domain
   registration are available. Agent OS uses a [versioned PHP tooling provider](docs/engineering/LOCAL_TOOLING.md#shared-php-tooling-api-1)
   for its local wrappers. DNS, certificate trust and shared ingress require explicit setup.

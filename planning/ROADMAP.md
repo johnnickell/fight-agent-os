@@ -26,10 +26,9 @@ in the hosts. Share a new abstraction only after a second real caller needs it.
 
 ## Current planning handoff
 
-- Finish the active ingress work for Yii and Laravel. Use existing Build sessions and working installations.
-- [Extract the six delivery skills](tasks/00843-TASK.md) alongside the next real feature. Use the Symfony
-  database change for the first delivery with native sessions, shared project tooling and repository CI.
-  Keep independent Review and QA. The operator merges. Use this path for new Builds after the first real PR.
+- Use the [six shared skills](../skills/README.md) for the Symfony database change first.
+  Keep independent Review and QA, shared project tooling and repository CI. The operator merges.
+  Use this path for new Builds after the first real PR. Keep in-flight Pi Builds on their original installations.
 - [Keep the selected optional skills](tasks/00844-TASK.md), including Design, Prototype and Design Review.
   [Remove Pi from shared tooling](tasks/00845-TASK.md) and [delete the Pi package and checks](tasks/00846-TASK.md)
   once existing Pi Builds finish. Keep this work parallel to BootstrapSuperAdmin and staging.

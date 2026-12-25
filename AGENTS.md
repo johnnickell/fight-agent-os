@@ -9,6 +9,11 @@ Follow [lightweight work routing](planning/CONVENTIONS.md#lightweight-work-routi
 bounded evidence reads and planning handoffs. Recommend and stop; load execution guidance when work is invoked.
 This routing path does not require reading README, architecture, full project context, task history or receiving skills.
 
+## Deliver a TASK
+
+Use the [shared skills](skills/README.md) from the target repository for the Symfony database
+change first, then for new Builds after that PR opens. Keep existing Pi Builds on their original installation.
+
 ## Project guidance
 
 Write every human-facing answer, plan, report and PR description in plain language. Follow the
@@ -39,7 +44,7 @@ Use [planning/tasks/BOARD.md](planning/tasks/BOARD.md) for executable work and
 - Propose TASKs only for named product outcomes or concrete delivery blockers; defer speculative features and infrastructure demonstrations under planning/CONVENTIONS.md
 - Follow repository terminology when using external planning skills. Do not silently map a TASK to a TICKET
 - Use `.pi/skills/writing-for-agents/SKILL.md` when authoring skills or agent-facing instructions
-- Put fresh Pi skills in `.pi/skills/<name>/SKILL.md`; design their behavior through planning
+- Maintain portable instructions in `skills/<name>/SKILL.md` once. Keep Pi-specific behavior in `.pi/skills/`
 - Never pin Pi to a version number. For Pi integrations, qualify the currently installed supported APIs and behavior;
   record the tested version as evidence, not an equality gate or future compatibility guarantee. Missing capabilities
   block the affected behavior; preserve historical version receipts and unrelated dependency/model pins.
