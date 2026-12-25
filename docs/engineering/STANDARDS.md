@@ -11,6 +11,83 @@ applicable standards and consults relevant detail when making an implementation 
 checklist or duplicate review's assessment. Audit and architecture apply the checks within their declared scope.
 Use the instruction/documentation sections when maintaining AGENTS.md, README or CHANGELOG.
 
+## Shared use case conventions
+
+Use these defaults for new and refactored PHP and React use cases in Agent OS and the starters.
+They carry forward the [AccessControl standards](https://github.com/johnnickell/fight-access-control/blob/develop/docs/engineering/STANDARDS.md)
+and [starter adapter decisions](https://github.com/johnnickell/fight-access-control/blob/develop/planning/starter-api-and-adapters.md).
+Apply them to the behavior being changed. Preserve each host's native wiring and agreed public contract.
+Raise any conflict with an explicit local decision before changing it. The detailed Agent OS rules below
+belong to this product.
+
+### PHP use cases
+
+- Reuse the package's command, query, handler and Views. A starter supplies adapters. Add local Domain
+  or Application code only for behavior the host owns. A Console use case such as
+  `BootstrapSuperAdmin` needs no HTTP route, form or screen.
+- For owned behavior, group by bounded context and aggregate. Aggregates enforce invariants.
+  Register one handler per command or query from its payload declaration. Command handlers coordinate
+  writes and transactions. Queries return typed results without business writes. Name events for past
+  facts and let subscribers dispatch follow-up commands when needed. Keep SQL in persistence adapters.
+- Use intent and role in names, such as `RegisterUser`, `RegisterUserHandler`, `UserRegistered`,
+  `GetUserById`, `UserView` and `$userRepository`. Reserve plurals for collections. Follow
+  [PHP and naming](#php-and-naming) and the target's formatter.
+- Give each HTTP interaction one Action. Group Actions and Responders by surface, route version and URL
+  group where the framework allows. The Action maps validated input and the authenticated caller, checks
+  access to the target and dispatches the use case. A Responder maps safe results to status, headers and
+  body. Catch errors at the responsible boundary and give the user a useful, safe message.
+
+### React components
+
+Prefer functional React with TypeScript. Keep renders pure, call Hooks at the top level and derive
+values during render. Handle user actions in event handlers. Reserve Effects for synchronizing with
+external systems. Give each state value one owner.
+
+| Owner | Responsibility |
+| --- | --- |
+| Route | Match the URL, apply navigation guards and select the layout and page. |
+| Layout | Render the shared shell, navigation and page outlet. |
+| Page | Coordinate loading, empty and error states, submit callbacks, refresh and navigation. Keep shareable filters, sorting and pagination in the URL. |
+| Form | Use Formik for local edits, field feedback and submission. Preserve useful input on failure. |
+| Table or specialized control | Render accessible interaction from typed props and callbacks. Leave fetching and business decisions to the caller. |
+| Feature API service | Map HTTP `snake_case` to plain `camelCase` TypeScript data and back. Reuse the shared client for transport and authentication. |
+
+For example, a Users route selects `AccountLayout` and `UsersPage`. The page supplies rows to
+`UsersTable` and a submit callback to `InviteUserForm`. Keep local components in the page's
+`_components` directory. Promote repeated interactions to shared components. Prefer existing
+React Foundation controls. Keep navigation, permissions and fetching with the host.
+Create only the parts the interaction needs.
+
+### From PHP Action to Formik
+
+For a form submitted to PHP, declare input rules once on the receiving Action with
+`#[Validation(formName: ..., rules: ...)]`. Keep UI-only interactions local.
+Use a unique, stable form name. Omit it for server-only validation such as pagination.
+Generate browser-safe rules at build time. Keep unsupported rules server-side and enforce all rules
+and permissions on the server. Do not hand-edit generated output or maintain a second schema in React.
+
+For example, [LoginAction](../../src/Adapter/Http/Action/Api/V1/Auth/LoginAction.php) names `login`.
+[LoginPage](../../packages/react/src/pages/LoginPage.tsx) loads that schema and its form passes it to
+[usePublicForm](../../packages/react/src/features/validation/usePublicForm.ts), the Formik adapter.
+Map safe server validation errors back to the fields and show other failures on the form.
+In Agent OS, follow the [validation guide](../api/VALIDATIONS.md) for current registration,
+`./bin/validations export` and `./bin/validations check`. The shared target discovers named declarations directly. Check which
+exporter and adapter the host has before assuming that path exists.
+
+### Bootstrap and Sass
+
+Prefer Bootstrap's grid, utilities and React-Bootstrap controls. Let React own interaction.
+Compile Bootstrap once in the style owner. Put build-time overrides in `_settings.scss` or the existing
+settings partial. Feed them into [Bootstrap's Sass build](https://getbootstrap.com/docs/5.3/customize/sass/)
+before variable defaults, loading functions first when needed. Extend maps after their defaults and
+before dependent styles. Use `@use` and `@forward` for project partials, keeping legacy imports inside
+the Bootstrap integration.
+
+Use semantic CSS custom properties for runtime themes, including color modes. Load foundation styles
+before host styles. [Agent OS](../../client/README.md#frontend-conventions) compiles Bootstrap in
+[React Foundation](../../packages/react/styles/settings/_bootstrap.scss). Hosts consuming its CSS
+override tokens and add product styles without recompiling Bootstrap.
+
 ## Architecture
 
 Design architecture, domain language and capability interfaces for human readers first. Ordinary feature work
@@ -400,6 +477,9 @@ IDs, operator state and historical evidence. See the [package migration instruct
 Prefer `final` classes and readonly properties, with Doctrine entity exceptions; make value objects readonly. Use constructor injection, strict types, guard clauses, and Fight helpers where they improve clarity. Name commands, queries, and events with intent or fact (`RegisterUser`, `GetUserById`, `UserRegistered`) and name their handlers with `Handler`.
 
 Use descriptive PHP local, parameter and collaborator names, including in scripts, configuration and tests.
+Prefer constructor promotion for direct assignments. Import classes, functions and constants in the
+target's standard order. Use Common helpers when they preserve types and behavior. Use PHPDoc for
+information the native type omits, such as a collection's element type.
 Keep established terms such as `$id` and `$url`, and names required by an external contract. Check named
 arguments and other callers before renaming a parameter.
 

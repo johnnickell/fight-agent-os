@@ -7,6 +7,7 @@ description: Implement an authorized change and verify it in the assigned checko
 
 Read the assigned checkout's instructions and TASK. Confirm the starting revision, requested
 change and permission to edit. Preserve unrelated work.
+For PHP or React, apply the [shared use-case conventions](../../docs/engineering/STANDARDS.md#shared-use-case-conventions) to the slice you touch.
 
 Before coding, ask what can be deleted or reused. Could the standard library, a native feature,
 an installed dependency or one clear line solve it? Stop at the [simplest complete solution](../../docs/engineering/STANDARDS.md#module-depth-and-interface-simplicity).

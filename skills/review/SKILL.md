@@ -7,6 +7,7 @@ description: Independently assess a TASK change for correctness and fit with rep
 
 Use the checkout, TASK, base, candidate commit and relevant check results. Read the target's
 instructions and compare the actual diff with the agreed base. Keep the candidate unchanged.
+For PHP or React, review the changed slice against the [shared use-case conventions](../../docs/engineering/STANDARDS.md#shared-use-case-conventions).
 
 Use separate fresh reviewers for standards and specification. Check the target's conventions
 and maintainability in one pass. In the other, trace each requirement to behavior or evidence.

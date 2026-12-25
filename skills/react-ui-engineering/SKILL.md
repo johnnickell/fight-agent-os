@@ -6,8 +6,9 @@ description: Implement an authorized production React interaction or shared comp
 # React UI Engineering
 
 Start from the user journey, accepted behavior, target UI conventions and existing components.
-Keep page data, permissions and navigation with the host. Share a component only for a concrete
-repeated interaction. Prefer native controls and one owner for each piece of state.
+Use the [React component boundaries](../../docs/engineering/STANDARDS.md#react-components) and
+[Bootstrap theme conventions](../../docs/engineering/STANDARDS.md#bootstrap-and-sass).
+For server-backed forms, [connect Formik to the Action's generated rules](../../docs/engineering/STANDARDS.md#from-php-action-to-formik).
 
 Handle loading, empty, error and success states where relevant. Preserve useful input on failure.
 Check keyboard navigation, focus after transitions and accessible names. Avoid duplicate requests
