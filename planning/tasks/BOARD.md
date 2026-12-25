@@ -27,7 +27,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 6 | [TASK-00844](00844-TASK.md) | Keep selected planning, design, engineering and delivery skills portable | — (standalone chore) | ready-for-agent | — | — |
+| 6 | [TASK-00845](00845-TASK.md) | Remove Pi installation from shared tooling and new project work | — (standalone chore) | ready-for-agent | — | — |
 | 7 | [TASK-00794](00794-TASK.md) | Adopt atomic Super Admin bootstrap in Fight Agent OS | — (standalone chore) | ready-for-agent | — | — |
 | 8 | [TASK-00086](00086-TASK.md) | Complete Wayfinder decisions and handoff readiness | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
 | 9 | [TASK-00088](00088-TASK.md) | Create and revise EPIC and TICKET artifacts | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
@@ -39,7 +39,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 6 | [TASK-00845](00845-TASK.md) | Remove Pi installation from shared tooling and new project work | — (standalone chore) | ready-for-agent | [TASK-00844](00844-TASK.md) | — |
 | 6 | [TASK-00846](00846-TASK.md) | Delete the Pi harness, legacy skills and Pi-only verification | — (standalone chore) | ready-for-agent | [TASK-00845](00845-TASK.md) | — |
 | 15 | [TASK-00089](00089-TASK.md) | Create and revise implementation TASK artifacts | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | [TASK-00088](00088-TASK.md) | — |
 | 21 | [TASK-00523](00523-TASK.md) | Build and deliver the exact production candidate through GitHub CI | [TICKET-00121 — Build an immutable production application artifact](../tickets/00121-TICKET.md) | ready-for-agent | [TASK-00522](00522-TASK.md) | — |
@@ -252,6 +251,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 6 | [TASK-00840](00840-TASK.md) | Support private HTTPS tools and multiple named apps per project | — (standalone chore) | done | — | [PR #663](https://github.com/johnnickell/fight-agent-os/pull/663) |
 | 6 | [TASK-00841](00841-TASK.md) | Isolate ingress fixtures in Work and QA | — (standalone bug) | done | — | [PR #660](https://github.com/johnnickell/fight-agent-os/pull/660) |
 | 6 | [TASK-00843](00843-TASK.md) | Extract six provider-independent delivery skills | — (standalone chore) | done | — | [PR #667](https://github.com/johnnickell/fight-agent-os/pull/667) |
+| 6 | [TASK-00844](00844-TASK.md) | Keep selected planning, design, engineering and delivery skills portable | — (standalone chore) | done | — | [PR #668](https://github.com/johnnickell/fight-agent-os/pull/668) |
 | 7 | [TASK-00007](00007-TASK.md) | Adopt and prove the stable dependency graph | [TICKET-00007 — Stabilize application dependencies and smoke baseline](../tickets/00007-TICKET.md) | done | — | — |
 | 7 | [TASK-00227](00227-TASK.md) | Accept the Agent persistence and restoration design | [TICKET-00059 — Persist and fence current Agent credential operations](../tickets/00059-TICKET.md) | done | — | [PR #507](https://github.com/johnnickell/fight-agent-os/pull/507) |
 | 7 | [TASK-00570](00570-TASK.md) | Reconcile execution and delivery-workflow plans | [TICKET-00132 — Reconcile every unfinished product plan](../tickets/00132-TICKET.md) | done | — | [PR #228](https://github.com/johnnickell/fight-agent-os/pull/228) |

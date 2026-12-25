@@ -1,6 +1,6 @@
 # Design Review Standards
 
-These standards govern independent review of disposable design evidence produced through the project [design workflow](../../.pi/skills/design/SKILL.md). Review challenges a bounded artifact; it does not redesign it, establish product scope, or authorize production implementation.
+These standards govern independent review of disposable design evidence produced through the project [design workflow](../../skills/design/SKILL.md). Review challenges a bounded artifact; it does not redesign it, establish product scope, or authorize production implementation.
 
 ## Authority and independence
 

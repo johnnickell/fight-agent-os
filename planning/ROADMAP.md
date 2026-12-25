@@ -26,10 +26,10 @@ in the hosts. Share a new abstraction only after a second real caller needs it.
 
 ## Current planning handoff
 
-- Use the [six shared skills](../skills/README.md) for the Symfony database change first.
+- Use the [six core skills](../skills/README.md) from the target checkout for new Builds.
   Keep independent Review and QA, shared project tooling and repository CI. The operator merges.
-  Use this path for new Builds after the first real PR. Keep in-flight Pi Builds on their original installations.
-- [Keep the selected optional skills](tasks/00844-TASK.md), including Design, Prototype and Design Review.
+  Request [optional skills](../skills/README.md#optional-skills) as needed.
+- Keep in-flight Pi Builds on their original installations.
   [Remove Pi from shared tooling](tasks/00845-TASK.md) and [delete the Pi package and checks](tasks/00846-TASK.md)
   once existing Pi Builds finish. Keep this work parallel to BootstrapSuperAdmin and staging.
 - Keep private staging moving in parallel. Deploy an immutable build with HTTPS, restricted access,
