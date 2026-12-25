@@ -29,9 +29,9 @@ React/TypeScript.
   without deleting local files. The [Wayfinder API](docs/engineering/wayfinder-authority/README.md)
   previews, creates and reads Project maps and tickets backed by PostgreSQL event streams. It does not
   switch existing records away from Markdown. Browser Planning and database cutover remain planned.
-- **Agent tooling:** [Start a TASK from another repository](skills/README.md) with six shared Markdown
-  skills. The optional Pi package adds terminal workflow tools and stage coordination. A worktree or
-  workflow role provides no security isolation.
+- **Agent tooling:** [Start a TASK from another repository](skills/README.md) with six core skills
+  and 20 optional skills. The optional Pi package adds terminal workflow tools and stage coordination.
+  A worktree or workflow role provides no security isolation.
 - **Local development:** Docker tooling, HTTPS, isolated worktree runtimes and optional local-domain
   registration are available. Agent OS uses a [versioned PHP tooling provider](docs/engineering/LOCAL_TOOLING.md#shared-php-tooling-api-1)
   for its local wrappers. DNS, certificate trust and shared ingress require explicit setup.
@@ -286,10 +286,10 @@ for explicit startup and disposable-runtime cleanup.
 See [Comparison scope and host settings](docs/engineering/COMPARISON_SCOPE.md) for the starter list,
 local replacement, and explicit selection. `./bin/env PROJECT_BASE` reads the one supported setting
 using the pinned PHP CLI without Docker.
-Use the local [compare skill](.pi/skills/compare/SKILL.md) with `/skill:compare` or
-`/skill:compare --projects project-slim,project-yii` for bounded peer analysis and an offline HTML report.
+Use [Compare](skills/compare/SKILL.md) for an offline HTML report. To narrow the comparison,
+include `--projects project-slim,project-yii` in the request.
 Request optional PDF export or Desktop copies separately. Reports and project-owned proposals are not approved
-work, independent acceptance or source repairs. See the [skill boundary and adoption notes](.pi/skills/README.md).
+work, independent acceptance or source repairs. See the [shared skills](skills/README.md).
 
 ## Fight terminal
 

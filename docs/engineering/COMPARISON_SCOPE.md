@@ -1,7 +1,7 @@
 # Comparison scope and host settings
 
 This is the owning contract for comparison project selection, paths and host settings. TASK-00593 supplies
-configuration, `bin/env` and the walkthrough below. The [compare skill](../../.pi/skills/compare/SKILL.md)
+configuration, `bin/env` and the walkthrough below. The [compare skill](../../skills/compare/SKILL.md)
 consumes this contract through native reads; there is no separate comparison parser or runner. Do not copy
 these resolution rules into the skill.
 
@@ -18,13 +18,12 @@ Configuration is data, not permission. If root discovery is unavailable or denie
    change that base or grant access to its target; require authorized access before following it.
 3. Without explicit selection, select every project in the active file in declaration order. An empty project
    mapping means no scope: ask for project entries. If neither file exists, ask for scope. Never scan siblings.
-4. The skill's exact selection syntax is `/skill:compare --projects project-slim,project-yii`.
+4. To narrow the scope, include `--projects project-slim,project-yii` in the request.
    One `--projects` followed by one comma-separated, nonempty list of distinct configured names replaces the
    selected membership for this run, preserving list order. Names use `[a-z][a-z0-9-]*`; no spaces, globbing,
    paths, aliases, repeated options or other options are supported by this contract. Unknown names are gaps,
    not paths to discover. Explicit selection still uses the active file for repository/path definitions and
    does not rescue an invalid local file. Without a file, ask for those definitions rather than invent them.
-   The local skill supplies this invocation; installed hosts need deliberate safe-boundary discovery/adoption.
 
 ### Small YAML schema
 

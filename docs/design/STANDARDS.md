@@ -1,6 +1,6 @@
 # Design Standards
 
-These standards specialize the project [prototype skill](../../.pi/skills/prototype/SKILL.md) for disposable product-design exploration. A prototype answers a bounded question; it does not establish production code, authoritative product scope, or final design acceptance.
+These standards specialize the project [prototype skill](../../skills/prototype/SKILL.md) for disposable product-design exploration. A prototype answers a bounded question; it does not establish production code, authoritative product scope, or final design acceptance.
 
 ## Authority and brief
 

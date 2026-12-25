@@ -11,8 +11,8 @@ This routing path does not require reading README, architecture, full project co
 
 ## Deliver a TASK
 
-Use the [shared skills](skills/README.md) from the target repository for the Symfony database
-change first, then for new Builds after that PR opens. Keep existing Pi Builds on their original installation.
+Use the [shared skills](skills/README.md) from the target repository for new Builds.
+Keep existing Pi Builds on their original installation.
 
 ## Project guidance
 
@@ -43,7 +43,7 @@ Use [planning/tasks/BOARD.md](planning/tasks/BOARD.md) for executable work and
 - Planning uses EPIC → TICKET → TASK. Grilling writes an EPIC; decomposition is a separate operation
 - Propose TASKs only for named product outcomes or concrete delivery blockers; defer speculative features and infrastructure demonstrations under planning/CONVENTIONS.md
 - Follow repository terminology when using external planning skills. Do not silently map a TASK to a TICKET
-- Use `.pi/skills/writing-for-agents/SKILL.md` when authoring skills or agent-facing instructions
+- Use [Writing for Agents](skills/writing-for-agents/SKILL.md) when authoring skills or agent-facing instructions
 - Maintain portable instructions in `skills/<name>/SKILL.md` once. Keep Pi-specific behavior in `.pi/skills/`
 - Never pin Pi to a version number. For Pi integrations, qualify the currently installed supported APIs and behavior;
   record the tested version as evidence, not an equality gate or future compatibility guarantee. Missing capabilities
