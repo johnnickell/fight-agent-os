@@ -8,6 +8,8 @@ description: Find and remove unnecessary complexity in a requested scope while p
 Start with the requested scope, checkout, revision and permission to assess or edit.
 Read the target's instructions. Trace callers before proposing deletion. Look for unused paths,
 duplicate decisions and custom code already covered by native tools.
+For PHP starters, check [who owns each rule](../../docs/engineering/STANDARDS.md#php-use-cases)
+before preserving a transaction callback.
 
 Revisit [deliberate tradeoffs](../../docs/engineering/STANDARDS.md#module-depth-and-interface-simplicity).
 Keep justified shortcuts. Remove stale `shortcut:` comments and address reached limits within scope.

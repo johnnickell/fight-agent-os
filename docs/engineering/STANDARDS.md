@@ -28,19 +28,29 @@ through the injected `CommandBus` or `QueryBus`. Pass the safe result or known o
 or transport output. Surface failures with a useful, safe message. Keep the package's
 [synchronous contract for sensitive inputs](#sensitive-synchronous-operations-and-supplier-qualification).
 
-- Fight AccessControl owns its use cases across starters. Reuse its Commands, Queries, handlers and
-  Views. The host supplies configuration, middleware, entry points, Responders, service adapters and
-  repository implementations. Question extra classes, especially services between the entry point
-  and the bus. Remove pass-through wrappers.
-- If another starter would need the same logic, check the installed package first. Use configuration
-  to wire existing capabilities. Raise missing integrations with AccessControl's adapter owner and
-  missing use cases or rules with its application or domain owner.
-- For example, a Role permissions Query should return assignments and revision together. Avoid
-  per-item lookups in the Action. Never predict a new revision or infer success from audit rows
-  in the starter.
-- Keep shared workflows, transaction boundaries and recovery decisions in the owning application.
-  Implement only host-owned behavior locally. A Console use case such as `BootstrapSuperAdmin`
-  needs no HTTP route, form or screen.
+**AccessControl decides what must commit together. The starter implements the transaction.**
+A starter owns no AccessControl business rules, even when it is the only consumer.
+
+- Check caller permission and target scope before dispatch. An ordinary admitted request may finish
+  after revocation. Check each new request or worker action afresh. Do not recheck or lock caller
+  permissions inside the transaction.
+- AccessControl owns eligibility, write ordering, required audit and recovery. For an ordinary
+  invitation resend, the use case must check the invitation origin and current delivery ID at write
+  time. Keep those decisions out of starter callbacks, middleware and entry points.
+- The host wires configuration, middleware, service adapters and repositories. Persistence adapters
+  implement the locks and conditional writes the use case requires.
+
+Remove duplicate checks and forwarding services. Existing code and tests alone do not establish a
+requirement. If the package falls short, identify the approved behavior and owning AccessControl
+use case. Do not add a compatibility layer. Flag any public contract change for a decision.
+
+Follow [request-time admission](#entry-admission-and-authorization-timing). Wire package Commands,
+Queries and handlers through configuration. Report missing integrations to the adapter owner and
+missing rules to the application or domain owner. Use complete Views and write outcomes. A Role
+permissions Query should return assignments and revision together. Never predict a new revision
+or infer success from audit rows. A Console use case such as `BootstrapSuperAdmin` needs no HTTP
+route, form or screen.
+
 - For owned behavior, group by bounded context and aggregate. Aggregates enforce invariants.
   Register one handler per command or query from its payload declaration. Command handlers coordinate
   writes and transactions. Queries return typed results without business writes. Name events for past
