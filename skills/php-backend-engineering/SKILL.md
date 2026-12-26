@@ -15,10 +15,10 @@ Build the typed Command or Query and call the injected bus directly. Respect the
 [sensitive input contract](../../docs/engineering/STANDARDS.md#sensitive-synchronous-operations-and-supplier-qualification).
 Give the safe result or known outcome to the Responder or transport output. Surface errors safely.
 
-Question each intermediary. Remove forwarding services. If a starter must coordinate AccessControl
-commands, assemble a View from repeated lookups or infer a write's outcome, check the installed
-package. Wire existing capabilities through configuration or report the gap to AccessControl.
-Keep shared business logic out of both helpers and entry points.
+The starter implements persistence. AccessControl owns the rules and what commits together.
+Remove forwarding services and duplicate permission checks. Keep business decisions out of
+transaction callbacks. Check the approved contract before retaining existing behavior.
+Wire package capabilities through configuration and report gaps to the owning use case.
 Let handlers coordinate transactions, aggregates enforce invariants and subscribers react to
 committed events. Keep reads free of business writes.
 
