@@ -34,27 +34,21 @@ PHP application inputs select PHP and Frontend with browser smoke; PHP test-only
 Frontend inputs that can affect the journeys select Frontend with browser smoke. Test/catalog-only changes
 select Frontend without smoke.
 
-| Guidance or control | Passes for a content edit | Why |
-|---|---|---|
-| `ARCHITECTURE.md` and Markdown under `docs/engineering/` and `docs/design/`, including nested guides, templates and indexes | Pi Harness, except for the shared controls below | Pi intake and skills use these as instructions or source references. For example, Simplify reads `QUALITY.md`, Work and Review use `STANDARDS.md`, and Design Review reads the design standards. The Harness receipt tracks these inputs; the check does not parse every guide or exercise the application it describes. |
-| `AGENTS.md`, `README.md`, `BUILD.md`, `EXECUTION.md`, `LOCAL_TOOLING.md`, `RESOURCE_LIFECYCLE.md` and the `docs/engineering/planning-validation/` walkthrough and its assets | All passes, including smoke | These are shared instructions for invoking, preparing or validating the gates across owners. Changing a shared control (including the selector itself) also invalidates every pass's receipt. |
-| Recognized planning records and generated views | Planning | The validator checks their structure, generated views and link destinations. Other Markdown under `planning/` does not make a change planning-only. |
+The offline lane (`planning_only`) runs Planning and whitespace for these inputs alone or together:
 
-For example, changing a Simplify worker, its skill, a TASK and the quality guide selects Pi Harness and
-Planning only. No web stack or browser fixture is needed. Adding application changes takes the union of
-owners and can add smoke, once. When all changed paths are recognized planning records or generated views,
-`planning_only` is true. `./bin/verify` then checks whitespace across committed and pending changes and
-runs the offline planning owner. It does not resolve an application runtime, prepare Docker, install
-Composer or frontend dependencies, start a database, or prepare ingress or HTTPS. The Planning check
-in hosted CI makes the same decision against the verified event candidate and checks its committed whitespace.
-Required check names and protection do not change: checks outside scope report “not affected.”
+- Recognized planning records, generated views, conventions and the five named planning templates.
+- Root `AGENTS.md`, `README.md` and `ARCHITECTURE.md`, plus Markdown under `docs/engineering/`,
+  `docs/design/`, `skills/` and `.pi/skills/`.
+- The two bundled skill licenses and Compare's static report template.
 
-When adding or moving a guide, check who reads, packages or executes it. Keep ordinary agent guidance
-in an owned Markdown location. If a guide becomes a shared control or a tool starts consuming its contents,
-put the specific rule before the guidance rule in [the shared selector](../../scripts/VerificationScope.php).
-Use the selector to check the new path and, for a move, the old one too. Do not extend the prose rule to
-scripts, configuration or generated assets alongside a guide. Those keep their own rules or select all
-passes as unknown inputs. Local receipts use the same ownership rules; there is no separate CI list.
+Planning validates the portfolio and its link destinations. Whitespace covers the entire offline diff.
+Check changed instructions, examples and template placeholders directly. A passing portfolio check
+does not verify their meaning. No application or Harness setup is needed for the offline lane.
+
+Mixed changes select the union of owners. For example, a guide and a Harness implementation change
+select Planning and Pi Harness. The selector itself and other shared executable controls select all checks.
+Keep new file rules in [the selector](../../scripts/VerificationScope.php), which also determines local
+receipt inputs. Hosted checks use the same selection and retain their names when unaffected.
 
 Invalid invocation exits 2. A valid selection exits 0; this only means a decision was returned, not that
 any check passed. Missing or ambiguous history, an untrustworthy path list, or an unknown path yields a

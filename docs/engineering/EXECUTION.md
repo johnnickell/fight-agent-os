@@ -91,8 +91,9 @@ next agent-owned action. Continue checks and work that do not depend on that gap
 ### Run and report the checks
 
 Before setup, [select checks from the complete change](BUILD.md#select-affected-verification-passes)
-against the approved base. A planning-only change uses offline Planning and whitespace, without application
-preparation. Use focused owning checks while iterating. Work runs one final gate on the finished implementation.
+against the approved base. Recognized planning and guidance changes use offline Planning and whitespace.
+Before adding a pass beyond the selection, name the failure it would catch and why the selected checks miss it.
+Use focused checks while iterating. Work runs one final gate on the finished implementation.
 For Agent OS TASKs, run `./bin/verify --base refs/heads/develop` (or use the actual approved base ref);
 use `./bin/verify --full` when all passes are required. The runner validates reuse and accepts `--force`
 for deliberate fresh execution. Inspect the final diff and status and run `git diff --check`. Refresh generated
