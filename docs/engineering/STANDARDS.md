@@ -84,19 +84,20 @@ Create only the parts the interaction needs.
 
 ### From PHP Action to Formik
 
-For a form submitted to PHP, declare input rules once on the receiving Action with
-`#[Validation(formName: ..., rules: ...)]`. Keep UI-only interactions local.
-Use a unique, stable form name. Omit it for server-only validation such as pagination.
-Generate browser-safe rules at build time. Keep unsupported rules server-side and enforce all rules
-and permissions on the server. Do not hand-edit generated output or maintain a second schema in React.
+For a form submitted to PHP, declare rules once on the receiving Action with
+`#[Validation(formName: ..., rules: ...)]`. A unique, stable form name opts into export.
+Omit the name for server-only validation such as pagination. Mark individual private or
+unsupported rule entries with `'serverOnly' => true`. Enforce all rules and permissions on the server.
 
-For example, [LoginAction](../../src/Adapter/Http/Action/Api/V1/Auth/LoginAction.php) names `login`.
-[LoginPage](../../packages/react/src/pages/LoginPage.tsx) loads that schema and its form passes it to
-[usePublicForm](../../packages/react/src/features/validation/usePublicForm.ts), the Formik adapter.
-Map safe server validation errors back to the fields and show other failures on the form.
-In Agent OS, follow the [validation guide](../api/VALIDATIONS.md) for current registration,
-`./bin/validations export` and `./bin/validations check`. The shared target discovers named declarations directly. Check which
-exporter and adapter the host has before assuming that path exists.
+At build time, pass the host's existing Action classes to Fight Common's
+[ValidationExporter](https://github.com/johnnickell/fight-common/blob/v2.1.0/docs/validation.md#exporting-form-metadata)
+for `export()` and `check()`. Serve the generated private files through the host's validation
+endpoint. Avoid separate registration lists, local rule projection and hand-written browser schemas.
+
+[LoginPage](../../packages/react/src/pages/LoginPage.tsx) uses the shared
+[usePublicForm](../../packages/react/src/features/validation/usePublicForm.ts) Formik adapter.
+Show safe server validation errors on their fields and other failures on the form.
+Keep UI-only interactions local.
 
 ### Bootstrap and Sass
 
