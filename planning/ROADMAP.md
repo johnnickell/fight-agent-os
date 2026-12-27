@@ -30,9 +30,9 @@ in the hosts. Share a new abstraction only after a second real caller needs it.
 - Use the [six core skills](../skills/README.md) from the target checkout for new Builds.
   Keep independent Review and QA, shared project tooling and repository CI. The operator merges.
   Request [optional skills](../skills/README.md#optional-skills) as needed.
-- Keep in-flight Pi Builds on their original installations.
-  [Remove Pi from shared tooling](tasks/00845-TASK.md) and [delete the Pi package and checks](tasks/00846-TASK.md)
-  once existing Pi Builds finish. Keep this work parallel to BootstrapSuperAdmin and staging.
+- Shared project tooling runs without Pi. Keep in-flight Pi Builds on their original installations and
+  [delete the Pi package and checks](tasks/00846-TASK.md) once they finish. Keep this work parallel to
+  BootstrapSuperAdmin and staging.
 - Keep private staging moving in parallel. Deploy an immutable build with HTTPS, restricted access,
   PostgreSQL, off-host backup, restore and rollback. Keep public production a separate decision.
 - After the first useful delivery, use actual time, cost and manual interventions to decide what to improve.
