@@ -10,7 +10,7 @@ const registry = 'https://registry.npmjs.org/';
 const repository = 'https://github.com/johnnickell/fight-agent-os';
 const versionPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const integrityPattern = /^sha512-[A-Za-z0-9+/]{85}[AQgw]==$/;
-const commands = ['agent-os-harness', 'fight-local', 'fight-run-cleanup'];
+const commands = ['agent-os-harness'];
 const home = homedir();
 const profile = (process.env.PI_CODING_AGENT_DIR || join(home, '.pi/agent')).replace(/^~(?=\/|$)/, () => home);
 const agent = resolve(profile);

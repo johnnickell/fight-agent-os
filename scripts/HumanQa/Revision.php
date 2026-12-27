@@ -115,7 +115,7 @@ final class Revision
     public static function qualify(string $root, string $oid): void
     {
         $paths = [
-            '.config/wt.toml', '.dockerignore', 'compose.yaml', 'bin/composer', 'bin/client', 'bin/pi-dependencies',
+            '.config/wt.toml', '.dockerignore', 'compose.yaml', 'bin/composer', 'bin/client',
             'bin/runtime', 'bin/database', 'bin/console', 'bin/validations',
             'scripts/runtime-php', 'scripts/runtime.php'
         ];

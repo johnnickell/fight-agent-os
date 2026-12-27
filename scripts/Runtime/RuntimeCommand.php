@@ -192,7 +192,7 @@ final class RuntimeCommand
     }
 
     /**
-     * Initializes settings and locked tooling without starting the app
+     * Initializes settings without starting the app
      *
      * @phpstan-param array<string,string|true> $options
      */
@@ -209,14 +209,9 @@ final class RuntimeCommand
         $environment = Installation::environment($installation->isolated);
         RuntimeWorkflow::prepare(
             $installation->admitStorage(...),
-            static fn () => self::configure($installation, $environment, $unregistered, $host),
-            static fn () => Native::run(
-                [$installation->checkout.'/bin/pi-dependencies', 'setup'],
-                $installation->checkout,
-                $environment
-            )
+            static fn () => self::configure($installation, $environment, $unregistered, $host)
         );
-        echo "Installation configuration and Pi dependencies prepared; no application service or migration started.\n";
+        echo "Installation configuration prepared; no application service or migration started.\n";
     }
 
     /**

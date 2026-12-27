@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Probe an installed fight-run-cleanup beside disposable binds on local OrbStack.
 
-Usage: python3 run-cleanup-bind-alias.py COMMAND SCRATCH LOCAL_IMAGE
+Usage: python3 scripts/qualify-run-cleanup-bind-alias.py COMMAND SCRATCH LOCAL_IMAGE
 LOCAL_IMAGE must already be installed and provide /bin/sh. Use a private SCRATCH.
 """
 

@@ -1,15 +1,14 @@
-# Skill completion and next commands
+# Skill completion and next actions
 
-At a useful stopping point, finish the user-facing result with `Next:` and one copyable command for the next
-logical skill, using the actual target identity. Put the command in inline code, for example
-Next: `/skill:review TASK-00058`; never output a placeholder ID as if it were runnable. Keep outcome, evidence,
-limits and the durable handoff above it. A command recommendation does not invoke a skill or grant authority.
+At a useful stopping point, finish with `Next:` and one copyable request that names the next skill file and the
+actual target. Use the skill path as it resolves from the receiving repository. For a sibling Agent OS checkout,
+a request could read `Read ../fight-agent-os/skills/review/SKILL.md and independently review TASK-00058.`
+Keep the outcome, evidence, limits and durable handoff above it. A recommendation starts no work and grants no authority.
 
-Read the target skill and current evidence before selecting it; use only supported invocation shapes. If the next
-step needs a human decision, unavailable prerequisite or publication authority, state that action on the `Next:`
-line instead of recommending a premature command. Where helpful, give the command to resume after that action.
-Do not replace a known next target with generic `/skill:next`. When several targets are genuinely unordered,
-present labeled choices without inventing priority; each command must identify its own target.
+Read the receiving skill and current evidence before recommending it. If work needs a human decision, access,
+evidence or publication authority, name that prerequisite on the `Next:` line. Give a resume request if it
+helps. Keep a known next target specific. When several targets have no required order, show the distinct
+requests without assigning priority.
 
 ## Readable handoff text
 
@@ -38,26 +37,27 @@ operator a test, request for evidence or waiver.
 Apply current [review](REVIEW.md), [QA](QA.md) and [landing](LANDING.md) standards; this table summarizes routing,
 not new acceptance or publication authority.
 
-The read-only [next skill](../../.pi/skills/next/SKILL.md) defaults new implementation and confirmed repair work
-to `/skill:build TASK-NNNNN`. An explicit [build invocation](../../.pi/skills/build/SKILL.md) delegates coordination
-through the authorized outcome without another approval prompt. Its Team Lead reads the actual result and uses
-these recommendations as defaults, not transitions. An evidence gap can return to its owner without a repair,
-and authorized prerequisite work can run while another action is held. Individual workers return to their
-coordinator; their `Next:` lines do not end a Build or widen an explicit operator limit. Evidence-only, QA, delivery,
-planning and human-prerequisite handoffs remain specific to the actual state; `next` never launches the workflow.
+The read-only [Next skill](../../skills/next/SKILL.md) recommends [Build](../../skills/build/SKILL.md) for
+new implementation and confirmed repair. Use the [direct Build request](../../skills/README.md) with the selected
+TASK and the authorized outcome. After an explicit Build request, the coordinator reads each stage result and
+continues within the operator's authority. Send missing evidence to its owner and continue independent approved
+prerequisites when possible. Individual workers return to their coordinator. Their recommendations carry the
+actual state and existing limits.
+
+Resume in-flight Pi Builds through their [original installation](PROJECT_ENVIRONMENTS.md#cut-over-at-a-safe-boundary).
 
 | Completed state | Next recommendation |
 |---|---|
-| Work implemented or repaired the TASK, required checks passed and committed evidence is ready | `/skill:review TASK-NNNNN` in an independent session |
-| Review says revise for implementation defects | `/skill:work TASK-NNNNN` with the canonical findings |
+| Work implemented or repaired the TASK, required checks passed and committed evidence is ready | Send the TASK and committed revision to [Review](../../skills/review/SKILL.md) in an independent session |
+| Review says revise for implementation defects | Send the TASK and canonical findings to [Work](../../skills/work/SKILL.md) |
 | Review lacks required evidence but found no defect | Name the evidence owner and next check, then return to independent Review |
-| Review accepts and behavioral QA is applicable or applicability remains unresolved | `/skill:qa TASK-NNNNN` in an independent session |
-| Review accepts and applicable QA is satisfied, including justified overall N/A | `/skill:land TASK-NNNNN` when publication is authorized; otherwise name the missing authority |
-| QA confirms a defect | `/skill:work TASK-NNNNN`; material repair then returns through review and affected QA |
+| Review accepts and behavioral QA is applicable or applicability remains unresolved | Send the TASK and reviewed revision to [QA](../../skills/qa/SKILL.md) in an independent session |
+| Review accepts and applicable QA is satisfied, including justified overall N/A | Send the TASK and accepted revision to [Land](../../skills/land/SKILL.md) when publication is authorized. Otherwise name the missing authority |
+| QA confirms a defect | Return the TASK and defect to [Work](../../skills/work/SKILL.md), then repeat Review and affected QA after material repair |
 | QA is incomplete | Name and resolve the actual prerequisite, then resume independent QA; missing technical acceptance routes to independent Review, while hosted evidence may require an authorized draft from Work |
-| QA passes or establishes justified N/A, with current technical acceptance | `/skill:land TASK-NNNNN` within publication authority |
-| Explicitly requested synchronization of an accepted TASK with an existing open PR | `/skill:sync TASK-NNNNN` coordinates fresh Engineer integration and automatic fresh Land; reuse original Review/QA only under advancing-base policy, never for new behavior |
-| Accepted candidate A has administrative closeout B, ready for publication | `/skill:land TASK-NNNNN` verifies closeout and ready publication, reports pending merge checks and finishes eligible cleanup; no additional independent review or canonical review update solely for delivery |
+| QA passes or establishes justified N/A, with current technical acceptance | Send the TASK and accepted revision to [Land](../../skills/land/SKILL.md) within publication authority |
+| Explicitly requested synchronization of an accepted TASK with an existing open PR | Send the TASK and open PR to [Sync](../../skills/sync/SKILL.md) for fresh integration and Land. Reuse original Review and QA only under advancing-base policy |
+| Accepted candidate A has administrative closeout B, ready for publication | [Land](../../skills/land/SKILL.md) verifies closeout and ready publication, reports pending merge checks and finishes eligible cleanup. Administrative closeout alone needs no fresh independent review |
 | TASK closes | Close eligible TICKET/EPIC ancestors and refresh views in the same operation under [automatic parent completion](../../planning/CONVENTIONS.md#automatic-parent-completion); no separate parent-closeout handoff |
 | Explicit Land resume observes an ended original merge handoff | Use [ended-handoff recovery](LANDING.md#resume-an-ended-delivery-handoff) for that exact TASK/PR within authority; no automatic invocation or replacement delivery |
 | Ended-handoff reconciliation finishes | Name the actual corrective PR's human action, the closed-unmerged maintainer decision, or no remaining subject action for a no-op; never repeat merge of the ended original PR |
@@ -86,8 +86,8 @@ integration, not all refs deleted or an unchanged cleanup retry. Other holds rem
 published/delivery state separately from cleanup: a verified PR with a genuinely held resource is publication
 with incomplete cleanup, naming the resource, reason, recovery owner/action
 and durable receipt. Resume only missing effects; never recommend repeating publication to resolve a cleanup hold. Use
-`/skill:land TASK-NNNNN cleanup-only` with the actual TASK ID for local resource retirement, including after
-merge; this enters [cleanup-only intake](LANDING.md#cleanup-only-intake), not ended-handoff corrective publication.
+[Land](../../skills/land/SKILL.md) with an explicit cleanup-only request and the actual TASK ID for
+local resource retirement, including after merge. Follow [cleanup-only intake](LANDING.md#cleanup-only-intake).
 When the hold is the Land worker's own cwd, its owning Build or Sync coordinator observes worker exit and continues from the
 safe canonical checkout under existing authority before human handoff. Read-only virtualization handles require
 [consumer qualification](LANDING.md#qualify-live-consumers), not automatic shared-VM shutdown. Explicit
@@ -159,12 +159,12 @@ subject-specific observation and must never be relabelled independent acceptance
 
 ## Release handoffs
 
-[Release acceptance](../../.pi/skills/release/references/acceptance.md) owns version subjects and canonical reports.
-Release review/QA returns to the coordinator for authorized preparation repair, evidence recovery or delivery,
-not TASK `work`/`land`. Standalone assessors finish with `/skill:release <actual-version> resume`. Supported release
-dispatch can continue automatically within existing authority; the current TASK-only Build launcher cannot.
-When dispatch is unavailable, prepare the exact independent review/QA invocation and packet/context paths.
-Signing, publication and other human boundaries remain concrete actions; `status` never dispatches or repairs.
+Use [Release](../../skills/release/SKILL.md) for the exact package, version and authorized stage.
+Release review and QA return to the release coordinator with any preparation repair, evidence recovery or delivery
+needed. Standalone assessors give the coordinator the exact version and remaining action. Include the packet and
+context paths when handing off independent review or QA. Name concrete actions for signing and publication.
+A status request is read-only. Existing Pi release sessions keep their original
+[acceptance rules](../../.pi/skills/release/references/acceptance.md) and use `/skill:release <actual-version> resume`.
 
 ## Planning handoffs
 
@@ -174,17 +174,17 @@ paths; include the selected map path when it disambiguates a destination. Read t
 
 | Current state | Next recommendation |
 |---|---|
-| Wayfinder map has an unblocked authored decision frontier | `/skill:wayfinder work WF-NNN`; the selected mode handles its interview/research/prototype within the decision's scope |
-| Map decisions are resolved and an approved EPIC destination remains unwritten | `/skill:grill <map-path> "<approved destination title>"` |
-| Grill wrote an EPIC but another destination in the same map still needs grilling/EPIC creation | Continue that map's next `/skill:grill` destination; do not jump to this EPIC's TICKETs |
-| All map EPIC destinations are resolved and written or explicitly excluded; an EPIC still needs accepted TICKET decomposition | `/skill:to-tickets EPIC-NNNNN` |
-| One EPIC's TICKETs are written but another EPIC in the map still needs TICKET decomposition | `/skill:to-tickets EPIC-NNNNN` for that next EPIC |
-| All map TICKET decompositions are accepted; a TICKET still needs TASK decomposition | `/skill:to-tasks TICKET-NNNNN` |
-| One TICKET's TASKs are written but another TICKET in the map remains to decompose | `/skill:to-tasks TICKET-NNNNN` for that next TICKET |
-| Planning phases are complete | `/skill:next` to consult the authoritative Board; do not select implementation from a map or start work |
+| Wayfinder map has an unblocked authored decision frontier | Ask [Wayfinder](../../skills/wayfinder/SKILL.md) to work on the selected decision within its scope |
+| Map decisions are resolved and an approved EPIC destination remains unwritten | Send the map path and approved destination title to [Grill](../../skills/grill/SKILL.md) |
+| Grill wrote an EPIC but another destination in the same map still needs grilling/EPIC creation | Send that map's next approved destination to [Grill](../../skills/grill/SKILL.md) |
+| All map EPIC destinations are resolved and written or explicitly excluded; an EPIC still needs accepted TICKET decomposition | Send the selected EPIC to [To Tickets](../../skills/to-tickets/SKILL.md) |
+| One EPIC's TICKETs are written but another EPIC in the map still needs TICKET decomposition | Send the next EPIC to [To Tickets](../../skills/to-tickets/SKILL.md) |
+| All map TICKET decompositions are accepted; a TICKET still needs TASK decomposition | Send the selected TICKET to [To Tasks](../../skills/to-tasks/SKILL.md) |
+| One TICKET's TASKs are written but another TICKET in the map remains to decompose | Send the next TICKET to [To Tasks](../../skills/to-tasks/SKILL.md) |
+| Planning phases are complete | Use [Next](../../skills/next/SKILL.md) to recommend work from the authoritative Board |
 
-Research or prototype evidence returns to its owning Wayfinder decision first, normally
-`/skill:wayfinder work WF-NNN` to reconcile that result. Once the decision is closed, use the current authored
+Return research or prototype evidence to [Wayfinder](../../skills/wayfinder/SKILL.md) and name
+the owning decision to reconcile. Once the decision is closed, use the current authored
 frontier. A map may be Closed while its linked EPIC handoff remains unfinished; continue that handoff without
 reopening settled decisions. An unrelated standalone EPIC/TICKET can use its normal next decomposition step.
 Pending human acceptance remains the next action; a prepared proposal is not a written/accepted planning record.

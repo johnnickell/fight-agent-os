@@ -104,7 +104,7 @@ host PHP CLI (`./bin/planning-check --setup`). The Planning receipt identifies b
 and the loaded provider, so a change to either requires a fresh check.
 For ordinary isolated TASK checks use [isolated verification preparation](RESOURCE_LIFECYCLE.md#prepare-an-isolated-task-for-private-verification).
 Planning-only needs no application stack. Use [Harness setup](../../harness/pi/README.md#verification-and-packaging)
-only when Harness is selected or needed by the selected runtime. [Browser prerequisites](BROWSER_SMOKE.md#explicit-prerequisites-and-isolation)
+only when the Pi Harness pass is selected. [Browser prerequisites](BROWSER_SMOKE.md#explicit-prerequisites-and-isolation)
 cover the checked bundle and browser tools. Use shared preview only for an obligation that needs the real route;
 record its evidence separately from private HTTPS smoke.
 

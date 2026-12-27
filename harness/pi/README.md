@@ -263,8 +263,7 @@ The check mounts the Harness and its dependencies read-only in a temporary netwo
 private scratch holds test fixtures, Git state, npm cache, and a disposable package archive. The Docker check and dependency commands share one container name per checkout,
 so a concurrent command in that checkout is rejected until the container
 is removed. Other checkouts can run independently. Dependency setup reuses valid installations; finish
-one-off tooling and stop this checkout's web service before replacing stale dependencies. The existing
-`./bin/runtime setup` also prepares these dependencies if you already use the application runtime.
+one-off tooling and stop this checkout's web service before replacing stale dependencies.
 
 The separate GitHub Harness qualification job uses Node 24, npm, Git and tar
 on the runner, with no Docker commands. For the same direct invocation, use a checkout prepared for the OS where checks execute.
@@ -289,21 +288,3 @@ session lifecycle, native tools and stage bindings. Interactive stream navigatio
 also need separate qualification. The routine pass disables the engine's live e2e mode; scripted model
 responses do not qualify live providers, genuine Build dispatch, native visuals or independent acceptance.
 Record tested Pi capabilities and versions as evidence, not pins or future compatibility promises.
-
-## Local project names
-
-The packaged `fight-local` command uses this machine's explicitly configured supplier
-(`FIGHT_INGRESS_SUPPLIER`, otherwise the user config `fight/local-ingress.json` under
-`XDG_CONFIG_HOME` or `~/.config`). Configure that pointer with the reviewed supplier's
-`bin/local-domain install`. There are no author-specific paths or DockerProxy requirements.
-The supplier owns canonical `var/local-ingress/hosts.json`; installed package copies
-never carry a duplicate registry. `fight-local plan --project-root /absolute/app
---namespace local.example.com --primary` previews enrollment; `fight-local apply`
-requires the printed plan path. Repository `bin/up --worktree PATH --task TASK-NNNNN`
-maintains bindings only for already enrolled projects. `fight-local` uses the package's Node runtime
-and calls the supplier's own `bin/local-domain`. Trust and scoped OS DNS enrollment remain explicit.
-
-Future local browser Project creation should call this same supplier registration
-operation. Hosted Project creation may offer a reviewed local command; it cannot
-write the user's workstation registry directly. This package supplies the local
-command, not hosted enrollment or a remote shell bridge.

@@ -193,11 +193,11 @@ export function guideTasks(platform: Platform): readonly Task[] {
         }
       ],
       expected:
-        'Setup prepares ignored secret files and locked Pi tooling; image/dependency setup can download pinned inputs. Browser output is built for this installation only.',
+        'Setup prepares ignored secret files. Image and dependency setup can download pinned inputs. Browser output is built for this installation only.',
       verify:
         'Run ./bin/runtime inspect in the intended checkout. Check that the selected project is correct and that no application gateway was started by these steps.',
       recovery:
-        'On a partial secret set or dependency failure, stop and inspect privately. Do not overwrite or rotate secrets blindly. Pi tooling preparation does not configure a Harness, Runner, provider account or Agent.',
+        'On a partial secret set or dependency failure, stop and inspect privately. Do not overwrite or rotate secrets blindly.',
       sources: [
         runtime,
         [

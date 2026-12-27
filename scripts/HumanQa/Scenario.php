@@ -57,7 +57,6 @@ final class Scenario
         $tool([
             'composer', 'install', '--no-interaction', '--prefer-dist', '--no-progress', '--no-scripts', '--no-plugins'
         ]);
-        $tool(['pi-dependencies', 'setup']);
         $tool(['client', 'setup']);
         $tool(['client', 'build']);
         $tool(['database', 'start']);

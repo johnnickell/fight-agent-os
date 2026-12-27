@@ -30,13 +30,9 @@ dependency commands rather than inventing this application's stack.
 installation, schema migrations, exports and certificate setup remain explicit owning commands. Main retains
 its `.env` and persistent PostgreSQL volume. Worktree settings have independent keys, credentials, exact origin,
 project-local PostgreSQL/SeaweedFS volumes and ignored output, never imported main data. Prepare them through
-explicit `bin/runtime setup` inside that selected checkout. Setup also installs and validates the locked
-Harness and vendored Pi development dependencies with the Linux Node image, including native tools.
-Matching lockfile/runtime receipts and working binaries are reused without installation or image pull.
-If replacement is needed, finish active checks and one-off tooling and stop this checkout's web service first.
-`./bin/pi-dependencies setup` repairs only these dependencies; `./bin/pi-dependencies check` is read-only
-and offline. Ordinary startup never generates secrets or installs dependencies. Task storage is disposable by
-definition; shared infrastructure belongs in separate projects.
+explicit `bin/runtime setup` inside that selected checkout. Ordinary startup never generates secrets or
+installs dependencies. Task storage is disposable by definition; shared infrastructure belongs in separate
+projects.
 
 For explicitly authorized work without a TASK, an unbound linked checkout may use its existing deterministic
 `https://<project>.localhost` origin without joining the project's custom-domain registry:
@@ -76,9 +72,8 @@ checkout=$(git rev-parse --show-toplevel)
 ./bin/composer install --no-interaction --prefer-dist --no-progress
 ```
 
-Setup saves independent secrets and the origin only for a new installation and prepares the locked Pi
-dependencies. Build-only builds just the tooling image; neither command starts the application. They report
-which runtime they selected:
+Setup saves independent secrets and the origin only for a new installation. Build-only builds just the
+tooling image. Both report which runtime they selected:
 
 - **Private verification:** `https://localhost:18443` without reading the workstation domain registry or
   starting shared ingress. Use `--private-verification` instead when a command must refuse any saved shared
@@ -95,7 +90,8 @@ Use the project's normal resource limits. For PHP, start `web` and export OpenAP
 For HTTPS smoke, also prepare the locked client tools and start the owned catcher with `web`. Prepare the
 private gateway only for a private runtime. The full sequence
 continues below; for PHP alone, use `./bin/runtime docker compose up --detach --wait web` instead and skip
-the client, mail and TLS steps. If Pi Harness is selected and its image is missing, run `./bin/harness-check setup`.
+the client, mail and TLS steps. If the legacy Pi Harness pass is selected, use its
+[standalone setup](../../harness/pi/README.md#verification-and-packaging).
 No development schema migration, FPM gateway or shared preview is needed.
 
 ```sh

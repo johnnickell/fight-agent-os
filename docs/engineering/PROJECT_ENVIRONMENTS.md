@@ -1,13 +1,26 @@
 # Run a project TASK locally
 
 Use `fight-project <slug> <action> <TASK-ID>` from any repository. In Agent OS, `./bin/project`
-accepts the same arguments. Install once, separately from Pi:
+accepts the same arguments. Link the shared commands from a reviewed Agent OS checkout. Use a separate
+command directory if you keep a legacy Pi installation for in-flight work.
 
 ```sh
-mkdir -p "$HOME/.local/bin"
-ln -s /absolute/fight-agent-os/bin/project "$HOME/.local/bin/fight-project"
+fight_os=/absolute/reviewed/fight-agent-os
+fight_bin="$HOME/.local/share/fight/bin"
+mkdir -p "$fight_bin"
+ln -s "$fight_os/bin/project" "$fight_bin/fight-project"
+ln -s "$fight_os/bin/fight-local" "$fight_bin/fight-local"
+ln -s "$fight_os/bin/fight-run-cleanup" "$fight_bin/fight-run-cleanup"
+export PATH="$fight_bin:$PATH"
 fight-project --help
+fight-local --help
+fight-run-cleanup --help
 ```
+
+`fight-local` requires Node to select your [local domain supplier](LOCAL_DOMAINS.md#install-and-enroll).
+`fight-run-cleanup` requires Python 3.11 or newer. See the [run cleanup guide](RUN_CLEANUP.md).
+If a PHP-backed command
+reports a missing host CLI, run `sh scripts/runtime-php --version` from the selected checkout.
 
 In the Agent OS installation's ignored `var/projects.json`, list each canonical Git root once:
 
@@ -41,7 +54,7 @@ other projects or scan their mounts or processes. External storage, main and the
 The reviewed legacy down hook has already done its job; the command skips it after checking the effective
 hooks. An unknown, changed or user hook still holds source removal.
 
-For explicit published cleanup outside Pi, supply the exact published OID, open or verified merged PR, and
+For explicit published cleanup from the command line, supply the exact published OID, open or verified merged PR, and
 an outcome file outside the checkout via `FIGHT_PROJECT_RETIRE_OID`, `FIGHT_PROJECT_RETIRE_PR` and
 `FIGHT_PROJECT_RETIRE_OUTCOME`. An open draft qualifies only when cleanup is explicitly requested; creating
 a draft for CI is not a cleanup request. For disposable QA, supply only the OID of its existing
@@ -76,10 +89,9 @@ it reports `runtime_absent`.
 
 ## Use from Pi
 
-Registration is discovery only. To adopt for new Pi assignments, commit `"project_lifecycle": "fight-project"`
-in the canonical project's `etc/local-tooling.json` alongside its `project` name. Pi reads the committed
-profile, not pending edits, and uses the installed command to resolve the canonical root to its slug. For an
-adopted Build, Pi selects source only and carries the binding through the original run and its workers. Use `fight_project` with the necessary action in a bound worker. The tool invokes the
+For an existing adopted Build, Pi reads the canonical project's committed lifecycle declaration and carries
+the binding through the original run and its workers. Use `fight_project` with the necessary action in a
+bound worker. The tool invokes the
 same installed command without assembling shell commands. Use the `urls` returned by `up` for browser work;
 a missing URL is a hold for that browser scenario, not permission to construct one. Planning-only verification
 uses [Planning](BUILD.md#run-the-local-verification-passes) without application setup, Docker or ingress.
@@ -224,10 +236,9 @@ report outside the checkout before setup. On resume, verify those identities and
    A session file does not select the package version. Verify the profile still loads the original package
    and skills before entering `/skill:build TASK-NNNNN` for that saved Build. If the original installation
    or operation outcome cannot be verified, hold the affected action; do not start a replacement Build.
-3. For fresh assignments, install the matching new harness and shared skills together in a separate Pi
-   profile. Put its installed `fight-project` on that profile's PATH and verify `fight-project --help`
-   and the canonical project registration before starting a new Build. Workstation defaults and consumer
-   upgrades are separate decisions.
+3. For new assignments, start a fresh coding session in the target repository and follow
+   [Start a TASK](../../skills/README.md). Use the [shared installation](#run-a-project-task-locally)
+   and verify the canonical project registration before allocating a worktree.
 
 ### Select the installation for isolated Builds
 
