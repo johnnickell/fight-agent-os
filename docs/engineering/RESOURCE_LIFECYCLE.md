@@ -173,10 +173,9 @@ The first invocation on macOS or Linux (arm64 or x86-64) uses Git, curl, tar and
 under the repository's Git common directory (`fight-runtime-php/`), shared by its registered checkouts.
 Later invocations use the executable for that archive's checksum without downloading it. A new pin
 uses a separate cache entry; no cache deletion is needed. Docker image updates do not change this cache.
-The interim host CLI is PHP 8.5.13 on Apple silicon and on Linux arm64 and x86-64. Intel Macs retain
-PHP 8.5.8 because no verified 8.5.13 archive is available. Neither host pin includes the 8.5.14 security
-fix. Do not substitute system PHP or treat the host launcher as evidence of the patched application
-runtime. Docker, Git, Worktrunk and other native tools remain prerequisites of the operations that call
+The host CLI is PHP 8.5.14 on Apple silicon and on Linux arm64 and x86-64. Intel Macs retain
+PHP 8.5.8 pending a verified archive with the security patch. Check the application runtime version
+separately. Docker, Git, Worktrunk and other native tools remain prerequisites of the operations that call
 them. The CLI runs on the host so it sees native Git registration, filesystem ownership, ACLs and active
 source consumers.
 

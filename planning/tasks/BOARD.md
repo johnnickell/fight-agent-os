@@ -87,7 +87,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | Needed input or evidence | PR |
 |---|---|---|---|---|---|---|---|
 | — | [TASK-00425](00425-TASK.md) | Initialize configuration and resolve the first database context | [TICKET-00103 — Register the created checkout and complete the handoff](../tickets/00103-TICKET.md) | needs-info | [TASK-00424](00424-TASK.md) | Choose the initial project database configuration during creation. Existing repository migration is separate. | — |
-| — | [TASK-00782](00782-TASK.md) | Patch the Agent OS standalone host PHP CLI to 8.5.14 or later | — (standalone chore) | needs-info | — | StaticPHP has not published verified patched 8.5 CLI archives for all supported host platforms. | — |
+| — | [TASK-00782](00782-TASK.md) | Patch the Agent OS standalone host PHP CLI to 8.5.14 or later | — (standalone chore) | needs-info | — | StaticPHP has yet to publish a verified patched PHP 8.5 CLI archive for Intel Macs. | [PR #673](https://github.com/johnnickell/fight-agent-os/pull/673) |
 
 ## Engineering qualification needed
 
