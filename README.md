@@ -6,8 +6,7 @@
 # Fight Agent OS
 
 An open-source software factory: software to build software. Fight brings engineering planning,
-agent-assisted implementation, independent review and delivery into the Pi terminal and a browser
-dashboard.
+agent-assisted implementation, independent review and delivery to your coding session and a browser dashboard.
 
 ## Project status
 
@@ -30,8 +29,8 @@ React/TypeScript.
   previews, creates and reads Project maps and tickets backed by PostgreSQL event streams. It does not
   switch existing records away from Markdown. Browser Planning and database cutover remain planned.
 - **Agent tooling:** [Start a TASK from another repository](skills/README.md) with six core skills
-  and 20 optional skills. The optional Pi package adds terminal workflow tools and stage coordination.
-  A worktree or workflow role provides no security isolation.
+  and 20 optional skills. The [shared project commands](docs/engineering/PROJECT_ENVIRONMENTS.md)
+  manage task checkouts and local runtimes.
 - **Local development:** Docker tooling, HTTPS, isolated worktree runtimes and optional local-domain
   registration are available. Agent OS uses a [versioned PHP tooling provider](docs/engineering/LOCAL_TOOLING.md#shared-php-tooling-api-1)
   for its local wrappers. DNS, certificate trust and shared ingress require explicit setup.
@@ -46,9 +45,9 @@ See the [capability inventory](planning/FOUNDATION.md), [roadmap](planning/ROADM
 Use Git and Docker with Compose. Application tooling runs through the repository's `bin/` wrappers.
 Local HTTPS also requires [mkcert and explicit trust enrollment](docs/engineering/LOCAL_HTTPS.md).
 
-After first-time setup, run `/skill:integrate` in Pi to bring the selected checkout up to date with
-`origin/develop` and refresh its development stack. From a terminal, use `./bin/integrate` for main
-or `./bin/integrate --worktree /absolute/registered/checkout` for one linked checkout. The command
+After first-time setup, use `./bin/integrate` to bring main up to date with `origin/develop` and
+refresh its development stack. Add `--worktree /absolute/registered/checkout` to select one linked
+checkout. The command
 needs a clean `develop` or `feature/*` branch and existing runtime and ingress settings. It stops on
 conflicts or active Build/Sync ownership and prints browser URLs only after readiness checks. It does
 not enroll infrastructure or publish changes.
@@ -153,7 +152,7 @@ private storage, status, updates and backup/recovery. The `web` container is too
 application traffic uses Nginx/PHP-FPM. Mailpit and SeaweedFS have no public or host ports.
 
 ```sh
-./bin/runtime setup # Also prepares and validates locked Pi tooling dependencies
+./bin/runtime setup
 ./bin/up --build-only
 ./bin/composer install --no-interaction --prefer-dist --no-progress
 ./bin/client setup
@@ -260,22 +259,21 @@ Run this before either startup sequence above. Startup checks migration currency
 A Docker reset that removed database volumes also removed their data; migrations recreate schema,
 not lost records. Restore any needed data from backups separately.
 
-For local TASK verification, run `./bin/verify --base refs/heads/develop` with the task's actual base ref.
-Prepare only the selected passes' prerequisites. For a full run on a prepared stack:
+For local TASK verification, run `./bin/verification-scope --base refs/heads/develop` with the task's actual
+base ref. Use the [build guide](docs/engineering/BUILD.md) to prepare only the selected passes. These are the
+application and planning prerequisites when both are selected:
 
 ```sh
 ./bin/planning-check --setup  # Prepare the pinned host PHP CLI
-./bin/harness-check setup
 ./bin/client storybook-setup
 ./bin/openapi export
 ./bin/validations export
 # Direct localhost setup; shared origins use their existing public CA instead (see build guide).
 ./bin/browser-smoke setup --ca "$(mkcert -CAROOT)/rootCA.pem"
-./bin/verify --full
 ```
 
-The runner reports which checks ran, reused valid evidence or were not affected. Use `--force` for a fresh
-run of the selected checks. See the [build guide](docs/engineering/BUILD.md) for prerequisites and limits.
+Then run `./bin/verify --base refs/heads/develop`. The runner reports which checks ran, reused valid evidence
+or were outside the change scope. Use `--force` for a fresh run of the selected checks.
 
 Stop the main stack with `./bin/down`; its database data is retained. For isolated worktrees, follow
 [local tooling](docs/engineering/LOCAL_TOOLING.md) and the [resource lifecycle](docs/engineering/RESOURCE_LIFECYCLE.md)
@@ -291,19 +289,13 @@ include `--projects project-slim,project-yii` in the request.
 Request optional PDF export or Desktop copies separately. Reports and project-owned proposals are not approved
 work, independent acceptance or source repairs. See the [shared skills](skills/README.md).
 
-## Fight terminal
-
-The optional [Pi package](harness/pi/README.md) adds Fight workflow tools and live subagent conversations
-without replacing Pi's terminal presentation. Follow its installation and profile-migration instructions,
-then start `pi` in your checkout to [follow subagents in the same window](harness/pi/README.md#follow-a-subagent-in-pi).
-
 ## Documentation
 
 - [Architecture](ARCHITECTURE.md) and [engineering standards](docs/engineering/STANDARDS.md)
 - [Planning conventions](planning/CONVENTIONS.md), [Board](planning/tasks/BOARD.md) and [Wayfinder](planning/wayfinder/README.md)
 - [Client development](client/README.md) and [API documentation](docs/api/README.md)
 - [Local HTTPS](docs/engineering/LOCAL_HTTPS.md), [shared ingress](docs/engineering/LOCAL_INGRESS.md) and [local domains](docs/engineering/LOCAL_DOMAINS.md)
-- [Human QA environments](docs/engineering/HUMAN_QA.md) and [project skills](.pi/skills/README.md)
+- [Human QA environments](docs/engineering/HUMAN_QA.md) and [shared skills](skills/README.md)
 - [Project origin](docs/ORIGIN.md)
 
 ## License

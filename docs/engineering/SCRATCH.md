@@ -70,7 +70,7 @@ ceremony. Narrow holds do not block independent effects. No tracked cleanup-cert
 
 ## Inventory and recover historical Agent OS runs
 
-Start with the [installed Harness command](../../harness/pi/RUN_CLEANUP.md). From main or a registered worktree,
+Start with the [shared run cleanup command](RUN_CLEANUP.md). From main or a registered worktree,
 run `fight-run-cleanup -C "$checkout" inventory`, where `checkout` is its exact absolute path. The command reads
 canonical main. Save the inventory and diagnostics privately, outside any proposed selection. A successful empty
 list means no immediate entries were observed. A failed command, unreadable source or unresolved owner is not

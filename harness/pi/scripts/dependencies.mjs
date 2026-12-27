@@ -51,7 +51,7 @@ for (const pkg of packages) {
     if (mode === 'check') {
       console.error(`${pkg.name}: dependencies are missing, stale, or unusable ` +
         `(${error.message.split('\n')[0]}). ` +
-        'Run ./bin/pi-dependencies setup from this checkout (also run by ./bin/runtime setup).');
+        'Run ./bin/pi-dependencies setup from this checkout.');
       failed = true;
       continue;
     }

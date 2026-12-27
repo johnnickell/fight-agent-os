@@ -1,7 +1,7 @@
 # Inspect and recover historical run cleanup
 
-Use `fight-run-cleanup` from the [installed Harness](README.md#managed-personal-installation). It
-requires Python 3.11+, Git, and a normal user account. Inventory does not require Docker or `lsof`.
+Use `fight-run-cleanup` from the [shared project tools](PROJECT_ENVIRONMENTS.md). It
+requires Python 3.11+, Git, and a normal user account. Inventory and `--help` work without Docker or `lsof`.
 This is local maintenance, not part of Land. The command never deletes data, moves registered source,
 opens transcript bodies for analysis, changes Git, or touches another repository. Keep its output and
 recovery files private.
@@ -133,3 +133,7 @@ See the [pilot procedure](https://github.com/johnnickell/fight-agent-os/blob/dev
 [scratch ownership rules](https://github.com/johnnickell/fight-agent-os/blob/develop/docs/engineering/SCRATCH.md#relocation-and-verification), and
 [local resource lifecycle](https://github.com/johnnickell/fight-agent-os/blob/develop/docs/engineering/RESOURCE_LIFECYCLE.md)
 in the canonical Agent OS repository for the wider boundary.
+
+The [native bind probe](../../scripts/qualify-run-cleanup-bind-alias.py) takes the installed command path,
+private scratch and a locally available image. Run it only with authorization for its live and simulated
+Docker bind cases.

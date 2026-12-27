@@ -14,8 +14,9 @@ Use a maintained Fight checkout as the local supplier. `bin/local-domain install
 writes a user-local pointer at `${XDG_CONFIG_HOME:-$HOME/.config}/fight/local-ingress.json`.
 It never installs trust, changes DNS or starts services. `FIGHT_INGRESS_SUPPLIER`
 can explicitly select a supplier for one invocation without writing that pointer.
-Copied harness installations discover this machine-local provider rather than
-assuming the author's directory or a path inside the installed npm package.
+The [shared installation](PROJECT_ENVIRONMENTS.md) provides `fight-local`, which uses Node's built-in
+modules to select the physical supplier and run its own `bin/local-domain` from any checkout. Run
+`fight-local --help` for launcher help or `fight-local plan --help` for the configured supplier's commands.
 
 Preview the exact namespace and checkout, then apply the returned plan path:
 

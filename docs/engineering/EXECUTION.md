@@ -10,16 +10,14 @@ Treat pre-existing modifications as unrelated until ownership is proved. Preserv
 
 ## Branches and commits
 
-Fresh `/skill:build TASK-NNNNN` and `/skill:work TASK-NNNNN` use an isolated registered TASK worktree by
-default. Reuse an eligible one or create one in the target's documented location. A terminal opened in main
-does not select it; to use main or name an existing worktree, pass `--checkout /absolute/registered/checkout`.
-Native Agent OS intake uses the fetched `origin/develop`. An adopted assignment uses `feature/task-NNNNN`;
-legacy intake uses `feature/task-NNNNN-<slug>`. Both preserve an eligible registered branch. Verify the TASK,
-Git registration, branch, base, status and active ownership before implementation. Stop on conflict or failed
-allocation; never fall back to main. Resume the verified run or trusted assignment without selecting a new
-checkout or resetting evidence. Native Build can reopen the verified run from another Pi session. Preserve
-established branches in those bindings and respect other targets'
-documented rules. Never use cleanup, reset, checkout, or force operations against uncertain work.
+Fresh [Build and Work](../../skills/README.md) use an isolated registered TASK worktree by default.
+Reuse an eligible one or create one in the target's documented location. A terminal opened in main does not
+select it. The operator must explicitly select main or name an existing worktree to change the default.
+Agent OS intake uses the fetched `origin/develop`. Managed assignments use `feature/task-NNNNN` and legacy
+assignments may use `feature/task-NNNNN-<slug>`. Preserve established branches and follow the target's rules.
+Verify the TASK, Git registration, branch, base, status and active ownership before implementation. Stop on
+conflict or failed allocation. Resume the verified assignment on its own installation and checkout, keeping
+its evidence. Never use cleanup, reset, checkout, or force operations against uncertain work.
 
 One TASK normally produces one independently reviewable PR outcome. Stage explicit TASK-owned paths, inspect the staged diff, and keep the implementation commit bounded. A commit grants no push, publication, review, landing, merge, archive, release, or deployment authority.
 
