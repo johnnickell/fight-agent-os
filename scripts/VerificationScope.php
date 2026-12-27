@@ -7,14 +7,20 @@ use Tooling\Build\PhpSourceInventory;
 use Tooling\Planning\PlanningPortfolio;
 
 /**
- * Identifies delivery records and generated portfolio views, not every Markdown file under planning
+ * Identifies records, templates and guidance covered by offline Planning and whitespace checks
  */
 function scopePlanningPath(string $path): bool
 {
     return in_array($path, [
+        'AGENTS.md', 'ARCHITECTURE.md', 'README.md', 'planning/CONVENTIONS.md',
+        'skills/architecture/LICENSE', 'skills/writing-for-agents/LICENSE', 'skills/compare/assets/report.html',
+        'planning/epics/_EPIC_TEMPLATE.md', 'planning/tickets/_TICKET_TEMPLATE.md', 'planning/tasks/_TASK_TEMPLATE.md',
+        'planning/wayfinder/_MAP_TEMPLATE.md', 'planning/wayfinder/tickets/_WAYFINDER_TICKET_TEMPLATE.md',
         'planning/tasks/BOARD.md', 'planning/ROADMAP.md', 'planning/wayfinder/README.md',
         'planning/wayfinder/archive/maps/README.md'
-    ], true) || preg_match('~\Aplanning/wayfinder/tickets/(?:archive/)?WF-[0-9]{3}[^/]*\.md\z~', $path) === 1
+    ], true) || fnmatch('docs/engineering/*.md', $path) || fnmatch('docs/design/*.md', $path)
+        || fnmatch('skills/*.md', $path) || fnmatch('.pi/skills/*.md', $path)
+        || preg_match('~\Aplanning/wayfinder/tickets/(?:archive/)?WF-[0-9]{3}[^/]*\.md\z~', $path) === 1
         || preg_match('~\Aplanning/(?:epics|tickets|tasks)/(?:archive/)?README\.md\z~', $path) === 1
         || preg_match('~\Aplanning/epics/(?:archive/)?[0-9]{5}-EPIC\.md\z~', $path) === 1
         || preg_match('~\Aplanning/tickets/(?:archive/)?[0-9]{5}-TICKET\.md\z~', $path) === 1
@@ -60,7 +66,7 @@ function scopeOwners(string $path, bool $forSelection = true): array
         [['pi_harness'], ['harness/pi/*', '.pi/*', 'bin/harness-check', 'bin/pi-dependencies',
             'bin/bind-land-target', 'scripts/bind_land_target.php', 'scripts/LandTargetBinding.php',
             '.github/workflows/harness-pass.yml']],
-        [$shared, ['AGENTS.md', '.gitattributes', '.gitignore', '.dockerignore', '.editorconfig',
+        [$shared, ['.gitattributes', '.gitignore', '.dockerignore', '.editorconfig',
             'compose.yaml', 'etc/docker/cli/*', 'bin/build', 'bin/runtime', 'bin/ingress', 'bin/project',
             'scripts/Runtime/*', 'scripts/runtime.php', 'scripts/project.php', 'scripts/runtime-php',
             'scripts/LocalNetworkCommand.php',
@@ -72,11 +78,7 @@ function scopeOwners(string $path, bool $forSelection = true): array
             '.github/actions/verification-scope/*', '.github/workflows/build.yml',
             'bin/planning-check', 'bin/archive-planning', 'scripts/PlanningPortfolio.php',
             'scripts/planning_portfolio.php', 'scripts/PlanningArchive.php', 'scripts/archive_planning.php',
-            'etc/docker/planning/*', '.github/workflows/planning-pass.yml', 'planning/CONVENTIONS.md',
-            'docs/engineering/BUILD.md', 'docs/engineering/EXECUTION.md', 'docs/engineering/LOCAL_TOOLING.md',
-            'docs/engineering/RESOURCE_LIFECYCLE.md', 'docs/engineering/planning-validation/*', 'README.md']],
-        // Agent guidance and source references are not application inputs; fnmatch here also covers nested guides.
-        [['pi_harness'], ['ARCHITECTURE.md', 'docs/engineering/*.md', 'docs/design/*.md']]
+            'etc/docker/planning/*', '.github/workflows/planning-pass.yml', 'docs/engineering/planning-validation/*']]
     ];
     // PHP syntax and style scan scripts/ recursively, even for tools owned by another pass.
     $checkedByPhp = str_starts_with($path, 'scripts/') && str_ends_with($path, '.php');
@@ -176,6 +178,9 @@ function scopeReport(string $baseRef, ?string $headRef): array
         }
     }
     $passes = $result['passes'];
+    if ($result['planning_only']) {
+        $passes['planning']['reason'] .= ' (offline planning and guidance inputs only)';
+    }
     if ($headRef === null && !$passes['planning']['selected']) {
         $root = getcwd();
         $reason = null;
