@@ -2,16 +2,16 @@
 # Select the pinned native PHP CLI without relying on application containers.
 set -eu
 umask 077
-version=8.5.13
+version=8.5.14
 archive_path=v3/php-bin/common
 case "$(uname -s):$(uname -m)" in
-    Darwin:arm64) platform=macos-aarch64; digest=a94d0ef15dd5c2bd5c2c34676088f28a2b55d642cf4db50999a78d09542b1899 ;;
+    Darwin:arm64) platform=macos-aarch64; digest=2546df374e16e865d74d939d7b7f57a98bf63bf3b6b89f8b8e1ccedc8ba31e7e ;;
     Darwin:x86_64)
-        # No verified 8.5.13 archive is available for Intel Macs.
+        # StaticPHP has yet to publish a verified patched archive for Intel Macs.
         platform=macos-x86_64; digest=05751000c6643f82e8377ed19d55bc159f84bbed46ace1fcc6f62be9866c787c
         version=8.5.8; archive_path=static-php-cli/common ;;
-    Linux:aarch64) platform=linux-aarch64; digest=aaf73633023221c7d5856f0dff880f643c54947b7ece96dc9386aa6f4362af7d ;;
-    Linux:x86_64) platform=linux-x86_64; digest=4ca44366c128abdde7a1ce8f26dfcde0f6d26e7c1a6f224f02c01dbdc0eeb35f ;;
+    Linux:aarch64) platform=linux-aarch64; digest=07355f9b700567c5001c2d7b84f3f6b5c2e3dd1c78b87ab5e80f78462e4ee959 ;;
+    Linux:x86_64) platform=linux-x86_64; digest=25701089f2cdf89a67192562a6e519178849d2a523ae35b2f98b30caee1098dd ;;
     *) echo 'Runtime bootstrap supports macOS and Linux on arm64 and x86_64.' >&2; exit 1 ;;
 esac
 install_cli() {

@@ -54,10 +54,9 @@ activation leaves the last good default in place; it may retain verified compone
 The host entry rechecks the installed PHP executable and provider files against the selected pair before use.
 The store is not a defense against its owner or root. Use it only under a trusted local account.
 
-The current supplier pins are PHP 8.5.13 for Apple silicon and Linux arm64/x86-64, and PHP 8.5.8 for Intel Macs.
-These are interim pins, **not** the 8.5.14 security patch. [TASK-00782](../../planning/tasks/00782-TASK.md)
-owns enabling verified patched archives platform by platform. A pin in source does not prove execution on
-that platform. Consult the candidate record before adopting it on a particular platform.
+The current supplier pins are PHP 8.5.14 for Apple silicon and Linux arm64/x86-64, and PHP 8.5.8 for Intel Macs.
+[TASK-00782](../../planning/tasks/00782-TASK.md) tracks the remaining Intel Mac security update and the
+platforms where the patched CLI has been run.
 
 #### Discover, run and recover
 
