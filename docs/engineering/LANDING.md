@@ -101,12 +101,12 @@ regenerate derived views, inspect the effective diff and run required checks. Ex
 no second model review, extra human approval step or revision-cycle charge is required solely for that conflict.
 A Markdown requirement, authority rule or behavioral contract change is substantive and does not get this exception.
 
-Landing can perform behavior-preserving integration, not implementation repair. For explicit
-[`/skill:sync TASK-NNNNN`](../../.pi/skills/sync/SKILL.md), the real Sync coordinator delegates integration to fresh
-Work and automatically delegates successful verification to fresh Land through the existing process dispatcher.
-Land checks the integration-only scope, candidate/gate evidence and original independent reports without acting
-as another full Review/QA stage. It retains target binding, exact live PR/base/head/remote checks, relevant
-closeout, hosted status reporting and resource procedures below. Sync requires an existing OPEN PR:
+Landing can perform behavior-preserving integration. Return implementation repairs to Build. For an explicit
+[Sync request](../../skills/sync/SKILL.md), use fresh Work for integration and fresh [Land](../../skills/land/SKILL.md)
+for verified results. In-flight Pi Sync sessions continue with their [original coordinator](../../.pi/skills/sync/SKILL.md).
+Land checks the integration-only scope, candidate, verification evidence and original independent reports. It retains
+target binding, exact live PR/base/head/remote checks, closeout, hosted status reporting and resource procedures.
+Sync requires an existing OPEN PR:
 update that same PR by non-force push, never create/replace/retarget it. If the base advances again, apply this
 same bounded policy and verify the resulting candidate, or hold with the concrete remaining integration action.
 An ended PR uses its existing owner/recovery route, never automatic replacement.
@@ -417,9 +417,10 @@ specific hold. On verified publication continue directly to guarded cleanup. Han
 
 ### Cleanup-only intake
 
-An explicit `/skill:land TASK-NNNNN cleanup-only`, or a request to clean this repository's merged TASK
-resources, enters here **before** publication or ended-handoff correction. Ordinary one-TASK Land does not
-silently sweep unrelated tasks. Bind a repository-scoped request to its canonical checkout and explicit exclusions;
+An explicit [Land](../../skills/land/SKILL.md) request to retire only the resources of a named TASK,
+or to clean this repository's merged TASK resources, enters here before publication or ended-handoff correction.
+In an existing Pi session, the corresponding request is `/skill:land TASK-NNNNN cleanup-only`. Ordinary one-TASK Land
+stays within that TASK. Bind a repository-scoped request to its canonical checkout and explicit exclusions;
 preview a bounded candidate inventory from registered worktrees **and** Docker project/configuration/mount
 metadata beneath that repository. Resolve each candidate to its exact TASK and PR using authoritative records
 or retained handoffs, then query that PR directly. Do not scan every historical PR or other repositories.
