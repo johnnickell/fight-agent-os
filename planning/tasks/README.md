@@ -503,4 +503,5 @@
 | [TASK-00845](00845-TASK.md) | Remove Pi installation from shared tooling and new project work | done | — |
 | [TASK-00846](00846-TASK.md) | Delete the Pi harness, legacy skills and Pi-only verification | done | — |
 | [TASK-00847](00847-TASK.md) | Use Fight Common to export Agent OS account form validation | ready-for-agent | — |
+| [TASK-00848](00848-TASK.md) | Preserve the browser origin on React Foundation API mutations | ready-for-agent | — |
 <!-- /planning:records -->
