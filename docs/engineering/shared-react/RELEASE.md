@@ -1,6 +1,6 @@
 # Release the shared React package
 
-Publish `@fight-systems/react-foundation` to `https://registry.npmjs.org/` with public access. This is separate from Agent OS and Composer releases. Use `/skill:release react-foundation <version>` in Pi to coordinate [preparation and independent acceptance](../../../.pi/skills/release/references/react-foundation.md). [Consumer setup and scope](../../../packages/react/README.md) and the [changelog](../../../packages/react/CHANGELOG.md) ship in the archive.
+Publish `@fight-systems/react-foundation` to `https://registry.npmjs.org/` with public access. This is separate from Agent OS and Composer releases. Use [Release](../../../skills/release/SKILL.md) with this procedure to coordinate preparation and independent acceptance. [Consumer setup and scope](../../../packages/react/README.md) and the [changelog](../../../packages/react/CHANGELOG.md) ship in the archive.
 
 ## Prepare exact bytes without uploading
 

@@ -103,7 +103,7 @@ A Markdown requirement, authority rule or behavioral contract change is substant
 
 Landing can perform behavior-preserving integration. Return implementation repairs to Build. For an explicit
 [Sync request](../../skills/sync/SKILL.md), use fresh Work for integration and fresh [Land](../../skills/land/SKILL.md)
-for verified results. In-flight Pi Sync sessions continue with their [original coordinator](../../.pi/skills/sync/SKILL.md).
+for verified results.
 Land checks the integration-only scope, candidate, verification evidence and original independent reports. It retains
 target binding, exact live PR/base/head/remote checks, closeout, hosted status reporting and resource procedures.
 Sync requires an existing OPEN PR:
@@ -407,7 +407,7 @@ If the target explicitly requires hosted proof before readiness, keep the exact 
 run passes on B. On resume, inspect the existing remote ref, PR, and run before repeating any effect. If the
 matching administrative closeout is already pushed, qualify its original acceptance bridge and finish the missing
 effect only. Do not recommit closeout, repeat Review solely for readiness or mark an already-ready PR ready again.
-If a reviewed repair needs a hosted QA prerequisite, Build can assign [the same-draft update to Work](../../.pi/skills/work/SKILL.md#supply-a-publication-prerequisite).
+If a reviewed repair needs a hosted QA prerequisite, Build can assign the same-draft update to [Work](../../skills/work/SKILL.md).
 
 After the final push, verify the open PR, intended base and head, matching remote OID, ready status and required
 published artifacts. If publication or identity cannot be verified, retain the affected source and report the
@@ -419,7 +419,7 @@ specific hold. On verified publication continue directly to guarded cleanup. Han
 
 An explicit [Land](../../skills/land/SKILL.md) request to retire only the resources of a named TASK,
 or to clean this repository's merged TASK resources, enters here before publication or ended-handoff correction.
-In an existing Pi session, the corresponding request is `/skill:land TASK-NNNNN cleanup-only`. Ordinary one-TASK Land
+Ordinary one-TASK Land
 stays within that TASK. Bind a repository-scoped request to its canonical checkout and explicit exclusions;
 preview a bounded candidate inventory from registered worktrees **and** Docker project/configuration/mount
 metadata beneath that repository. Resolve each candidate to its exact TASK and PR using authoritative records
@@ -482,7 +482,7 @@ handoff. The safe execution checkout is distinct from the worktree being removed
 state and publication proof under [cleanup-only intake](#cleanup-only-intake); never republish for cleanup.
 
 If the Land worker uses the removal candidate, it records remaining effects and exits. Its coordinator
-observes the exit and continues from the safe checkout. Use the [installed project runbook](PROJECT_ENVIRONMENTS.md#use-from-pi)
+observes the exit and continues from the safe checkout. Use the [installed project runbook](PROJECT_ENVIRONMENTS.md#run-a-project-task-locally)
 for managed delivery. Repeat the same `down` in the original Build after interruption; do not launch another
 Land worker, change the executor or publish again. The command checks selected resources, not peer inventory,
 and owns binding retirement, Worktrunk removal and remaining settings. Record outcomes outside disposable source.

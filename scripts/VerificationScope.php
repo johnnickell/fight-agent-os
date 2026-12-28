@@ -19,7 +19,7 @@ function scopePlanningPath(string $path): bool
         'planning/tasks/BOARD.md', 'planning/ROADMAP.md', 'planning/wayfinder/README.md',
         'planning/wayfinder/archive/maps/README.md'
     ], true) || fnmatch('docs/engineering/*.md', $path) || fnmatch('docs/design/*.md', $path)
-        || fnmatch('skills/*.md', $path) || fnmatch('.pi/skills/*.md', $path)
+        || fnmatch('skills/*.md', $path)
         || preg_match('~\Aplanning/wayfinder/tickets/(?:archive/)?WF-[0-9]{3}[^/]*\.md\z~', $path) === 1
         || preg_match('~\Aplanning/(?:epics|tickets|tasks)/(?:archive/)?README\.md\z~', $path) === 1
         || preg_match('~\Aplanning/epics/(?:archive/)?[0-9]{5}-EPIC\.md\z~', $path) === 1
@@ -44,7 +44,7 @@ function scopeOwners(string $path, bool $forSelection = true): array
     $frontend = ['frontend'];
     $smoke = ['frontend', 'browser_smoke'];
     $app = $forSelection ? ['php', ...$smoke] : ['php', 'browser_smoke'];
-    $shared = ['php', ...$smoke, 'pi_harness', 'planning'];
+    $shared = ['php', ...$smoke, 'planning'];
     // Put narrower tooling/config paths before their owning source directories.
     $rules = [
         [$frontend, ['client/tests/*', 'client/stories/*', 'client/.storybook/*', 'client/vitest*',
@@ -63,14 +63,12 @@ function scopeOwners(string $path, bool $forSelection = true): array
             'docs/api/*', 'etc/docker/fpm/*', 'etc/docker/https/*', 'etc/docker/php/*', 'etc/docker/ingress/*',
             'bin/composer', 'bin/database', 'bin/console', 'scripts/console.php', 'scripts/guarded_test_database.php',
             'scripts/password_corpus.php', '.github/actions/native-php/*', '.github/actions/native-php-cleanup/*']],
-        [['pi_harness'], ['harness/pi/*', '.pi/*', 'bin/harness-check', 'bin/pi-dependencies',
-            'bin/bind-land-target', 'scripts/bind_land_target.php', 'scripts/LandTargetBinding.php',
-            '.github/workflows/harness-pass.yml']],
         [$shared, ['.gitattributes', '.gitignore', '.dockerignore', '.editorconfig',
             'compose.yaml', 'etc/docker/cli/*', 'bin/build', 'bin/runtime', 'bin/ingress', 'bin/project',
             'scripts/Runtime/*', 'scripts/runtime.php', 'scripts/project.php', 'scripts/runtime-php',
             'scripts/LocalNetworkCommand.php',
             'scripts/Tooling/*', 'scripts/tooling*.php', 'scripts/install-tooling',
+            'bin/bind-land-target', 'scripts/bind_land_target.php', 'scripts/LandTargetBinding.php',
             'bin/verify', 'scripts/local_verification.php', 'scripts/LocalVerification.php',
             'bin/verification-scope', 'scripts/verification_scope.php', 'scripts/VerificationScope.php',
             'scripts/PhpSourceInventory.php',
@@ -94,19 +92,16 @@ function scopeOwners(string $path, bool $forSelection = true): array
 }
 
 /**
- * Reads ignored inputs inside the mounted client and Harness source trees, not dependency or build output trees
+ * Reads ignored inputs inside the mounted client source trees, not dependency or build output trees
  *
  * @return list<string>|null
  */
-function scopeIgnoredClientAndHarnessPaths(): ?array
+function scopeIgnoredClientPaths(): ?array
 {
     return VerificationSelection::records(VerificationSelection::git([
         'ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--',
-        'client', 'packages/react', 'harness/pi', ':(exclude)client/node_modules/**', ':(exclude)client/dist/**',
-        ':(exclude)packages/react/dist/**', ':(exclude)harness/pi/node_modules/**',
-        ':(exclude)harness/pi/vendor/pi-subagents/node_modules/**',
-        ':(exclude)harness/pi/vendor/pi-subagents/dist/**',
-        ':(exclude)harness/pi/vendor/pi-subagents/build/**'
+        'client', 'packages/react', ':(exclude)client/node_modules/**', ':(exclude)client/dist/**',
+        ':(exclude)packages/react/dist/**'
     ]));
 }
 
@@ -151,12 +146,12 @@ function scopeReport(string $baseRef, ?string $headRef): array
     $select = static fn (bool $allowArchive): array => VerificationSelection::report(
         $baseRef,
         $head ?? $headRef,
-        ['php', 'frontend', 'pi_harness', 'planning', 'browser_smoke'],
+        ['php', 'frontend', 'planning', 'browser_smoke'],
         static fn (string $path, bool $mayDisappear): array => $owners($path, $mayDisappear, $allowArchive),
         static fn (string $path): bool => scopePlanningPath($path) || PlanningPortfolio::isWayfinderMapPath($path),
         static function (array $visible): array {
             $root = getcwd();
-            $ignored = scopeIgnoredClientAndHarnessPaths();
+            $ignored = scopeIgnoredClientPaths();
             if ($root === false || $ignored === null) {
                 throw new RuntimeException('Could not read ignored project inputs.');
             }

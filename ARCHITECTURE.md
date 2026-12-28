@@ -1,8 +1,7 @@
 # Architecture
 
 Fight Agent OS is an open-source software factory: software for planning, building, reviewing and delivering
-software. Its browser and Pi surfaces serve engineering workflows, not a general-purpose personal AI operating
-system or an Internet homepage. It starts with the Slim composition from `johnnickell/project-slim`.
+software. Its browser and shared skills serve engineering workflows. It starts with the Slim composition from `johnnickell/project-slim`.
 
 ## Contract and implementation status
 
@@ -104,24 +103,7 @@ independent acceptance.
   canonical login at `/login` reuses package authentication, browser guards,
   schema/Formik and memory/cookie seams, also pending independent acceptance; rotating cookie-only refresh and current-session logout now have HTTP/client services and login-success UI pending independent Review/QA; TASK-00048 adds bounded memory-only multi-tab continuity/restoration at `/login`, pending independent Review/QA; TASK-00049 connects one strict typed client `/me` service and the existing cache to login/restoration, pending independent Review/QA; the protected frame now uses that same sole graph, with truthful future landing seams and explicit unavailable-product copy
   (TASK-00027's transport and TASK-00028's injected authority foundation have independent review/scoped QA acceptance)
-- `.pi/skills/`: local planning, engineering, Graphify and instruction-writing guidance; managed runtime execution remains planned
-- `harness/pi/`: installable Pi workflow package, native session-local workflow binding, an opt-in
-  [deterministic Pi tool policy](harness/pi/TOOL_POLICY.md), and a Fight-maintained MIT-licensed upstream SDK-agent
-  engine under `vendor/pi-subagents/`. The bundled engine owns child sessions and their in-window list and
-  conversation viewer. Pi renders Bash rows natively; there is no separate observer or scheduler.
-  Native TASK intake records the checkout for that TASK and checks for a competing owner;
-  it does not limit later requests for other work. See [current Build preparation and dispatch](harness/pi/SUBAGENTS.md#all-role-build-default).
-  The sole fresh Build default uses `fight_build_stage` for all four roles, binding real session-local
-  worker identity and assignment before execution. The [native viewer](docs/engineering/native-workflow/README.md)
-  displays the selected child independently of stage checks and evidence. Dispatch checks the requested run,
-  checkout and engine capabilities, not the last displayed selection. TASK Review uses one stage
-  with fresh concurrent Standards and Spec workers; the designated Reviewer publishes their settled assessments
-  together without giving either worker the other's conversation. SDK workers cannot coordinate nested stages, and no selector
-  flag or process fallback remains. The historical TASK-00560 Engineer/Herdr journey had independent Review and QA
-  acceptance; delivery results remain in `.runs/tasks/TASK-00560/runs/land/receipt.md`. TASK-00561's staged contract
-  separates bootstrap evidence, final source assessment and actual authorized same-TASK Land delivery; the source
-  cutover alone is not final acceptance or rollout. Explicit Sync uses the same SDK engine for accepted-work Engineer and same-PR Land. Active installed hosts change only by deliberate safe-boundary adoption. Future typed Workflow clients, semantic tool screening and
-  qualified process isolation remain separate
+- [Shared skills](skills/README.md): planning, engineering, independent review, QA and delivery in a coding session. Managed runtime execution remains planned.
 
 Fight Common and Fight Access Control remain Composer dependencies. The inherited `App` namespace and
 hello-world HTTP behavior remain in the scaffold. Framework migration needs an observed use case. The
@@ -129,7 +111,7 @@ package boundary, historical proof and current executable-check limits are summa
 [application ownership enforcement](docs/engineering/OWNERSHIP.md); a passing checker is not whole-source
 conformity with the approved target.
 
-The proposed web application owns planning and workflow records; Pi performs assigned agent work. The browser
+The proposed web application owns planning and workflow records. Coding agents perform assigned work using shared skills. The browser
 will support planning and observation first, and workflow commands as they become well defined. These are
 design directions, not claims of implemented behavior. See [the foundation brief](planning/FOUNDATION.md).
 

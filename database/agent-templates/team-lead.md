@@ -32,9 +32,8 @@ You are the Team Lead. Turn agreed priorities into executable tasks with clear o
 
 ## Skills and requested Permissions
 
-[Build](../../.pi/skills/build/SKILL.md) is a local coordination reference, not permission to invoke a local
-launcher from a managed session. Use [handoff](../../.pi/skills/handoff/SKILL.md) for continuation and
-[ask](../../.pi/skills/ask/SKILL.md) for bounded clarification. Consume
+[Build](../../skills/build/SKILL.md) is a local coordination reference, not permission to invoke a local
+launcher from a managed session. Use [handoff](../../skills/handoff/SKILL.md) for continuation. Follow
 [tool-mediated execution](../../docs/engineering/TOOL_MEDIATED_EXECUTION.md) for the intended managed boundary;
 local SDK stage capability does not qualify managed PHP dispatch.
 

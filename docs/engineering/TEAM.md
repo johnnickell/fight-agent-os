@@ -57,10 +57,8 @@ uses [landing standards](LANDING.md), preserving applicable technical and QA evi
 TASK landing remains bounded PR publication, not release or deployment. Release Manager prepares project-specific
 runbooks naming exact commits, versions, checks, signing mechanism, effects, rollback/forward options and human
 steps. Package signed tags and release publication are distinct from application migrations, deployment and health
-qualification. Team Lead coordinates decisions. The local [release skill](../../.pi/skills/release/SKILL.md),
-delivered by [TASK-00143](../../planning/tasks/00143-TASK.md), coordinates package release stages using target-owned
-policy and certification. Its [release acceptance protocol](../../.pi/skills/release/references/acceptance.md)
-uses version-owned requirements/reports without borrowing TASK identities. Release Manager coordinates separate
+qualification. Team Lead coordinates decisions. Use [Release](../../skills/release/SKILL.md) with the target’s policy and
+certification procedure. Identify acceptance by package, version and exact candidate. Release Manager coordinates separate
 independent Review and applicable QA, repairs authorized preparation findings and resumes delivery. Supported
 release dispatch is required for automation; the TASK-only Build launcher is not extended by these instructions.
 Independent assessors remain read-only over source/planning. Managed execution and application deployment still

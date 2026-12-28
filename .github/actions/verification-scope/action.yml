@@ -119,7 +119,7 @@ runs:
           --arg unknown "$unknown_base" '
           def decision: (.selected | type == "boolean") and (.reason | type == "string");
           if length == 1 then .[0] else error("Expected one selector report") end |
-          [.passes.php, .passes.frontend, .passes.pi_harness, .passes.planning,
+          [.passes.php, .passes.frontend, .passes.planning,
             .passes.frontend.browser_smoke] as $decisions |
           if has("fallback") and has("base_tip") and has("comparison_base") and
             .base_ref == $base and .candidate == $head and .scope == "commit" and
@@ -127,7 +127,7 @@ runs:
             (.planning_only | type == "boolean") and
             (if .planning_only then
               .fallback == null and .passes.planning.selected and
-              ([$decisions[0,1,2,4]] | all(.selected == false))
+              ([.passes.php, .passes.frontend, .passes.frontend.browser_smoke] | all(.selected == false))
             else true end) and
             (if .fallback == null then
               $base != $unknown and .comparison_base == $base and .base_tip == $base

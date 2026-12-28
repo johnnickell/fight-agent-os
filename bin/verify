@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
 set -eu
-passes='planning php frontend browser_smoke pi_harness'
+passes='planning php frontend browser_smoke'
 usage() {
     printf 'Usage: ./bin/verify (--base REF | --full) [--exclude=PASS ...] [--force[=PASS]]\nPASS: %s\n' "$passes"
 }

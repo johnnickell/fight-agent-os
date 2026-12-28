@@ -13,7 +13,7 @@ match or a green suite alone does not establish a defect or correctness.
 | Review | Own the detailed architecture, code, test and documentation assessment of the changed scope and directly affected contracts. Use existing review IDs and report corrections without applying them. |
 | Audit | Apply relevant checks to the named boundary, including its tests and instructions/docs; report sampled files, paths and unchecked areas. No automatic whole-repository sweep. |
 | Architecture | Use contract, duplication and instruction questions to compare design options and their verification/documentation impact. Stop at the proposal. |
-| [Audit Simplify](../../.pi/skills/audit-simplify/SKILL.md) | Find scoped code, writing and test simplifications; report findings and show which protections to keep. For requested cleanup, use [Simplify](../../.pi/skills/simplify/SKILL.md). |
+| [Simplify](../../skills/simplify/SKILL.md) | Simplify code, instructions or tests within the requested scope and preserve required behavior. |
 | Writing for Agents | Reconcile instructions within the authorized document scope; preserve policy authority and route unresolved decisions. |
 | QA | After review, challenge observable behavior through the applicable modes in [QA standards](QA.md). Use contract-based expectations; hand confirmed defects to work without repairing source. |
 
@@ -128,7 +128,7 @@ recent commits or inventing updates. Preserve necessary rationale and commands e
 
 Verify how the active harness discovers nested instructions and follows references; do not assume an ancestor
 chain automatically loads in every harness. Preserve accessibility of required rules through explicit routing
-when automatic loading is unverified. Use [Writing for Agents](../../.pi/skills/writing-for-agents/SKILL.md) for
+when automatic loading is unverified. Use [Writing for Agents](../../skills/writing-for-agents/SKILL.md) for
 authorized edits, including triggers, completion, uncertainty and the next permitted action.
 
 Distinguish descriptive facts from normative requirements. A renamed file can justify repairing a reference.
@@ -150,8 +150,8 @@ context to understand why the result matters. A short answer may be complete; do
 
 Preserve facts, uncertainty, decisions, requirement strength, project vocabulary, code, commands, paths and quoted
 evidence. Name factual corrections explicitly. The author checks the wording before sending; do not add a second
-agent or an automatic rewriting pipeline. The [what skill](../../.pi/skills/what/SKILL.md) repairs an answer that
-did not land. Agent instructions still need precise conditions and authority boundaries, expressed readably.
+agent or an automatic rewriting pipeline. Agent instructions still need precise conditions and authority
+boundaries, expressed readably.
 
 ### Document accuracy
 

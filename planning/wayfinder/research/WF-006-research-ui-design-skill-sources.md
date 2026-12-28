@@ -186,7 +186,7 @@ WF-006 can close with these constraints for downstream decisions:
 
 ### Local project and Pi
 
-- [Prototype skill](../../../.pi/skills/prototype/SKILL.md)
+- [Prototype skill](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/prototype/SKILL.md)
 - [Project architecture](../../../ARCHITECTURE.md)
 - [Foundation scope](../../FOUNDATION.md)
 - Pi `0.87.0` installed skill documentation (`docs/skills.md`)

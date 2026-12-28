@@ -34,8 +34,7 @@ separate identity. [Triage](https://github.com/johnnickell/fight-agent-os/blob/b
 ninth member of this required catalog.
 
 Source inspection at `0bd021867406f29a69077efa3916e17c7a86a32b` found no managed Agent-template identities
-or store in `database/`, `src/` or `config/`. `harness/pi/agents/` contains local subordinate/stage launch
-profiles, not managed template records; these specifications neither replace nor install them.
+or store in `database/`, `src/` or `config/`.
 The eight stable UUIDs were generated once with Python's `uuid.uuid4` library for this catalog. Preserve them
 and the managed keys after acceptance. They are template identities, never Permission, Agent or session IDs.
 A nonempty installation must be inspected by TASK-00299 before import; collisions or older identities require

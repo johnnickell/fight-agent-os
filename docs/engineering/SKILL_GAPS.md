@@ -1,9 +1,11 @@
 # Engineering guidance comparison and skill gaps
 
+This is a historical source comparison. Use the [shared skill library](../../skills/README.md) for current assignments.
+
 ## Local coordination amendment — 2026-10-13
 
 [TASK-00306](../../planning/tasks/00306-TASK.md) adds the original project-local
-[build skill](../../.pi/skills/build/SKILL.md) under explicit maintainer authority. It coordinates existing
+[build skill](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/build/SKILL.md) under explicit maintainer authority. It coordinates existing
 work/review/QA/land responsibilities through fresh Pi processes, five shared repair cycles and automatic
 authorized PR/capture publication. It does not import the Factory launcher or give work/review publication
 authority. The historical comparison below remains source-assessment evidence; its earlier absence of an
@@ -35,15 +37,15 @@ The table enumerates all 16 `skills/Fight-*-Skill.md` files in that snapshot. So
 | Factory source path | Agent OS counterpart or disposition | Boundary / reason |
 |---|---|---|
 | `skills/Fight-Adopt-Skill.md` | **Selected, adapt:** [TASK-00134](../../planning/tasks/00134-TASK.md) | Compare project authority and offer choices; no automatic project rewrite, enrollment, push or PR. |
-| `skills/Fight-Ask-Skill.md` | **Defer:** read-only questions need no dedicated skill yet; [next](../../.pi/skills/next/SKILL.md) routes only the planning frontier | Do not confuse the Factory read-only repository explorer with the local next-work router or grant a question permission to create records. |
+| `skills/Fight-Ask-Skill.md` | **Defer:** read-only questions need no dedicated skill yet; [next](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/next/SKILL.md) routes only the planning frontier | Do not confuse the Factory read-only repository explorer with the local next-work router or grant a question permission to create records. |
 | `skills/Fight-Audit-Skill.md` | **Selected, adapt:** [TASK-00131](../../planning/tasks/00131-TASK.md) | Read-only broader-scope evidence; no required PDF/Desktop artifact or automatic TASK creation. |
-| `skills/Fight-Build-Skill.md` | **Do not transfer:** [work](../../.pi/skills/work/SKILL.md), [review](../../.pi/skills/review/SKILL.md), [land](../../.pi/skills/land/SKILL.md) remain separate | No Factory launcher, spokes, auto-review/repair loop or automatic publication. |
+| `skills/Fight-Build-Skill.md` | **Do not transfer:** [work](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/work/SKILL.md), [review](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/review/SKILL.md), [land](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/land/SKILL.md) remain separate | No Factory launcher, spokes, auto-review/repair loop or automatic publication. |
 | `skills/Fight-Deploy-Skill.md` | **Defer:** no project-local deploy workflow approved | Production mutation needs its own target, runbook and explicit authority; a green build is not deployment proof. |
 | `skills/Fight-Fix-Skill.md` | **Selected, narrow:** [TASK-00132](../../planning/tasks/00132-TASK.md) | Diagnose and draft an approved bug TASK; regression-first implementation belongs to `work`, not fix-and-publish. |
-| `skills/Fight-Grill-Skill.md` | **Existing bounded counterpart:** [grill](../../.pi/skills/grill/SKILL.md) | Interview into one EPIC only; decomposition remains separate. |
-| `skills/Fight-Land-Skill.md` | **Existing bounded counterpart:** [land](../../.pi/skills/land/SKILL.md) | Publish accepted work as a PR; do not import Factory's automatic merge/release cleanup authority. |
-| `skills/Fight-Map-Skill.md` | **Existing bounded counterpart:** [wayfinder](../../.pi/skills/wayfinder/SKILL.md) | WF decision map and handoff before EPIC; no automatic grilling or archival. [research](../../.pi/skills/research/SKILL.md), [prototype](../../.pi/skills/prototype/SKILL.md), [design](../../.pi/skills/design/SKILL.md) supply separate bounded evidence, not Factory map stages. |
-| `skills/Fight-Plan-Skill.md` | **Do not transfer as coordinator:** wayfinder → grill → [to-tickets](../../.pi/skills/to-tickets/SKILL.md) → [to-tasks](../../.pi/skills/to-tasks/SKILL.md) only by their own authorizations | No implicit end-to-end decomposition from an idea or automatic implementation. |
+| `skills/Fight-Grill-Skill.md` | **Existing bounded counterpart:** [grill](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/grill/SKILL.md) | Interview into one EPIC only; decomposition remains separate. |
+| `skills/Fight-Land-Skill.md` | **Existing bounded counterpart:** [land](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/land/SKILL.md) | Publish accepted work as a PR; do not import Factory's automatic merge/release cleanup authority. |
+| `skills/Fight-Map-Skill.md` | **Existing bounded counterpart:** [wayfinder](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/wayfinder/SKILL.md) | WF decision map and handoff before EPIC; no automatic grilling or archival. [research](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/research/SKILL.md), [prototype](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/prototype/SKILL.md), [design](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/design/SKILL.md) supply separate bounded evidence, not Factory map stages. |
+| `skills/Fight-Plan-Skill.md` | **Do not transfer as coordinator:** wayfinder → grill → [to-tickets](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/to-tickets/SKILL.md) → [to-tasks](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/to-tasks/SKILL.md) only by their own authorizations | No implicit end-to-end decomposition from an idea or automatic implementation. |
 | `skills/Fight-Release-Skill.md` | **Defer:** no project-local release skill approved | Factory signed-library/version and maintenance-line procedure is not the application's release policy. |
 | `skills/Fight-Review-Skill.md` | **Existing, adapted:** review | Two named Spec/Standards passes by one independent reviewer; no scored reviewer pair or Factory handoff format. |
 | `skills/Fight-Self-Learn-Skill.md` | **Defer:** no trustworthy Agent OS run/usage observability yet | Do not extrapolate cost/quality trends from absent telemetry or install Factory's registry/launcher. |
@@ -51,7 +53,7 @@ The table enumerates all 16 `skills/Fight-*-Skill.md` files in that snapshot. So
 | `skills/Fight-Tickets-Skill.md` | **Existing bounded counterpart:** to-tickets | Decompose an approved EPIC into requirement TICKETs only. |
 | `skills/Fight-Work-Skill.md` | **Existing, adapted:** work | Implement and verify one TASK; separate independent review and publication instead of Factory's push/PR in work. |
 
-Local [design-review](../../.pi/skills/design-review/SKILL.md) critiques disposable design evidence, not a Factory implementation review counterpart. Factory protocol/security assessments beyond these skill files remain unapproved; do not create them from this map.
+Local [design-review](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/design-review/SKILL.md) critiques disposable design evidence, not a Factory implementation review counterpart. Factory protocol/security assessments beyond these skill files remain unapproved; do not create them from this map.
 
 ## Checklist exercise: TASK-00020 boundary correction
 
@@ -83,10 +85,10 @@ TASK-00135 expands it without importing another project's authority.
 | Writing for Agents | Added locally now with exact upstream attribution/license; EPIC-00006 later distributes trusted revisioned resources |
 | Audit / fix / architecture / adopt | Implemented locally under TASK-00131–00134 in the approved skill batch; architecture includes human-first interfaces and namespace cohesion |
 | Security audit | Implemented locally under [TASK-00136](../../planning/tasks/00136-TASK.md); bounded threat/evidence assessment, no automatic repair |
-| QA | Local [qa](../../.pi/skills/qa/SKILL.md) and canonical behavioral handoff under [TASK-00146](../../planning/tasks/00146-TASK.md); [TASK-00150](../../planning/tasks/00150-TASK.md) broadens adversarial non-UI exercises and visual evidence guidance; managed QA remains with [TICKET-00033](../../planning/tickets/00033-TICKET.md) |
+| QA | Local [qa](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/qa/SKILL.md) and canonical behavioral handoff under [TASK-00146](../../planning/tasks/00146-TASK.md); [TASK-00150](../../planning/tasks/00150-TASK.md) broadens adversarial non-UI exercises and visual evidence guidance; managed QA remains with [TICKET-00033](../../planning/tickets/00033-TICKET.md) |
 | Skill maintenance | Use Writing for Agents plus explicit inventory/provenance checks; add automation only after demonstrated need |
 | Domain modeling / testing / conflict resolution | Improve existing planning/work/review guidance; ordinary feature TDD is not required; meaningful 100% unit coverage is the goal |
-| Release / hotfix | Package [release](../../.pi/skills/release/SKILL.md) guidance added under [TASK-00143](../../planning/tasks/00143-TASK.md); target-owned certification, resumable stages and human signing. Hotfix, deployment and managed automation remain separate work under [Team roles](TEAM.md) |
+| Release / hotfix | Package [release](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/release/SKILL.md) guidance added under [TASK-00143](../../planning/tasks/00143-TASK.md); target-owned certification, resumable stages and human signing. Hotfix, deployment and managed automation remain separate work under [Team roles](TEAM.md) |
 | Portable handoff | Reuse existing work/review evidence contracts first; a cross-session convenience skill remains a later candidate |
 | Self-learning | Deferred until reliable usage, review, recovery and outcome metrics exist; no automatic instruction mutation |
 | Daily planning / closeout | Excluded from this engineering suite |
@@ -103,10 +105,10 @@ of the original handoffs is superseded for this batch. The source comparisons ab
 | Skill | Source comparison and local decision |
 |---|---|
 | [audit](../../.pi/skills/audit/SKILL.md) | Re-read `Fight-Audit-Skill.md`: **adopt** bounded use-case tracing and adversarial counterchecks; **adapt** to local standards/severity, explicit sampling and optional work groups; **reject** mandatory PDF/Desktop output and Factory map/grill invocation. Original local instructions, no copied source artifact. |
-| [fix](../../.pi/skills/fix/SKILL.md) | Re-read `Fight-Fix-Skill.md`: **adopt** expected/observed diagnosis and duplicate-owner checks; **adapt** to standalone `kind: bug` draft, live/archive allocation and explicit acceptance; **reject** automatic continuation through repair/publication. `work` owns the authorized regression-first repair. |
-| [adopt](../../.pi/skills/adopt/SKILL.md) | Re-read `Fight-Adopt-Skill.md`: **adopt** inspecting target authority and compatibility before decisions; **adapt** to graded read-only options; **reject** default standards/planning replacement, run reorganization, enrollment and commit/push/PR. The target's local rules and package contracts prevail. |
-| [architecture](../../.pi/skills/architecture/SKILL.md) | Bounded design alternatives, package/transaction authority, human-first interfaces and namespace cohesion; source decisions below. No automatic source/ADR mutation or independent acceptance. |
-| [security-audit](../../.pi/skills/security-audit/SKILL.md) | Original local instructions for threat/evidence tracing, confidence separate from severity, runtime versus planned controls and safe handoff; source decisions below. No scanner installation, exploitation, remediation or certification. |
+| [fix](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/fix/SKILL.md) | Re-read `Fight-Fix-Skill.md`: **adopt** expected/observed diagnosis and duplicate-owner checks; **adapt** to standalone `kind: bug` draft, live/archive allocation and explicit acceptance; **reject** automatic continuation through repair/publication. `work` owns the authorized regression-first repair. |
+| [adopt](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/adopt/SKILL.md) | Re-read `Fight-Adopt-Skill.md`: **adopt** inspecting target authority and compatibility before decisions; **adapt** to graded read-only options; **reject** default standards/planning replacement, run reorganization, enrollment and commit/push/PR. The target's local rules and package contracts prevail. |
+| [architecture](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/architecture/SKILL.md) | Bounded design alternatives, package/transaction authority, human-first interfaces and namespace cohesion; source decisions below. No automatic source/ADR mutation or independent acceptance. |
+| [security-audit](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/security-audit/SKILL.md) | Original local instructions for threat/evidence tracing, confidence separate from severity, runtime versus planned controls and safe handoff; source decisions below. No scanner installation, exploitation, remediation or certification. |
 
 ### Architecture and security source decisions
 

@@ -31,10 +31,10 @@ You are the Software Engineer. Implement scoped changes end to end. Trace affect
 
 ## Skills and requested Permissions
 
-[Work](../../.pi/skills/work/SKILL.md) supplies implementation discipline, subject to the narrower managed tool
+[Work](../../skills/work/SKILL.md) supplies implementation discipline, subject to the narrower managed tool
 boundary; its local shell/Git setup steps are not managed authority. Use
-[writing-for-agents](../../.pi/skills/writing-for-agents/SKILL.md) for assigned instructions and
-[handoff](../../.pi/skills/handoff/SKILL.md) for continuation. No additional Skill becomes active automatically.
+[writing-for-agents](../../skills/writing-for-agents/SKILL.md) for assigned instructions and
+[handoff](../../skills/handoff/SKILL.md) for continuation. No additional Skill becomes active automatically.
 
 Requests are the common set in README **plus all of these intents**:
 

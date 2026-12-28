@@ -36,56 +36,7 @@ The arrows show ordered effects, including indirect calls.
 | 4a | `WorktreeRemoval::remove` reports a native Worktrunk failure. On repeat, `ProjectEnvironment::task` can select the surviving branch from the locator even after the checkout is gone. The same publication and local ref checks apply to branch-only removal. |
 
 This is a source trace of published cleanup, not live Docker, ingress or GitHub evidence. It omits startup,
-main, unpublished QA and cancellation, the separate prepared-runtime recovery internals, and Pi's delivery
-admission. Unrelated peer activity does not hold cleanup.
-
-## Select the installation on Build resume
-
-![Ordinary Build resume checks allocation and passes the saved installation to the next worker](pi-build-installation-switch.png)
-
-**Existing implementation at `2853d97ec9fb0c4820124ea28f697f5822486c5e`.**
-[Editable Python](pi-build-installation-switch.py) · [Operator procedure](../PROJECT_ENVIRONMENTS.md#select-the-installation-for-isolated-builds).
-Retrieve the traced source with `git show 2853d97ec9fb0c4820124ea28f697f5822486c5e:<path>`.
-The allocation query checks both the exact checkout label and the Compose project label. A disagreement
-holds the change without adding checks to published cleanup.
-
-| Step | Source and effect |
-|---|---|
-| 1 | `selectRecovered` in [`workflow-extension.ts`](../../../harness/pi/src/workflow-extension.ts) checks the owning session and original checkpoint. [`selectBuildProject`](../../../harness/pi/src/build/repair-owner.mjs) uses the managed choice only when the saved project, checkout and Work history permit it. |
-| 2 | [`project-command.mjs`](../../../harness/pi/src/workflow/project-command.mjs) resolves the managed choice and passes the original assignment to [`ProjectEnvironment`](../../../scripts/Runtime/ProjectEnvironment.php). The native allocation query validates the bound registration, then [`ProjectCompose::allocated`](../../../scripts/Runtime/ProjectCompose.php) checks runtime state, ingress and Docker without allocating resources. |
-| 3a–3b | If unallocated, Pi rechecks the evidence and appends a changed choice without discarding prior decisions. An allocated or recovering Build keeps the owning command. An uncertain result holds the change. An unchanged choice does not add an entry. |
-| 4 | [`prepareStage` and `runStage`](../../../harness/pi/src/build/stages.mjs) read the same saved selection at admission. Pi verifies the managed selection's registration natively and binds its command and matching guide. The worker's `fight_project` uses that binding. |
-| Separate owner action | `ProjectEnvironment::run` sends `down --runtime-only` through the selected Compose teardown and removes generated runtime settings. It skips source and binding retirement. After verified absence, ordinary resume can choose again. |
-
-This trace shows installation selection, worker binding and the separate runtime-only teardown decision. It does
-not cover startup, application `exec`, Sync, published cleanup or a live runtime observation.
-
-## Pi assignment, retirement and restoration
-
-**Historical implementation at `9d5b7b9ca7f89a3a2cb81accf0b01c7bdd7ded6e`.**
-
-![Pi binds a TASK action, runs the installed project command and checks the result](pi-assignment-flow.png)
-
-[Editable Python](pi-assignment-flow.py) · [Shared runbook](../PROJECT_ENVIRONMENTS.md#use-from-pi).
-Retrieve the exact sources below with `git show 9d5b7b9ca7f89a3a2cb81accf0b01c7bdd7ded6e:<path>`.
-The advancing-base merges and Land closeout preserve the traced lifecycle paths. The later
-TASK-00825 merge updates finding instructions, not the actions or checks shown here. The current installation
-choice is described in the [resume view above](#select-the-installation-on-build-resume).
-
-| Arrow | Source and effect |
-|---|---|
-| 1 → A/B/C | [`workflow-extension.ts`](../../../harness/pi/src/workflow-extension.ts) binds the selected TASK and role. [`projectLifecycle`](../../../harness/pi/src/workflow/project-command.mjs) distinguishes committed opt-in from registration. [`repair-owner.mjs`](../../../harness/pi/src/build/repair-owner.mjs) carries the original run and validates current continuation evidence. |
-| 2A | [`selectTaskCheckout`](../../../harness/pi/src/workflow/task-checkout.mjs) uses the selected lifecycle to request `worktree` for isolated allocation; Pi checks the returned path. |
-| 2B | `fight_project` in [`workflow-extension.ts`](../../../harness/pi/src/workflow-extension.ts) admits bound Land or a pending retirement in the original Build. `retireDelivery` and `deliveryInputs` in [`project-command.mjs`](../../../harness/pi/src/workflow/project-command.mjs) derive the OID, PR and original outside-checkout outcome from verified evidence. A missing proof can hold source removal independently of teardown. Resume uses the same path, not new Land dispatch or another push. |
-| 2C | `prepareRestoration` and `projectWorktree` in [`repair-owner.mjs`](../../../harness/pi/src/build/repair-owner.mjs) recheck the original Land evidence and exact open PR, then ask the original project command to restore the published head if source is absent. [`observeSync`](../../../harness/pi/src/build/sync.mjs) requires the same open PR and live ref before Sync proceeds. |
-| 3 | `runProject` in [`project-command.mjs`](../../../harness/pi/src/workflow/project-command.mjs) calls the installed command with the bound slug, action and TASK. [`ProjectEnvironment::run` and `task`](../../../scripts/Runtime/ProjectEnvironment.php) select the native action and checkout. The command owns Worktrunk placement and Docker-first guarded retirement; Pi does not duplicate those steps. |
-| 4 | `ProjectEnvironment::run` emits the result. `runProject` checks its subject, action, completion list and status. `retirementComplete` in [`repair-owner.mjs`](../../../harness/pi/src/build/repair-owner.mjs) requires a matched successful result; a hold is not completion. `prepareRestoration` requires the clean registered result at the exact published head before recording it. |
-
-This source trace omits explicit main, disposable QA retirement, unchanged service internals, and
-individual reviewer handoffs. It is not runtime proof. QA-10 (bound Pi `up` followed by live
-navigation to its returned URLs over enrolled HTTPS) was not run by operator direction. Controlled
-URL transfer and native HTTPS were observed separately; the combined check belongs to the Slim
-rollout in [TASK-00773](../../../planning/tasks/00773-TASK.md#coordination).
+main, unpublished QA and cancellation, and the separate prepared-runtime recovery internals. Unrelated peer activity does not hold cleanup.
 
 ## Managed HTTPS routes
 

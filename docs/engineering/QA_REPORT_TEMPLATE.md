@@ -10,7 +10,7 @@ advisories, withdrawn findings or evidence-only gaps. Build reads only this open
 Remove these template instructions from the finished report.
 
 For release subjects, title this report with the actual version and apply
-[release acceptance](../../.pi/skills/release/references/acceptance.md): replace TASK identity/criteria with
+[release handoff](HANDOFFS.md#release-handoffs): replace TASK identity/criteria with
 repository/version, candidate-packet digest and release criteria; use its canonical path and release resume route.
 Omit the TASK repair list for a release. Keep the disposition, candidate identity, independence and evidence fields.
 

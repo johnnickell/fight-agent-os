@@ -89,7 +89,7 @@ no missing supplier is inferred delivered from this allocation. Earlier unalloca
 
 Approved requirement split for [EPIC-00013](../epics/00013-EPIC.md), consuming
 [TICKET-00055](00055-TICKET.md)'s project policy and [TICKET-00056](00056-TICKET.md)'s exact-candidate
-approval/signing boundary. Existing local [release guidance](../../.pi/skills/release/SKILL.md) is a
+approval/signing boundary. Existing local [release guidance](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/release/SKILL.md) is a
 project-owned process reference, not a live managed Workflow or blanket publication permission. No tag,
 provider effect, registry projection or actual release was created by requirement planning.
 

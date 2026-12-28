@@ -3,8 +3,8 @@
 Use this procedure only for macOS terminal visual criteria identified under the [QA visual-evidence rules](QA.md#visual-evidence).
 It captures the real terminal through installed Peekaboo; transcripts remain separate interaction evidence.
 The helper manages iTerm sessions and checks their identity. It is trusted local tooling, not process isolation.
-Use the provider's [terminal-window helper](../../.pi/skills/qa/scripts/terminal-window.applescript) even when the
-target is another repository. Evidence and launchers belong to the **target's** canonical ignored QA run.
+Use the [terminal-window helper](../../skills/qa/scripts/terminal-window.applescript) from the Fight Agent OS
+checkout that supplies the shared QA skill. Evidence and launchers belong to the **target's** canonical ignored QA run.
 
 ## Preflight
 
@@ -73,7 +73,7 @@ QA does not install software, configure providers or change system permissions a
 
    Match the returned window ID in iTerm's Peekaboo inventory. Retain only that window's metadata; other titles
    are unrelated private context. AppleScript identity alone is not proof that a live capture window exists.
-   Pi can change the title; do not select by title, window index or whichever terminal is active. If the ID is
+   The running tool can change the title; do not select by title, window index or whichever terminal is active. If the ID is
    absent, mismatched or ambiguous, stop that capture and diagnose the owned session. Never fall back to a desktop
    image. The helper refuses a changed current session, including a user selecting another tab in the owned window.
 

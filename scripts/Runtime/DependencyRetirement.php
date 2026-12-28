@@ -18,13 +18,11 @@ final class DependencyRetirement
     private const int DIRECTORY = 0040000;
     private const array ROOTS = [
         'client/node_modules',
-        'harness/pi/node_modules',
-        'harness/pi/vendor/pi-subagents/node_modules',
         'vendor'
     ];
 
     /**
-     * Removes only the four checkout-local dependency installs
+     * Removes only checkout-local Composer and client installs
      *
      * @phpstan-param (callable(): void) $recheckSource
      */

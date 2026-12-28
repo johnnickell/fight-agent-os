@@ -2,7 +2,7 @@
 
 Use native Compose projects, not a second ownership ledger. Main and each registered worktree have explicit,
 independent lifecycles. These trusted operator tools are not an OS sandbox and do not confer application or
-managed Runner authority. Native session custody and independent-role Harness admission remain separate.
+managed Runner authority.
 
 ## Explicit commands
 
@@ -57,9 +57,7 @@ with the existing public CA. Teardown uses the same scoped `bin/down --worktree`
 Use `--verification` for ordinary isolated checks, including on a resumed checkout. It defaults to private
 verification for new isolated worktrees and keeps a compatible saved runtime on its original settings.
 First [select the checks](BUILD.md#run-the-local-verification-passes). Planning-only never uses this runtime
-procedure. If only Planning and Pi Harness need to run, use their standalone preparation and skip all
-application commands below. For Frontend without PHP
-or smoke, use the [standalone client setup](BUILD.md#standalone-client-verification).
+procedure. For Frontend without PHP or smoke, use the [standalone client setup](BUILD.md#standalone-client-verification).
 
 Run from the registered TASK checkout on the existing Docker context. Inspect its exact checkout, Compose
 project, runtime path and inventory before preparing.
@@ -90,8 +88,7 @@ Use the project's normal resource limits. For PHP, start `web` and export OpenAP
 For HTTPS smoke, also prepare the locked client tools and start the owned catcher with `web`. Prepare the
 private gateway only for a private runtime. The full sequence
 continues below; for PHP alone, use `./bin/runtime docker compose up --detach --wait web` instead and skip
-the client, mail and TLS steps. If the legacy Pi Harness pass is selected, use its
-[standalone setup](../../harness/pi/README.md#verification-and-packaging).
+the client, mail and TLS steps.
 No development schema migration, FPM gateway or shared preview is needed.
 
 ```sh
@@ -107,7 +104,7 @@ For TLS, follow [private smoke preparation](BROWSER_SMOKE.md#private-verificatio
 private runtime. For retained shared settings, smoke needs the [existing shared gateway and public CA](BROWSER_SMOKE.md#shared-ingress-worktree-or-explicitly-enrolled-main);
 verification preparation does not start or restore that gateway. Run the unchanged gate against the actual
 comparison ref, for example `./bin/verify --base
-refs/heads/develop`. To run every selected check freshly, add `--force`. To select all five regardless of
+refs/heads/develop`. To run every selected check freshly, add `--force`. To select every remaining check regardless of
 scope, use `./bin/verify --full --force` instead of `--base`.
 Record the private topology, origin and evidence separately from shared preview. The private URL is not
 published on the workstation and cannot demonstrate shared routing.

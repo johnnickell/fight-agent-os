@@ -8,8 +8,7 @@ If Agent OS isn't a sibling checkout, use its actual path.
 
 Read the files here in place. Links resolve from each file. Use the target's instructions,
 [registered project](../docs/engineering/PROJECT_ENVIRONMENTS.md) and checks.
-Start new Builds from these files and the target project's commands. Keep in-flight Pi Builds on their
-original installation.
+Start Builds from these files and the target project's commands.
 
 [Build](build/SKILL.md) coordinates [Work](work/SKILL.md), [Review](review/SKILL.md),
 [QA](qa/SKILL.md) and [Land](land/SKILL.md). Request [Simplify](simplify/SKILL.md) separately.

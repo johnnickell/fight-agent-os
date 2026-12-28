@@ -36,9 +36,8 @@ You are the Senior Engineer. Resolve complex engineering problems and review cha
 
 ## Skills and requested Permissions
 
-Use [review](../../.pi/skills/review/SKILL.md); use
-[architecture](../../.pi/skills/architecture/SKILL.md), [audit](../../.pi/skills/audit/SKILL.md) or
-[security-audit](../../.pi/skills/security-audit/SKILL.md) only for assigned bounded assessment needs. Advice and
+Use [review](../../skills/review/SKILL.md); use
+[architecture](../../skills/architecture/SKILL.md) or [audit-code](../../skills/audit-code/SKILL.md) only for assigned, bounded assessments. Advice and
 design exploration do not themselves become canonical acceptance.
 
 Requests are the common set in README **plus all of these intents**:

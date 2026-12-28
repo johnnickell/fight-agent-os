@@ -2,9 +2,8 @@
 
 Review is an independent attempt to disprove a TASK's acceptance claims. It reports findings and evidence; implementation, publication, and merge are separate.
 
-For a versioned release candidate, use [release acceptance](../../.pi/skills/release/references/acceptance.md).
-It substitutes a sourced release packet, version-4 header and version-owned canonical path for TASK fields below;
-ordinary TASK reports remain version 3. Apply the target's substantive criteria and gates, retain independence,
+For a versioned release candidate, use [release handoff](HANDOFFS.md#release-handoffs).
+Use the target’s release evidence and identify the exact package, version, artifact and candidate. Apply the target's substantive criteria and gates, retain independence,
 and return findings to the release coordinator rather than TASK `work`/`land`. A missing TASK alone is not a blocker;
 an explicit target policy or incompatible report consumer requires its named resolution.
 
@@ -28,14 +27,12 @@ For a new TASK review, resolve one comparison base, candidate, effective diff, i
 criterion to evidence and [challenges criteria that do not serve the outcome](#challenge-acceptance-criteria).
 Each has a fresh context and private evidence directory. Neither sees Engineer's conversation
 or the other's assessment, edits source, repeats the full build or writes to a shared mutable fixture. A green build
-is not semantic review. Use one logical [SDK Review stage](../../harness/pi/SUBAGENTS.md#dispatch-one-stage) in
-Build or standalone TASK Review. Non-TASK and versioned release assessments follow their own guidance.
+is not semantic review. Use [Review](../../skills/review/SKILL.md) in Build or for standalone TASK Review. Non-TASK and versioned release assessments follow their own guidance.
 
-Once both assessments have settled on that subject, the designated Reviewer publishes one canonical report through
-the bound dispatch. The publication preserves both assessments and their identities unchanged. Both passes must
+Once both assessments have settled on that subject, the designated Reviewer publishes one canonical report. The publication preserves both assessments and their identities unchanged. Both passes must
 accept under the [verdict rule](#findings-and-verdict). Missing or interrupted results cannot replace the canonical report. Preserve
 the valid peer's result on same-subject recovery; a changed subject requires both passes. Work supplies outcome
-evidence, not independent approval. See the [paired Review flow and source trace](review/review-pair-view.md).
+evidence, not independent approval.
 
 | Spec ID | Question to disprove |
 |---|---|
@@ -101,7 +98,7 @@ propose replacement wording that preserves the outcome, and refer any needed cla
 or operator. Keep this separate from a defect in the candidate. Until an amendment is approved, the existing
 requirement stays in force: do not waive it, send Engineer a repair, debit the allowance or impose a speculative
 check because of the challenge. Continue independent work that does not depend on the decision. For an
-approved amendment, follow [Build's scope-change and fresh independent reassessment process](../../.pi/skills/build/SKILL.md#adopt-an-approved-task-scope-change).
+approved amendment, give it to [Build](../../skills/build/SKILL.md) and independently reassess the changed scope.
 A demonstrated defect still blocks under the [normal proof rule](#findings-and-verdict).
 
 ## Planning-reference checks for Review and QA
@@ -165,8 +162,8 @@ input or a rule not applying. Record the countercheck and result. For meaningful
 and what cleared it in the assessment body so later roles do not repeat the same investigation.
 
 Before assigning repair or asking for more repairs, Build checks the recorded evidence against that counterexample.
-If the blocker still lacks support, send the finding IDs and concrete objection to the originating pass via
-[`reviewRetry`](../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery) on the unchanged subject. Reassessment
+If the blocker still lacks support, send the finding IDs and concrete objection to the originating pass on
+the unchanged subject. Reassessment
 spends no repair, even at the limit. The pass substantiates, downgrades or withdraws each challenged ID. Keep the
 intact peer assessment independent and preserve unrelated findings and verification gaps. Carry withdrawals through
 resume and QA; reopen only with changed evidence that answers what ruled the claim out. Build does not edit or
@@ -182,14 +179,13 @@ Do not count N/A as Pass or defer evidence Review actually needs.
 
 If only a separately owned, subsequent QA or hosted CI check has not run, assess the implementation on the
 available technical evidence. Record the outstanding check, affected criterion and owner in the handoff, not
-as a Pass for the check or as a Review blocker. [Build](../../.pi/skills/build/SKILL.md#advance-by-evidence)
+as a Pass for the check or as a Review blocker. [Build](../../skills/build/SKILL.md)
 keeps the obligation open at the QA, readiness or merge boundary that requires it. A Review verdict does not
 satisfy those checks, approve a PR or authorize merge.
 
 ## Durable handoff
 
-Publish the complete report at `<base-worktree>/.runs/reviews/<TASK-ID>/review.md`; chat is only a pointer. Resolve the base via Git's common directory and registered worktrees, and keep the ignored report directory within that base without following symlinks. Existing numbered `review-<NNNNN>.md` files are historical evidence: preserve them, but do not create new sequence entries. Each bound TASK reviewer submits its own assessment. The designated publisher authorizes the dispatch to combine
-the exact settled assessments, with one atomic replacement and read-back of the canonical report. Keep earlier
+Publish the complete report at `<base-worktree>/.runs/reviews/<TASK-ID>/review.md`; chat is only a pointer. Resolve the base via Git's common directory and registered worktrees, and keep the ignored report directory within that base without following symlinks. Existing numbered `review-<NNNNN>.md` files are historical evidence: preserve them, but do not create new sequence entries. Each bound TASK reviewer submits its own assessment. The designated publisher combines the exact settled assessments and verifies the canonical report after writing it. Keep earlier
 canonical bytes in the attempt's existing prior-report backup. If writing or read-back fails, report an incomplete
 handoff, not an actionable chat-only verdict.
 

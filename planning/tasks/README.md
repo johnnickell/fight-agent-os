@@ -501,6 +501,6 @@
 | [TASK-00843](00843-TASK.md) | Extract six provider-independent delivery skills | done | — |
 | [TASK-00844](00844-TASK.md) | Keep selected planning, design, engineering and delivery skills portable | done | — |
 | [TASK-00845](00845-TASK.md) | Remove Pi installation from shared tooling and new project work | done | — |
-| [TASK-00846](00846-TASK.md) | Delete the Pi harness, legacy skills and Pi-only verification | ready-for-agent | — |
+| [TASK-00846](00846-TASK.md) | Delete the Pi harness, legacy skills and Pi-only verification | done | — |
 | [TASK-00847](00847-TASK.md) | Use Fight Common to export Agent OS account form validation | ready-for-agent | — |
 <!-- /planning:records -->
