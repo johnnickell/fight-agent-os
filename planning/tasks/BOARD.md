@@ -146,7 +146,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 1 | [TASK-00795](00795-TASK.md) | Recover independent Review after an interrupted Engineer advances HEAD | — (standalone bug) | done | — | [PR #585](https://github.com/johnnickell/fight-agent-os/pull/585) |
 | 1 | [TASK-00798](00798-TASK.md) | Restore bin/install-harness and --check for local checkout updates | — (standalone bug) | done | — | [PR #599](https://github.com/johnnickell/fight-agent-os/pull/599) |
 | 1 | [TASK-00803](00803-TASK.md) | Shorten the ordinary Build Work Land and Sync paths | — (standalone chore) | done | — | [PR #617](https://github.com/johnnickell/fight-agent-os/pull/617) |
-| 1 | [TASK-00848](00848-TASK.md) | Preserve the browser origin on React Foundation API mutations | — (standalone bug) | done | — | — |
+| 1 | [TASK-00848](00848-TASK.md) | Preserve the browser origin on React Foundation API mutations | — (standalone bug) | done | — | [PR #679](https://github.com/johnnickell/fight-agent-os/pull/679) |
 | 2 | [TASK-00002](00002-TASK.md) | Establish and prove safe TASK execution | [TICKET-00002 — Establish safe TASK execution](../tickets/00002-TICKET.md) | done | — | [PR #2](https://github.com/johnnickell/fight-agent-os/pull/2) |
 | 2 | [TASK-00130](00130-TASK.md) | Strengthen engineering guidance and TASK delivery conventions | — (standalone chore) | done | — | [PR #33](https://github.com/johnnickell/fight-agent-os/pull/33) |
 | 2 | [TASK-00136](00136-TASK.md) | Design the project-local security audit skill | — (standalone chore) | done | — | — |
