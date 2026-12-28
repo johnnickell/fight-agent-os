@@ -134,6 +134,25 @@ describe('shared API transport', () => {
     expect(headers.get('X-Correlation-ID')).toMatch(/^[a-f0-9]{32}$/);
   });
 
+  it('lets the browser send origin-only metadata for a same-origin login POST', async () => {
+    const { client, fetch } = setup();
+    await client.post('/auth/login', {}, csrfData.proof, () => true);
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const [url, init] = fetch.mock.calls[0]!;
+    expect(url).toBe('/api/v1/auth/login');
+    expect(init).toMatchObject({
+      method: 'POST',
+      credentials: 'same-origin',
+      mode: 'same-origin',
+      redirect: 'error',
+      referrerPolicy: 'strict-origin'
+    });
+    const headers = new Headers(init.headers);
+    expect(headers.get('X-CSRF-Proof')).toBe(csrfData.proof);
+    expect(headers.has('Origin')).toBe(false);
+  });
+
   it('uses browser fetch by default and snapshots its validated base configuration', async () => {
     const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse());
     const config = { ...configuration };

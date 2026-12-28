@@ -193,7 +193,7 @@ export class ApiClient {
         mode: 'same-origin',
         cache: 'no-store',
         redirect: 'error',
-        referrerPolicy: 'no-referrer',
+        referrerPolicy: mutation ? 'strict-origin' : 'no-referrer',
         ...(options.signal ? { signal: options.signal } : {})
       };
       mutation?.onDispatch?.();

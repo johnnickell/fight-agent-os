@@ -133,7 +133,7 @@ describe('InvitationIssuanceService', () => {
     expect(init).toMatchObject({
       cache: 'no-store',
       redirect: 'error',
-      referrerPolicy: 'no-referrer'
+      referrerPolicy: 'strict-origin'
     });
     expect(d.lifecycle.invalidated).toHaveBeenCalledWith(data.user_id);
   });

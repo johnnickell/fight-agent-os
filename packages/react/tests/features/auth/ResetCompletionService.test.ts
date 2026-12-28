@@ -18,7 +18,7 @@ describe('reset completion transport and terminal ownership', () => {
       credentials: 'same-origin',
       mode: 'same-origin',
       redirect: 'error',
-      referrerPolicy: 'no-referrer'
+      referrerPolicy: 'strict-origin'
     });
     expect(new Headers(init.headers).has('Authorization')).toBe(false);
     expect(Object.keys(JSON.parse(init.body as string) as object)).toEqual([
