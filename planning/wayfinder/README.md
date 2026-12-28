@@ -133,7 +133,8 @@ The planning branch is published as [PR #161](https://github.com/johnnickell/fig
 review/merge. See the [current publication handoff](private-production-rollout-map.md#current-planning-publication)
 for base reconciliation, planning checks, unavailable full-build runtime and preserved cleanup evidence.
 
-Next: Human review/merge decision for PR #161. `/skill:next` remains read-only Board-based execution selection.
+Next: Human review/merge decision for PR #161. Use the shared [Next skill](../../skills/next/SKILL.md) for read-only
+Board-based work selection.
 No decomposition or implementation starts automatically.
 
 ## Observability planning handoff
@@ -162,7 +163,7 @@ mandatory collection/storage/authority/browser/resource qualification gates. Gen
 alerting and error grouping are deferred; independent health/loss visibility remains required. No implementation,
 permission assignment, production deployment or ongoing runtime grant follows from planning closure.
 
-Next: `/skill:next` from the current checkout for read-only Board-based work selection.
+Use the shared [Next skill](../../skills/next/SKILL.md) for read-only Board-based work selection.
 No implementation, runtime experiment or publication is invoked. Recheck upstream/IDs before future allocation;
 TASK priorities and qualification holds are unchanged. Earlier branch/worktree snapshots record planning history,
 not the current delivery route.

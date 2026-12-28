@@ -246,7 +246,7 @@ gained early supplier metadata in that operation. These are historical allocatio
 The planning is now merged into `develop`; the
 [Roadmap's current handoff](../ROADMAP.md#current-planning-handoff) reconciles that baseline and blended strategy.
 
-Next: `/skill:next` from the current checkout for read-only Board-based work selection.
+Use the shared [Next skill](../../skills/next/SKILL.md) for read-only Board-based work selection.
 No execution is invoked. Recheck IDs/upstream before future allocation. Implementation, full application
 verification, independent review/QA and operational qualification/enrollment remain separate from merged planning.
 
