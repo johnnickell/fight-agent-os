@@ -117,7 +117,7 @@ separate. A failure on a remaining check still blocks; an excluded check never s
 If a separate TASK, repository or hosted requirement still needs an excluded check, name the requirement
 and its source. Do not do the prohibited work or pretend the obligation disappeared. Check unrelated work.
 Independent Review, QA scenarios, confirmed defects, hosted checks, branch protection and publication authority
-are separate. Carry the [recorded decision](../../harness/pi/SUBAGENTS.md#local-verification-decisions) and
+are separate. Carry the operator’s recorded decision and
 untested behavior through Work, Review, QA, Land and applicable integration.
 
 ### Gate evidence reuse

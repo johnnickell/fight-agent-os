@@ -20,7 +20,7 @@ Deliver the comparison and reporting journey approved in [EPIC-00026](../epics/0
 [TICKET-00140](00140-TICKET.md)'s project-selection and permitted-setting contracts:
 
 - Add `.pi/skills/compare/SKILL.md`, register it in the skill index and describe its boundary in the skill
-  documentation. Use [Writing for Agents](../../.pi/skills/writing-for-agents/SKILL.md) and reference shared
+  documentation. Use [Writing for Agents](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/writing-for-agents/SKILL.md) and reference shared
   assessment rules rather than copying audit/adopt/simplify procedures. Do not install skills globally.
 - Resolve the invoking project and each target's own instructions/contracts through
   [project context](../../docs/engineering/PROJECT_CONTEXT.md). Use native reads and bounded parallel research

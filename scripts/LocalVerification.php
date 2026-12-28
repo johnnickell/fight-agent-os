@@ -16,7 +16,7 @@ use Tooling\Planning\PlanningPortfolio;
  *
  * Runs the local passes and validates their checkout-local evidence
  *
- * @phpstan-type Pass 'planning'|'php'|'frontend'|'browser_smoke'|'pi_harness'
+ * @phpstan-type Pass 'planning'|'php'|'frontend'|'browser_smoke'
  * @phpstan-type Inputs array{fingerprint: string, cacheable: bool}
  */
 final class LocalVerification
@@ -25,8 +25,7 @@ final class LocalVerification
         'planning'      => ['./bin/planning-check'],
         'php'           => ['./bin/php-pass'],
         'frontend'      => ['./bin/client', 'check'],
-        'browser_smoke' => ['./bin/browser-smoke', 'all'],
-        'pi_harness'    => ['./bin/harness-check']
+        'browser_smoke' => ['./bin/browser-smoke', 'all']
     ];
 
     private readonly BuildCache $hashes;
@@ -173,9 +172,9 @@ final class LocalVerification
         if ($pass === 'php' || $pass === 'browser_smoke') {
             $paths = [...$paths, ...PhpSourceInventory::paths($root)];
         }
-        if (in_array($pass, ['frontend', 'browser_smoke', 'pi_harness'], true)) {
-            $ignored = \scopeIgnoredClientAndHarnessPaths();
-            Native::require($ignored !== null, 'Cannot establish ignored client and Harness source inputs');
+        if (in_array($pass, ['frontend', 'browser_smoke'], true)) {
+            $ignored = \scopeIgnoredClientPaths();
+            Native::require($ignored !== null, 'Cannot establish ignored client source inputs');
             $paths = [...$paths, ...$ignored];
         }
         $planning = $pass === 'planning' ? new PlanningPortfolio($root) : null;
@@ -198,7 +197,6 @@ final class LocalVerification
         }
         [$tool, $cacheable] = match ($pass) {
             'planning' => [Native::text(['./bin/planning-check', '--identity'], $root), true],
-            'pi_harness' => [$this->dockerImage($this->installation->project.'-pi-harness'), true],
             'frontend' => [$this->dockerImage(Native::text(['./bin/runtime', 'image-name', 'client-browser'], $root)),
                 true],
             'php' => [$this->services(['web', 'postgres_test']), true],
@@ -209,7 +207,6 @@ final class LocalVerification
             'planning' => [],
             'php' => ['vendor', 'var/openapi', 'var/validations'],
             'frontend' => ['client/node_modules'],
-            'pi_harness' => ['harness/pi/node_modules', 'harness/pi/vendor/pi-subagents/node_modules'],
             'browser_smoke' => ['vendor', 'client/node_modules', 'var/client/check/production', 'var/validations',
                 'var/browser-smoke/envelope.json']
         };

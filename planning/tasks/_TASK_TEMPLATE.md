@@ -21,7 +21,7 @@ A TASK normally owns one PR.
 
 - In scope:
 - Out of scope: name the excluded action and its object. For example, preserve “publish the starter package”
-  when carrying a TICKET restriction into a TASK. An explicit [Build](../../.pi/skills/build/SKILL.md) delegates
+  when carrying a TICKET restriction into a TASK. An explicit [Build](../../skills/build/SKILL.md) delegates
   non-force publication, including a draft if required to obtain hosted evidence. Ready publication still requires
   current independent Review, applicable QA and any proof required before readiness. Human merge, package release
   and deployment are separate decisions. Record local-only, no-push or no-PR limits when the maintainer sets them.

@@ -7,10 +7,8 @@
 /compare.local.yaml
 /.runs/
 /node_modules/
-/harness/pi/node_modules/
 /client/node_modules/
 /packages/react/dist/
 /client/dist/
 /public/build/
 .DS_Store
-/.pi/settings.json

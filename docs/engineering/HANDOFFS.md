@@ -44,7 +44,6 @@ continues within the operator's authority. Send missing evidence to its owner an
 prerequisites when possible. Individual workers return to their coordinator. Their recommendations carry the
 actual state and existing limits.
 
-Resume in-flight Pi Builds through their [original installation](PROJECT_ENVIRONMENTS.md#cut-over-at-a-safe-boundary).
 
 | Completed state | Next recommendation |
 |---|---|
@@ -163,8 +162,7 @@ Use [Release](../../skills/release/SKILL.md) for the exact package, version and 
 Release review and QA return to the release coordinator with any preparation repair, evidence recovery or delivery
 needed. Standalone assessors give the coordinator the exact version and remaining action. Include the packet and
 context paths when handing off independent review or QA. Name concrete actions for signing and publication.
-A status request is read-only. Existing Pi release sessions keep their original
-[acceptance rules](../../.pi/skills/release/references/acceptance.md) and use `/skill:release <actual-version> resume`.
+A status request is read-only.
 
 ## Planning handoffs
 

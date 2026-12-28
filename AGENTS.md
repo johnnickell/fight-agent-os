@@ -12,7 +12,6 @@ This routing path does not require reading README, architecture, full project co
 ## Deliver a TASK
 
 Use the [shared skills](skills/README.md) from the target repository for new Builds.
-Keep existing Pi Builds on their original installation.
 
 ## Project guidance
 
@@ -44,12 +43,7 @@ Use [planning/tasks/BOARD.md](planning/tasks/BOARD.md) for executable work and
 - Propose TASKs only for named product outcomes or concrete delivery blockers; defer speculative features and infrastructure demonstrations under planning/CONVENTIONS.md
 - Follow repository terminology when using external planning skills. Do not silently map a TASK to a TICKET
 - Use [Writing for Agents](skills/writing-for-agents/SKILL.md) when authoring skills or agent-facing instructions
-- Maintain portable instructions in `skills/<name>/SKILL.md` once. Keep Pi-specific behavior in `.pi/skills/`
-- Never pin Pi to a version number. For Pi integrations, qualify the currently installed supported APIs and behavior;
-  record the tested version as evidence, not an equality gate or future compatibility guarantee. Missing capabilities
-  block the affected behavior; preserve historical version receipts and unrelated dependency/model pins.
-- Use bounded native discovery and file access under the installed [workflow rule](harness/pi/WORKFLOW_RULE.md).
-  Load mandatory governing/selected-skill instructions directly; no evaluator enrollment or screening is required
+- Maintain shared instructions in `skills/<name>/SKILL.md` once
 - For PHP implementation, planning or assessment, read the shared [architecture contract](docs/engineering/STANDARDS.md#architecture):
   aggregate-first ownership, Project vocabulary, registered handlers, adapter admission, typed creation/results,
   transaction/audit and application breaking-change/data rules. ADRs retain rationale and explicit amendments;
@@ -68,8 +62,8 @@ Use [planning/tasks/BOARD.md](planning/tasks/BOARD.md) for executable work and
   `./bin/*` wrappers for selected application checks. Focus iteration, then run the [local verification command](docs/engineering/EXECUTION.md#verification-and-evidence). Report fresh, reused and unaffected checks separately; use `--force` for deliberate fresh execution. Follow [gate evidence reuse](docs/engineering/EXECUTION.md#gate-evidence-reuse) for boundaries and evidence reporting
 - Surface warnings and incomplete verification. Do not label inherited receipts as fresh application evidence
 - Land closes accepted TASKs and applicable current Board/Roadmap/README/docs during delivery, validates the exact live PR and completes eligible owned local Git/Docker/storage cleanup. No persistent delivery markers/queue or routine post-merge planning maintenance; historical acceptance/publication remain evidence. Planning checks/refresh stay offline
-- Explicit `/skill:sync TASK-NNNNN` coordinates accepted-work integration through fresh Engineer then Land,
-  using existing dispatch and the [advancing-base boundary](docs/engineering/LANDING.md#reconcile-an-advancing-base).
+- Explicit [Sync](skills/sync/SKILL.md) for a TASK coordinates accepted-work integration through fresh Engineer then Land,
+  following the [advancing-base boundary](docs/engineering/LANDING.md#reconcile-an-advancing-base).
   Preserve original Review/QA reports; code overlap alone needs no new acceptance. New behavior/defect repair
   retains normal independent acceptance. Sync updates only the same existing open PR, never rebases or force-pushes
 - Before task publication, record completed implementation and verification; keep formal review and merge status separate. Follow the [authored routing boundary](planning/CONVENTIONS.md#authored-routing-boundary): keep acceptance/delivery journals in owning records, not the Board

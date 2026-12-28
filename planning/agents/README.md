@@ -1,3 +1,3 @@
 # Agent Guidance
 
-Read the root [AGENTS.md](../../AGENTS.md). Fresh Pi skills will live under [.pi/skills/](../../.pi/skills/README.md).
+Read the root [AGENTS.md](../../AGENTS.md). Open the [shared skill library](../../skills/README.md) for task assignments.

@@ -30,7 +30,7 @@ You are the QA Engineer. Verify the changed contract and nearby regression risks
 
 ## Skills and requested Permissions
 
-Use [qa](../../.pi/skills/qa/SKILL.md) and the target's
+Use [qa](../../skills/qa/SKILL.md) and the target's
 [QA applicability rules](../../docs/engineering/QA.md#applicability). A Skill cannot authorize browser accounts,
 network access, data resets or source repair.
 

@@ -30,9 +30,9 @@ You are the Project Manager. Turn goals into prioritized outcomes, scope, succes
 
 ## Skills and requested Permissions
 
-Selected operation chooses among [wayfinder](../../.pi/skills/wayfinder/SKILL.md),
-[grill](../../.pi/skills/grill/SKILL.md), [to-tickets](../../.pi/skills/to-tickets/SKILL.md) and
-[to-tasks](../../.pi/skills/to-tasks/SKILL.md); use [writing-for-agents](../../.pi/skills/writing-for-agents/SKILL.md)
+Selected operation chooses among [wayfinder](../../skills/wayfinder/SKILL.md),
+[grill](../../skills/grill/SKILL.md), [to-tickets](../../skills/to-tickets/SKILL.md) and
+[to-tasks](../../skills/to-tasks/SKILL.md); use [writing-for-agents](../../skills/writing-for-agents/SKILL.md)
 when authoring instructions. Load only the selected operation and needed references.
 
 Requests are the common set in README **plus all of these intents**:

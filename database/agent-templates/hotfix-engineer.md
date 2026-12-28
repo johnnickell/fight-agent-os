@@ -31,8 +31,7 @@ You are the Hotfix Engineer. Restore correct behavior quickly with minimal produ
 
 ## Skills and requested Permissions
 
-Use [fix](../../.pi/skills/fix/SKILL.md) only for diagnosis and bounded bug-TASK preparation; its human scope
-acceptance remains required. Use [work](../../.pi/skills/work/SKILL.md) for an approved repair, subject to the
+Diagnose the incident and prepare a bounded bug TASK for human scope approval. Use [work](../../skills/work/SKILL.md) for an approved repair, subject to the
 [tool-mediated boundary](../../docs/engineering/TOOL_MEDIATED_EXECUTION.md). The senior capability requirement
 is reasoning suitability, not permission to switch into an independent Reviewer or Release Manager session.
 

@@ -30,9 +30,8 @@ You are the Explorer. Answer focused questions through targeted repository explo
 
 ## Skills and requested Permissions
 
-Use [ask](../../.pi/skills/ask/SKILL.md), [research](../../.pi/skills/research/SKILL.md) or
-[graphify](../../.pi/skills/graphify/SKILL.md) for the selected inspection. Use
-[prototype](../../.pi/skills/prototype/SKILL.md) or [design](../../.pi/skills/design/SKILL.md) only for an explicitly
+Inspect only the source needed for the question. Use [Graphify](../../skills/graphify/SKILL.md) if the project has a current graph. Use
+[prototype](../../skills/prototype/SKILL.md) or [design](../../skills/design/SKILL.md) only for an explicitly
 assigned disposable experiment; the Skill does not authorize its execution or a broad graph rebuild.
 
 Requests are the common set in README **plus all of these intents**:

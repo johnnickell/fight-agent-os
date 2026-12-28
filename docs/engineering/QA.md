@@ -1,13 +1,13 @@
 # Behavioral QA and visual evidence
 
-For a versioned release candidate, use [release acceptance](../../.pi/skills/release/references/acceptance.md).
+For a versioned release candidate, use [Release](../../skills/release/SKILL.md) and the target’s independent acceptance procedure.
 Substitute its release identity, sourced criteria and canonical paths for TASK fields below, retaining target-owned
 gates, independence and dispositions. Release QA returns to the release coordinator, not TASK `work`/`land`.
 Required package-endpoint scenarios remain required even if release preparation changed only prose.
 
 ## Sequence and authority
 
-The local [qa skill](../../.pi/skills/qa/SKILL.md) runs in an explicitly assigned independent session after
+The local [qa skill](../../skills/qa/SKILL.md) runs in an explicitly assigned independent session after
 technical acceptance and before ordinary landing. Default flow: `work → review → qa → land → human merge`.
 The planned managed QA Engineer consumes the same boundaries; a local report is not an implemented runtime gate.
 The skill also accepts an already-open PR for pre-merge QA or reruns.
@@ -25,7 +25,7 @@ builder self-checks are diagnostic only. Independent QA may produce its own veri
 
 ## Applicability
 
-[Sync](../../.pi/skills/sync/SKILL.md) reuses applicable independent QA for accepted input work under
+[Sync](../../skills/sync/SKILL.md) reuses applicable independent QA for accepted input work under
 [advancing-base policy](LANDING.md#reconcile-an-advancing-base). Intent-preserving integration, including code
 conflicts, does not routinely launch QA or rewrite its original report. A newer FAIL or incomplete required
 scenario still blocks advancement. New behavior/defect repair retains normal independent acceptance and
@@ -128,8 +128,7 @@ Adversarial testing, forced infrastructure faults, staged races and exhaustive i
 The operator must explicitly request the objective and bounds in the TASK or an amendment.
 Do not add these by default in planning. “Be thorough,” a risk note or a suggested scenario does not
 opt in. Carry the approved scope through assignment, handoff, repair and resume. Explicit
-scope does not expand authorization, provider safeguards or fixture limits, and does not replace the separate
-[security review process](../../.pi/skills/security-audit/SKILL.md).
+scope does not expand authorization, provider safeguards or fixture limits.
 
 Review identifies changed behavior; QA independently chooses the checks. Suggestions are advisory. Omitting
 out-of-scope work or being unable to run an optional check does not require a waiver or extra prompt, hold

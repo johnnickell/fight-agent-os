@@ -1,5 +1,7 @@
 # Native Pi MCP evaluation — TASK-00555
 
+This historical assessment describes the retired Pi integration. Its fixture sources and reproducibility procedure are preserved at the original revision.
+
 ## Decision and boundary
 
 **Conditionally retain native Pi MCP as the baseline; do not require or install an adapter.** Native covers
@@ -47,7 +49,7 @@ Adapter **7.0.1**, revision `0beff98460567cd228ae08d99db5f169a1ad3034`, was insp
 tarball/documentation; it was **not loaded or runtime-compared**; the required signing boundary is unresolved, and source inspection
 identifies seams in both suppliers rather than evidence that installing the adapter solves it.
 
-The [probe](fixtures/native-mcp/probe.mjs) creates private HOME/agent/workspace directories, real native SDK
+The [probe](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/docs/engineering/fixtures/native-mcp/probe.mjs) creates private HOME/agent/workspace directories, real native SDK
 sessions and a loopback JSON streamable-HTTP fixture. It invokes the exported agent-core `runToolCall` with the
 actual session hooks and synthetic in-memory issuing transcript entries; codemode uses real nested Pi calls.
 The supplier's actual `runAgent` creates the child with a pre-aborted assignment, then the host exercises its
@@ -128,7 +130,7 @@ above. If the supported seam cannot meet an essential requirement, record that e
 host-managed supplier option/upstream support before deciding adoption; neither adapter installation nor a fork
 is justified by the current missing implementation/proof.
 
-Evidence: new [transport-seam probe](fixtures/native-mcp/transport-seam.mjs), **7/7** capture-only checks in
+Evidence: new [transport-seam probe](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/docs/engineering/fixtures/native-mcp/transport-seam.mjs), **7/7** capture-only checks in
 canonical `.runs/tasks/TASK-00555/runs/work-02/seam-02/results.json` and `seam-02.log`; `r1-before.txt`
 records the original omission. The first seam attempt failed only on a nonexistent fixture cleanup method;
 that was removed before the passing run. No socket, credential, signer, nonce or protected-holder implementation
@@ -169,45 +171,7 @@ and `pi-builtin-mcp.ts` in the published 7.0.1 tarball. Upstream benchmark numbe
 
 ## Reproduce the bounded fixture
 
-Run from the selected registered checkout. Requires existing supported Pi SDK/agent-core/codemode/MCP exports,
-Node and npm; no Docker or provider credentials. This example resolves the current managed Pi installation;
-other installation layouts must supply their actual `PI_PACKAGE`. Missing exports block the probe, not justify
-installing/replacing Pi or changing the configured model.
-
-```sh
-BASE=$(git rev-parse --path-format=absolute --git-common-dir)
-BASE=${BASE%/.git}
-RUN="$BASE/.runs/tasks/TASK-00555/runs/native-$(date -u +%Y%m%dT%H%M%SZ)"
-PI_PACKAGE="$HOME/.pi/agent/install/releases/$(pi --version)/node_modules/@earendil-works/pi-coding-agent"
-mkdir -p "$RUN"
-npm install --prefix "$RUN/supplier" --ignore-scripts --omit=dev --legacy-peer-deps \
-  --no-audit --no-fund @tintinweb/pi-subagents@0.22.1
-mkdir -p "$RUN/supplier/node_modules/@earendil-works"
-for package in pi-coding-agent pi-agent-core pi-ai pi-tui; do
-  ln -s "$(dirname "$PI_PACKAGE")/$package" "$RUN/supplier/node_modules/@earendil-works/$package"
-done
-ln -s "$(dirname "$(dirname "$PI_PACKAGE")")/typebox" "$RUN/supplier/node_modules/typebox"
-env -i PATH="$PATH" node docs/engineering/fixtures/native-mcp/probe.mjs \
-  "$PI_PACKAGE" "$RUN/supplier/node_modules/@tintinweb/pi-subagents" "$RUN/probe"
-```
-
-The separate R1 seam probe needs only installed Pi and a new output directory (no supplier install):
-
-```sh
-env -i PATH="$PATH" node docs/engineering/fixtures/native-mcp/transport-seam.mjs \
-  "$PI_PACKAGE" "$RUN/transport-seam"
-```
-
-Expected: exit 0 and **7** passing capture-only seam rows; no network/signing occurs. The successful native
-factory/dispatch path does not authorize a child profile. If the real holder/channel is absent or denied, follow
-TASK-00244's unavailable/no-fallback boundary, not a credential-bearing config workaround. This probe cannot
-qualify that protected denial path because no holder is implemented.
-
-The original fixture expects exit 0 and **26** passing rows. A failure stops the probe; inspect the exact row/log, never call an
-unexecuted row passed. HTTP fixtures and sessions close in `finally`; successful shutdown also checks both
-stdio PIDs are gone. An interrupted/externally killed process requires checking its exact fixture PIDs before
-retiring scratch. Retain evidence/private supplier files only while Review/QA consume them; no global package
-or trust cleanup is needed. Do not publish the private HOME/agent directories.
+See the [historical procedure and expected results](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/docs/engineering/NATIVE_MCP_EVALUATION.md#reproduce-the-bounded-fixture).
 
 ## Concrete follow-up, not new implementation authority
 

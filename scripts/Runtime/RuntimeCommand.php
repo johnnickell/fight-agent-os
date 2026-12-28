@@ -357,8 +357,7 @@ final class RuntimeCommand
 
                     return Native::process(['docker', ...$arguments], $checkout, $environment, timeout: null)[0];
                 },
-                tags: $tags,
-                registerBuild: $tags === [$installation->project.'-pi-harness']
+                tags: $tags
             );
         }
 

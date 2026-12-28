@@ -39,23 +39,6 @@ The arrows show ordered effects and continuations, not necessarily direct calls.
 host tooling source; it is not a runtime observation. It omits the application request path, shared ingress
 supply, main runtime, runtime-free fixtures, and detailed filesystem, publication and consumer guards.
 
-## Standalone Harness build admission
-
-![Admission, refusal and exact image ownership for standalone Harness setup](harness-admission.png)
-
-**Existing implementation at `587415c423804aaa9e319042d3a34189808f8348`.**
-[Editable Python](harness-admission.py) · [Recovery procedure](../LOCAL_TOOLING.md#resume-interrupted-agent-os-cleanup).
-
-| Steps | Source trace |
-|---|---|
-| 1 | [`bin/harness-check setup`](../../../bin/harness-check) sends the selected project's Harness tag to [`RuntimeCommand::docker`](../../../scripts/Runtime/RuntimeCommand.php). Only that single stock tag opts into standalone registration. |
-| 2a–2c | [`Recovery::change/canRegister`](../../../scripts/Runtime/Recovery.php) reads the record under the recovery lock. Without a record, surviving output, unproven native resources or retained application configuration stop admission. Eligible tooling-only state uses [`Installation::writeLocator`](../../../scripts/Runtime/Installation.php) and the existing recovery identity. An existing record must pass reconciliation and cannot be preparing or cleaning up. |
-| 3–4 | `Recovery::change` saves the exact normalized tag and pending build identity before Docker runs. `Recovery::reconcile` matches the allocation and either the previously observed image identity or the exact pending tag and build label. A matching name alone does not qualify. |
-| 5 | Later application setup calls `Recovery::register`; [`Teardown::down`](../../../scripts/Runtime/Teardown.php) retires observed resources through `Recovery::cleanup`. Neither path needs a second allocation for the standalone image. |
-
-This is an ordered source trace, not live verification. It omits main checkout dispatch, application
-preparation, and legacy and interrupted cleanup details.
-
 ## Registered cleanup after interruption
 
 **Historical implementation at `db1310a1cbceed716b1eddf858d2e4a76568356a`.**
@@ -165,8 +148,8 @@ See the [layout contract and command](../LOCAL_TOOLING.md#worktree-layout-suppor
 
 | Step | Source or instruction trace at the implementation revision |
 |---|---|
-| 1 | Native Build and Work share [`selectTaskCheckout()`](../../../harness/pi/src/workflow/task-checkout.mjs), which checks explicit and registered choices before fresh allocation. [Build](../../../.pi/skills/build/SKILL.md) keeps its saved run context; [Sync](../../../.pi/skills/sync/SKILL.md) keeps its recorded checkout on retry and uses the current layout only for fresh recreation. [`Command::environments()`](../../../scripts/HumanQa/Command.php) discovers QA registrations and locators without reading the declaration. |
-| 2–3 | For a fresh checkout, [native `allocationRoot()`](../../../harness/pi/src/build/target.mjs) and [`WorktreeLayout::allocationRoot()`](../../../scripts/Runtime/WorktreeLayout.php) read the [target declaration](../../../.config/fight-worktree-layout). `sibling-v1` selects the sibling source root; an absent declaration keeps the legacy root, and an invalid one refuses fresh allocation. QA's `Command::up()` uses the discovered path if present and calls `location()` only when it needs a new path. |
+| 1 | Native Build and Work share [`selectTaskCheckout()`](https://github.com/johnnickell/fight-agent-os/blob/0de691356bacdbe30bde3722c6e96395fa1dfa0c/harness/pi/src/workflow/task-checkout.mjs), which checks explicit and registered choices before fresh allocation. [Build](https://github.com/johnnickell/fight-agent-os/blob/0de691356bacdbe30bde3722c6e96395fa1dfa0c/.pi/skills/build/SKILL.md) keeps its saved run context; [Sync](https://github.com/johnnickell/fight-agent-os/blob/0de691356bacdbe30bde3722c6e96395fa1dfa0c/.pi/skills/sync/SKILL.md) keeps its recorded checkout on retry and uses the current layout only for fresh recreation. [`Command::environments()`](../../../scripts/HumanQa/Command.php) discovers QA registrations and locators without reading the declaration. |
+| 2–3 | For a fresh checkout, [native `allocationRoot()`](https://github.com/johnnickell/fight-agent-os/blob/0de691356bacdbe30bde3722c6e96395fa1dfa0c/harness/pi/src/build/target.mjs) and [`WorktreeLayout::allocationRoot()`](../../../scripts/Runtime/WorktreeLayout.php) read the [target declaration](../../../.config/fight-worktree-layout). `sibling-v1` selects the sibling source root; an absent declaration keeps the legacy root, and an invalid one refuses fresh allocation. QA's `Command::up()` uses the discovered path if present and calls `location()` only when it needs a new path. |
 | 2–3, Build recovery | [`prepareReopening()`](https://github.com/johnnickell/fight-agent-os/blob/0de691356bacdbe30bde3722c6e96395fa1dfa0c/harness/pi/src/build/repair-owner.mjs#L435-L482) checks the original Land result, exact merge and current TASK. If the TASK is still done and no replacement was saved, it returns before reading the declaration, confirming a path or allocating source. A runnable reopening keeps its recorded replacement path; only a fresh replacement reads the declaration. The selected path is checked before saving new intent or creating source. |
 | 4 | [`Installation::prepare()`](../../../scripts/Runtime/Installation.php) writes the locator for the path-derived Compose project and prepares its private output and Compose scratch. The path selection trace above explains how older state remains usable. |
 

@@ -108,8 +108,6 @@ final class Recovery
     /**
      * Records intent and live observations around an authorized Docker effect
      *
-     * Standalone tooling builds require a recovery allocation even before application setup.
-     *
      * @phpstan-param Operation $operation
      * @phpstan-param callable(?string, list<string>): mixed $effect
      * @phpstan-param list<string> $tags Explicit direct-build destinations
@@ -122,8 +120,7 @@ final class Recovery
         callable $effect,
         array $tags = [],
         array $composeOptions = [],
-        ?array $composeBuild = null,
-        bool $registerBuild = false
+        ?array $composeBuild = null
     ): mixed {
         if (!$installation->isolated) {
             return $effect(null, []);
@@ -137,25 +134,8 @@ final class Recovery
             $operation,
             $tags,
             $composeOptions,
-            $composeBuild,
-            $registerBuild
+            $composeBuild
         ): mixed {
-            if ($record === null && $registerBuild) {
-                $state = $store->installation->state();
-                Native::require(
-                    !Native::exists($state.'/output'),
-                    'Restore the original recovery record before standalone setup with surviving output'
-                );
-                Native::require($store->canRegister(), 'Retire the original legacy allocation before standalone setup');
-                Native::require(
-                    !Native::exists($state.'/allocation.json') && !Native::exists($state.'/task.env'),
-                    'Run bin/runtime setup to register this retired application allocation before standalone setup'
-                );
-                $store->installation->verifyLinkedCheckout();
-                $store->installation->writeLocator(recovery: true);
-                $record = $store->initial();
-                $record['phase'] = 'ready';
-            }
             if ($record === null) {
                 $store->inventory(null);
                 Native::require(
@@ -211,11 +191,7 @@ final class Recovery
             return $result;
         };
 
-        return self::access($installation, true, $change, $registerBuild ? static function (self $store): bool {
-            $store->checkMounts();
-
-            return true;
-        } : null);
+        return self::access($installation, true, $change);
     }
 
     /**

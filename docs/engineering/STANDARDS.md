@@ -145,7 +145,7 @@ HTTP Actions/Data/Responders, Symfony Console Commands, MCP Tools and provider b
 `Middleware` holds actual pipeline middleware, not arbitrary HTTP values, failures or representations.
 Avoid speculative `Manager`, `Helper`, `Value` or protocol-neutral buckets. Class count is a cohesion signal,
 not a threshold; meaningful ownership matters more than folder depth. Apply these PHP rules to PHP, not as a
-mandate to reorganize React, Pi or tooling. Source moves belong to their approved slice, not incidental cleanup.
+mandate to reorganize React or tooling. Source moves belong to their approved slice, not incidental cleanup.
 
 **Project** is the business collaboration/publication target in a Workspace, initially one intended target,
 not a new multi-repository umbrella. Use `Project`, `ProjectId`, `ProjectRepository`, `RegisterProject`,
@@ -477,26 +477,6 @@ explicit formatting. Shared style defaults live under `packages/react/styles/`; 
 live under `client/styles/`. The client guide owns composition order, theme-extension limits, supported tooling
 and read-only check versus explicit fix/install commands. Preserve runtime behavior and accessibility when
 changing organization or tooling; verify the production shell and catalog through their actual builds/browsers.
-
-## Pi and TypeScript module naming
-
-Name Pi modules for the capability they own, using kebab-case filenames. Reserve `-extension.ts` for entry
-points loaded by the Pi package manifest, such as `workflow-extension.ts` and
-`tool-policy-extension.ts`. Use `-integration.ts` only for an internal SDK registration boundary when the
-suffix clarifies its role. Reusable logic keeps capability names such as `workflow/access.mjs`.
-
-Use camelCase functions, PascalCase exported classes/types, and `install<Capability>` registration functions
-(`installWorkflow`, `installToolPolicy`). Keep a provider name only when the module actually
-adapts that provider. Avoid generic `extension`, `manager`, `utils`
-or `service` names that hide responsibility. Apply capability ownership without importing PHP namespaces or
-class boilerplate; do not add wrappers or directories solely for uniformity.
-
-When renaming, inventory package and explicit-path loading plus exported callers first. Migrate owned imports,
-declarations, tests/probes, typecheck inputs, package contents and runnable documentation together. Document
-removed paths and full-process restart instructions; retain a compatibility export only for a demonstrated
-supported caller with an explicitly justified transition, outside the manifest and with duplicate-registration qualification;
-do not assume a standing compatibility obligation. Preserve public command/tool
-IDs, operator state and historical evidence. See the [package migration instructions](../../harness/pi/README.md#module-path-migration).
 
 ## PHP and naming
 

@@ -48,7 +48,7 @@ select_scope() { "$launcher" run "$pair" 1 verification-selection "$scratch/sele
 planning() { "$launcher" run "$pair" 1 planning "$PWD/scripts/tooling-run.php" planning-check "$@"; }
 only_planning() {
     jq -e '.planning_only and .fallback == null and .passes.planning.selected and
-        ([.passes.php, .passes.frontend, .passes.frontend.browser_smoke, .passes.pi_harness] | all(.selected == false))' >/dev/null
+        ([.passes.php, .passes.frontend, .passes.frontend.browser_smoke] | all(.selected == false))' >/dev/null
 }
 record=planning/tasks/00773-TASK.md
 perl -0pi -e 's{^order:[ \t]*(0*[1-9][0-9]*)?[ \t]*$}{"order: " . (($1 // "") =~ /\A0*1\z/ ? 2 : 1)}me

@@ -96,7 +96,7 @@ remain decisions, not consequences of naming approval.
 ## Sources
 
 - Repository sources are linked at their owning rows above; root [AGENTS.md](../../../AGENTS.md),
-  [planning conventions](../../CONVENTIONS.md) and [Wayfinder instructions](../../../.pi/skills/wayfinder/SKILL.md)
+  [planning conventions](../../CONVENTIONS.md) and [Wayfinder instructions](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/wayfinder/SKILL.md)
   govern this planning session.
 - Private operator sources: shared Local Development README, managed hosts block and installed startup plists,
   inspected read-only. Not shipped, linked into runtime or reproduced as machine inventory.

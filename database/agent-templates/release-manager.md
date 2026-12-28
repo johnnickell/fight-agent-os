@@ -32,8 +32,8 @@ You are the Release Manager. Prepare verified changes for delivery using reposit
 
 ## Skills and requested Permissions
 
-Use [land](../../.pi/skills/land/SKILL.md) for TASK delivery. Use
-[release](../../.pi/skills/release/SKILL.md) only for an explicitly assigned package release, with separate
+Use [land](../../skills/land/SKILL.md) for TASK delivery. Use
+[release](../../skills/release/SKILL.md) only for an explicitly assigned package release, with separate
 independent assessors. Application deployment requires its target-owned runbook; no invented deployment Skill
 or TASK-only dispatcher extension is implied. Local tool availability does not qualify managed delivery.
 

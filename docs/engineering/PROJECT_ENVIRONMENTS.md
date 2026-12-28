@@ -1,8 +1,7 @@
 # Run a project TASK locally
 
 Use `fight-project <slug> <action> <TASK-ID>` from any repository. In Agent OS, `./bin/project`
-accepts the same arguments. Link the shared commands from a reviewed Agent OS checkout. Use a separate
-command directory if you keep a legacy Pi installation for in-flight work.
+accepts the same arguments. Link the shared commands from a reviewed Agent OS checkout.
 
 ```sh
 fight_os=/absolute/reviewed/fight-agent-os
@@ -87,32 +86,6 @@ this installation and repeat the same operation. If the saved release lacks `--r
 allocation on that release: plain `down` without eligible source evidence is not a substitute, even when
 it reports `runtime_absent`.
 
-## Use from Pi
-
-For an existing adopted Build, Pi reads the canonical project's committed lifecycle declaration and carries
-the binding through the original run and its workers. Use `fight_project` with the necessary action in a
-bound worker. The tool invokes the
-same installed command without assembling shell commands. Use the `urls` returned by `up` for browser work;
-a missing URL is a hold for that browser scenario, not permission to construct one. Planning-only verification
-uses [Planning](BUILD.md#run-the-local-verification-passes) without application setup, Docker or ingress.
-Agent OS's [private verification](RESOURCE_LIFECYCLE.md#prepare-an-isolated-task-for-private-verification)
-still owns its tool dependencies and local smoke fixture; those results do not establish shared routing.
-
-For same-PR Sync, verify the original acceptance and use `fight_sync_checkout` before dispatch. Pi keeps
-the original Build's lifecycle and verifies the live PR and branch before the command restores source.
-
-Land records the verified delivery outcome in the original handoff outside source, then calls `down` once.
-For bound QA, follow [the disposable fixture procedure](#prepare-and-retire-a-disposable-qa-fixture).
-
-On explicit Build resume, use the original assignment and finish only the outstanding action. Do not probe
-or use a second finish command. Keep evidence for unfinished work in the original handoff. Do not repeat a
-verified publication.
-
-A registered project without the declaration keeps its own repository commands. Pi holds managed lifecycle
-until the project commits the declaration and has a working registered `fight-project` installation.
-Removing the declaration affects fresh assignments only. Keep the installation and registration available to
-in-flight runs. Never retry a failed command through another executor.
-
 ## Test ingress in a disposable fixture
 
 Use this path for enrollment, registry migration, rendering or routing changes. Use ordinary private
@@ -153,9 +126,7 @@ another slug and attach its own copy to the same fixture.
 Run `project`, `local-domain` and `ingress` through the same launcher and ID. For domain plans use the
 fixture root `/home/fight/SLUG` and the exact linked path returned by `attach`, not the original checkout. Use only the URLs returned by startup; resolve them inside the guest and verify TLS with the
 fixture's CA. Run URL clients in the guest, not through workstation DNS or browser trust. `project stop`
-withdraws the selected preview for a restart without shutting down a peer. The original assignment's
-bound `fight_project` tool still owns lifecycle on the original assignment; never use it to substitute for
-a fixture operation or supply publication/retirement inputs for the original source.
+withdraws the selected preview for a restart without shutting down a peer. Keep fixture effects and retirement inputs within the guest.
 
 Retire on success or failed setup with `"$fixture_project" --ingress-fixture "$id" retire`. Native deletion of
 that exact isolated guest retires all of its source copies, Docker resources, registry, DNS and CA, including
@@ -205,7 +176,7 @@ report outside the checkout before setup. On resume, verify those identities and
 3. **Start and observe.** Use the project's existing fixture-local preparation if needed. For each
    `fight-project SLUG ACTION TASK-ID` call, set `FIGHT_PROJECT_CHECKOUT="$qa_checkout"` and
    `FIGHT_PROJECT_BRANCH="$qa_branch"` for that command only. Use the same selection for `up`, `status`,
-   `logs`, `stop` and `down`. In Pi, use `fight_project` with `qaCheckout` set to the absolute fixture path instead.
+   `logs`, `stop` and `down`.
    Open the exact `urls` returned by `up` in the browser and record the destinations and relevant result.
    Readiness is not a browser observation. Missing authority, supplier capability, trusted namespace or
    returned URL leaves the affected scenario INCOMPLETE. Name the smallest missing prerequisite and continue
@@ -214,75 +185,10 @@ report outside the checkout before setup. On resume, verify those identities and
    generated files in the fixture's runtime output when supported. If setup or startup wrote disposable
    settings or dependencies into source, stop the fixture before removing only files verified as created
    for that fixture. Leave unknown or changed files in place. Run `down` from outside with the same selection.
-   For the CLI, supply only `FIGHT_PROJECT_RETIRE_OID="$reviewed_oid"` as retirement evidence. In Pi,
-   let the tool supply it. Verify retirement of the runtime, binding and checkout.
+   Supply only `FIGHT_PROJECT_RETIRE_OID="$reviewed_oid"` as retirement evidence. Verify retirement of the runtime, binding and checkout.
    If interrupted, check the recorded outcome and repeat `down` only for unfinished teardown with the original
    path and saved installation, even if source has already gone. Record completed steps and any held step in
    the existing QA report. Do not use another executor or bypass a cleanup hold.
-
-## Cut over at a safe boundary
-
-1. Leave running Pi hosts alone. Finish their Builds, including any pending Land or Sync actions, on the
-   original installation. Keep its Pi binary, profile, harness package and skills, command, project map,
-   saved sessions and `.runs` evidence available. Check the actual worker, Git ref and PR before repeating
-   an interrupted effect.
-2. If an old host exited, go to its original working directory and reopen the exact saved session using the
-   original profile and binary:
-
-   ```sh
-   PI_CODING_AGENT_DIR=/absolute/original/pi-profile /absolute/original/pi --session /absolute/original/session.jsonl
-   ```
-
-   A session file does not select the package version. Verify the profile still loads the original package
-   and skills before entering `/skill:build TASK-NNNNN` for that saved Build. If the original installation
-   or operation outcome cannot be verified, hold the affected action; do not start a replacement Build.
-3. For new assignments, start a fresh coding session in the target repository and follow
-   [Start a TASK](../../skills/README.md). Use the [shared installation](#run-a-project-task-locally)
-   and verify the canonical project registration before allocating a worktree.
-
-### Select the installation for isolated Builds
-
-The tooling owner can select a qualified installation once in `var/project-installations.json`, beside the
-existing `var/projects.json` in the launcher’s registration directory. On resume, Pi reads that file from
-**the saved** registration directory, not from PATH. For a pilot only:
-
-```json
-{
-  "pilots": {
-    "project-symfony": {"source": "/absolute/qualified/fight-agent-os"}
-  }
-}
-```
-
-`source` contains the executable `bin/project` and its matching runbook. To use a separate existing project
-map, add `"registration": "/absolute/registration-directory"` to the same entry. Both maps must resolve the
-same slug and canonical root. The ingress supplier does not move. An optional `"default": {"source": "…"}`
-uses the same fields for isolated Builds without a pilot entry. With neither entry, nothing changes.
-Keep the original launcher on PATH during a pilot, even if it predates `--registration`. The pilot uses the
-candidate's native lookup; non-pilot projects without a managed default, main and standalone Work keep the
-original launcher. A newer directory or changed PATH is not a resume decision.
-Before enabling the candidate, check that it reports the same slug and root with each applicable map:
-
-```sh
-FIGHT_PROJECT_INSTALLATION=/absolute/registration-directory \
-  /absolute/qualified/fight-agent-os/bin/project --registration /absolute/canonical/project
-```
-
-Wait for an existing Build’s workers to settle. In the exact owning session, enter `/skill:build TASK-NNNNN`
-once. If Pi was closed, reopen its original session file from its original directory, using a matching harness
-and Build skill. Do not change the package of a live host or copy the conversation. Older installed harnesses
-keep their supported procedure until upgraded. Pi checks the saved assignment, settled work and lifecycle
-state without allocating anything. When eligible it records the command and reason in the existing session
-and continues the same Build with the same pending files, index, scope and repairs. No switch command or
-confirmation is needed. The next worker receives that command and its matching runbook.
-
-A current allocation (even with services stopped), incomplete operation or pending retirement stays on its
-owning installation. Previous selections and completed runtime operations remain history, not a reason to keep
-using an older installation. After verified [runtime-only teardown](#remove-only-the-disposable-runtime), ordinary
-resume can select the latest qualified installation. An unchanged choice adds no history. Main and standalone
-Work do not use the pilot selection. If allocation, registration or the saved installation cannot be verified,
-restore the missing prerequisite and resume the same session. After an interrupted selection write, reopen the
-exact session: complete decisions are retained, and uncertain history must be reconciled, not edited.
 
 ## Adopt the command in a project
 

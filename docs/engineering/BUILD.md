@@ -18,7 +18,7 @@ The JSON names the requested `base_ref`, resolved `base_tip` and `candidate` com
 `comparison_base` (their unique Git merge base), and the `scope` (`working_tree` or `commit`). Without
 `--head`, the selector takes the union of the committed path changes and the local staged, unstaged,
 and untracked inputs. It also selects checks for Git-ignored Markdown found by Planning, PHP source found
-by the PHP owner, and ignored source in the mounted client and Harness trees. Those files have no Git
+by the PHP owner, and ignored source in the mounted client trees. Those files have no Git
 baseline. The working-tree selection excludes installed dependencies and build outputs from these source
 scans. With `--head`, it ignores checkout changes. Both paths of a rename count.
 Deleting a Markdown link target also selects Planning. Changes to symlinks, submodules or other
@@ -28,7 +28,7 @@ Before marking Planning unaffected in a working tree, the selector uses the Plan
 A missing local Markdown destination selects Planning even if Git cannot see the deletion. Unchanged valid
 links do not select it.
 
-Each key in `passes` (`php`, `frontend`, `pi_harness`, `planning`) has a `selected` boolean and a `reason`.
+Each key in `passes` (`php`, `frontend`, `planning`) has a `selected` boolean and a `reason`.
 `passes.frontend.browser_smoke` is one separate decision in the same format, even if both sides changed.
 PHP application inputs select PHP and Frontend with browser smoke; PHP test-only inputs select PHP alone.
 Frontend inputs that can affect the journeys select Frontend with browser smoke. Test/catalog-only changes
@@ -38,15 +38,15 @@ The offline lane (`planning_only`) runs Planning and whitespace for these inputs
 
 - Recognized planning records, generated views, conventions and the five named planning templates.
 - Root `AGENTS.md`, `README.md` and `ARCHITECTURE.md`, plus Markdown under `docs/engineering/`,
-  `docs/design/`, `skills/` and `.pi/skills/`.
+  `docs/design/` and `skills/`.
 - The two bundled skill licenses and Compare's static report template.
 
 Planning validates the portfolio and its link destinations. Whitespace covers the entire offline diff.
 Check changed instructions, examples and template placeholders directly. A passing portfolio check
-does not verify their meaning. No application or Harness setup is needed for the offline lane.
+does not verify their meaning. No application setup is needed for the offline lane.
 
-Mixed changes select the union of owners. For example, a guide and a Harness implementation change
-select Planning and Pi Harness. The selector itself and other shared executable controls select all checks.
+Mixed changes select the union of owners. For example, a guide and a PHP application change
+select Planning, PHP and Frontend with HTTPS smoke. The selector itself and other shared executable controls select all checks.
 Keep new file rules in [the selector](../../scripts/VerificationScope.php), which also determines local
 receipt inputs. Hosted checks use the same selection and retain their names when unaffected.
 
@@ -82,20 +82,20 @@ the report, it must run conservatively or fail; it must not mark a required chec
 Use the task's actual comparison ref. A planning-only priority edit can use this command during ordinary
 [planning publication](LANDING.md#publish-planning-and-documentation), with no runtime setup. The first
 command includes the current staged, unstaged and untracked
-changes. `--full` selects all four passes and HTTPS smoke; it still reuses verified evidence. `--force`
+changes. `--full` selects all three passes and HTTPS smoke; it still reuses verified evidence. `--force`
 invalidates selected receipts before running. `--force=PASS` forces only that selected pass, including smoke
 when forcing Frontend and smoke is still selected. Neither option forces an unaffected check. Unknown
 selector scope selects everything; a runner error fails the command rather than skipping checks.
 
 With an [operator decision](EXECUTION.md#operator-directed-local-verification-exclusions), repeat `--exclude=PASS`
-for each named pass: `planning`, `php`, `frontend`, `browser_smoke` or `pi_harness`. This affects only this
+for each named pass: `planning`, `php`, `frontend` or `browser_smoke`. This affects only this
 invocation. The runner prints the original selection before reporting each selected exclusion; an unselected
 check remains “not affected.” Exclusions never probe prerequisites, invalidate old receipts, reuse them or
 write new ones. Unknown names, `--force` with any exclusion and forcing a named excluded pass are errors.
 A zero exit applies only to the remaining selection, not to any excluded check.
 
-Each selected pass runs its owning command: `./bin/planning-check`, `./bin/php-pass`, `./bin/client check`,
-or `./bin/harness-check`. The runner separately runs `./bin/browser-smoke all` when smoke is selected and
+Each selected pass runs its owning command: `./bin/planning-check`, `./bin/php-pass` or
+`./bin/client check`. The runner separately runs `./bin/browser-smoke all` when smoke is selected and
 selected Frontend checks did not fail. Excluding Frontend does not exclude smoke: smoke still needs the
 checked production bundle, client dependencies and its own HTTPS setup. Excluding smoke leaves selected
 Frontend checks in place. A client-only success never counts as an HTTPS result. Prepare only the selected owners' prerequisites explicitly; the runner never starts
@@ -103,8 +103,7 @@ services or installs application dependencies. The runner and Planning wrapper u
 host PHP CLI (`./bin/planning-check --setup`). The Planning receipt identifies both the interpreter
 and the loaded provider, so a change to either requires a fresh check.
 For ordinary isolated TASK checks use [isolated verification preparation](RESOURCE_LIFECYCLE.md#prepare-an-isolated-task-for-private-verification).
-Planning-only needs no application stack. Use [Harness setup](../../harness/pi/README.md#verification-and-packaging)
-only when the Pi Harness pass is selected. [Browser prerequisites](BROWSER_SMOKE.md#explicit-prerequisites-and-isolation)
+Planning-only needs no application stack. [Browser prerequisites](BROWSER_SMOKE.md#explicit-prerequisites-and-isolation)
 cover the checked bundle and browser tools. Use shared preview only for an obligation that needs the real route;
 record its evidence separately from private HTTPS smoke.
 
@@ -132,9 +131,6 @@ and an identifiable loopback Docker listener on the ingress network. On a suppor
 whose supplier cannot be identified for reuse, including Herd, verification runs `./bin/browser-smoke all`
 freshly. The owner still verifies TLS and fixture readiness, and the runner requires its successful report.
 It keeps the log, but neither reads nor writes a reusable success receipt for that run.
-
-See the [source-linked verification flow](local-verification/README.md) for how the selector, owners and
-receipts fit together.
 
 Do not run standalone owners or the monolithic build concurrently with selected verification in the same
 checkout; they share report and generated-output paths. Keep the runtime stable while verification runs.
@@ -175,9 +171,10 @@ This directory is separate from the local application's assets in `var/client/bu
 
 ## Required hosted checks
 
-GitHub requires these four GitHub Actions checks for merges into both `develop` and `main`:
-[**PHP pass**](../../.github/workflows/php-pass.yml), [**Frontend pass**](../../.github/workflows/client-checks.yml),
-[**Pi Harness pass**](../../.github/workflows/harness-pass.yml), and [**Planning pass**](../../.github/workflows/planning-pass.yml).
+The hosted verification workflows report [**PHP pass**](../../.github/workflows/php-pass.yml),
+[**Frontend pass**](../../.github/workflows/client-checks.yml), and
+[**Planning pass**](../../.github/workflows/planning-pass.yml). GitHub’s live target-branch rules determine
+which checks are required.
 An affected job must pass its checks. An unaffected job reports `not affected` and completes successfully,
 without running the pass. A failed or missing required check blocks merge. The name and reporting app must
 match the requirement; a result on a different commit does not prove the candidate passed.
@@ -422,8 +419,6 @@ PHP-owned phases in order:
 
 Each mandatory command executes once. Steps 6–8 are one shared `npm run check` pass; step 9 reads that
 pass's inspected bundle and manifest without invoking the build again.
-For Pi changes, run the separate [Harness and subagent engine checks](../../harness/pi/README.md#verification-and-packaging).
-The full local application build does not run or provision those suites; `./bin/verify --full` includes them.
 The complete frontend policy/exclusions remain in [client guidance](../../client/README.md#focused-frontend-quality-gate).
 No percentage-only frontend threshold is invented. Backend coverage requires all owned unit-testable lines
 (including Adapter behavior) to be covered by Unit tests. The other suites have no coverage quotas.

@@ -114,7 +114,7 @@ in the [skill comparison](SKILL_GAPS.md#architecture-and-security-source-decisio
 
 ## Release: scoped author qualification — 2026-09-27
 
-[TASK-00143](../../planning/tasks/00143-TASK.md) adds the portable [release skill](../../.pi/skills/release/SKILL.md).
+[TASK-00143](../../planning/tasks/00143-TASK.md) adds the portable [release skill](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/release/SKILL.md).
 Read the actual Fight Common release README/accepted ADR 0027 and Access Control release wrapper/Delivery standard
 to derive the two conditional profiles. Their certification schemas and asset policies differ; neither profile
 replaces current target authority. Official Git, GitHub CLI/immutable-release and Packagist references are linked
@@ -237,7 +237,7 @@ No runtime tests of instructions were added. Fresh revision checks and gate resu
 This is historical TASK-00146 qualification. TASK-00150's [follow-up below](#qa-and-review-responsibilities-follow-up--2026-09-30)
 supersedes the non-interactive skip rule; current [QA applicability](QA.md#applicability) governs new work.
 
-[TASK-00146](../../planning/tasks/00146-TASK.md) adds the [qa skill](../../.pi/skills/qa/SKILL.md), canonical report
+[TASK-00146](../../planning/tasks/00146-TASK.md) adds the [qa skill](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/qa/SKILL.md), canonical report
 and work/review/next/land handoffs. This qualification covers instructions and available tools; it is not an
 independent TASK acceptance or an end-to-end model-driven QA run.
 
