@@ -28,7 +28,7 @@ describe('activation transport and volatile session ownership', () => {
       credentials: 'same-origin',
       cache: 'no-store',
       redirect: 'error',
-      referrerPolicy: 'no-referrer'
+      referrerPolicy: 'strict-origin'
     });
     const headers = new Headers(init.headers);
     expect(headers.get('Content-Type')).toBe('application/json');

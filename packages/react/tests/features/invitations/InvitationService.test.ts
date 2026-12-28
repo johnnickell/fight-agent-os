@@ -180,6 +180,7 @@ describe('InvitationService', () => {
       const [url, init] = fetch.mock.calls.at(-1) ?? [];
       expect(url).toBe(`/api/v1/invitations/${target.user_id}/${op}`);
       expect(init?.method).toBe('POST');
+      expect(init?.referrerPolicy).toBe('strict-origin');
       expect(init?.body).toBeUndefined();
       expect(new Headers(init?.headers).has('Content-Type')).toBe(false);
     }
