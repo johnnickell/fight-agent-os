@@ -74,13 +74,7 @@ final class BootstrapSuperAdminCommand extends Command
             return self::INVALID;
         }
         $format = OutputInterface::OUTPUT_RAW | OutputInterface::VERBOSITY_QUIET;
-        try {
-            $userId = UserId::generate();
-        } catch (Throwable) {
-            $error->writeln('Could not allocate a bootstrap User ID. Bootstrap was not dispatched.', $format);
-
-            return self::FAILURE;
-        }
+        $userId = UserId::generate();
         $output->writeln('Bootstrap User ID: '.$userId->toString(), $format);
         try {
             $this->commandBus->execute(new BootstrapSuperAdmin($this->systemId, $userId, $email));
