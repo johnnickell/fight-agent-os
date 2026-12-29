@@ -397,7 +397,7 @@ final class PasswordActionsTest extends TestCase
         $projector = new PublicFailureProjector();
         $failure = $projector->project(new PasswordRejected(PasswordRejection::COMMON_PASSWORD), 422);
         self::assertNotNull($failure);
-        self::assertSame(['fields' => ['body.password' => [PasswordStructure::GUIDANCE]]], $failure->data);
+        self::assertSame(['fields' => ['body.password' => [PasswordStructure::GUIDANCE]]], $failure->data());
         self::assertNull($projector->project(new RuntimeException('private-fixture'), 500));
     }
 

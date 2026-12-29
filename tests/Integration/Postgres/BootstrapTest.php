@@ -100,14 +100,19 @@ final class BootstrapTest extends TestCase
 
         $container = require dirname(__DIR__, 3).'/config/services.php';
         $container->set(Connection::class, fn(): Connection => $this->connection);
+        $observed = null;
         $provider = $this->createMock(CredentialDeliveryProvider::class);
-        $provider->expects(self::once())->method('deliver')->willReturnCallback(function (): CredentialDeliveryOutcome {
-            self::assertFalse($this->connection->isTransactionActive());
-            self::assertSame(1, (int) $this->connection->fetchOne('SELECT count(*) FROM super_admin_bootstrap'));
-            self::assertSame('claimed', $this->connection->fetchOne('SELECT delivery_status FROM activation_grants'));
+        $provider->expects(self::once())->method('deliver')->willReturnCallback(
+            function () use (&$observed): CredentialDeliveryOutcome {
+                $observed = [
+                    $this->connection->isTransactionActive(),
+                    (int) $this->connection->fetchOne('SELECT count(*) FROM super_admin_bootstrap'),
+                    $this->connection->fetchOne('SELECT delivery_status FROM activation_grants')
+                ];
 
-            return CredentialDeliveryOutcome::PERMANENT_FAILURE;
-        });
+                return CredentialDeliveryOutcome::PERMANENT_FAILURE;
+            }
+        );
         $container->set(CredentialDeliveryProvider::class, static fn(): CredentialDeliveryProvider => $provider);
         $console = new ApplicationTester($container->get(SafeConsoleApplication::class));
         $target = (string) $row['user_id'];
@@ -115,6 +120,7 @@ final class BootstrapTest extends TestCase
         $input = ['command' => 'access:bootstrap:invitation', 'user-id' => $target, '--internal' => true];
         $deliveryInput = $input + ['operation' => 'deliver', 'delivery-id' => $delivery, '--confirm' => true];
         self::assertSame(0, $console->run($deliveryInput));
+        self::assertSame([false, 1, 'claimed'], $observed);
         self::assertSame(
             'permanent_failure',
             $this->connection->fetchOne('SELECT delivery_status FROM activation_grants')
@@ -185,7 +191,11 @@ final class BootstrapTest extends TestCase
         $process = new Process(
             [PHP_BINARY, dirname(__DIR__, 3).'/scripts/console.php', 'access:bootstrap:admin',
                 '--internal', '--confirm-bootstrap', '--email='.$email],
-            env: ['APP_ENV' => 'test', 'DATABASE_URL' => (string) getenv('TEST_DATABASE_URL')]
+            env: [
+                'APP_ENV' => 'test',
+                'DATABASE_URL' => (string) getenv('TEST_DATABASE_URL'),
+                'APP_CREDENTIAL_DELIVERY_KEY' => (string) getenv('APP_CREDENTIAL_DELIVERY_KEY')
+            ]
         );
         $process->run();
 
