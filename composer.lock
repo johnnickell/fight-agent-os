@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "2f68dbb96a40d5c954e3509c7a7cf833",
+    "content-hash": "0c7f689b367e2544884693b779939df4",
     "packages": [
         {
             "name": "doctrine/dbal",
