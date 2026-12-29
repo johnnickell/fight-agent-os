@@ -102,26 +102,18 @@ a volume wipe. Recover any needed records from backup.
 
 #### Bootstrap the first Super Admin
 
-After startup, run this once if the selected database has no Super Admin. One trusted operator
-should perform the bootstrap. Use your existing operator UUID if you have one. Otherwise generate
-one below and keep a private record of which operator it identifies.
-
-```sh
-OPERATOR="$(./bin/exec php -r 'require "vendor/autoload.php"; echo Fight\AccessControl\Domain\AccessControl\User\UserId::generate()->toString();')"
-```
-
-From the main checkout, enter the intended administrator's email when prompted:
+After startup, use the trusted local Console to prepare the first Super Admin in the selected database.
 
 ```sh
 printf 'First Super Admin email: '
 read -r ADMIN_EMAIL
-./bin/console user:bootstrap-super-admin --internal --confirm-bootstrap --operator="$OPERATOR" --email="$ADMIN_EMAIL"
+./bin/console access:bootstrap:admin --internal --confirm-bootstrap --email="$ADMIN_EMAIL"
 ```
 
-Look for `bootstrap_complete` in the output. The invited user now holds `ROLE_SUPER_ADMIN` and
-must complete activation before signing in. If the command reports partial completion, inspect
-the retained state before retrying. See the [bootstrap runbook](docs/engineering/SUPER_ADMIN_BOOTSTRAP.md)
-and [local invitation delivery guide](docs/engineering/INVITATION_EMAIL.md).
+Save the printed User ID. When the command reports “Pending Super Admin prepared,” run the configured
+[delivery worker](docs/engineering/CREDENTIAL_RECOVERY.md). The invited user completes activation before
+signing in. If the command reports uncertainty, inspect the saved User ID before retrying. See the
+[bootstrap runbook](docs/engineering/SUPER_ADMIN_BOOTSTRAP.md).
 
 ### Prepare a new checkout
 

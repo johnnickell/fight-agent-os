@@ -84,24 +84,23 @@ TLS verification. SMTP is fixed to private Compose
 is configured. Mailpit v1.27.10 is digest-pinned in Compose. Its database is a bounded tmpfs mailbox with at most
 100 messages; it disappears when the container is removed and is not a delivery/audit store.
 
-Generate an operator ID through the owning package factory. This is trusted local operator attribution, not
-user authentication. Bootstrap is manual and single-operator: use it **only if no Super Admin exists**, following
-the [bootstrap runbook](SUPER_ADMIN_BOOTSTRAP.md).
+On a new installation, use the [bootstrap runbook](SUPER_ADMIN_BOOTSTRAP.md) and then run the delivery worker.
 
 ```sh
-OPERATOR="$(./bin/exec php -r 'require "vendor/autoload.php"; echo Fight\AccessControl\Domain\AccessControl\User\UserId::generate()->toString();')"
-./bin/console user:bootstrap-super-admin --internal --confirm-bootstrap --operator="$OPERATOR" --email=first@example.test
+./bin/console access:bootstrap:admin --internal --confirm-bootstrap --email=first@example.test
+./bin/credential-delivery run --internal --page-size=100 --capacity=10
 ```
 
-For an installation already reconciled by bootstrap, invite a **new** ordinary address instead:
+On an installation with a Super Admin, use an ordinary invitation for a new address. Use an enrolled operator ID
+from the [ordinary invitation procedure](CONSOLE_INVITATIONS.md).
 
 ```sh
 ./bin/console user:invite --internal --operator="$OPERATOR" --email=another@example.test
 ./bin/credential-delivery run --internal --page-size=100 --capacity=10
 ```
 
-Immediate postcommit delivery normally precedes role assignment; the runner can therefore find no work after
-successful issuance. If the catcher was offline, start it, wait for the package's due time (first retry: one minute),
+An ordinary invitation can trigger delivery immediately after its own commit. If delivery has already completed,
+the runner has no work for that invitation. If the catcher was offline, start it, wait for the package's due time (first retry: one minute),
 then run the same bounded runner again. A fresh process discovers the retained generation without reinviting.
 Use `./bin/credential-delivery status activation DELIVERY_ID --internal` with a known safe generation ID; see
 [recovery status/exit codes](CREDENTIAL_RECOVERY.md). The one-shot wrapper and the shared `credential:delivery`
