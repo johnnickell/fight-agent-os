@@ -46,8 +46,8 @@ final class EmailChangeGrantRecordsTest extends TestCase
 
         $stored = EmailChangeGrantRecords::hydrate($row);
         $origin = $stored->getRequestOrigin();
-        self::assertTrue($requester->equals($origin->requesterId));
-        self::assertSame('original@example.test', $origin->oldMailbox);
+        self::assertTrue($requester->equals($origin->getRequesterId()));
+        self::assertSame('original@example.test', $origin->getOldMailbox());
         self::assertTrue($target->equals($stored->getUserId()));
         self::assertSame('new@example.test', $stored->getDelivery()->getEmail()->canonical());
         self::assertSame(7, $stored->getEmailChangeReservationRevision());

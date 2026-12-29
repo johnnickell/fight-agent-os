@@ -16,6 +16,7 @@ use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDelive
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\EncryptedCredentialMaterial;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
+use LogicException;
 
 /**
  * Class ActivationGrantRecords
@@ -42,6 +43,7 @@ final class ActivationGrantRecords
 
         return [
             'origin'                   => $grant->getOrigin()->value,
+            'bootstrap'                => $grant->isBootstrap() ? 'true' : 'false',
             'id'                       => $grant->getId()->toString(),
             'user_id'                  => $grant->getUserId()->toString(),
             'credential_digest'        => $grant->getCredentialHash(),
@@ -79,6 +81,11 @@ final class ActivationGrantRecords
      */
     public static function hydrate(array $row): ActivationGrant
     {
+        $bootstrap = match ($row['bootstrap'] ?? null) {
+            true, 't', 'true', '1', 1 => true,
+            false, 'f', 'false', '0', 0 => false,
+            default => throw new LogicException('Invalid persisted bootstrap marker.')
+        };
         $userId = UserId::fromString((string) $row['user_id']);
         $expiresAt = new DateTimeImmutable((string) $row['expires_at']);
         $delivery = PersistedActivationDelivery::reconstitute(
@@ -113,7 +120,8 @@ final class ActivationGrantRecords
             $delivery,
             self::readDate($row['consumed_at']),
             self::readDate($row['revoked_at']),
-            (int) $row['revision']
+            (int) $row['revision'],
+            $bootstrap
         );
     }
 

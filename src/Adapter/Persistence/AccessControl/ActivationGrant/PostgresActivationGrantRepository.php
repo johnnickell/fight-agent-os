@@ -185,6 +185,9 @@ SQL
         }
 
         return $this->write(function () use ($predecessor, $terminalPredecessor, $successor, $row): bool {
+            if ($predecessor->isBootstrap() && !$this->bootstrapReplacementIsUnexpired($predecessor)) {
+                return false;
+            }
             if (!$this->update($terminalPredecessor, $predecessor)) {
                 return false;
             }
@@ -204,7 +207,7 @@ SQL
             return false;
         }
         $previous = ActivationGrantRecords::hydrate($row);
-        if (!$this->terminal($previous) || !$this->validSuccessor($previous, $successor)) {
+        if ($previous->isBootstrap() || !$this->terminal($previous) || !$this->validSuccessor($previous, $successor)) {
             return false;
         }
 
@@ -262,9 +265,23 @@ SQL
     private function validSuccessor(ActivationGrant $previous, ActivationGrant $successor): bool
     {
         return ActivationGrantTransitions::pristine($successor)
+            && $previous->isBootstrap() === $successor->isBootstrap()
             && $previous->getUserId()->equals($successor->getUserId())
             && !$previous->getId()->equals($successor->getId())
             && !$previous->getDelivery()->getId()->equals($successor->getDelivery()->getId());
+    }
+
+    /**
+     * Verifies the stored deadline after acquiring both the per-User fence and predecessor row lock
+     */
+    private function bootstrapReplacementIsUnexpired(ActivationGrant $predecessor): bool
+    {
+        $unexpired = $this->connection->fetchOne(
+            'SELECT CASE WHEN expires_at > clock_timestamp() THEN 1 ELSE 0 END FROM activation_grants WHERE id = ?',
+            [$predecessor->getId()->toString()]
+        );
+
+        return $unexpired === 1 || $unexpired === '1';
     }
 
     /**
@@ -289,6 +306,7 @@ SQL
         unset(
             $fields['id'],
             $fields['user_id'],
+            $fields['bootstrap'],
             $fields['credential_digest'],
             $fields['expires_at'],
             $fields['delivery_id']

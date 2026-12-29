@@ -67,6 +67,9 @@ final class PostgresPermissionRepositoryTest extends TestCase
      */
     public function testInsertMapsAuthorityAndRejectsAConflict(): void
     {
+        $this->connection->method('transactional')->willReturnCallback(static fn(\Closure $write): mixed => $write());
+        $this->connection->method('isTransactionActive')->willReturn(true);
+        $this->connection->method('fetchOne')->with('SHOW transaction_isolation')->willReturn('read committed');
         $this->connection->expects(self::exactly(2))->method('executeStatement')->with(
             self::stringContains('ON CONFLICT DO NOTHING'),
             $this->row($this->custom),

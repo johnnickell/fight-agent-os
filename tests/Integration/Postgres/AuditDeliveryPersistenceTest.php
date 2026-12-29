@@ -362,8 +362,9 @@ SQL
         self::assertTrue($this->commit(fn(): bool => $this->emailChangeGrantRepository->replace($first, $terminal)));
         $stored = $this->emailChangeGrantRepository->getLatestByUserId($this->userId);
         self::assertNotNull($stored);
-        self::assertTrue($first->getRequestOrigin()->requesterId->equals($stored->getRequestOrigin()->requesterId));
-        self::assertSame('original@example.test', $stored->getRequestOrigin()->oldMailbox);
+        $origin = $stored->getRequestOrigin();
+        self::assertTrue($first->getRequestOrigin()->getRequesterId()->equals($origin->getRequesterId()));
+        self::assertSame('original@example.test', $origin->getOldMailbox());
         self::assertSame('audit@example.test', $this->connection->fetchOne(
             'SELECT email FROM users WHERE id = ?',
             [$this->userId->toString()]

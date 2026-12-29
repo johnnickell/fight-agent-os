@@ -9,7 +9,6 @@ use App\Domain\Authorization\Command\AddUserRole;
 use App\Domain\Authorization\Permission\Query\GetPermissionByName;
 use App\Domain\Authorization\Role\Query\GetRoleByName;
 use App\Domain\Authorization\TrustedOperator;
-use App\Domain\Bootstrap\Command\BootstrapSuperAdmin;
 use App\Domain\Installation\Query\GetInstallationCapabilities;
 use App\Domain\Invitation\Command\InviteOrdinaryUser;
 use App\Domain\Invitation\Command\IssueInvitation;
@@ -106,10 +105,6 @@ final class MessageContractTest extends TestCase
         $email = EmailAddress::fromString('person@example.test');
         $operatorFields = ['operator_id' => $operatorId->toString(), 'audit_actor_id' => $auditActorId];
         $emailFields = ['email' => 'person@example.test', 'user_id' => $userId->toString()];
-        yield 'bootstrap super admin' => [
-            CommandMessage::create(new BootstrapSuperAdmin($operator, $email, $userId)),
-            [...$operatorFields, ...$emailFields]
-        ];
         yield 'invite ordinary user' => [
             CommandMessage::create(new InviteOrdinaryUser($operator, $email, $userId, $invocationId)),
             [...$operatorFields, ...$emailFields, 'invocation_id' => $invocationId->toString()]

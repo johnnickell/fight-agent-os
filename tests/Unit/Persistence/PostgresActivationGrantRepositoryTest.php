@@ -533,6 +533,66 @@ final class PostgresActivationGrantRepositoryTest extends TestCase
     }
 
     /**
+     * Refuses bootstrap replacement unless the stored deadline is still future under the fence
+     */
+    #[DataProvider('bootstrapExpiry')]
+    public function testBootstrapReplacementUsesStoredExpiry(int|false $unexpired): void
+    {
+        $grant = $this->grant(bootstrap: true);
+        $terminal = $grant->revoke($this->now()->modify('+1 minute'));
+        $successor = $this->grant($grant->getUserId(), bootstrap: true);
+        $connection = $this->createMock(Connection::class);
+        $connection->method('isTransactionActive')->willReturn(true);
+        $calls = 0;
+        $connection->expects(self::exactly(2))->method('fetchOne')->willReturnCallback(
+            static function (string $sql) use (&$calls, $unexpired): int|false {
+                if (++$calls === 1) {
+                    self::assertStringContainsString('FOR KEY SHARE', $sql);
+
+                    return 1;
+                }
+                self::assertStringContainsString('clock_timestamp()', $sql);
+
+                return $unexpired;
+            }
+        );
+        $connection->expects(self::once())->method('fetchAssociative')->with(self::stringContains('FOR UPDATE'))
+            ->willReturn(ActivationGrantRecords::fields($grant) + ['generation' => 0]);
+        $connection->expects(self::exactly((int) ($unexpired === 1)))->method('update')->willReturn(1);
+        $connection->expects(self::exactly((int) ($unexpired === 1)))->method('insert')->willReturn(1);
+
+        self::assertSame($unexpired === 1, new PostgresActivationGrantRepository($connection)->replaceWithSuccessor(
+            $grant,
+            $terminal,
+            $successor
+        ));
+    }
+
+    /**
+     * Supplies authoritative and unavailable deadline observations
+     *
+     * @return iterable<string, array{int|false}>
+     */
+    public static function bootstrapExpiry(): iterable
+    {
+        yield 'still valid' => [1];
+        yield 'expired' => [0];
+        yield 'unverified' => [false];
+    }
+
+    /**
+     * Refuses storage rows missing a trustworthy bootstrap marker
+     */
+    public function testMissingBootstrapMarkerFailsClosed(): void
+    {
+        $row = ActivationGrantRecords::fields($this->grant());
+        unset($row['bootstrap']);
+
+        $this->expectException(LogicException::class);
+        ActivationGrantRecords::hydrate($row);
+    }
+
+    /**
      * Isolates the connection while keeping the actual owner and grant fence checks
      */
     private function connection(UserId $owner): Connection&MockObject
@@ -554,7 +614,7 @@ final class PostgresActivationGrantRepositoryTest extends TestCase
     /**
      * Issues synthetic material for an invitation
      */
-    private function grant(?UserId $owner = null): ActivationGrant
+    private function grant(?UserId $owner = null, bool $bootstrap = false): ActivationGrant
     {
         return ActivationGrant::issue(
             ActivationOrigin::PRIVATE_INVITATION,
@@ -563,7 +623,8 @@ final class PostgresActivationGrantRepositoryTest extends TestCase
             $this->now(),
             $this->now()->modify('+1 hour'),
             EmailAddress::fromString('invite@example.test'),
-            'synthetic-encrypted-material'
+            'synthetic-encrypted-material',
+            bootstrap: $bootstrap
         );
     }
 

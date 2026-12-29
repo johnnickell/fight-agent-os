@@ -114,7 +114,6 @@ $runtimeLines = [
 $excludedMethods = [
     'Application/AccessControl/User/QueryHandler/ListDirectoryUsersHandler'                 => 'queryRegistration',
     'Application/Authorization/CommandHandler/AddUserRoleHandler'                           => 'commandRegistration',
-    'Application/Bootstrap/CommandHandler/BootstrapSuperAdminHandler'                       => 'commandRegistration',
     'Application/Invitation/CommandHandler/InviteOrdinaryUserHandler'                       => 'commandRegistration',
     'Application/Invitation/QueryHandler/IsInvitationEmailInUseHandler'                     => 'queryRegistration',
     'Application/Security/Csrf/QueryHandler/GetCsrfProofHandler'                            => 'queryRegistration',
