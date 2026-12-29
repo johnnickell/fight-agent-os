@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Adapter\Persistence\Bootstrap;
 
 use App\Adapter\Persistence\Locking\AuthorizationReferenceFences;
+use App\Application\Bootstrap\BootstrapEvidenceLookup;
 use DateTimeZone;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryId;
@@ -21,7 +22,9 @@ use LogicException;
  *
  * Keeps permanent installation evidence on the guarded account transaction
  */
-final readonly class PostgresBootstrapEvidenceRepository implements BootstrapEvidenceRepository
+final readonly class PostgresBootstrapEvidenceRepository implements
+    BootstrapEvidenceLookup,
+    BootstrapEvidenceRepository
 {
     /**
      * Constructs PostgresBootstrapEvidenceRepository
@@ -75,7 +78,7 @@ SQL,
     }
 
     /**
-     * Finds the original delivery under the same guard as bootstrap admission
+     * @inheritDoc
      */
     public function findOriginalDelivery(UserId $userId): ?ActivationDeliveryId
     {

@@ -5,19 +5,19 @@ declare(strict_types=1);
 namespace Tests\Unit\Bootstrap;
 
 use App\Adapter\Console\BootstrapInvitationCommand;
-use App\Adapter\Persistence\Bootstrap\PostgresBootstrapEvidenceRepository;
-use App\Adapter\Persistence\Locking\AuthorizationReferenceFences;
+use App\Application\Bootstrap\View\BootstrapRecordView;
+use App\Domain\Bootstrap\Query\FindBootstrapRecord;
 use DateTimeImmutable;
-use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryId;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\DeliverUserInvitation;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\ResendInvitationDelivery;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\RetryInvitationDelivery;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Query\FindInvitationDeliveryStatus;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Query\InvitationDeliveryStatusView;
 use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryStatus;
-use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
+use Fight\AccessControl\Domain\AccessControl\User\Query\GetUserById;
 use Fight\AccessControl\Domain\AccessControl\User\Query\UserView;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\AccessControl\Domain\AccessControl\User\UserState;
@@ -25,6 +25,7 @@ use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Domain\Messaging\Command\Command;
+use Fight\Common\Domain\Messaging\Query\Query;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -52,7 +53,6 @@ final class BootstrapInvitationTest extends TestCase
         $tester = new CommandTester(new BootstrapInvitationCommand(
             $queryBus,
             $commandBus,
-            $this->repository(false),
             SystemId::generate()
         ));
 
@@ -120,14 +120,32 @@ final class BootstrapInvitationTest extends TestCase
             ActivationOrigin::PRIVATE_INVITATION,
             $scenario !== 'ordinary'
         );
-        $queryBus = $this->createMock(QueryBus::class);
-        if ($scenario === 'missing evidence') {
-            $queryBus->expects(self::never())->method('fetch');
-        } elseif ($scenario === 'missing User') {
-            $queryBus->expects(self::once())->method('fetch')->willThrowException(new ResourceNotFound());
-        } else {
-            $queryBus->expects(self::exactly(2))->method('fetch')->willReturnOnConsecutiveCalls($view, $status);
+        $record = match ($scenario) {
+            'missing evidence' => null,
+            'different evidence User' => new BootstrapRecordView(UserId::generate(), $original),
+            default => new BootstrapRecordView($user, $original)
+        };
+        $reads = [FindBootstrapRecord::class];
+        if ($record !== null && $record->userId->equals($user)) {
+            $reads[] = GetUserById::class;
+            if ($scenario !== 'missing User') {
+                $reads[] = FindInvitationDeliveryStatus::class;
+            }
         }
+        $queryBus = $this->createMock(QueryBus::class);
+        $index = 0;
+        $queryBus->expects(self::exactly(count($reads)))->method('fetch')->willReturnCallback(
+            static function (Query $query) use (&$index, $reads, $record, $view, $status, $scenario, $user): mixed {
+                self::assertInstanceOf($reads[$index++], $query);
+                self::assertSame($user->toString(), $query->toArray()['user_id']);
+
+                return match ($query::class) {
+                    FindBootstrapRecord::class => $record,
+                    GetUserById::class => $scenario === 'missing User' ? throw new ResourceNotFound() : $view,
+                    FindInvitationDeliveryStatus::class => $status
+                };
+            }
+        );
         $commandBus = $this->createMock(SynchronousCommandBus::class);
         if ($expectedCommand === null) {
             $commandBus->expects(self::never())->method('execute');
@@ -147,7 +165,6 @@ final class BootstrapInvitationTest extends TestCase
         $tester = new CommandTester(new BootstrapInvitationCommand(
             $queryBus,
             $commandBus,
-            $this->repository($scenario === 'missing evidence' ? false : $original->toString()),
             SystemId::generate()
         ));
         $inputs = ['user-id' => $user->toString(), '--internal' => true, 'operation' => $operation];
@@ -169,6 +186,7 @@ final class BootstrapInvitationTest extends TestCase
     {
         yield ['current', 'status', null, 0, 'Current delivery status: permanent_failure'];
         yield ['missing evidence', 'status', null, 1, 'No committed bootstrap record'];
+        yield ['different evidence User', 'status', null, 1, 'No committed bootstrap record'];
         yield ['missing User', 'status', null, 0, 'No current bootstrap User'];
         yield ['ordinary', 'status', null, 0, 'No current bootstrap invitation'];
         yield ['old delivery', 'resend', null, 1, 'recovery refused'];
@@ -188,29 +206,11 @@ final class BootstrapInvitationTest extends TestCase
         $tester = new CommandTester(new BootstrapInvitationCommand(
             $queryBus,
             $this->createStub(SynchronousCommandBus::class),
-            $this->repository(ActivationDeliveryId::generate()->toString()),
             SystemId::generate()
         ));
 
         self::assertSame(1, $tester->execute(['user-id' => UserId::generate()->toString(), '--internal' => true]));
         self::assertStringContainsString('Inspect this attempt', $tester->getDisplay());
         self::assertStringNotContainsString('private diagnostic', $tester->getDisplay());
-    }
-
-    /**
-     * Supplies guarded fixture evidence without a database
-     */
-    private function repository(string|false $delivery): PostgresBootstrapEvidenceRepository
-    {
-        $connection = $this->createStub(Connection::class);
-        $connection->method('transactional')->willReturnCallback(static fn(\Closure $read): mixed => $read());
-        $connection->method('isTransactionActive')->willReturn(true);
-        $connection->method('fetchOne')->willReturnOnConsecutiveCalls('read committed', $delivery);
-
-        return new PostgresBootstrapEvidenceRepository(
-            $connection,
-            new AuthorizationReferenceFences($connection),
-            RoleId::generate()
-        );
     }
 }

@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace App\Adapter\Console;
 
-use App\Adapter\Persistence\Bootstrap\PostgresBootstrapEvidenceRepository;
+use App\Application\Bootstrap\View\BootstrapRecordView;
+use App\Domain\Bootstrap\Query\FindBootstrapRecord;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryId;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\DeliverUserInvitation;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\ResendInvitationDelivery;
@@ -43,7 +44,6 @@ final class BootstrapInvitationCommand extends Command
     public function __construct(
         private readonly QueryBus $queryBus,
         private readonly SynchronousCommandBus $commandBus,
-        private readonly PostgresBootstrapEvidenceRepository $bootstrapEvidenceRepository,
         private readonly SystemId $systemId
     ) {
         parent::__construct();
@@ -97,8 +97,8 @@ final class BootstrapInvitationCommand extends Command
         }
 
         try {
-            $original = $this->bootstrapEvidenceRepository->findOriginalDelivery($userId);
-            if ($original === null) {
+            $record = $this->queryBus->fetch(new FindBootstrapRecord($userId));
+            if (!$record instanceof BootstrapRecordView || !$record->userId->equals($userId)) {
                 $output->writeln('No committed bootstrap record was verified. Escalate before retrying.', $format);
 
                 return self::FAILURE;
@@ -106,7 +106,7 @@ final class BootstrapInvitationCommand extends Command
 
             $output->writeln([
                 'Bootstrap commit confirmed for User ID: '.$userId->toString(),
-                'Original activation delivery ID: '.$original->toString()
+                'Original activation delivery ID: '.$record->originalDeliveryId->toString()
             ], $format);
 
             $user = $this->queryBus->fetch(new GetUserById($userId));

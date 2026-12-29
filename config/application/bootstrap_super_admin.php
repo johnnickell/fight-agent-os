@@ -6,6 +6,8 @@ use App\Adapter\Console\BootstrapInvitationCommand;
 use App\Adapter\Console\BootstrapSuperAdminCommand;
 use App\Adapter\Persistence\Bootstrap\PostgresBootstrapEvidenceRepository;
 use App\Adapter\Persistence\Locking\AuthorizationReferenceFences;
+use App\Application\Bootstrap\BootstrapEvidenceLookup;
+use App\Application\Bootstrap\QueryHandler\FindBootstrapRecordHandler;
 use App\Domain\Authorization\InstallationManagedPolicy;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\Service\ActivationCredentialGenerator;
@@ -32,6 +34,13 @@ return static function (Container $container): void {
             $container->get(AuthorizationReferenceFences::class),
             RoleId::fromString(InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID)
         ));
+    $container->set(BootstrapEvidenceLookup::class, static fn(Container $container): BootstrapEvidenceLookup =>
+        $container->get(PostgresBootstrapEvidenceRepository::class));
+    $container->set(FindBootstrapRecordHandler::class, static fn(Container $container): FindBootstrapRecordHandler =>
+        new FindBootstrapRecordHandler($container->get(BootstrapEvidenceLookup::class)));
+    $container->get('messaging.query.router')->registerHandlers([
+        FindBootstrapRecordHandler::queryRegistration() => FindBootstrapRecordHandler::class
+    ]);
     $container->set(BootstrapSuperAdminHandler::class, static fn(Container $container) =>
         new BootstrapSuperAdminHandler(
             $container->get(ManagedPolicy::class),
@@ -57,7 +66,6 @@ return static function (Container $container): void {
         new BootstrapInvitationCommand(
             $container->get(QueryBus::class),
             $container->get(SynchronousCommandBus::class),
-            $container->get(PostgresBootstrapEvidenceRepository::class),
             $container->get(SystemId::class)
         ));
 };
