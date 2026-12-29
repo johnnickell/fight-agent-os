@@ -100,14 +100,16 @@ final class BootstrapTest extends TestCase
 
         $container = require dirname(__DIR__, 3).'/config/services.php';
         $container->set(Connection::class, fn(): Connection => $this->connection);
-        $observed = null;
+        $observed = [];
         $provider = $this->createMock(CredentialDeliveryProvider::class);
-        $provider->expects(self::once())->method('deliver')->willReturnCallback(
+        $provider->expects(self::exactly(2))->method('deliver')->willReturnCallback(
             function () use (&$observed): CredentialDeliveryOutcome {
-                $observed = [
+                $observed[] = [
                     $this->connection->isTransactionActive(),
                     (int) $this->connection->fetchOne('SELECT count(*) FROM super_admin_bootstrap'),
-                    $this->connection->fetchOne('SELECT delivery_status FROM activation_grants')
+                    $this->connection->fetchOne(
+                        "SELECT delivery_id FROM activation_grants WHERE delivery_status = 'claimed'"
+                    )
                 ];
 
                 return CredentialDeliveryOutcome::PERMANENT_FAILURE;
@@ -120,7 +122,7 @@ final class BootstrapTest extends TestCase
         $input = ['command' => 'access:bootstrap:invitation', 'user-id' => $target, '--internal' => true];
         $deliveryInput = $input + ['operation' => 'deliver', 'delivery-id' => $delivery, '--confirm' => true];
         self::assertSame(0, $console->run($deliveryInput));
-        self::assertSame([false, 1, 'claimed'], $observed);
+        self::assertSame([[false, 1, $delivery]], $observed);
         self::assertSame(
             'permanent_failure',
             $this->connection->fetchOne('SELECT delivery_status FROM activation_grants')
@@ -138,6 +140,7 @@ final class BootstrapTest extends TestCase
         );
         self::assertIsString($successor);
         self::assertNotSame($delivery, $successor);
+        self::assertSame([[false, 1, $delivery], [false, 1, $successor]], $observed);
         self::assertStringContainsString('Current activation delivery ID: '.$successor, $console->getDisplay());
 
         $this->connection->executeStatement('DELETE FROM users');
