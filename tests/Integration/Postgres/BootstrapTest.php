@@ -192,8 +192,8 @@ final class BootstrapTest extends TestCase
             [PHP_BINARY, dirname(__DIR__, 3).'/scripts/console.php', 'access:bootstrap:admin',
                 '--internal', '--confirm-bootstrap', '--email='.$email],
             env: [
-                'APP_ENV' => 'test',
-                'DATABASE_URL' => (string) getenv('TEST_DATABASE_URL'),
+                'APP_ENV'                     => 'test',
+                'DATABASE_URL'                => (string) getenv('TEST_DATABASE_URL'),
                 'APP_CREDENTIAL_DELIVERY_KEY' => (string) getenv('APP_CREDENTIAL_DELIVERY_KEY')
             ]
         );
