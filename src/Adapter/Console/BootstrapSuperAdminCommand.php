@@ -80,7 +80,7 @@ final class BootstrapSuperAdminCommand extends Command
             $this->commandBus->execute(new BootstrapSuperAdmin($this->systemId, $userId, $email));
         } catch (StateConflict) {
             $error->writeln(
-                'Super Admin bootstrap refused. Check installation eligibility and the managed catalog.',
+                'Super Admin bootstrap refused. Check installation provenance, eligibility and the managed catalog.',
                 $format
             );
 

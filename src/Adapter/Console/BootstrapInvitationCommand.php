@@ -98,7 +98,7 @@ final class BootstrapInvitationCommand extends Command
 
         try {
             $record = $this->queryBus->fetch(new FindBootstrapRecord($userId));
-            if (!$record instanceof BootstrapRecordView || !$record->userId->equals($userId)) {
+            if (!$record instanceof BootstrapRecordView || !$record->getUserId()->equals($userId)) {
                 $output->writeln('No committed bootstrap record was verified. Escalate before retrying.', $format);
 
                 return self::FAILURE;
@@ -106,7 +106,7 @@ final class BootstrapInvitationCommand extends Command
 
             $output->writeln([
                 'Bootstrap commit confirmed for User ID: '.$userId->toString(),
-                'Original activation delivery ID: '.$record->originalDeliveryId->toString()
+                'Original activation delivery ID: '.$record->getOriginalDeliveryId()->toString()
             ], $format);
 
             $user = $this->queryBus->fetch(new GetUserById($userId));

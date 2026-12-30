@@ -102,18 +102,9 @@ a volume wipe. Recover any needed records from backup.
 
 #### Bootstrap the first Super Admin
 
-After startup, use the trusted local Console to prepare the first Super Admin in the selected database.
-
-```sh
-printf 'First Super Admin email: '
-read -r ADMIN_EMAIL
-./bin/console access:bootstrap:admin --internal --confirm-bootstrap --email="$ADMIN_EMAIL"
-```
-
-Save the printed User ID. When the command reports “Pending Super Admin prepared,” run the configured
-[delivery worker](docs/engineering/CREDENTIAL_RECOVERY.md). The invited user completes activation before
-signing in. If the command reports uncertainty, inspect the saved User ID before retrying. See the
-[bootstrap runbook](docs/engineering/SUPER_ADMIN_BOOTSTRAP.md).
+After startup, follow the [bootstrap runbook](docs/engineering/SUPER_ADMIN_BOOTSTRAP.md) to verify the
+selected installation's history, prepare the first Super Admin and deliver the activation invitation.
+Save the printed User ID so you can inspect the attempt if the command reports uncertainty.
 
 ### Prepare a new checkout
 

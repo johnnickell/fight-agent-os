@@ -17,7 +17,23 @@ final readonly class BootstrapRecordView
     /**
      * Constructs BootstrapRecordView
      */
-    public function __construct(public UserId $userId, public ActivationDeliveryId $originalDeliveryId)
+    public function __construct(private UserId $userId, private ActivationDeliveryId $originalDeliveryId)
     {
+    }
+
+    /**
+     * Returns the User associated with the committed attempt
+     */
+    public function getUserId(): UserId
+    {
+        return $this->userId;
+    }
+
+    /**
+     * Returns the original delivery identity
+     */
+    public function getOriginalDeliveryId(): ActivationDeliveryId
+    {
+        return $this->originalDeliveryId;
     }
 }

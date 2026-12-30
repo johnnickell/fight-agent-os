@@ -126,7 +126,7 @@ final class BootstrapInvitationTest extends TestCase
             default => new BootstrapRecordView($user, $original)
         };
         $reads = [FindBootstrapRecord::class];
-        if ($record !== null && $record->userId->equals($user)) {
+        if ($record !== null && $record->getUserId()->equals($user)) {
             $reads[] = GetUserById::class;
             if ($scenario !== 'missing User') {
                 $reads[] = FindInvitationDeliveryStatus::class;

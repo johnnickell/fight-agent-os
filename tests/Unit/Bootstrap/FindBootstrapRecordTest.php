@@ -41,8 +41,8 @@ final class FindBootstrapRecordTest extends TestCase
             return;
         }
         self::assertInstanceOf(BootstrapRecordView::class, $record);
-        self::assertTrue($record->userId->equals($user));
-        self::assertTrue($record->originalDeliveryId->equals($delivery));
+        self::assertTrue($record->getUserId()->equals($user));
+        self::assertTrue($record->getOriginalDeliveryId()->equals($delivery));
     }
 
     /**

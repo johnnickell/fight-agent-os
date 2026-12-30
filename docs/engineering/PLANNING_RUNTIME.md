@@ -136,6 +136,8 @@ umask 077
 
 Stop other explicit writers before the coordinated snapshot. Preserve the matching service secrets separately,
 record source/schema/image revisions and archive digests, and verify `pg_restore --list` and tar integrity.
+Keep the source installation's bootstrap history with the backup records. If that history or its
+retention through restore cannot be verified, leave [first-account bootstrap](SUPER_ADMIN_BOOTSTRAP.md) disabled.
 Recovery is into an explicitly selected, stopped, disposable/approved empty target, using the **same pinned
 images and credentials**, never blindly over the live main volumes:
 

@@ -87,7 +87,6 @@ is configured. Mailpit v1.27.10 is digest-pinned in Compose. Its database is a b
 On a new installation, use the [bootstrap runbook](SUPER_ADMIN_BOOTSTRAP.md) and then run the delivery worker.
 
 ```sh
-./bin/console access:bootstrap:admin --internal --confirm-bootstrap --email=first@example.test
 ./bin/credential-delivery run --internal --page-size=100 --capacity=10
 ```
 

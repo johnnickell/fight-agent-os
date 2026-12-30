@@ -31,25 +31,30 @@ final class PostgresBootstrapEvidenceRepositoryTest extends TestCase
      * @param list<int|false> $facts
      */
     #[DataProvider('eligibility')]
-    public function testClassifiesInstallationFacts(array $facts, BootstrapEligibility $expected): void
-    {
+    public function testClassifiesInstallationFacts(
+        array $facts,
+        BootstrapEligibility $expected,
+        bool $verifiedUnbootstrapped = true
+    ): void {
         $connection = $this->connection();
         $connection->method('fetchOne')->willReturnOnConsecutiveCalls('read committed', ...$facts);
 
-        self::assertSame($expected, $this->repository($connection)->getEligibilityUnderGuard());
+        $repository = $this->repository($connection, $verifiedUnbootstrapped);
+        self::assertSame($expected, $repository->getEligibilityUnderGuard());
     }
 
     /**
      * Supplies results from the authoritative installation reads
      *
-     * @return iterable<string, array{list<int|false>, BootstrapEligibility}>
+     * @return iterable<string, array{list<int|false>, BootstrapEligibility, 2?: bool}>
      */
     public static function eligibility(): iterable
     {
         yield 'closed' => [[1], BootstrapEligibility::COMMITTED];
         yield 'pending' => [[false, 1], BootstrapEligibility::PENDING];
         yield 'occupied' => [[false, false, 1], BootstrapEligibility::OCCUPIED];
-        yield 'clear' => [[false, false, false], BootstrapEligibility::ELIGIBLE];
+        yield 'verified unbootstrapped' => [[false, false, false], BootstrapEligibility::ELIGIBLE];
+        yield 'no verified provenance' => [[false, false, false], BootstrapEligibility::UNKNOWN, false];
     }
 
     /**
@@ -145,12 +150,15 @@ final class PostgresBootstrapEvidenceRepositoryTest extends TestCase
     /**
      * Builds the adapter and fences on one connection
      */
-    private function repository(Connection $connection): PostgresBootstrapEvidenceRepository
-    {
+    private function repository(
+        Connection $connection,
+        bool $verifiedUnbootstrapped = false
+    ): PostgresBootstrapEvidenceRepository {
         return new PostgresBootstrapEvidenceRepository(
             $connection,
             new AuthorizationReferenceFences($connection),
-            RoleId::generate()
+            RoleId::generate(),
+            $verifiedUnbootstrapped
         );
     }
 }

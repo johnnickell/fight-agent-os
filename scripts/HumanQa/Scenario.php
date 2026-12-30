@@ -66,7 +66,9 @@ final class Scenario
         $tool(['validations', 'export']);
         $tool(['validations', 'check']);
         $tool([
-            'console', 'access:bootstrap:admin', '--internal', '--confirm-bootstrap', '--email=human-qa@example.test'
+            'runtime', 'docker', 'compose', 'exec', '-T', '-e', 'APP_BOOTSTRAP_PROVENANCE=verified-unbootstrapped',
+            'web', 'php', 'scripts/console.php', 'access:bootstrap:admin', '--internal', '--confirm-bootstrap',
+            '--email=human-qa@example.test'
         ], true);
         $tool(['console', 'credential:delivery', 'run', '--internal'], true);
 

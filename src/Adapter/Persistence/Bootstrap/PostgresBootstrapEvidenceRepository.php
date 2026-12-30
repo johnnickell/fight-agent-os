@@ -32,7 +32,8 @@ final readonly class PostgresBootstrapEvidenceRepository implements
     public function __construct(
         private Connection $connection,
         private AuthorizationReferenceFences $referenceFences,
-        private RoleId $superAdminRoleId
+        private RoleId $superAdminRoleId,
+        private bool $verifiedUnbootstrapped
     ) {
     }
 
@@ -58,7 +59,11 @@ SQL,
             [$this->superAdminRoleId->toString(), Role::SUPER_ADMIN_NAME]
         );
 
-        return $occupied === false ? BootstrapEligibility::ELIGIBLE : BootstrapEligibility::OCCUPIED;
+        if ($occupied !== false) {
+            return BootstrapEligibility::OCCUPIED;
+        }
+
+        return $this->verifiedUnbootstrapped ? BootstrapEligibility::ELIGIBLE : BootstrapEligibility::UNKNOWN;
     }
 
     /**
