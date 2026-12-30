@@ -197,7 +197,10 @@ final class BootstrapTest extends TestCase
             env: [
                 'APP_ENV'                     => 'test',
                 'DATABASE_URL'                => (string) getenv('TEST_DATABASE_URL'),
-                'APP_CREDENTIAL_DELIVERY_KEY' => (string) getenv('APP_CREDENTIAL_DELIVERY_KEY')
+                'APP_CREDENTIAL_DELIVERY_KEY' => (string) getenv('APP_CREDENTIAL_DELIVERY_KEY'),
+                'APP_ACCESS_TOKEN_CONFIG'     => (string) getenv('APP_ACCESS_TOKEN_CONFIG'),
+                'APP_CSRF_MAC_KEY'            => (string) getenv('APP_CSRF_MAC_KEY'),
+                'APP_BROWSER_ORIGIN'          => (string) getenv('APP_BROWSER_ORIGIN')
             ]
         );
         $process->run();
