@@ -533,35 +533,41 @@ final class PostgresActivationGrantRepositoryTest extends TestCase
     }
 
     /**
-     * Refuses bootstrap replacement unless the stored deadline is still future under the fence
+     * Requires the bootstrap predecessor update itself to enforce stored expiry
      */
     #[DataProvider('bootstrapExpiry')]
-    public function testBootstrapReplacementUsesStoredExpiry(int|false $unexpired): void
+    public function testBootstrapReplacementUsesStoredExpiry(int $updated): void
     {
         $grant = $this->grant(bootstrap: true);
         $terminal = $grant->revoke($this->now()->modify('+1 minute'));
         $successor = $this->grant($grant->getUserId(), bootstrap: true);
-        $connection = $this->createMock(Connection::class);
-        $connection->method('isTransactionActive')->willReturn(true);
-        $calls = 0;
-        $connection->expects(self::exactly(2))->method('fetchOne')->willReturnCallback(
-            static function (string $sql) use (&$calls, $unexpired): int|false {
-                if (++$calls === 1) {
-                    self::assertStringContainsString('FOR KEY SHARE', $sql);
-
-                    return 1;
-                }
-                self::assertStringContainsString('clock_timestamp()', $sql);
-
-                return $unexpired;
-            }
+        $connection = $this->connection($grant->getUserId());
+        $connection->method('getDatabasePlatform')->willReturn(new PostgreSQLPlatform());
+        $connection->method('createQueryBuilder')->willReturnCallback(
+            static fn (): QueryBuilder => new QueryBuilder($connection)
         );
         $connection->expects(self::once())->method('fetchAssociative')->with(self::stringContains('FOR UPDATE'))
             ->willReturn(ActivationGrantRecords::fields($grant) + ['generation' => 0]);
-        $connection->expects(self::exactly((int) ($unexpired === 1)))->method('update')->willReturn(1);
-        $connection->expects(self::exactly((int) ($unexpired === 1)))->method('insert')->willReturn(1);
+        $connection->expects(self::never())->method('update');
+        $connection->expects(self::once())->method('executeStatement')->with(
+            self::callback(static function (string $sql): bool {
+                self::assertStringStartsWith('UPDATE activation_grants SET ', $sql);
+                self::assertStringContainsString('id = :id', $sql);
+                self::assertStringContainsString('revision = :expected_revision', $sql);
+                self::assertStringContainsString('expires_at > clock_timestamp()', $sql);
 
-        self::assertSame($unexpired === 1, new PostgresActivationGrantRepository($connection)->replaceWithSuccessor(
+                return true;
+            }),
+            self::callback(static function (array $parameters) use ($grant): bool {
+                self::assertSame($grant->getId()->toString(), $parameters['id']);
+                self::assertSame($grant->getRevision(), $parameters['expected_revision']);
+
+                return true;
+            })
+        )->willReturn($updated);
+        $connection->expects(self::exactly($updated))->method('insert')->willReturn(1);
+
+        self::assertSame($updated === 1, new PostgresActivationGrantRepository($connection)->replaceWithSuccessor(
             $grant,
             $terminal,
             $successor
@@ -569,15 +575,14 @@ final class PostgresActivationGrantRepositoryTest extends TestCase
     }
 
     /**
-     * Supplies authoritative and unavailable deadline observations
+     * Supplies matching and expired predecessor updates
      *
-     * @return iterable<string, array{int|false}>
+     * @return iterable<string, array{int}>
      */
     public static function bootstrapExpiry(): iterable
     {
         yield 'still valid' => [1];
         yield 'expired' => [0];
-        yield 'unverified' => [false];
     }
 
     /**

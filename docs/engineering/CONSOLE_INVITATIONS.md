@@ -173,9 +173,7 @@ suppresses PHP engine display/logging and interactive suggestions. Docker can re
 PHP: never capture verbose private configuration. Normal package `CommandFailedEvent` remains private diagnostic
 material; no operator-facing logging subscriber is registered, and one must not be added without sanitization.
 
-The selected `composer.lock` records Access Control **v0.11.0**
-(`6258682512e2c8d76a3fa655dd633167bd8f55b6`), Common **v1.5.1**
-(`c73690164a9f112dbf14d774c56a7c01519b88aa`) and Symfony Console **v8.1.11**.
+See [composer.lock](../../composer.lock) for the current AccessControl, Common and Symfony Console versions.
 
 ### Historical TASK-00446 qualification — 2026-10-15
 
