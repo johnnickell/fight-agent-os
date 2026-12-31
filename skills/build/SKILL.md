@@ -22,6 +22,10 @@ Carry only the operator-approved objective and limits through assignments, repai
 5. After QA passes or justifies N/A for each criterion, give [Land](../land/SKILL.md)
    the accepted revision and delivery permissions.
 
+If a worker failed to start, check for active work and confirm the checkout and revision.
+Hand the unfinished assignment to a fresh agent or independent person. A failed launch gives no verdict.
+Continue without the old session or dispatcher receipt.
+
 If evidence is missing, hand the specific check to its owner. Use an authorized draft for CI when needed.
 Return the PR and cleanup status, or hand back the exact revision, results and next unfinished action.
 

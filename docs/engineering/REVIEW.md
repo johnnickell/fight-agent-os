@@ -170,7 +170,7 @@ resume and QA; reopen only with changed evidence that answers what ruled the cla
 override the verdict.
 
 List only demonstrated in-scope defects that require an Engineer fix in `confirmed_defects`. Once the proof holds,
-Build routes those IDs to Work under ordinary repair accounting. When both passes find the same defect, retain
+Build routes those IDs to Work within the approved scope. When both passes find the same defect, retain
 both citations and request one repair. Keep evidence gaps, advisories and cleared claims out of the list.
 
 `accept` requires **Pass on every applicable Spec and Standards criterion**, every TASK criterion accounted for,

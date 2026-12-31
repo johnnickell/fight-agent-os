@@ -27,7 +27,7 @@ planning as a fallback. This narrow entry does not waive full context or gates f
    layout. Resolve the actual target planning conventions, Board, selected record/parents, applicable technical
    standards, gate commands, branch/base policy, completion semantics, PR template and runtime procedures.
    Record any required input that is absent; absence of an optional profile alone is not a blocker.
-3. Resolve skill and shared workflow links relative to their actual provider resource supplied by the harness
+3. Resolve skill and shared workflow links relative to their actual provider resource supplied by the session
    or operator. Keep those instructions at the provider. Apply the target's documented substitutions to
    source-application references, including product plans, paths, architecture, commands and runtime examples.
    Provider planning records, test receipts and managed-agent infrastructure are not target facts or prerequisites.
@@ -38,21 +38,10 @@ planning as a fallback. This narrow entry does not waive full context or gates f
    An unresolved conflict or missing required resource holds only the affected action with a named owner and
    concrete missing input; do not silently import provider defaults or weaken accepted target requirements.
 
-For delegated delivery, record a reusable **project context** in the private run ledger: target and provider
-identities, exact resolved instruction/resource paths, target checkout/canonical base, planning/record paths,
-applicable substitutions and exclusions, local gate/runtime/branch/completion policies and PR template. Pass
-its absolute path to every fresh child alongside the owning provider skill and stage evidence. Each child reads
-the context, target instructions and applicable binding before following provider references, verifies the Git
-identity in its working directory and applies the same substitutions to nested references. Changed target,
-binding or requirements require reconciling the context and evidence before continuing. Do not switch targets
-mid-run or reuse another repository's ledger, reports or revision allowance merely because the TASK ID matches.
+Give each fresh agent or independent assessor the target repository, TASK and requirements, checkout,
+branch, base and exact revision, applicable instructions, permitted actions and matching evidence.
+For Sync include the accepted TASK and exact PR. Verify Git identity before acting. A TASK number
+alone cannot distinguish projects. Reconcile changes to the assignment before reusing results.
 
-For Build's sole default SDK stage route, pass the resolved target `base`, current exact `branch`, absolute
-selected `record` and this `context` path alongside role/checkout/head/attempt/model pins and original shared
-repair usage. The coordinator verifies
-target approval, branch/base policy and required resources before dispatch; the runtime verifies actual target
-membership/fresh identity, not provider-specific planning paths or status words. Context is target fact transport,
-not a way to select Build/stage authority. Sync passes the same context to its fresh SDK Engineer and Land workers, with the original accepted TASK and exact PR bound at intake. Active hosts retain loaded code until deliberate
-safe-boundary adoption; source changes never silently migrate them.
-
-This is context resolution, not installation, runtime provisioning, a permission grant or independent acceptance.
+Resume from Git, the live PR where applicable and matching handoffs. Check for active writers first.
+A private session ledger is optional. Context alone grants no permissions or independent acceptance.
