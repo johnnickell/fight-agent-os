@@ -31,7 +31,7 @@ Out of scope: authentication/invitation/account endpoints other than the ADR-app
 
 ## Validation and permissions
 
-Malformed JSON, undeclared shape, transport constraints, and domain validation must remain distinguishable without exposing internals. Unknown throwable messages, stack traces, credentials, grant material, SQL, and sensitive identifiers never enter responses. Correlation IDs must be validated/generated safely and propagated to logs and responses according to policy.
+Malformed JSON, undeclared shape, transport constraints, and domain validation must remain distinguishable without exposing internals. Unknown throwable messages, stack traces, credentials, grant material, SQL, and sensitive identifiers stay out of responses except for the [local PHP browser diagnostics rule](../adr/0004-client-authority-and-runtime-state.md#local-php-browser-diagnostics-amendment). Correlation IDs must be validated/generated safely and propagated to logs and responses according to policy.
 
 Authorization remains server-side and endpoint-specific; framework middleware may establish authentication context but cannot replace command/query permission checks. Swagger exposure, CORS, origins, headers, and production diagnostics are deny-by-default. The authentication ADR must explicitly close consumer gaps rather than treating signature-only JWT decoding or an interface-only throttle as a production control.
 

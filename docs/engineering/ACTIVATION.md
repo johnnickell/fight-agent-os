@@ -69,9 +69,9 @@ Activation is an explicit JWT-exempt Action, not a blanket public path exemption
 
 Configure an independent external random 32-byte hex `APP_ACTIVATION_RATE_KEY`. Invalid encoding and fewer
 than 16 distinct decoded bytes are refused; this rejects obvious weak patterns, not all low-entropy choices.
-The HTTP entrypoint also requires `zend.exception_ignore_args=1` before application boot, so credential-bearing
-request objects and transactional closures cannot enter exception arguments. This is a process-local setting;
-unavailable capability returns a generic no-store 503 before request construction, not a weaker fallback.
+The current HTTP entrypoint requires `zend.exception_ignore_args=1` before application boot and returns a
+generic no-store 503 if it cannot set it. Keep that protection outside the approved
+[local PHP browser diagnostics mode](../../planning/adr/0004-client-authority-and-runtime-state.md#local-php-browser-diagnostics-amendment).
 Production admission uses the
 shared PostgreSQL connection in its **own committed transaction before activation**, and refuses an enclosing
 transaction. One fixed 900-second window admits at most 10 attempts per trusted `REMOTE_ADDR` and 300 endpoint

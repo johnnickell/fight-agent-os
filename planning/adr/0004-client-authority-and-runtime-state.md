@@ -270,6 +270,19 @@ this amendment grants no long-lived token or new persistence exception. Its ligh
 single theme preference below. Guarded UI entry must work without treating a direct browser navigation as an
 authenticated Bearer fetch; neither URLs nor base HTML may supply that credential workaround.
 
+### Local PHP browser diagnostics amendment
+
+For the local developer runtime, effective server-side `APP_ENV=local` from the selected checkout's `.env`
+requires a browser debug toolbar, visible PHP errors and full exception stack traces (including arguments PHP
+makes available), and active PHP assertions. This applies to direct localhost HTTPS and shared local ingress.
+`APP_DEBUG` and the public boot flags do not control this mode. Every other environment value, including an
+unset value, keeps generic browser errors, omits exception arguments, and does not serve the toolbar.
+
+Local error responses may reveal database credentials and other secrets. Run this mode only on a developer
+machine whose debug origin is reachable only by trusted local users. Do not cache debug responses, copy their
+contents into public boot data, or change authentication, authorization, or Swagger access. This exception is
+for local browser diagnostics, not a relaxation of application log redaction.
+
 ### Theme preference bootstrap
 
 The only initial application-managed persisted JavaScript state is the explicit theme preference, under one
