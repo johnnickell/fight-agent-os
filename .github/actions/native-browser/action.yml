@@ -15,10 +15,10 @@ runs:
         echo 'deb [signed-by=/usr/share/keyrings/debsuryorg-archive-keyring.gpg] https://packages.sury.org/php/ noble main' \
           | sudo tee /etc/apt/sources.list.d/sury-php.list
         sudo apt-get update --error-on=any
-        # Provide php-config and Xdebug so setup-php configures the installed PHP instead of fetching it.
+        # Provide php-config so setup-php configures the installed PHP instead of fetching it.
         sudo apt-get install --no-install-recommends --yes \
           php8.5-cli php8.5-fpm php8.5-pgsql php8.5-mbstring php8.5-xml \
-          php8.5-dev php8.5-xdebug libnss3-tools openssl
+          php8.5-dev libnss3-tools openssl
         sudo update-alternatives --set php /usr/bin/php8.5
         sudo update-alternatives --set php-config /usr/bin/php-config8.5
         apt-cache policy php8.5-cli php8.5-fpm
@@ -43,6 +43,8 @@ runs:
         printf '%s\n%s\n' "$tools" "$tools/nginx/usr/sbin" >> "$GITHUB_PATH"
         printf 'FIGHT_BROWSER_SMOKE_MIME_TYPES=%s\n' "$tools/nginx/etc/nginx/mime.types" >> "$GITHUB_ENV"
     - uses: ./.github/actions/native-php
+      with:
+        coverage: none
       env:
         update: 'false'
     - name: Verify the native PHP packages used by the gate
