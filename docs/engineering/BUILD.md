@@ -72,14 +72,17 @@ the report, it must run conservatively or fail; it must not mark a required chec
 ## Run the local verification passes
 
 ```sh
-./bin/verify --base refs/heads/develop
+./bin/verify --base "$approved_base_oid"
 ./bin/verify --full
-./bin/verify --base refs/heads/develop --force=frontend
-./bin/verify --base refs/heads/develop --exclude=php --exclude=frontend --exclude=browser_smoke
+./bin/verify --base "$approved_base_oid" --force=frontend
+./bin/verify --base "$approved_base_oid" --exclude=php --exclude=frontend --exclude=browser_smoke
 ./bin/verify --full --force
 ```
 
-Use the task's actual comparison ref. A planning-only priority edit can use this command during ordinary
+`approved_base_oid` is the full commit ID of the approved comparison base recorded at task intake.
+Pin it so a branch update during verification does not invalidate the run. Do not use an older commit
+just to reuse evidence; [Land still checks for incoming changes](LANDING.md#reconcile-an-advancing-base).
+A planning-only priority edit can use this command during ordinary
 [planning publication](LANDING.md#publish-planning-and-documentation), with no runtime setup. The first
 command includes the current staged, unstaged and untracked
 changes. `--full` selects all three passes and HTTPS smoke; it still reuses verified evidence. `--force`
@@ -252,7 +255,9 @@ removes it immediately after acquiring the lock, before fingerprinting starts. A
 must have matching before/after source snapshots and input fingerprints. Only after its receipt is complete is
 the new pointer atomically published. Input identity that cannot be established disables caching and emits a
 warning while the normal full gate still runs. Identity becoming unknown or changed during a qualified run fails
-that run. `--force` follows the same receipt, stability and publication rules.
+that run. An already-failed build still records source and checks Planning, but skips the final application
+fingerprint and records `inputs_unchanged: null` (not checked). `--force` follows the same receipt, stability
+and publication rules.
 
 A hit verifies the original successful receipt, every recorded phase exit, retained snapshots/logs, the complete
 report tree and required generated application/check outputs. This includes both the packed-consumer report and
@@ -492,7 +497,7 @@ The [PHP setup action](../../.github/actions/native-php/action.yml) prepares PHP
 dependencies and private OpenAPI and validation exports. Its native PostgreSQL fixture uses a non-superuser
 role and guarded test database on loopback. CI does not create a developer stack. The
 [client setup action](../../.github/actions/native-client/action.yml) selects Node and npm from `client/package.json`,
-records the locked installation, and provisions Playwright's Chromium and Ubuntu dependencies. Browser smoke
+records the locked installation, and provisions Playwright's headless Chromium shell and Ubuntu dependencies. Browser smoke
 uses the production assets inspected by the same Frontend job; it does not build them again. The
 [browser smoke runbook](BROWSER_SMOKE.md#explicit-prerequisites-and-isolation) explains the native suppliers,
 disposable TLS and fixture cleanup.
