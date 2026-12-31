@@ -29,7 +29,7 @@ final class BootstrapTest extends TestCase
      * @phpstan-param list<string> $options
      */
     #[DataProvider('invalidInputs')]
-    public function testInvalidInputDoesNotDispatch(array $options): void
+    public function testInvalidInputDoesNotDispatch(array $options, string $message): void
     {
         $bus = $this->createMock(SynchronousCommandBus::class);
         $bus->expects(self::never())->method('execute');
@@ -39,22 +39,23 @@ final class BootstrapTest extends TestCase
         $output = new BufferedOutput();
 
         self::assertSame(2, $console->run(new ArgvInput(['console', 'access:bootstrap:admin', ...$options]), $output));
-        self::assertStringContainsString('Required:', $output->fetch());
+        $messageOutput = $output->fetch();
+        self::assertStringContainsString($message, $messageOutput);
+        self::assertStringNotContainsString('fixture@example.test', $messageOutput);
+        self::assertStringNotContainsString('private malformed input', $messageOutput);
     }
 
     /**
      * Supplies refused Console arguments
      *
-     * @return iterable<string, array{list<string>}>
+     * @return iterable<string, array{list<string>, string}>
      */
     public static function invalidInputs(): iterable
     {
-        yield 'missing local admission' => [['--confirm-bootstrap', '--email=fixture@example.test']];
-        yield 'missing confirmation' => [['--internal', '--email=fixture@example.test']];
-        yield 'repeated email' => [[
-            '--internal', '--confirm-bootstrap', '--email=fixture@example.test', '--email=other@example.test'
-        ]];
-        yield 'bad email' => [['--internal', '--confirm-bootstrap', '--email=private malformed input']];
+        yield 'missing email' => [['--confirm'], 'Invalid console input'];
+        yield 'missing confirmation' => [['fixture@example.test'], 'Required:'];
+        yield 'extra email' => [['fixture@example.test', 'other@example.test', '--confirm'], 'Invalid console input'];
+        yield 'bad email' => [['private malformed input', '--confirm'], 'Required:'];
     }
 
     /**
@@ -80,7 +81,7 @@ final class BootstrapTest extends TestCase
             }
         );
         self::assertSame($exit, $tester->execute(
-            ['--internal' => true, '--confirm-bootstrap' => true, '--email' => 'Fixture@example.test'],
+            ['email' => 'Fixture@example.test', '--confirm' => true],
             ['verbosity' => OutputInterface::VERBOSITY_QUIET]
         ));
         self::assertStringContainsString($message, $tester->getDisplay());
@@ -110,7 +111,7 @@ final class BootstrapTest extends TestCase
         $tester = new CommandTester(new BootstrapSuperAdminCommand($bus, SystemId::generate()));
 
         self::assertSame(2, $tester->execute(
-            ['--internal' => true, '--confirm-bootstrap' => true, '--email' => 'fixture@example.test'],
+            ['email' => 'fixture@example.test', '--confirm' => true],
             ['verbosity' => OutputInterface::VERBOSITY_SILENT]
         ));
     }

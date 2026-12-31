@@ -12,7 +12,7 @@ use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
 use InvalidArgumentException;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
-use Symfony\Component\Console\Input\ArgvInput;
+use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\ConsoleOutputInterface;
@@ -27,7 +27,7 @@ use Throwable;
 #[AsCommand(name: 'access:bootstrap:admin', description: 'Bootstrap the first Super Admin when none exists')]
 final class BootstrapSuperAdminCommand extends Command
 {
-    public const string USAGE = 'Required: --internal --confirm-bootstrap --email=EMAIL';
+    public const string USAGE = 'Required: access:bootstrap:admin EMAIL --confirm';
 
     /**
      * Constructs BootstrapSuperAdminCommand
@@ -44,14 +44,8 @@ final class BootstrapSuperAdminCommand extends Command
      */
     protected function configure(): void
     {
-        $this->addOption('internal', null, InputOption::VALUE_NONE, 'Acknowledge trusted local operation');
-        $this->addOption(
-            'confirm-bootstrap',
-            null,
-            InputOption::VALUE_NONE,
-            'Confirm preparation of the first Super Admin'
-        );
-        $this->addOption('email', null, InputOption::VALUE_REQUIRED, 'Pending Super Admin email');
+        $this->addArgument('email', InputArgument::REQUIRED, 'Pending Super Admin email');
+        $this->addOption('confirm', null, InputOption::VALUE_NONE, 'Confirm preparation of the first Super Admin');
     }
 
     /**
@@ -64,10 +58,10 @@ final class BootstrapSuperAdminCommand extends Command
             return self::INVALID;
         }
         try {
-            if (!$input->getOption('internal') || !$input->getOption('confirm-bootstrap') || $this->repeated($input)) {
+            if (!$input->getOption('confirm')) {
                 throw new InvalidArgumentException('Explicit bootstrap confirmation is required.');
             }
-            $email = TrustedOperatorInput::email((string) $input->getOption('email'));
+            $email = TrustedOperatorInput::email((string) $input->getArgument('email'));
         } catch (Throwable) {
             $error->writeln(self::USAGE, OutputInterface::OUTPUT_RAW | OutputInterface::VERBOSITY_QUIET);
 
@@ -80,7 +74,7 @@ final class BootstrapSuperAdminCommand extends Command
             $this->commandBus->execute(new BootstrapSuperAdmin($this->systemId, $userId, $email));
         } catch (StateConflict) {
             $error->writeln(
-                'Super Admin bootstrap refused. Check installation provenance, eligibility and the managed catalog.',
+                'Super Admin bootstrap refused. Check eligibility, restore status and the managed catalog.',
                 $format
             );
 
@@ -93,28 +87,5 @@ final class BootstrapSuperAdminCommand extends Command
         $output->writeln('Pending Super Admin prepared. Delivery is handled separately.', $format);
 
         return self::SUCCESS;
-    }
-
-    /**
-     * Rejects ambiguous repeated confirmation and identity options
-     */
-    private function repeated(InputInterface $input): bool
-    {
-        if (!$input instanceof ArgvInput) {
-            return false;
-        }
-        $seen = [];
-        foreach ($input->getRawTokens() as $token) {
-            $option = explode('=', $token, 2)[0];
-            if (!in_array($option, ['--internal', '--confirm-bootstrap', '--email'], true)) {
-                continue;
-            }
-            if (isset($seen[$option])) {
-                return true;
-            }
-            $seen[$option] = true;
-        }
-
-        return false;
     }
 }

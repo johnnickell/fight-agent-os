@@ -68,15 +68,23 @@ final class BootstrapTest extends TestCase
     }
 
     /**
-     * Refuses bootstrap when the database appears empty but its provenance is unknown
+     * Keeps bootstrap closed on an empty database fenced by restore
      */
-    public function testEmptyInstallationWithoutVerifiedProvenanceRefusesBootstrap(): void
+    public function testRestoreFenceRefusesBootstrapOnEmptyDatabase(): void
     {
-        $process = $this->bootstrap('unverified@example.test', verifiedUnbootstrapped: false);
-        self::assertSame(1, $process->getExitCode());
-        self::assertStringContainsString('Check installation provenance', $process->getErrorOutput());
-        foreach (['super_admin_bootstrap', 'activation_grants', 'users', 'roles', 'permissions'] as $table) {
-            self::assertSame(0, (int) $this->connection->fetchOne('SELECT count(*) FROM '.$table));
+        $name = $this->connection->fetchOne('SELECT current_database()');
+        self::assertIsString($name);
+        $database = $this->connection->quoteIdentifier($name);
+        $this->connection->executeStatement("ALTER DATABASE $database SET fight.bootstrap_restore = 'blocked'");
+        try {
+            $process = $this->bootstrap('restored@example.test');
+            self::assertSame(1, $process->getExitCode());
+            self::assertStringContainsString('bootstrap refused', $process->getErrorOutput());
+            foreach (['super_admin_bootstrap', 'activation_grants', 'users', 'roles', 'permissions'] as $table) {
+                self::assertSame(0, (int) $this->connection->fetchOne('SELECT count(*) FROM '.$table));
+            }
+        } finally {
+            $this->connection->executeStatement("ALTER DATABASE $database RESET fight.bootstrap_restore");
         }
     }
 
@@ -202,14 +210,12 @@ final class BootstrapTest extends TestCase
     /**
      * Launches the actual Console against the guarded fixture database
      */
-    private function bootstrap(string $email, bool $verifiedUnbootstrapped = true): Process
+    private function bootstrap(string $email): Process
     {
         $process = new Process(
-            [PHP_BINARY, dirname(__DIR__, 3).'/scripts/console.php', 'access:bootstrap:admin',
-                '--internal', '--confirm-bootstrap', '--email='.$email],
+            [PHP_BINARY, dirname(__DIR__, 3).'/scripts/console.php', 'access:bootstrap:admin', $email, '--confirm'],
             env: [
                 'APP_ENV'                     => 'test',
-                'APP_BOOTSTRAP_PROVENANCE'    => $verifiedUnbootstrapped ? 'verified-unbootstrapped' : false,
                 'DATABASE_URL'                => (string) getenv('TEST_DATABASE_URL'),
                 'APP_CREDENTIAL_DELIVERY_KEY' => (string) getenv('APP_CREDENTIAL_DELIVERY_KEY'),
                 'APP_ACCESS_TOKEN_CONFIG'     => (string) getenv('APP_ACCESS_TOKEN_CONFIG'),

@@ -24,10 +24,9 @@ $application = $container->get(SafeConsoleApplication::class);
 $application->setAutoExit(false);
 $output = new BufferedOutput();
 $status = $application->run(new ArrayInput([
-    'command'             => 'access:bootstrap:admin',
-    '--internal'          => true,
-    '--confirm-bootstrap' => true,
-    '--email'             => 'browser-smoke@example.test'
+    'command'   => 'access:bootstrap:admin',
+    'email'     => 'browser-smoke@example.test',
+    '--confirm' => true
 ]), $output);
 if ($status !== 0) {
     fwrite(STDERR, $output->fetch());

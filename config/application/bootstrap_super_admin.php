@@ -32,8 +32,7 @@ return static function (Container $container): void {
         new PostgresBootstrapEvidenceRepository(
             $container->get(Connection::class),
             $container->get(AuthorizationReferenceFences::class),
-            RoleId::fromString(InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID),
-            getenv('APP_BOOTSTRAP_PROVENANCE') === 'verified-unbootstrapped'
+            RoleId::fromString(InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID)
         ));
     $container->set(BootstrapEvidenceLookup::class, static fn(Container $container): BootstrapEvidenceLookup =>
         $container->get(PostgresBootstrapEvidenceRepository::class));

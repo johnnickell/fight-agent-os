@@ -4,33 +4,22 @@ Use this procedure to prepare the first Super Admin on the selected PostgreSQL i
 shell, checkout, Docker and database access to trusted operators. Verify the intended database privately
 and apply approved migrations with `./bin/database migrate`.
 
-Before running bootstrap, verify from the provisioning record that this is the newly created database
-and no prior installation was restored into it. For a restored database, verify from the source
-installation's records that it had never bootstrapped and that the restore preserved its state. An
-empty table or an absent Super Admin is insufficient evidence. Leave bootstrap disabled if you cannot
-verify that history.
-
-Pass your attestation to this Console process only. Keep it out of `.env`, Compose settings and backup
-artifacts so it cannot carry over to a later restore.
+On a newly provisioned installation, run this with the intended address:
 
 ```sh
-printf 'First Super Admin email: '
-read -r ADMIN_EMAIL
-./bin/runtime docker compose exec -T -e APP_BOOTSTRAP_PROVENANCE=verified-unbootstrapped \
-  web php scripts/console.php access:bootstrap:admin --internal --confirm-bootstrap --email="$ADMIN_EMAIL"
+./bin/console access:bootstrap:admin admin@example.com --confirm
 ```
 
-The command requires both flags and uses the installation's configured System actor. Save the printed
+The command uses the installation's configured System actor. Save the printed
 User ID before proceeding. “Pending Super Admin prepared” means PostgreSQL committed the eligible
 managed catalog entries, pending User, both `ROLE_USER` and `ROLE_SUPER_ADMIN` assignments, seven-day
 activation grant and permanent bootstrap record together. The user completes normal activation before
 signing in.
 
-The command refuses bootstrap without the attestation. It also refuses when the installation has a
-permanent bootstrap record, a marked bootstrap grant, an existing Super Admin or a managed-catalog conflict.
-Use the [managed policy runbook](MANAGED_POLICY.md) to inspect catalog drift separately. Keep the permanent record with the installation when backing up or restoring. If a restore
-cannot establish whether it retained that record, keep bootstrap disabled and reconcile the installation
-before resuming writes.
+Bootstrap refuses a permanent bootstrap record, a marked bootstrap grant, an existing Super Admin, a
+managed-catalog conflict or a database fenced by the [restore procedure](PLANNING_RUNTIME.md#backup-and-recovery).
+Keep the permanent record with the backup. If the restored history is uncertain, reconcile the installation
+before resuming writes. Use the [managed policy runbook](MANAGED_POLICY.md) to inspect catalog drift separately.
 
 ## Deliver after commit
 

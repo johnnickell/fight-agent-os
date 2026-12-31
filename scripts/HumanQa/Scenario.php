@@ -65,11 +65,7 @@ final class Scenario
         Native::run([$root.'/bin/up', '--worktree', $checkout], $root, $environment, capture: true);
         $tool(['validations', 'export']);
         $tool(['validations', 'check']);
-        $tool([
-            'runtime', 'docker', 'compose', 'exec', '-T', '-e', 'APP_BOOTSTRAP_PROVENANCE=verified-unbootstrapped',
-            'web', 'php', 'scripts/console.php', 'access:bootstrap:admin', '--internal', '--confirm-bootstrap',
-            '--email=human-qa@example.test'
-        ], true);
+        $tool(['console', 'access:bootstrap:admin', 'human-qa@example.test', '--confirm'], true);
         $tool(['console', 'credential:delivery', 'run', '--internal'], true);
 
         // The mailbox response contains activation material. Never stream or report it.

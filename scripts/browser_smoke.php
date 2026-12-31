@@ -169,9 +169,7 @@ try {
         $reset = true;
         $runCommand(['php', 'scripts/guarded_test_database.php', 'reset']);
         $runCommand(['php', 'vendor/bin/doctrine-migrations', 'migrate', '--no-interaction']);
-        $runCommand([
-            'env', 'APP_BOOTSTRAP_PROVENANCE=verified-unbootstrapped', 'php', 'scripts/browser_smoke_seed.php'
-        ]);
+        $runCommand(['php', 'scripts/browser_smoke_seed.php']);
         // Real FPM executes public/index.php behind the separately prepared owning
         // Nginx gateway. Its private port has no development supplier or fallback.
         // Correlate the actual HTTP supplier before any browser database operation.

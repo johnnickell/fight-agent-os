@@ -32,8 +32,7 @@ final readonly class PostgresBootstrapEvidenceRepository implements
     public function __construct(
         private Connection $connection,
         private AuthorizationReferenceFences $referenceFences,
-        private RoleId $superAdminRoleId,
-        private bool $verifiedUnbootstrapped
+        private RoleId $superAdminRoleId
     ) {
     }
 
@@ -63,7 +62,14 @@ SQL,
             return BootstrapEligibility::OCCUPIED;
         }
 
-        return $this->verifiedUnbootstrapped ? BootstrapEligibility::ELIGIBLE : BootstrapEligibility::UNKNOWN;
+        // Restoring into the existing target without --create preserves the database fence.
+        $restoreFenced = $this->connection->fetchOne(<<<'SQL'
+SELECT 1 FROM pg_catalog.pg_db_role_setting
+WHERE setdatabase = (SELECT oid FROM pg_catalog.pg_database WHERE datname = current_database())
+  AND setrole = 0 AND 'fight.bootstrap_restore=blocked' = ANY(setconfig)
+SQL);
+
+        return $restoreFenced === false ? BootstrapEligibility::ELIGIBLE : BootstrapEligibility::UNKNOWN;
     }
 
     /**
