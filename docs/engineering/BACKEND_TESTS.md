@@ -71,10 +71,13 @@ The existing coverage exclusions identify:
 - The named empty private constructors listed there: prevent instantiating static persistence helpers without
   excluding any of their behavior.
 - Exact native filesystem statements in `PrivateOpenApi::readArtifact` and
-  `JsonManagedPolicy::readArtifact`: file path, accessibility, size and read operations. The checker rejects
-  drift at the listed lines; new statements are not automatically exempt. `SwaggerApiTest` and the Integration
-  authorization catalog tests exercise real files. Unit tests still cover decoding, validation and read failures.
-  `PublicFormFilesTest` exercises the validation file reader with temporary files and needs no coverage exclusion.
+  `JsonManagedPolicy::readArtifact`: file path, accessibility, size and read operations. `SwaggerApiTest`
+  and the Integration authorization catalog tests exercise real files.
+- Exact native filesystem statements in `PublicFormFiles::readArtifact`: directory and file admission
+  and the bounded read. The Integration `PublicFormFilesTest` exercises the installed file, missing
+  file and directory, symlink rejection and oversized file. Unit uses in-memory artifacts for decoding,
+  response mapping and submission feedback, including read failure. The checker rejects drift at the
+  listed lines; new statements are not automatically exempt.
 - The missing Argon2id branch and the two native error handlers in `Argon2idPasswords`: depend on missing
   platform support or native hashing failure with fixed options. `PasswordSettingTest` exercises the real
   supported runtime; it does not simulate an unavailable or failing native implementation. The remaining

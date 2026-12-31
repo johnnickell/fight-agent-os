@@ -22,39 +22,14 @@ use Slim\Psr7\Factory\StreamFactory;
  */
 final class PublicFormFilesTest extends TestCase
 {
-    private string $directory;
-    private string $file;
-
-    /**
-     * Creates the private fixture directory
-     */
-    protected function setUp(): void
-    {
-        $this->directory = realpath(sys_get_temp_dir()).'/public-form-'.bin2hex(random_bytes(8));
-        mkdir($this->directory, 0700);
-        $this->file = $this->directory.'/sample.validations.json';
-    }
-
-    /**
-     * Removes only this test's own files
-     */
-    protected function tearDown(): void
-    {
-        if (is_link($this->file) || is_file($this->file)) {
-            unlink($this->file);
-        }
-        rmdir($this->directory);
-    }
-
     /**
      * Looks up only the file belonging to a canonical name
      */
     public function test_reads_one_form_and_ignores_other_names(): void
     {
-        $files = new PublicFormFiles($this->directory);
-        file_put_contents($this->file, self::form());
+        $files = new PublicFormFiles(static fn (string $name): ?string => $name === 'sample' ? self::form() : null);
 
-        $response = $this->action()->handle(
+        $response = $this->action($files)->handle(
             (new ServerRequestFactory())->createServerRequest('GET', '/api/v1/validations/sample'),
             (new ResponseFactory())->createResponse(),
             ['form_name' => 'sample']
@@ -65,6 +40,15 @@ final class PublicFormFilesTest extends TestCase
         self::assertSame('Code is required.', $schema['fields']['code']['rules'][0]['message']);
         self::assertSame(['code'], $schema['fields']['confirmation']['rules'][0]['depends_on']);
         self::assertNull($files->find('other'));
+    }
+
+    /**
+     * Rejects malformed names before consulting the artifact source
+     */
+    public function test_malformed_name_does_not_reach_source(): void
+    {
+        $files = new PublicFormFiles(static fn () => self::fail('Malformed name reached the source.'));
+
         self::assertNull($files->find('Sample'));
     }
 
@@ -80,7 +64,7 @@ final class PublicFormFilesTest extends TestCase
     public function test_distinguishes_malformed_and_unknown_form_names(string $name, string $exception): void
     {
         $this->expectException($exception);
-        $this->action()->handle(
+        $this->action(new PublicFormFiles(static fn (): ?string => null))->handle(
             (new ServerRequestFactory())->createServerRequest('GET', '/api/v1/validations/'.$name),
             (new ResponseFactory())->createResponse(),
             ['form_name' => $name]
@@ -99,42 +83,23 @@ final class PublicFormFilesTest extends TestCase
     }
 
     /**
-     * Treats an absent directory as an installation failure
-     */
-    public function test_rejects_missing_directory(): void
-    {
-        $this->expectException(RuntimeException::class);
-        (new PublicFormFiles($this->directory.'/missing'))->find('sample');
-    }
-
-    /**
-     * Refuses symlinked files rather than reading a different artifact
-     */
-    public function test_rejects_symlinked_file(): void
-    {
-        symlink($this->directory.'/missing', $this->file);
-        $this->expectException(RuntimeException::class);
-        (new PublicFormFiles($this->directory))->find('sample');
-    }
-
-    /**
      * Fails closed on damaged or unsupported artifacts
      */
     #[DataProvider('invalidFiles')]
-    public function test_rejects_invalid_files(string $bytes): void
+    public function test_rejects_invalid_files(string|false $bytes): void
     {
-        file_put_contents($this->file, $bytes);
         $this->expectException(RuntimeException::class);
-        (new PublicFormFiles($this->directory))->find('sample');
+        (new PublicFormFiles(static fn (): string|false => $bytes))->find('sample');
     }
 
     /**
      * Supplies malformed per-form files, not exporter test cases
      *
-     * @return iterable<string, array{string}>
+     * @return iterable<string, array{string|false}>
      */
     public static function invalidFiles(): iterable
     {
+        yield 'read failed' => [false];
         yield 'oversized' => [str_repeat(' ', 262145)];
         yield 'invalid JSON' => ['{'];
         yield 'wrong name' => [str_replace('sample', 'other', self::form())];
@@ -146,12 +111,12 @@ final class PublicFormFilesTest extends TestCase
     }
 
     /**
-     * Builds the read Action around the private fixture directory
+     * Builds the read Action around the in-memory fixture source
      */
-    private function action(): ReadValidationAction
+    private function action(PublicFormFiles $files): ReadValidationAction
     {
         return new ReadValidationAction(
-            new PublicFormFiles($this->directory),
+            $files,
             new ReadValidationResponder(new JSendResponseFactory(new ResponseFactory(), new StreamFactory()))
         );
     }

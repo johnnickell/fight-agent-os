@@ -10,7 +10,6 @@ use App\Adapter\Http\Attribute\QueryString;
 use App\Adapter\Http\Middleware\Api\Validation\ApiInputValidation;
 use App\Adapter\Validation\PublicFormFiles;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
-use Fight\Common\Adapter\Validation\ValidationExporter;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -390,37 +389,46 @@ final class ApiInputValidationTest extends TestCase
     }
 
     /**
-     * Publishes only explicitly selected PHP rule failures on a named Action
+     * Shows only published rule messages and uses generic feedback when metadata is unavailable
+     *
+     * @param string|false|null $artifact
+     * @param string[]         $messages
      */
-    public function test_that_named_input_rejection_exposes_public_messages_and_sanitizes_private_rules(): void
+    #[DataProvider('validationFeedback')]
+    public function test_named_input_rejection_uses_safe_feedback(string|false|null $artifact, array $messages): void
     {
-        $directory = realpath(sys_get_temp_dir()).'/validation-feedback-'.bin2hex(random_bytes(8));
-        $validation = $this->validation($directory);
+        $validation = $this->validation(new PublicFormFiles(
+            static fn (string $name): string|false|null => $name === 'sample_form' ? $artifact : null
+        ));
         $next = $this->createMock(RequestHandlerInterface::class);
         $next->expects(self::never())->method('handle');
         $request = $this->request(PublishedInput::class, 'POST')->withHeader('Content-Type', 'application/json')
             ->withBody((new StreamFactory())->createStream('{"display_name":"x"}'));
-        try {
-            ValidationExporter::export([PublishedInput::class], $directory);
-            $response = $validation->process($request, $next);
-            self::assertSame(400, $response->getStatusCode());
-            self::assertSame(
-                ['body.display_name' => ['Use two characters.', 'Invalid value.']],
-                json_decode((string) $response->getBody(), true, 512, JSON_THROW_ON_ERROR)['data']['fields']
-            );
-        } finally {
-            if (is_file($directory.'/sample_form.validations.json')) {
-                unlink($directory.'/sample_form.validations.json');
-                rmdir($directory);
-            }
-        }
 
         $response = $validation->process($request, $next);
         self::assertSame(400, $response->getStatusCode());
         self::assertSame(
-            ['body.display_name' => ['Invalid value.']],
+            ['body.display_name' => $messages],
             json_decode((string) $response->getBody(), true, 512, JSON_THROW_ON_ERROR)['data']['fields']
         );
+    }
+
+    /**
+     * Supplies reviewed feedback independent of Common's exporter
+     *
+     * @return iterable<string, array{string|false|null, list<string>}>
+     */
+    public static function validationFeedback(): iterable
+    {
+        yield 'published and private' => [str_replace('REVISION', str_repeat('a', 64), <<<'JSON'
+            {"schema_version":1,"revision":"REVISION","form_name":"sample_form","fields":{
+                "display_name":{"client_field":"displayName","rules":[
+                    {"type":"MinLength","args":["2"],"message":"Use two characters.","depends_on":[]}
+                ]}
+            }}
+            JSON), ['Use two characters.', 'Invalid value.']];
+        yield 'missing artifact' => [null, ['Invalid value.']];
+        yield 'unreadable artifact' => [false, ['Invalid value.']];
     }
 
     /**
@@ -525,11 +533,11 @@ final class ApiInputValidationTest extends TestCase
     /**
      * Creates the API boundary with concrete response factories
      */
-    private function validation(string $directory = ''): ApiInputValidation
+    private function validation(?PublicFormFiles $forms = null): ApiInputValidation
     {
         return new ApiInputValidation(
             new JSendResponseFactory(new ResponseFactory(), new StreamFactory()),
-            new PublicFormFiles($directory)
+            $forms ?? new PublicFormFiles(static fn (): ?string => null)
         );
     }
 }

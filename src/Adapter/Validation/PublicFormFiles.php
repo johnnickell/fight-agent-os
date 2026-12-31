@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Validation;
 
+use Closure;
 use JsonException;
 use RuntimeException;
 use stdClass;
@@ -21,8 +22,10 @@ final readonly class PublicFormFiles
 
     /**
      * Constructs PublicFormFiles
+     *
+     * @param string|Closure(string): (string|false|null) $source
      */
-    public function __construct(private string $directory)
+    public function __construct(private string|Closure $source)
     {
     }
 
@@ -44,17 +47,10 @@ final readonly class PublicFormFiles
         if (!self::identifier($name)) {
             return null;
         }
-        if (realpath($this->directory) !== $this->directory || !is_dir($this->directory)) {
-            throw new RuntimeException('Public validation directory unavailable.');
-        }
-        $path = $this->directory.'/'.$name.'.validations.json';
-        if (is_link($path)) {
-            throw new RuntimeException('Invalid public validation file.');
-        }
-        if (!file_exists($path)) {
+        $bytes = $this->source instanceof Closure ? ($this->source)($name) : self::readArtifact($this->source, $name);
+        if ($bytes === null) {
             return null;
         }
-        $bytes = is_file($path) ? @file_get_contents($path, length: self::MAX_BYTES + 1) : false;
         if ($bytes === false || strlen($bytes) > self::MAX_BYTES) {
             throw new RuntimeException('Public validation file unavailable.');
         }
@@ -98,6 +94,25 @@ final readonly class PublicFormFiles
             'form_name'      => $name,
             'fields'         => $fields
         ];
+    }
+
+    /**
+     * Reads bytes from a bounded canonical local file, or null if it is absent
+     */
+    private static function readArtifact(string $directory, string $name): string|false|null
+    {
+        if (realpath($directory) !== $directory || !is_dir($directory)) {
+            throw new RuntimeException('Public validation directory unavailable.');
+        }
+        $path = $directory.'/'.$name.'.validations.json';
+        if (is_link($path)) {
+            throw new RuntimeException('Invalid public validation file.');
+        }
+        if (!file_exists($path)) {
+            return null;
+        }
+
+        return is_file($path) ? @file_get_contents($path, length: self::MAX_BYTES + 1) : false;
     }
 
     /**

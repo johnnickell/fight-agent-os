@@ -68,6 +68,7 @@ $fileExclusions = [
     'src/Adapter/Persistence/Guard/DatabaseTargetGuard.php' => 'Destructive test-tool safety, verified directly'
 ];
 $openApiIo = 'Native private OpenAPI filesystem admission';
+$publicFormIo = 'Native private validation file admission, verified in Integration';
 $installationIo = 'Native installation catalog filesystem admission';
 $rootIo = 'Native approved-root filesystem and process permission probes, verified directly';
 $runtimeLines = [
@@ -93,6 +94,17 @@ $runtimeLines = [
         72 => ['if ($size === false || $size < 2 || $size > 2097152) {', $openApiIo],
         73 => ['return false;', $openApiIo],
         76 => ['return file_get_contents($path);', $openApiIo]
+    ],
+    'src/Adapter/Validation/PublicFormFiles.php'                => [
+        104 => ['if (realpath($directory) !== $directory || !is_dir($directory)) {', $publicFormIo],
+        105 => ["throw new RuntimeException('Public validation directory unavailable.');", $publicFormIo],
+        107 => ["\$path = \$directory.'/'.\$name.'.validations.json';", $publicFormIo],
+        108 => ['if (is_link($path)) {', $publicFormIo],
+        109 => ["throw new RuntimeException('Invalid public validation file.');", $publicFormIo],
+        111 => ['if (!file_exists($path)) {', $publicFormIo],
+        112 => ['return null;', $publicFormIo],
+        115 => ['return is_file($path) ? @file_get_contents($path, length: self::MAX_BYTES + 1) : false;',
+            $publicFormIo]
     ],
     'src/Adapter/Security/Password/Argon2idPasswords.php'       => [
         30 => ['throw new RuntimeException();', 'Installed PHP lacks native Argon2id support'],
