@@ -17,6 +17,7 @@ use RuntimeException;
  *
  * @phpstan-type Fields array<string, string>
  * @phpstan-type Records array<string, array{string, Fields}>
+ * @phpstan-type ChildIndex array{ticket: array<string, list<string>>, epic: array<string, list<string>>}
  * @phpstan-type Decisions array<string, list<array{string, string, string, Fields, list<string>}>>
  * @phpstan-type Projection array{string, string, string}
  */
@@ -130,7 +131,8 @@ final class PlanningPortfolio
         }
 
         if ($errors === []) {
-            $closures = $this->completeParents($records);
+            $children = self::indexChildren($records);
+            $closures = $this->completeParents($records, $children);
             $pending = $write ? $closures : [];
             if (!$write) {
                 foreach (array_keys($closures) as $path) {
@@ -138,7 +140,7 @@ final class PlanningPortfolio
                     $errors[] = "$name: parent completion out of sync; run ./bin/planning-check --write";
                 }
             }
-            foreach ($this->projections($records, $decisions) as [$path, $name, $content]) {
+            foreach ($this->projections($records, $decisions, $children) as [$path, $name, $content]) {
                 if (!is_file($path)) {
                     $errors[] = 'missing view: '.$this->relative($path);
                     continue;
@@ -247,19 +249,29 @@ final class PlanningPortfolio
     }
 
     /**
-     * Returns children while preserving order
+     * Indexes sorted child IDs so parent closure can read their current statuses
      *
-     * @param array  $records Delivery records
-     * @param string $key     Parent field name
-     * @param string $id      Parent ID
+     * @param array $records Delivery records
      *
      * @phpstan-param Records $records
      *
-     * @return Records
+     * @return ChildIndex
      */
-    private static function children(array $records, string $key, string $id): array
+    private static function indexChildren(array $records): array
     {
-        return array_filter($records, static fn (array $child): bool => ($child[1][$key] ?? '') === $id);
+        $children = ['ticket' => [], 'epic' => []];
+        $ids = array_keys($records);
+        sort($ids, SORT_STRING);
+        foreach ($ids as $id) {
+            foreach (['ticket', 'epic'] as $key) {
+                $parent = $records[$id][1][$key] ?? '';
+                if ($parent !== '') {
+                    $children[$key][$parent][] = $id;
+                }
+            }
+        }
+
+        return $children;
     }
 
     /**
@@ -499,7 +511,7 @@ final class PlanningPortfolio
                 $known[$resolved] = true;
             }
         }
-        $seen = $decisions = [];
+        $seen = $decisions = $mapLabels = [];
         foreach ($paths as $path) {
             $id = substr(basename($path), 0, 6);
             $source = $this->relative($path);
@@ -517,7 +529,10 @@ final class PlanningPortfolio
             }
             $owner = self::links($data['Map'])[0] ?? '';
             $map = $owner === '' ? false : self::resolve($path, $owner);
-            if ($map === false || !is_file($map) || !self::hasWayfinderMapLabel($this->read($map))) {
+            if (
+                $map === false || !is_file($map)
+                || !($mapLabels[$map] ??= self::hasWayfinderMapLabel($this->read($map)))
+            ) {
                 $errors[] = "$source: requires an owning Wayfinder map";
             }
             $dependencies = [];
@@ -539,13 +554,15 @@ final class PlanningPortfolio
     /**
      * Builds bottom-up parent closure from live and archived records
      *
-     * @param array $records Delivery records for the new views
+     * @param array $records  Delivery records for the new views
+     * @param array $children Child IDs indexed by parent field and ID
      *
      * @phpstan-param Records $records
+     * @phpstan-param ChildIndex $children
      *
      * @return array<string,string> Pending contents keyed by path
      */
-    private function completeParents(array &$records): array
+    private function completeParents(array &$records, array $children): array
     {
         $pending = [];
         $ids = array_keys($records);
@@ -556,12 +573,14 @@ final class PlanningPortfolio
                 if (!str_starts_with($id, $prefix) || $this->archived($path) || self::terminal($data)) {
                     continue;
                 }
-                $children = self::children($records, $key, $id);
-                $unfinished = array_any($children, static fn (array $child): bool => !self::terminal($child[1]));
-                if ($children === [] || $unfinished) {
+                $childIds = $children[$key][$id] ?? [];
+                if (
+                    $childIds === []
+                    || array_any($childIds, static fn (string $child): bool => !self::terminal($records[$child][1]))
+                ) {
                     continue;
                 }
-                $completed = array_any($children, static fn (array $child): bool => $child[1]['status'] === 'done');
+                $completed = array_any($childIds, static fn (string $child): bool => $records[$child][1]['status'] === 'done');
                 $status = $completed ? 'done' : 'wontfix';
                 $text = $this->read($path);
                 if (preg_match(self::FRONTMATTER, $text, $header, PREG_OFFSET_CAPTURE) !== 1) {
@@ -582,13 +601,15 @@ final class PlanningPortfolio
      *
      * @param array $records   Delivery records
      * @param array $decisions Wayfinder decisions
+     * @param array $children  Child IDs indexed by parent field and ID
      *
      * @phpstan-param Records $records
      * @phpstan-param Decisions $decisions
+     * @phpstan-param ChildIndex $children
      *
      * @return iterable<Projection>
      */
-    private function projections(array $records, array $decisions): iterable
+    private function projections(array $records, array $decisions, array $children): iterable
     {
         yield [$this->planning.'/tasks/BOARD.md', 'board', $this->board($records)];
         $ordered = $records;
@@ -608,14 +629,15 @@ final class PlanningPortfolio
                 yield [$source, 'records', self::table(['ID', 'Title', 'Status', 'Parent'], $rows)];
             }
         }
-        yield from $this->roadmap($ordered);
+        yield from $this->roadmap($ordered, $children);
         foreach ($records as $id => [$path]) {
             if ($this->archived($path) || str_starts_with($id, 'TASK-')) {
                 continue;
             }
             $rows = [];
             $key = str_starts_with($id, 'EPIC-') ? 'epic' : 'ticket';
-            foreach (self::children($ordered, $key, $id) as $child => [$target, $data]) {
+            foreach ($children[$key][$id] ?? [] as $child) {
+                [$target, $data] = $records[$child];
                 $rows[] = [self::link($path, $target, $child), self::cell($data['title']), $data['status']];
             }
             yield [$path, 'children', self::table(['ID', 'Title', 'Status'], $rows)];
@@ -697,13 +719,15 @@ final class PlanningPortfolio
     /**
      * Projects the roadmap inventory and frontier
      *
-     * @param array $records Delivery records sorted by ID
+     * @param array $records  Delivery records sorted by ID
+     * @param array $children Child IDs indexed by parent field and ID
      *
      * @phpstan-param Records $records
+     * @phpstan-param ChildIndex $children
      *
      * @return iterable<Projection>
      */
-    private function roadmap(array $records): iterable
+    private function roadmap(array $records, array $children): iterable
     {
         $roadmap = $this->planning.'/ROADMAP.md';
         $epics = $epicsWithoutTickets = $ticketsWithoutTasks = [];
@@ -716,10 +740,10 @@ final class PlanningPortfolio
             $status = $data['status'];
             if (str_starts_with($id, 'EPIC-')) {
                 $epics[] = [$link, $title, self::cell($data['target'] ?? ''), $status];
-                if (!self::terminal($data) && self::children($records, 'epic', $id) === []) {
+                if (!self::terminal($data) && !isset($children['epic'][$id])) {
                     $epicsWithoutTickets[] = [$link, $title, $status];
                 }
-            } elseif (!self::terminal($data) && self::children($records, 'ticket', $id) === []) {
+            } elseif (!self::terminal($data) && !isset($children['ticket'][$id])) {
                 $parent = $data['epic'];
                 $ticketsWithoutTasks[] = [$link, $title, self::link($roadmap, $records[$parent][0], $parent), $status];
             }
