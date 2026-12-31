@@ -138,14 +138,15 @@ Stop other explicit writers before the coordinated snapshot. Preserve the matchi
 record source/schema/image revisions and archive digests, and verify `pg_restore --list` and tar integrity.
 Keep the source installation's bootstrap history with the backup records. Restore into an explicitly
 selected, stopped, disposable or approved empty target using the **same pinned images and credentials**,
-never over the live main volumes. The PostgreSQL command below blocks [first-account bootstrap](SUPER_ADMIN_BOOTSTRAP.md)
-on the target before loading any data. Do not use `pg_restore --create` or replace the fenced database:
-the fence must survive even when the archive has no permanent bootstrap record.
+never over the live main volumes. The database owner sets the target database comment to block
+[first-account bootstrap](SUPER_ADMIN_BOOTSTRAP.md) before loading any data. Keep this comment in place.
+Do not use `pg_restore --create` or replace the fenced database: the fence must survive even when the
+archive has no permanent bootstrap record.
 
 ```sh
 ./bin/runtime docker compose exec -T postgres sh -ec '
   psql -X -v ON_ERROR_STOP=1 -v target="$POSTGRES_DB" -U "$POSTGRES_USER" -d "$POSTGRES_DB" <<"SQL"
-ALTER DATABASE :"target" SET fight.bootstrap_restore = blocked;
+COMMENT ON DATABASE :"target" IS $$Fight Agent OS: bootstrap blocked by restore$$;
 SQL
   exec pg_restore --exit-on-error --no-owner -U "$POSTGRES_USER" -d "$POSTGRES_DB"
 ' < /private/backup/postgres.dump

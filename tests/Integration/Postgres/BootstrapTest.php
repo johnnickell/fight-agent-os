@@ -75,7 +75,9 @@ final class BootstrapTest extends TestCase
         $name = $this->connection->fetchOne('SELECT current_database()');
         self::assertIsString($name);
         $database = $this->connection->quoteIdentifier($name);
-        $this->connection->executeStatement("ALTER DATABASE $database SET fight.bootstrap_restore = 'blocked'");
+        $this->connection->executeStatement(
+            "COMMENT ON DATABASE $database IS 'Fight Agent OS: bootstrap blocked by restore'"
+        );
         try {
             $process = $this->bootstrap('restored@example.test');
             self::assertSame(1, $process->getExitCode());
@@ -84,7 +86,7 @@ final class BootstrapTest extends TestCase
                 self::assertSame(0, (int) $this->connection->fetchOne('SELECT count(*) FROM '.$table));
             }
         } finally {
-            $this->connection->executeStatement("ALTER DATABASE $database RESET fight.bootstrap_restore");
+            $this->connection->executeStatement("COMMENT ON DATABASE $database IS NULL");
         }
     }
 

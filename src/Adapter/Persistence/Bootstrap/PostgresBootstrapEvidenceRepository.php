@@ -64,9 +64,9 @@ SQL,
 
         // Restoring into the existing target without --create preserves the database fence.
         $restoreFenced = $this->connection->fetchOne(<<<'SQL'
-SELECT 1 FROM pg_catalog.pg_db_role_setting
-WHERE setdatabase = (SELECT oid FROM pg_catalog.pg_database WHERE datname = current_database())
-  AND setrole = 0 AND 'fight.bootstrap_restore=blocked' = ANY(setconfig)
+SELECT 1 FROM pg_catalog.pg_database
+WHERE datname = current_database()
+  AND pg_catalog.shobj_description(oid, 'pg_database') = 'Fight Agent OS: bootstrap blocked by restore'
 SQL);
 
         return $restoreFenced === false ? BootstrapEligibility::ELIGIBLE : BootstrapEligibility::UNKNOWN;
