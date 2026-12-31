@@ -2,9 +2,10 @@
 
 The tooling-only `web` service and application FPM service (`https_php`) both load `etc/docker/php/development.ini`. These are local development images, not a qualified production profile.
 PHP reports all error levels and sends diagnostics to container stderr, including failures before middleware
-boots. Browser display remains off and PHP exception arguments are omitted. This preserves useful file/line and
-stack information without turning browser responses into debug pages. Exception messages can still contain
-sensitive application input: these local logs are operator-only and must not be published unreviewed.
+boots. The current code still suppresses browser errors and omits exception arguments. The approved
+[local browser diagnostics rule](../../planning/adr/0004-client-authority-and-runtime-state.md#local-php-browser-diagnostics-amendment)
+changes that policy for exact `APP_ENV=local`; the browser changes are not implemented yet. Exception messages
+can contain sensitive input: keep local logs private and review them before sharing.
 
 Read the active checkout's logs with `docker compose logs --tail 100 --follow web https_php`. FPM forwards worker
 stdout/stderr without adding child-warning decoration and supports lines up to 16 KiB before wrapping. It stays
