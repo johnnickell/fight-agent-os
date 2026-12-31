@@ -25,7 +25,7 @@ on `.runs/`; runtime export directories reject symlinks.
 | Directory | Owner and contents |
 |---|---|
 | `archive/<batch>/` | Historical explicitly requested archives; not an automatic task-completion destination |
-| `build/` | Gate runs and reports, temporary gate fixtures, and TASK Build/Sync ledgers, locks and stage outcomes |
+| `build/` | Gate runs and reports, temporary gate fixtures, and prior Build and Sync evidence |
 | `cache/<tool>/` | Disposable Composer/npm/Vite/Storybook caches and local tool state; not application runtime input |
 | `handoffs/<scope>/` | Cross-task/package handoffs plus necessary attachments; bulk retained build output belongs with its run/archive |
 | `notes/<scope>/` | Non-executable working notes; task-owned run evidence belongs under `tasks/` |
@@ -46,10 +46,9 @@ folders, a separate `land/` category, or a new tool-named top-level directory. A
 it has a real consumer. The base worktree owns canonical Review/QA locations; Engineer may read its TASK's
 reports but only their independent owners publish them.
 
-Resolve the base from the registered Git worktrees, not from a TASK number alone. For Build or Sync use the
-ledger directory's `<run>` for the matching TASK handoffs. Give each attempt its own entry or file in that run;
-retain the exact commit and Review/QA references in the ledger. Resume with those recorded paths, even after
-source retirement. A surviving link grants read access only within existing authority, not disposal rights.
+Resolve the base from registered Git worktrees. Keep each attempt in the TASK run with the exact commit
+and links to independent reports. Preserve those references after source retirement. Access to a record
+does not authorize disposal.
 Maintenance follows the same rule: task-specific delivery/cleanup evidence in its TASK run, and genuinely
 cross-task handoffs in `handoffs/<scope>/`. Keep private Compose configuration and application output at the
 pinned runtime location, not alongside these receipts. Retain older paths for reading, not for new writes.
@@ -85,8 +84,8 @@ or the owner cannot account for it:
 |---|---|
 | Standalone Land receipts | The original Land owner checks the owning TASK and existing PR references. Older records may cite `.runs/land/`; current TASK receipts belong in `tasks/<TASK-ID>/runs/`. Do not rewrite old citations or treat a missing old endpoint as proof of retirement. |
 | Old tool scratch and loose output | The tool or original run owner checks the documented writer, inputs, consumers and whether the entry is the only copy. The repository maintainer locates the owner when it is not known. Age, a cache-like name or a closed TASK is not enough. |
-| Build and Sync recovery | The coordinator opens the exact existing `.runs/build/<TASK-ID>/<run>/` ledger and follows the recorded TASK run and independent report references. Preserve the shared roots and locks; do not pick a run by directory date or move a lock to clear it. |
-| Audit history | The audit evidence owner follows the [run inventory contract](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/harness/pi/RUN_INVENTORY.md). Keep the fixed Build/Sync receipt and session locators it depends on. A scoped audit is separate from a cleanup inventory; do not run its transcript reader as part of cleanup. |
+| Build and Sync recovery | Check the registered checkout, live PR and matching TASK handoffs. Resume only unfinished work. |
+| Audit history | Use available handoffs and independent reports for [Audit Runs](../../skills/audit-runs/SKILL.md). |
 | Local domains and runtime | The original [local-domain supplier](LOCAL_DOMAINS.md#retire-a-worktree-binding) and runtime owner match the exact saved proof to the registry and registered checkout. Old `.runs/local-domain/` evidence is not the live registry. Do not move runtime locators, registration roots or legacy Compose state with this command; use the [runtime retirement procedure](RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task) for those effects. |
 | Independent reports, handoffs and archives | Review, QA, the handoff author and the archive owner preserve their exact evidence and references at their current paths. The command protects the shared roots. |
 
