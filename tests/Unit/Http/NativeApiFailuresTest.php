@@ -69,8 +69,8 @@ final class NativeApiFailuresTest extends TestCase
         } catch (SafeHttpFailure $safe) {
             self::assertSame($status, $safe->status());
             self::assertSame('', $safe->getMessage());
-            self::assertSame($status === 401 ? 'Bearer' : null, $safe->metadata()?->challenge);
-            self::assertSame($status === 405 ? 'GET, HEAD' : null, $safe->metadata()?->allow);
+            self::assertSame($status === 401 ? 'Bearer' : null, $safe->metadata()?->challenge());
+            self::assertSame($status === 405 ? 'GET, HEAD' : null, $safe->metadata()?->allow());
         }
     }
 

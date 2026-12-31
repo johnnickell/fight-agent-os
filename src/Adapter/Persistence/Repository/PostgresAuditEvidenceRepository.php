@@ -6,7 +6,6 @@ namespace App\Adapter\Persistence\Repository;
 
 use App\Domain\Authorization\MembershipEvidenceRepository;
 use App\Domain\Authorization\OperatorMembershipEvidence;
-use App\Domain\Bootstrap\BootstrapEvidence;
 use App\Domain\Invitation\InvitationRoleEvidence;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidence;
@@ -32,7 +31,7 @@ final readonly class PostgresAuditEvidenceRepository implements AuditEvidenceRep
      * @inheritDoc
      */
     public function add(
-        AuditEvidence|BootstrapEvidence|OperatorMembershipEvidence|InvitationRoleEvidence $evidence
+        AuditEvidence|OperatorMembershipEvidence|InvitationRoleEvidence $evidence
     ): void {
         if (!$this->connection->isTransactionActive()) {
             throw new LogicException('Audit evidence requires an enclosing transaction.');
@@ -57,12 +56,10 @@ final readonly class PostgresAuditEvidenceRepository implements AuditEvidenceRep
             ];
         } else {
             $actorId = $evidence->actorId();
-            $bootstrap = $evidence instanceof BootstrapEvidence;
-            $action = $bootstrap ? 'user.bootstrap_completed' : 'user.console_role_assigned';
+            $action = 'user.console_role_assigned';
             $subjectType = 'user';
             $subjectId = $evidence->userId()->toString();
-            // Keep historical facts; new operator confirmations identify their invocation.
-            $context = $evidence instanceof BootstrapEvidence ? (object) [] : [
+            $context = [
                 'role_id'       => $evidence->roleId()->toString(),
                 'result'        => 'membership_confirmed',
                 'invocation_id' => $evidence->invocationId()->toString()

@@ -37,6 +37,7 @@ use App\Domain\Planning\WayfinderTicket\Query\PreviewWayfinderTicketCreation;
 use App\Domain\Planning\WayfinderTicket\WayfinderTicketRepository;
 use App\Domain\Workspace\Project\ProjectRepository;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\DriverManager;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\Common\Adapter\EventSourcing\Dbal\DbalEventStore;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
@@ -59,8 +60,17 @@ return static function (Container $container): void {
     });
     $container->set(EventStore::class, static fn(Container $container): EventStore =>
         new DbalEventStore($container->get(Connection::class), $container->get(EventMapper::class)));
+    $container->set('wayfinder.committed-event-store', static fn(Container $container): EventStore =>
+        new DbalEventStore(
+            DriverManager::getConnection($container->get(Connection::class)->getParams()),
+            $container->get(EventMapper::class)
+        ));
     $container->set(PostgresWayfinderRepository::class, static fn(Container $container): PostgresWayfinderRepository =>
-        new PostgresWayfinderRepository($container->get(Connection::class), $container->get(EventStore::class)));
+        new PostgresWayfinderRepository(
+            $container->get(Connection::class),
+            $container->get(EventStore::class),
+            $container->get('wayfinder.committed-event-store')
+        ));
     $container->set(WayfinderMapRepository::class, static fn(Container $container): WayfinderMapRepository =>
         $container->get(PostgresWayfinderRepository::class));
     $container->set(WayfinderTicketRepository::class, static fn(Container $container): WayfinderTicketRepository =>

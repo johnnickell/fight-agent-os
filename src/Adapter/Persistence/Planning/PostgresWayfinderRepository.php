@@ -37,8 +37,11 @@ final readonly class PostgresWayfinderRepository implements WayfinderMapReposito
     /**
      * Constructs PostgresWayfinderRepository
      */
-    public function __construct(private Connection $connection, private EventStore $eventStore)
-    {
+    public function __construct(
+        private Connection $connection,
+        private EventStore $eventStore,
+        private EventStore $committedEventStore
+    ) {
     }
 
     /**
@@ -137,7 +140,7 @@ SQL, [$projectId->toString()]);
         $lastReference = 0;
         while ($position < $head) {
             $before = $position;
-            foreach ($this->eventStore->readAllAfter($position, 200) as $stored) {
+            foreach ($this->committedEventStore->readAllAfter($position, 200) as $stored) {
                 $position = $stored->globalPosition();
                 if ($position > $head) {
                     break;

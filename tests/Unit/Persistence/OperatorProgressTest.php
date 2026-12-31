@@ -5,11 +5,9 @@ declare(strict_types=1);
 namespace Tests\Unit\Persistence;
 
 use App\Adapter\Persistence\Authorization\PostgresMembershipProgress;
-use App\Adapter\Persistence\Bootstrap\PostgresBootstrapProgress;
 use App\Domain\Authorization\InstallationManagedPolicy;
 use App\Domain\Authorization\OperatorMembershipEvidence;
 use App\Domain\Authorization\TrustedOperator;
-use App\Domain\Bootstrap\Command\BootstrapSuperAdmin;
 use Closure;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
@@ -26,90 +24,6 @@ use PHPUnit\Framework\TestCase;
 final class OperatorProgressTest extends TestCase
 {
     private const string EMAIL = 'participant@example.test';
-
-    /**
-     * Distinguishes absent or wrong targets from an invitation for this bootstrap
-     *
-     * @param array{email: string, state: string}|false $row
-     * @param array{string, string} $invitationAndAssignment
-     */
-    #[DataProvider('unconfirmedTargets')]
-    public function testBootstrapDoesNotAttributeAnotherTarget(array|false $row, array $invitationAndAssignment): void
-    {
-        $command = $this->bootstrap();
-        $connection = $this->snapshot($command->userId(), $row);
-        $connection->expects(self::never())->method('fetchFirstColumn');
-        $connection->expects(self::never())->method('fetchOne');
-
-        $state = (new PostgresBootstrapProgress($connection))->inspect(
-            $command->userId(),
-            $command->email(),
-            $command->operator()
-        );
-
-        self::assertSame('unknown', $state->admission());
-        self::assertSame($invitationAndAssignment, [$state->invitation(), $state->assignment()]);
-        self::assertFalse($state->isComplete());
-    }
-
-    /**
-     * Supplies stored states that do not establish the target pending invitation
-     *
-     * @return iterable<string, array{array{email: string, state: string}|false, array{string, string}}>
-     */
-    public static function unconfirmedTargets(): iterable
-    {
-        yield 'target absent' => [false, ['missing', 'missing']];
-        yield 'email differs' => [
-            ['email' => 'other@example.test', 'state' => 'pending_activation'], ['unknown', 'unknown']
-        ];
-        yield 'already active' => [['email' => self::EMAIL, 'state' => 'active'], ['unknown', 'unknown']];
-    }
-
-    /**
-     * Requires the exact super-admin assignment and the operator's completion audit
-     */
-    #[DataProvider('bootstrapEvidence')]
-    public function testBootstrapRequiresExactRoleAndAudit(bool $extraRole, bool $completed): void
-    {
-        $command = $this->bootstrap();
-        $id = $command->userId()->toString();
-        $connection = $this->snapshot($command->userId(), ['email' => self::EMAIL, 'state' => 'pending_activation']);
-        $roles = [InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID];
-        if ($extraRole) {
-            $roles[] = RoleId::generate()->toString();
-        }
-        $connection->expects(self::once())->method('fetchFirstColumn')
-            ->with(self::anything(), [$id])->willReturn($roles);
-        $connection->expects(self::once())->method('fetchOne')->with(
-            self::anything(),
-            [$command->operator()->auditActorId(), $id, 'user.bootstrap_completed']
-        )->willReturn($completed ? 1 : false);
-
-        $state = (new PostgresBootstrapProgress($connection))->inspect(
-            $command->userId(),
-            $command->email(),
-            $command->operator()
-        );
-
-        self::assertSame('confirmed', $state->invitation());
-        self::assertSame($extraRole ? 'missing' : 'confirmed', $state->assignment());
-        self::assertSame($completed ? 'admitted' : 'unknown', $state->admission());
-        self::assertSame($completed ? 'confirmed' : 'unconfirmed', $state->audit());
-        self::assertSame(!$extraRole && $completed, $state->isComplete());
-    }
-
-    /**
-     * Supplies retained bootstrap evidence and its independent failure modes
-     *
-     * @return iterable<string, array{bool, bool}>
-     */
-    public static function bootstrapEvidence(): iterable
-    {
-        yield 'both requirements retained' => [false, true];
-        yield 'unexpected extra role' => [true, true];
-        yield 'completion audit missing' => [false, false];
-    }
 
     /**
      * Does not report known membership for a missing or different pending target
@@ -140,9 +54,9 @@ final class OperatorProgressTest extends TestCase
      */
     public static function unconfirmedMembershipTargets(): iterable
     {
-        foreach (self::unconfirmedTargets() as $label => [$row]) {
-            yield $label => [$row];
-        }
+        yield 'target absent' => [false];
+        yield 'email differs' => [['email' => 'other@example.test', 'state' => 'pending_activation']];
+        yield 'already active' => [['email' => self::EMAIL, 'state' => 'active']];
     }
 
     /**
@@ -213,14 +127,6 @@ final class OperatorProgressTest extends TestCase
             ->with(self::anything(), [$userId->toString()])->willReturn($row);
 
         return $connection;
-    }
-
-    /**
-     * Builds an independently identified bootstrap request
-     */
-    private function bootstrap(): BootstrapSuperAdmin
-    {
-        return new BootstrapSuperAdmin($this->operator(), EmailAddress::fromString(self::EMAIL), UserId::generate());
     }
 
     /**

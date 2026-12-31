@@ -40,18 +40,21 @@ final readonly class PostgresPermissionRepository implements PermissionRepositor
      */
     public function add(Permission $permission): void
     {
-        $inserted = $this->connection->executeStatement(
-            <<<'SQL'
+        $this->connection->transactional(function () use ($permission): void {
+            $this->referenceFences->holdPermissionReferences();
+            $inserted = $this->connection->executeStatement(
+                <<<'SQL'
 INSERT INTO permissions (id, name, tier, managed, created_at, updated_at)
 VALUES (:id, :name, :tier, :managed, :created_at, :updated_at)
 ON CONFLICT DO NOTHING
 SQL,
-            $this->values($permission),
-            $this->types()
-        );
-        if ($inserted !== 1) {
-            throw new PersistenceConflict('The permission identity or name is already in use.');
-        }
+                $this->values($permission),
+                $this->types()
+            );
+            if ($inserted !== 1) {
+                throw new PersistenceConflict('The permission identity or name is already in use.');
+            }
+        });
     }
 
     /**

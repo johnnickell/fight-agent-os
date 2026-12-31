@@ -28,8 +28,8 @@ final class PublicFailureProjectorTest extends TestCase
         $public = new PublicFailureProjector()->project(new RuntimeException('Private diagnostic'), 401);
 
         self::assertNotNull($public);
-        self::assertSame('Bearer', $public->metadata?->challenge);
-        self::assertNull($public->message);
+        self::assertSame('Bearer', $public->metadata()?->challenge());
+        self::assertNull($public->message());
     }
 
     /**
@@ -42,13 +42,13 @@ final class PublicFailureProjectorTest extends TestCase
         $confirmation = $projector->project(new InvitationConfirmationRequired(), 422);
         $password = $projector->project(new IncorrectCurrentPassword(), 422);
 
-        self::assertSame(['fields' => ['input' => ['Invalid Project input.']]], $project?->data);
+        self::assertSame(['fields' => ['input' => ['Invalid Project input.']]], $project?->data());
         self::assertSame([
             'fields' => ['body.confirm_super_admin' => ['Explicit confirmation is required.']]
-        ], $confirmation?->data);
+        ], $confirmation?->data());
         self::assertSame([
             'fields' => ['body.current_password' => ['Current password is incorrect.']]
-        ], $password?->data);
+        ], $password?->data());
     }
 
     /**
@@ -67,16 +67,16 @@ final class PublicFailureProjectorTest extends TestCase
         self::assertNotNull($issuance);
         self::assertSame(
             'Invitation completion is unconfirmed. Read invitation status before another operation.',
-            $issuance->message
+            $issuance->message()
         );
         self::assertSame([
             'user_id' => $id->toString(), 'assignment' => 'unconfirmed', 'audit' => 'unconfirmed', 'delivery' => null
-        ], $issuance->data);
+        ], $issuance->data());
         self::assertNotNull($recovery);
         self::assertSame(
             'Recovery outcome uncertain. Read invitation status before another operation.',
-            $recovery->message
+            $recovery->message()
         );
-        self::assertNull($recovery->data);
+        self::assertNull($recovery->data());
     }
 }

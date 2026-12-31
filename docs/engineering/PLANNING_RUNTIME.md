@@ -136,18 +136,29 @@ umask 077
 
 Stop other explicit writers before the coordinated snapshot. Preserve the matching service secrets separately,
 record source/schema/image revisions and archive digests, and verify `pg_restore --list` and tar integrity.
-Recovery is into an explicitly selected, stopped, disposable/approved empty target, using the **same pinned
-images and credentials**, never blindly over the live main volumes:
+Keep the source installation's bootstrap history with the backup records. Restore into an explicitly
+selected, stopped, disposable or approved empty target using the **same pinned images and credentials**,
+never over the live main volumes. The database owner sets the target database comment to block
+[first-account bootstrap](SUPER_ADMIN_BOOTSTRAP.md) before loading any data. Keep this comment in place.
+Do not use `pg_restore --create` or replace the fenced database: the fence must survive even when the
+archive has no permanent bootstrap record.
 
 ```sh
-./bin/runtime docker compose exec -T postgres sh -c 'pg_restore --exit-on-error --no-owner -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < /private/backup/postgres.dump
+./bin/runtime docker compose exec -T postgres sh -ec '
+  psql -X -v ON_ERROR_STOP=1 -v target="$POSTGRES_DB" -U "$POSTGRES_USER" -d "$POSTGRES_DB" <<"SQL"
+COMMENT ON DATABASE :"target" IS $$Fight Agent OS: bootstrap blocked by restore$$;
+SQL
+  exec pg_restore --exit-on-error --no-owner -U "$POSTGRES_USER" -d "$POSTGRES_DB"
+' < /private/backup/postgres.dump
 ./bin/runtime docker compose run --rm --no-deps --entrypoint /bin/sh seaweedfs -c 'tar -C /data -xf -' < /private/backup/seaweedfs.tar
 ./bin/database status
 ./bin/up --worktree /absolute/registered/checkout
 ```
 
-A target with existing schema/data is not empty: stop and resolve it before restore. Restore both metadata
-and object bytes from the same quiet interval, then compare known non-sensitive object size/digest through
+A target with existing schema or data is not empty: stop and resolve it before restore. Keep other writers
+stopped until you have verified the restored bootstrap history; an empty table is not proof of fresh
+provisioning. A raw restore that bypasses this procedure is not supported. Restore both metadata and object
+bytes from the same quiet interval, then compare known non-sensitive object size/digest through
 signed S3, database marker/schema and canonical HTTPS/security. Do not delete the source backup until those
 checks pass. A bounded restart probe is not disaster recovery, cross-version restoration, power-loss testing,
 replication, encryption at rest or production backup certification. The TASK records which recovery was actually

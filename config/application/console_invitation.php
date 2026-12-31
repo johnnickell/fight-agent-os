@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Adapter\Console\AddUserRoleCommand;
+use App\Adapter\Console\BootstrapInvitationCommand;
 use App\Adapter\Console\BootstrapSuperAdminCommand;
 use App\Adapter\Console\BootstrapWorkspaceCommand;
 use App\Adapter\Console\CredentialDeliveryCommand;
@@ -102,6 +103,7 @@ return static function (Container $container): void {
         $application->addCommand($container->get(InviteUserCommand::class));
         $application->addCommand($container->get(AddUserRoleCommand::class));
         $application->addCommand($container->get(BootstrapSuperAdminCommand::class));
+        $application->addCommand($container->get(BootstrapInvitationCommand::class));
         $application->addCommand($container->get(BootstrapWorkspaceCommand::class));
         $application->addCommand($container->get(InitialHostCommand::class));
         $application->addCommand($container->get(PruneSessionPresentationCommand::class));
