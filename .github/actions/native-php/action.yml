@@ -1,17 +1,21 @@
 name: Prepare native PHP verification
 description: Install locked PHP tooling, export contract fixtures, and provision the guarded PostgreSQL target
+inputs:
+  coverage:
+    description: Coverage driver for setup-php (xdebug or none)
+    default: xdebug
 
 runs:
   using: composite
   steps:
-    - name: Set up native PHP and coverage
+    - name: Set up native PHP
       uses: shivammathur/setup-php@v2
       with:
         php-version: '8.5'
         extensions: pdo_pgsql, mbstring, dom, xml, xmlwriter, simplexml, sodium
-        coverage: xdebug
+        coverage: ${{ inputs.coverage }}
         tools: composer:v2
-        ini-values: xdebug.mode=off, date.timezone=UTC, memory_limit=512M, zend.assertions=1, error_reporting=E_ALL
+        ini-values: date.timezone=UTC, memory_limit=512M, zend.assertions=1, error_reporting=E_ALL${{ inputs.coverage == 'xdebug' && ', xdebug.mode=off' || '' }}
       env:
         fail-fast: true
     - name: Verify patched native PHP
