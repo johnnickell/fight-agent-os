@@ -255,7 +255,9 @@ removes it immediately after acquiring the lock, before fingerprinting starts. A
 must have matching before/after source snapshots and input fingerprints. Only after its receipt is complete is
 the new pointer atomically published. Input identity that cannot be established disables caching and emits a
 warning while the normal full gate still runs. Identity becoming unknown or changed during a qualified run fails
-that run. `--force` follows the same receipt, stability and publication rules.
+that run. An already-failed build still records source and checks Planning, but skips the final application
+fingerprint and records `inputs_unchanged: null` (not checked). `--force` follows the same receipt, stability
+and publication rules.
 
 A hit verifies the original successful receipt, every recorded phase exit, retained snapshots/logs, the complete
 report tree and required generated application/check outputs. This includes both the packed-consumer report and

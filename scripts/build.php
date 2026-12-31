@@ -236,21 +236,22 @@ try {
             $receipt['result'] = 'fail';
             $exitCode = 1;
         }
-        $afterFingerprint = null;
-        if ($fingerprint !== null) {
+        $receipt['inputs_unchanged'] = null;
+        if ($exitCode === 0 && $fingerprint !== null) {
+            $afterFingerprint = null;
             try {
                 $afterFingerprint = $measure('Final input fingerprint', static fn (): string => $cache->fingerprint());
             } catch (Throwable) {
                 // Known inputs becoming unknown during execution cannot be certified.
             }
+            $receipt['inputs_unchanged'] = $fingerprint === $afterFingerprint;
         }
-        $receipt['inputs_unchanged'] = $fingerprint !== null && $fingerprint === $afterFingerprint;
         if ($planningBefore !== $cache->tree($root.'/planning')) {
             fwrite(STDERR, "Build failed: planning changed after validation.\n");
             $receipt['result'] = 'fail';
             $exitCode = 1;
         }
-        if ($fingerprint !== null && !$receipt['inputs_unchanged']) {
+        if ($receipt['inputs_unchanged'] === false) {
             fwrite(STDERR, "Build failed: installed files or runtime changed during the gate.\n");
             $receipt['result'] = 'fail';
             $exitCode = 1;
@@ -259,7 +260,7 @@ try {
         $receipt['cache_timings'] = $timings;
         $receipt['seconds'] = round(microtime(true) - $started, 3);
         $writeEvidence($run.'/receipt.json', $receipt);
-        if ($exitCode === 0 && $receipt['inputs_unchanged']) {
+        if ($exitCode === 0 && $receipt['inputs_unchanged'] === true) {
             try {
                 $cache->publish($fingerprint, $run);
             } catch (Throwable) {
