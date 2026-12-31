@@ -1,5 +1,5 @@
 name: Native client setup
-description: Install the locked Node, npm, client dependencies and Chromium on the runner
+description: Install the locked Node, npm, client dependencies and headless Chromium on the runner
 runs:
   using: composite
   steps:
@@ -19,4 +19,4 @@ runs:
         cd client
         npm ci --ignore-scripts --no-fund --no-audit
         node scripts/dependencies.mjs record
-        node node_modules/playwright/cli.js install --with-deps chromium
+        node node_modules/playwright/cli.js install --with-deps --only-shell chromium

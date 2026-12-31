@@ -495,7 +495,7 @@ The [PHP setup action](../../.github/actions/native-php/action.yml) prepares PHP
 dependencies and private OpenAPI and validation exports. Its native PostgreSQL fixture uses a non-superuser
 role and guarded test database on loopback. CI does not create a developer stack. The
 [client setup action](../../.github/actions/native-client/action.yml) selects Node and npm from `client/package.json`,
-records the locked installation, and provisions Playwright's Chromium and Ubuntu dependencies. Browser smoke
+records the locked installation, and provisions Playwright's headless Chromium shell and Ubuntu dependencies. Browser smoke
 uses the production assets inspected by the same Frontend job; it does not build them again. The
 [browser smoke runbook](BROWSER_SMOKE.md#explicit-prerequisites-and-isolation) explains the native suppliers,
 disposable TLS and fixture cleanup.
