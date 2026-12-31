@@ -78,5 +78,4 @@ Publisher → Release Manager. Explorer remains; QA Engineer and Hotfix Engineer
 uses these names now. Runtime implementation must preserve stable stored identities and historical labels through
 aliases/versioned mappings rather than rewriting event history or granting new permissions on a rename.
 
-Technical and QA repairs share the Workflow revision-cycle allowance; QA cannot create an unbounded second loop.
-Only persisted blocking findings consume a repair cycle; mechanical evidence reconciliation does not.
+Respect explicit operator limits across Work, Review and QA, including on resume.
