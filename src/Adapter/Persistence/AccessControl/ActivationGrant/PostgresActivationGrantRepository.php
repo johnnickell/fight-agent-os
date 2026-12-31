@@ -185,7 +185,7 @@ SQL
         }
 
         return $this->write(function () use ($predecessor, $terminalPredecessor, $successor, $row): bool {
-            if (!$this->update($terminalPredecessor, $predecessor)) {
+            if (!$this->update($terminalPredecessor, $predecessor, requireUnexpired: $predecessor->isBootstrap())) {
                 return false;
             }
 
@@ -204,7 +204,7 @@ SQL
             return false;
         }
         $previous = ActivationGrantRecords::hydrate($row);
-        if (!$this->terminal($previous) || !$this->validSuccessor($previous, $successor)) {
+        if ($previous->isBootstrap() || !$this->terminal($previous) || !$this->validSuccessor($previous, $successor)) {
             return false;
         }
 
@@ -262,6 +262,7 @@ SQL
     private function validSuccessor(ActivationGrant $previous, ActivationGrant $successor): bool
     {
         return ActivationGrantTransitions::pristine($successor)
+            && $previous->isBootstrap() === $successor->isBootstrap()
             && $previous->getUserId()->equals($successor->getUserId())
             && !$previous->getId()->equals($successor->getId())
             && !$previous->getDelivery()->getId()->equals($successor->getDelivery()->getId());
@@ -283,20 +284,38 @@ SQL
     /**
      * Updates a grant record
      */
-    private function update(ActivationGrant $replacement, ActivationGrant $predecessor): bool
-    {
+    private function update(
+        ActivationGrant $replacement,
+        ActivationGrant $predecessor,
+        bool $requireUnexpired = false
+    ): bool {
         $fields = ActivationGrantRecords::fields($replacement);
         unset(
             $fields['id'],
             $fields['user_id'],
+            $fields['bootstrap'],
             $fields['credential_digest'],
             $fields['expires_at'],
             $fields['delivery_id']
         );
 
-        return $this->connection->update('activation_grants', $fields, [
-            'id' => $predecessor->getId()->toString(), 'revision' => $predecessor->getRevision()
-        ]) === 1;
+        $id = $predecessor->getId()->toString();
+        $revision = $predecessor->getRevision();
+        if (!$requireUnexpired) {
+            return $this->connection->update('activation_grants', $fields, [
+                'id' => $id, 'revision' => $revision
+            ]) === 1;
+        }
+
+        $update = $this->connection->createQueryBuilder()->update('activation_grants')
+            ->where('id = :id', 'revision = :expected_revision', 'expires_at > clock_timestamp()')
+            ->setParameter('id', $id)
+            ->setParameter('expected_revision', $revision);
+        foreach ($fields as $column => $value) {
+            $update->set($column, $update->createNamedParameter($value));
+        }
+
+        return $update->executeStatement() === 1;
     }
 
     /**

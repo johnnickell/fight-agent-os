@@ -7,7 +7,6 @@ namespace Tests\Unit\Persistence;
 use App\Adapter\Persistence\Repository\PostgresAuditEvidenceRepository;
 use App\Domain\Authorization\OperatorMembershipEvidence;
 use App\Domain\Authorization\TrustedOperator;
-use App\Domain\Bootstrap\BootstrapEvidence;
 use App\Domain\Invitation\InvitationMode;
 use App\Domain\Invitation\InvitationRoleEvidence;
 use DateTimeImmutable;
@@ -27,7 +26,6 @@ use Fight\Common\Domain\Value\Identifier\Uuid;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use stdClass;
 
 /**
  * Protects the audit record sent to storage without substituting for PostgreSQL transaction checks
@@ -65,24 +63,24 @@ final class AuditRecordProjectionTest extends TestCase
     /**
      * Keeps owned operator attribution and the existing narrow membership facts
      *
-     * @phpstan-param array<string, mixed>|stdClass $facts
+     * @phpstan-param array<string, mixed> $facts
      */
     #[DataProvider('ownedEvidence')]
     public function testOwnedEvidencePreservesHistoryShape(
-        BootstrapEvidence|OperatorMembershipEvidence|InvitationRoleEvidence $evidence,
+        OperatorMembershipEvidence|InvitationRoleEvidence $evidence,
         string $actor,
         string $action,
         UserId $target,
-        array|stdClass $facts
+        array $facts
     ): void {
         $this->assertAppend($evidence, $actor, $action, 'user', $target->toString(), $facts);
     }
 
     /**
-     * Supplies the three distinct owned audit outcomes
+     * Supplies the distinct owned audit outcomes
      *
-     * @return iterable<string, array{BootstrapEvidence|OperatorMembershipEvidence|InvitationRoleEvidence, string,
-     *     string, UserId, array<string, mixed>|stdClass}>
+     * @return iterable<string, array{OperatorMembershipEvidence|InvitationRoleEvidence, string,
+     *     string, UserId, array<string, mixed>}>
      */
     public static function ownedEvidence(): iterable
     {
@@ -91,10 +89,6 @@ final class AuditRecordProjectionTest extends TestCase
         $target = UserId::generate();
         $role = RoleId::generate();
         $invocationId = Uuid::comb();
-        yield 'bootstrap' => [
-            BootstrapEvidence::completed(new TrustedOperator($operator, 'bootstrap:'.$id), $target),
-            'bootstrap:'.$id, 'user.bootstrap_completed', $target, new stdClass()
-        ];
         yield 'console' => [
             OperatorMembershipEvidence::membershipConfirmed(
                 new TrustedOperator($operator, 'console:'.$id),
@@ -146,15 +140,15 @@ final class AuditRecordProjectionTest extends TestCase
     /**
      * Asserts the append's public storage arguments, not SQL or transaction effects
      *
-     * @phpstan-param array<string, mixed>|stdClass $facts
+     * @phpstan-param array<string, mixed> $facts
      */
     private function assertAppend(
-        AuditEvidence|BootstrapEvidence|OperatorMembershipEvidence|InvitationRoleEvidence $evidence,
+        AuditEvidence|OperatorMembershipEvidence|InvitationRoleEvidence $evidence,
         string $actor,
         string $action,
         string $subjectType,
         string $subjectId,
-        array|stdClass $facts
+        array $facts
     ): void {
         $connection = $this->createMock(Connection::class);
         $connection->method('isTransactionActive')->willReturn(true);

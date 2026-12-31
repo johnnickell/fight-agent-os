@@ -3,9 +3,8 @@
 declare(strict_types=1);
 
 use App\Adapter\Console\SafeConsoleApplication;
-use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Symfony\Component\Console\Input\ArrayInput;
-use Symfony\Component\Console\Output\NullOutput;
+use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
 use Symfony\Component\Mailer\Transport\Smtp\SmtpTransport;
 
@@ -23,10 +22,18 @@ if (getenv('BROWSER_SMOKE_NATIVE') === '1') {
 }
 $application = $container->get(SafeConsoleApplication::class);
 $application->setAutoExit(false);
+$output = new BufferedOutput();
+$status = $application->run(new ArrayInput([
+    'command'   => 'access:bootstrap:admin',
+    'email'     => 'browser-smoke@example.test',
+    '--confirm' => true
+]), $output);
+if ($status !== 0) {
+    fwrite(STDERR, $output->fetch());
+    exit($status);
+}
 exit($application->run(new ArrayInput([
-    'command'             => 'user:bootstrap-super-admin',
-    '--internal'          => true,
-    '--confirm-bootstrap' => true,
-    '--operator'          => UserId::generate()->toString(),
-    '--email'             => 'browser-smoke@example.test'
-]), new NullOutput()));
+    'command'    => 'credential:delivery',
+    'operation'  => 'run',
+    '--internal' => true
+]), $output));

@@ -267,8 +267,8 @@ SQL,
             && $left->getExpiredAt() == $right->getExpiredAt()
             && $left->getRevision() === $right->getRevision()
             && $left->getEmailChangeReservationRevision() === $right->getEmailChangeReservationRevision()
-            && $left->getRequestOrigin()->requesterId->equals($right->getRequestOrigin()->requesterId)
-            && $left->getRequestOrigin()->oldMailbox === $right->getRequestOrigin()->oldMailbox
+            && $left->getRequestOrigin()->getRequesterId()->equals($right->getRequestOrigin()->getRequesterId())
+            && $left->getRequestOrigin()->getOldMailbox() === $right->getRequestOrigin()->getOldMailbox()
             && $left->getDelivery()->sameStateAs($right->getDelivery());
     }
 

@@ -42,8 +42,8 @@ final class EmailChangeGrantRecords
 
         return [
             'email_change_reservation_revision' => $grant->getEmailChangeReservationRevision(),
-            'requester_id'                      => $requestOrigin->requesterId->toString(),
-            'old_mailbox'                       => $requestOrigin->oldMailbox,
+            'requester_id'                      => $requestOrigin->getRequesterId()->toString(),
+            'old_mailbox'                       => $requestOrigin->getOldMailbox(),
             'id'                                => $grant->getId()->toString(),
             'user_id'                           => $grant->getUserId()->toString(),
             'credential_digest'                 => $grant->getCredentialHash(),

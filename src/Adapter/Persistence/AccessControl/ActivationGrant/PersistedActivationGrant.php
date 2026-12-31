@@ -30,8 +30,20 @@ final class PersistedActivationGrant extends ActivationGrant
         ActivationDelivery $delivery,
         ?DateTimeImmutable $consumedAt,
         ?DateTimeImmutable $revokedAt,
-        int $revision
+        int $revision,
+        bool $bootstrap = false
     ): self {
-        return new self($origin, $id, $userId, $digest, $expiresAt, $delivery, $consumedAt, $revokedAt, $revision);
+        return new self(
+            $origin,
+            $id,
+            $userId,
+            $digest,
+            $expiresAt,
+            $delivery,
+            $consumedAt,
+            $revokedAt,
+            $revision,
+            $bootstrap
+        );
     }
 }

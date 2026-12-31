@@ -533,6 +533,71 @@ final class PostgresActivationGrantRepositoryTest extends TestCase
     }
 
     /**
+     * Requires the bootstrap predecessor update itself to enforce stored expiry
+     */
+    #[DataProvider('bootstrapExpiry')]
+    public function testBootstrapReplacementUsesStoredExpiry(int $updated): void
+    {
+        $grant = $this->grant(bootstrap: true);
+        $terminal = $grant->revoke($this->now()->modify('+1 minute'));
+        $successor = $this->grant($grant->getUserId(), bootstrap: true);
+        $connection = $this->connection($grant->getUserId());
+        $connection->method('getDatabasePlatform')->willReturn(new PostgreSQLPlatform());
+        $connection->method('createQueryBuilder')->willReturnCallback(
+            static fn (): QueryBuilder => new QueryBuilder($connection)
+        );
+        $connection->expects(self::once())->method('fetchAssociative')->with(self::stringContains('FOR UPDATE'))
+            ->willReturn(ActivationGrantRecords::fields($grant) + ['generation' => 0]);
+        $connection->expects(self::never())->method('update');
+        $connection->expects(self::once())->method('executeStatement')->with(
+            self::callback(static function (string $sql): bool {
+                self::assertStringStartsWith('UPDATE activation_grants SET ', $sql);
+                self::assertStringContainsString('id = :id', $sql);
+                self::assertStringContainsString('revision = :expected_revision', $sql);
+                self::assertStringContainsString('expires_at > clock_timestamp()', $sql);
+
+                return true;
+            }),
+            self::callback(static function (array $parameters) use ($grant): bool {
+                self::assertSame($grant->getId()->toString(), $parameters['id']);
+                self::assertSame($grant->getRevision(), $parameters['expected_revision']);
+
+                return true;
+            })
+        )->willReturn($updated);
+        $connection->expects(self::exactly($updated))->method('insert')->willReturn(1);
+
+        self::assertSame($updated === 1, new PostgresActivationGrantRepository($connection)->replaceWithSuccessor(
+            $grant,
+            $terminal,
+            $successor
+        ));
+    }
+
+    /**
+     * Supplies matching and expired predecessor updates
+     *
+     * @return iterable<string, array{int}>
+     */
+    public static function bootstrapExpiry(): iterable
+    {
+        yield 'still valid' => [1];
+        yield 'expired' => [0];
+    }
+
+    /**
+     * Refuses storage rows missing a trustworthy bootstrap marker
+     */
+    public function testMissingBootstrapMarkerFailsClosed(): void
+    {
+        $row = ActivationGrantRecords::fields($this->grant());
+        unset($row['bootstrap']);
+
+        $this->expectException(LogicException::class);
+        ActivationGrantRecords::hydrate($row);
+    }
+
+    /**
      * Isolates the connection while keeping the actual owner and grant fence checks
      */
     private function connection(UserId $owner): Connection&MockObject
@@ -554,7 +619,7 @@ final class PostgresActivationGrantRepositoryTest extends TestCase
     /**
      * Issues synthetic material for an invitation
      */
-    private function grant(?UserId $owner = null): ActivationGrant
+    private function grant(?UserId $owner = null, bool $bootstrap = false): ActivationGrant
     {
         return ActivationGrant::issue(
             ActivationOrigin::PRIVATE_INVITATION,
@@ -563,7 +628,8 @@ final class PostgresActivationGrantRepositoryTest extends TestCase
             $this->now(),
             $this->now()->modify('+1 hour'),
             EmailAddress::fromString('invite@example.test'),
-            'synthetic-encrypted-material'
+            'synthetic-encrypted-material',
+            bootstrap: $bootstrap
         );
     }
 

@@ -65,14 +65,8 @@ final class Scenario
         Native::run([$root.'/bin/up', '--worktree', $checkout], $root, $environment, capture: true);
         $tool(['validations', 'export']);
         $tool(['validations', 'check']);
-        $result = json_decode($tool([
-            'console', 'user:bootstrap-super-admin', '--internal', '--confirm-bootstrap',
-            '--operator='.Native::uuid(), '--email=human-qa@example.test'
-        ], true), true, flags: JSON_THROW_ON_ERROR);
-        Native::require(
-            ($result['status'] ?? null) === 'bootstrap_complete',
-            'Synthetic bootstrap incomplete; inspect isolated state'
-        );
+        $tool(['console', 'access:bootstrap:admin', 'human-qa@example.test', '--confirm'], true);
+        $tool(['console', 'credential:delivery', 'run', '--internal'], true);
 
         // The mailbox response contains activation material. Never stream or report it.
         $mailbox = static function (string $path) use ($installation, $checkout, $environment): array {

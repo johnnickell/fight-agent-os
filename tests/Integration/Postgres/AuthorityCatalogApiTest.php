@@ -1095,10 +1095,8 @@ SQL);
             $this->connection,
             new AuthorizationReferenceFences($this->connection)
         );
-        $this->connection->transactional(function () use ($roleRepository, $role, $permission): void {
-            $roleRepository->add($role);
-            $this->container->get(PermissionRepository::class)->add($permission);
-        });
+        $this->container->get(PermissionRepository::class)->add($permission);
+        $this->connection->transactional(fn() => $roleRepository->add($role));
         $committed = $role->getRevision()->next();
         $eventDispatcher = $this->createMock(EventDispatcher::class);
         $eventDispatcher->expects(self::once())->method('trigger')->willReturnCallback(

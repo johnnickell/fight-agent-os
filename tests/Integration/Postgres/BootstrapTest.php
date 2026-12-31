@@ -6,59 +6,31 @@ namespace Tests\Integration\Postgres;
 
 use App\Adapter\Console\SafeConsoleApplication;
 use App\Adapter\Persistence\Guard\DatabaseTargetGuard;
-use App\Application\Bootstrap\IncompleteBootstrap;
 use App\Domain\Authorization\InstallationManagedPolicy;
-use App\Domain\Authorization\TrustedOperator;
-use App\Domain\Bootstrap\BootstrapProgress;
-use App\Domain\Bootstrap\BootstrapState;
-use App\Domain\Bootstrap\Command\BootstrapSuperAdmin;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Tools\DsnParser;
-use Fight\AccessControl\Application\AccessControl\ActivationGrant\Service\ActivationCredentialGenerator;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryOutcome;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryProvider;
-use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
-use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationCredential;
-use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\DeliverUserInvitation;
-use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidence;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryId;
 use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
-use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\Query\FindDueCredentialDeliveries;
-use Fight\AccessControl\Domain\AccessControl\User\Event\RoleAssignedToUser;
-use Fight\AccessControl\Domain\AccessControl\User\Event\UserInvited;
+use Fight\AccessControl\Domain\AccessControl\User\User;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
-use Fight\Common\Application\Messaging\Command\CommandBus;
-use Fight\Common\Application\Messaging\Command\CommandFilter;
-use Fight\Common\Application\Messaging\Event\EventDispatcher;
-use Fight\Common\Application\Messaging\Query\QueryBus;
+use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
-use Fight\Common\Application\Service\Container;
-use Fight\Common\Domain\Messaging\Command\CommandMessage;
-use Fight\Common\Domain\Messaging\Event\AllEvents;
-use Fight\Common\Domain\Messaging\Event\EventMessage;
-use Fight\Common\Domain\Utility\ClassName;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use RuntimeException;
-use Symfony\Component\Console\Input\ArgvInput;
-use Symfony\Component\Console\Output\BufferedOutput;
-use Symfony\Component\Console\Output\ConsoleOutput;
-use Tests\Support\AccessClock;
+use Symfony\Component\Console\Tester\ApplicationTester;
+use Symfony\Component\Process\Process;
 
 /**
- * Proves manual bootstrap admission and independent package commits
+ * Exercises native bootstrap and exact-generation recovery on guarded PostgreSQL
  */
 final class BootstrapTest extends TestCase
 {
     private Connection $connection;
-    private Container $container;
-    private AccessClock $clock;
     private string|false $previousDeliveryKey;
-    private int $providerCalls = 0;
-    /** @var list<array<string, mixed>> */
-    private array $events = [];
 
     /**
      * @inheritDoc
@@ -66,7 +38,6 @@ final class BootstrapTest extends TestCase
     protected function setUp(): void
     {
         $this->previousDeliveryKey = getenv('APP_CREDENTIAL_DELIVERY_KEY');
-        // Fresh containers and real child processes share only this fixture-owned ephemeral key.
         putenv('APP_CREDENTIAL_DELIVERY_KEY='.bin2hex(random_bytes(32)));
         $url = (string) getenv('TEST_DATABASE_URL');
         $guard = new DatabaseTargetGuard(explode(',', (string) getenv('TEST_DATABASE_ALLOWED_HOST')));
@@ -76,14 +47,12 @@ final class BootstrapTest extends TestCase
         ]))->parse($url));
         $guard->assertConnected($this->connection, $expected);
         $this->connection->executeStatement(
-            'TRUNCATE installation_bootstrap, users, roles, permissions, audit_evidence CASCADE'
+            'TRUNCATE super_admin_bootstrap, users, roles, permissions, audit_evidence CASCADE'
         );
-        $this->clock = new AccessClock(new DateTimeImmutable('2026-10-15T12:00:00Z'));
-        $this->container = $this->newContainer();
     }
 
     /**
-     * Restores fixture-owned environment and removes only owned failure injections
+     * @inheritDoc
      */
     protected function tearDown(): void
     {
@@ -92,459 +61,172 @@ final class BootstrapTest extends TestCase
         } else {
             putenv('APP_CREDENTIAL_DELIVERY_KEY='.$this->previousDeliveryKey);
         }
-        if (!isset($this->connection)) {
-            return;
+        if (isset($this->connection)) {
+            $this->connection->executeStatement('TRUNCATE super_admin_bootstrap, users, roles, permissions CASCADE');
+            $this->connection->close();
         }
-        if ($this->connection->isTransactionActive()) {
-            $this->connection->rollBack();
-        }
-        foreach (['users', 'user_role_assignments', 'audit_evidence', 'activation_grants'] as $table) {
-            $this->connection->executeStatement(
-                'ALTER TABLE '.$table.' DROP CONSTRAINT IF EXISTS bootstrap_test_abort'
-            );
-        }
-        $this->connection->close();
     }
 
     /**
-     * Establishes an attributed pending elevation after early delivery and retains recoverable package work
+     * Keeps bootstrap closed on an empty database fenced by restore
      */
-    public function testSuccessAndRecoverableDelivery(): void
+    public function testRestoreFenceRefusesBootstrapOnEmptyDatabase(): void
     {
-        $command = $this->command();
-        self::assertTrue($this->bootstrap($command)->isComplete());
-        $user = $this->connection->fetchAssociative('SELECT * FROM users');
-        self::assertIsArray($user);
-        self::assertSame((string) $command->userId(), $user['id']);
-        self::assertSame('pending_activation', $user['state']);
-        self::assertNull($user['password_hash']);
-        self::assertSame([InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID], $this->connection->fetchFirstColumn(
-            'SELECT role_id FROM user_role_assignments'
-        ));
-        $grant = $this->connection->fetchAssociative('SELECT * FROM activation_grants');
-        self::assertIsArray($grant);
-        self::assertEquals($this->clock->now()->modify('+7 days'), new DateTimeImmutable($grant['expires_at']));
-        self::assertSame('retry_pending', $grant['delivery_status']);
-        self::assertSame(1, $this->providerCalls);
-        $audit = $this->connection->fetchAllAssociative(
-            'SELECT actor_id, action, subject_id, context FROM audit_evidence ORDER BY action'
-        );
-        self::assertSame([
-            'user.bootstrap_completed', 'user.invitation_delivery.failed', 'user.invited', 'user.role_assigned'
-        ], array_column($audit, 'action'));
-        foreach ($audit as $row) {
-            self::assertSame((string) $command->userId(), $row['subject_id']);
-            $context = json_decode($row['context'], true, flags: JSON_THROW_ON_ERROR);
-            if ($row['action'] === 'user.bootstrap_completed') {
-                self::assertSame([], $context);
-                self::assertSame('bootstrap:'.$command->operator()->operatorId(), $row['actor_id']);
-                continue;
-            }
-            self::assertInstanceOf(SystemId::class, AuditEvidence::fromArray($context)->actorId());
-            self::assertSame(SystemId::generate()->toString(), $row['actor_id']);
-        }
-        foreach ($this->events as $event) {
-            self::assertSame('system', $event['actor_kind']);
-            self::assertSame(SystemId::generate()->toString(), $event['actor_id']);
-        }
-        self::assertSame('refused', $this->bootstrap($this->command())->admission());
-        self::assertSame(1, (int) $this->connection->fetchOne('SELECT count(*) FROM users'));
-
-        $this->clock->time = $this->clock->now()->modify('+1 minute');
-        $worker = $this->newContainer();
-        $due = $worker->get(QueryBus::class)->fetch(new FindDueCredentialDeliveries($this->clock->now(), 10));
-        self::assertCount(1, $due);
-        self::assertSame($grant['delivery_id'], $due[0]->getDeliveryId()->toString());
-        $worker->get(CommandBus::class)->execute(new DeliverUserInvitation(
-            SystemId::generate(),
-            $command->userId(),
-            $due[0]->getDeliveryId()
-        ));
-        self::assertSame(2, $this->providerCalls);
-    }
-
-    /**
-     * Retains independently committed steps and admits a later manual request only without Super Admin
-     */
-    #[DataProvider('failures')]
-    public function testIndependentFailures(string $table, string $check, int $users, int $assignments): void
-    {
+        $name = $this->connection->fetchOne('SELECT current_database()');
+        self::assertIsString($name);
+        $database = $this->connection->quoteIdentifier($name);
         $this->connection->executeStatement(
-            'ALTER TABLE '.$table.' ADD CONSTRAINT bootstrap_test_abort CHECK ('.$check.')'
+            "COMMENT ON DATABASE $database IS 'Fight Agent OS: bootstrap blocked by restore'"
         );
-        $state = $this->bootstrap($this->command());
-        self::assertFalse($state->isComplete());
-        self::assertSame('admitted', $state->admission());
-        self::assertSame($users === 0 ? 'missing' : 'confirmed', $state->invitation());
-        self::assertSame($assignments === 0 ? 'missing' : 'confirmed', $state->assignment());
-        self::assertSame('unconfirmed', $state->audit());
-        self::assertSame($users, (int) $this->connection->fetchOne('SELECT count(*) FROM activation_grants'));
-        $before = $this->connection->fetchAllAssociative('SELECT * FROM activation_grants');
-        $this->connection->executeStatement('ALTER TABLE '.$table.' DROP CONSTRAINT bootstrap_test_abort');
-        $this->container = $this->newContainer();
-        // Same email is a normal conflict, not automatic resend/resume of a retained invitation.
-        $retry = $this->bootstrap($this->command());
-        self::assertSame($assignments === 0 ? 'admitted' : 'refused', $retry->admission());
-        self::assertSame($users === 0, $retry->isComplete());
-        if ($users !== 0) {
-            self::assertSame($before, $this->connection->fetchAllAssociative('SELECT * FROM activation_grants'));
-        }
-    }
-
-    /**
-     * Supplies real database failures at the invitation, assignment and separate audit boundaries
-     *
-     * @return iterable<array{string, string, int, int}>
-     */
-    public static function failures(): iterable
-    {
-        yield ['users', 'FALSE', 0, 0];
-        yield ['user_role_assignments', 'FALSE', 1, 0];
-        yield ['audit_evidence', "action <> 'user.bootstrap_completed'", 1, 1];
-        yield ['activation_grants', 'FALSE', 0, 0];
-    }
-
-    /**
-     * Allows a fresh manual target after partial failure without changing retained invitations or historical evidence
-     */
-    public function testPartialAttemptAndHistoricalClaimDoNotBlockFreshProcess(): void
-    {
-        $old = $this->command();
-        $this->connection->insert('installation_bootstrap', [
-            'singleton'   => true,
-            'operator_id' => $old->operator()->operatorId()->toString(),
-            'target_id'   => (string) $old->userId(),
-            'email'       => 'historical@example.test'
-        ]);
-        $this->connection->insert('audit_evidence', [
-            'actor_id'     => $old->operator()->auditActorId(),
-            'action'       => 'user.bootstrap_claimed',
-            'subject_id'   => (string) $old->userId(),
-            'subject_type' => 'user',
-            'context'      => '{}'
-        ]);
-        $history = $this->connection->fetchAllAssociative('SELECT * FROM installation_bootstrap');
-        $audit = $this->connection->fetchAssociative(
-            "SELECT * FROM audit_evidence WHERE action = 'user.bootstrap_claimed'"
-        );
-        $this->connection->executeStatement(
-            'ALTER TABLE user_role_assignments ADD CONSTRAINT bootstrap_test_abort CHECK (FALSE)'
-        );
-        $first = $this->command();
-        self::assertSame('missing', $this->bootstrap($first)->assignment());
-        $grant = $this->connection->fetchAssociative(
-            'SELECT * FROM activation_grants WHERE user_id = ?',
-            [(string) $first->userId()]
-        );
-        $this->connection->executeStatement('ALTER TABLE user_role_assignments DROP CONSTRAINT bootstrap_test_abort');
-        $environment = getenv();
-        $environment['APP_ENV'] = 'test';
-        $environment['DATABASE_URL'] = (string) getenv('TEST_DATABASE_URL');
-        $process = proc_open([
-            PHP_BINARY, dirname(__DIR__, 3).'/scripts/console.php', 'user:bootstrap-super-admin',
-            '--internal', '--confirm-bootstrap', '--operator='.UserId::generate(), '--email=fresh@example.test'
-        ], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, env_vars: $environment);
-        self::assertIsResource($process);
-        fclose($pipes[0]);
-        $stdout = stream_get_contents($pipes[1]);
-        $stderr = stream_get_contents($pipes[2]);
-        fclose($pipes[1]);
-        fclose($pipes[2]);
-        self::assertSame(0, proc_close($process), $stderr);
-        self::assertSame('bootstrap_complete', json_decode($stdout, true)['status']);
-        self::assertSame('', $stderr);
-        self::assertSame(2, (int) $this->connection->fetchOne('SELECT count(*) FROM users'));
-        self::assertSame($grant, $this->connection->fetchAssociative(
-            'SELECT * FROM activation_grants WHERE user_id = ?',
-            [(string) $first->userId()]
-        ));
-        self::assertSame($history, $this->connection->fetchAllAssociative('SELECT * FROM installation_bootstrap'));
-        self::assertSame($audit, $this->connection->fetchAssociative(
-            "SELECT * FROM audit_evidence WHERE action = 'user.bootstrap_claimed'"
-        ));
-    }
-
-    /**
-     * Inspects committed invitation or assignment after a package postcommit event exception
-     */
-    #[DataProvider('eventFailures')]
-    public function testPostcommitFailure(string $event, string $assignment): void
-    {
-        $this->container->get(EventDispatcher::class)->addHandler(
-            ClassName::underscore($event),
-            static function (): never {
-                throw new RuntimeException('SQL password=private-event-marker https://private/credential');
-            }
-        );
-        $state = $this->bootstrap($this->command());
-        self::assertSame('confirmed', $state->invitation());
-        self::assertSame($assignment, $state->assignment());
-        self::assertSame('unconfirmed', $state->audit());
-        self::assertFalse($state->isComplete());
-        self::assertSame(1, (int) $this->connection->fetchOne('SELECT count(*) FROM activation_grants'));
-    }
-
-    /**
-     * Supplies both independently committed business event boundaries
-     *
-     * @return iterable<array{class-string, string}>
-     */
-    public static function eventFailures(): iterable
-    {
-        yield [UserInvited::class, 'missing'];
-        yield [RoleAssignedToUser::class, 'confirmed'];
-    }
-
-    /**
-     * Counts existing assignments regardless of target lifecycle
-     */
-    #[DataProvider('lifecycles')]
-    public function testPriorAssignment(string $state): void
-    {
-        $command = $this->command();
-        self::assertTrue($this->bootstrap($command)->isComplete());
-        $this->connection->executeStatement('UPDATE users SET state = ?, password_hash = ? WHERE id = ?', [
-            $state, $state === 'pending_activation' ? null : password_hash(bin2hex(random_bytes(16)), PASSWORD_BCRYPT),
-            (string) $command->userId()
-        ]);
-        $this->container = $this->newContainer();
-        self::assertSame('refused', $this->bootstrap($this->command())->admission());
-        self::assertSame(1, (int) $this->connection->fetchOne('SELECT count(*) FROM users'));
-    }
-
-    /**
-     * Supplies authoritative assignment lifecycle classes
-     *
-     * @return iterable<array{string}>
-     */
-    public static function lifecycles(): iterable
-    {
-        foreach (['pending_activation', 'active', 'disabled', 'deleted'] as $state) {
-            yield [$state];
-        }
-    }
-
-    /**
-     * Retains originating state through independent delivery bookkeeping failure and later normal recovery
-     */
-    #[DataProvider('deliveryFailures')]
-    public function testDeliveryTransactionFailure(string $check, string $status, int $calls): void
-    {
-        $this->connection->executeStatement(
-            'ALTER TABLE activation_grants ADD CONSTRAINT bootstrap_test_abort CHECK ('.$check.')'
-        );
-        $state = $this->bootstrap($this->command());
-        self::assertSame('confirmed', $state->invitation());
-        self::assertSame('missing', $state->assignment());
-        self::assertSame($status, $this->connection->fetchOne('SELECT delivery_status FROM activation_grants'));
-        self::assertSame($calls, $this->providerCalls);
-        $this->connection->executeStatement('ALTER TABLE activation_grants DROP CONSTRAINT bootstrap_test_abort');
-        $this->clock->time = $this->clock->now()->modify('+6 minutes');
-        $worker = $this->newContainer();
-        $due = $worker->get(QueryBus::class)->fetch(new FindDueCredentialDeliveries($this->clock->now(), 10));
-        self::assertCount(1, $due);
-        $worker->get(CommandBus::class)->execute(new DeliverUserInvitation(
-            SystemId::generate(),
-            $due[0]->getUserId(),
-            $due[0]->getDeliveryId()
-        ));
-        self::assertSame('retry_pending', $this->connection->fetchOne('SELECT delivery_status FROM activation_grants'));
-    }
-
-    /**
-     * Supplies independent package delivery claim and outcome failures
-     *
-     * @return iterable<array{string, string, int}>
-     */
-    public static function deliveryFailures(): iterable
-    {
-        yield ["delivery_status <> 'claimed'", 'pending', 0];
-        yield ["delivery_status <> 'retry_pending'", 'claimed', 1];
-    }
-
-    /**
-     * Keeps actual Console output, events and audit free of credential/provider diagnostics
-     */
-    public function testConsoleRedaction(): void
-    {
-        $output = new BufferedOutput();
-        self::assertSame(0, $this->container->get(SafeConsoleApplication::class)->run(new ArgvInput([
-            'console', 'user:bootstrap-super-admin', '--internal', '--confirm-bootstrap',
-            '--operator='.UserId::generate(), '--email=console@example.test', '-vvv'
-        ]), $output));
-        $text = $output->fetch();
-        self::assertSame('bootstrap_complete', json_decode($text, true)['status']);
-        $safe = $text.json_encode([
-            $this->events, $this->connection->fetchAllAssociative('SELECT * FROM audit_evidence')
-        ], JSON_THROW_ON_ERROR);
-        $grant = $this->connection->fetchAssociative('SELECT * FROM activation_grants');
-        self::assertIsArray($grant);
-        foreach (
-            ['bootstrap-private-credential-marker', 'private-provider-marker', 'Authorization:',
-            'https://private/credential', $grant['credential_digest'], $grant['delivery_ciphertext']] as $marker
-        ) {
-            self::assertIsString($marker);
-            self::assertNotSame('', $marker);
-            self::assertStringNotContainsString($marker, $safe);
-        }
-    }
-
-    /**
-     * Reports unknown admission when a configured filter skips the bootstrap handler
-     */
-    public function testOuterFilterVetoDoesNotConfirmAdmission(): void
-    {
-        self::assertTrue($this->bootstrap($this->command())->isComplete());
-        $tables = ['users', 'roles', 'permissions', 'user_role_assignments', 'activation_grants', 'audit_evidence'];
-        $counts = fn(): array => array_map(
-            fn(string $table): int => (int) $this->connection->fetchOne('SELECT count(*) FROM '.$table),
-            $tables
-        );
-        $before = $counts();
-        $events = $this->events;
-        $providerCalls = $this->providerCalls;
-        $filter = $this->createStub(CommandFilter::class);
-        $filter->method('process')->willReturnCallback(static function (CommandMessage $message, callable $next): void {
-            if (!$message->payload() instanceof BootstrapSuperAdmin) {
-                $next($message);
-            }
-        });
-        $this->container->get('messaging.command.bus')->addFilter($filter);
-        $stdout = new BufferedOutput();
-        $stderr = new BufferedOutput();
-        $output = $this->createStub(ConsoleOutput::class);
-        $output->method('write')->willReturnCallback($stdout->write(...));
-        $output->method('writeln')->willReturnCallback($stdout->writeln(...));
-        $output->method('getErrorOutput')->willReturn($stderr);
-        self::assertSame(1, $this->container->get(SafeConsoleApplication::class)->run(new ArgvInput([
-            'console', 'user:bootstrap-super-admin', '--internal', '--confirm-bootstrap',
-            '--operator='.UserId::generate(), '--email=skipped@example.test'
-        ]), $output));
-        self::assertSame('', $stdout->fetch());
-        $result = json_decode($stderr->fetch(), true, flags: JSON_THROW_ON_ERROR);
-        self::assertSame('partial_or_uncertain', $result['status']);
-        self::assertSame('unknown', $result['admission']);
-        self::assertSame('missing', $result['invitation']);
-        self::assertSame('missing', $result['assignment']);
-        self::assertSame('unconfirmed', $result['audit']);
-        self::assertArrayNotHasKey('user_id', $result);
-        self::assertSame($before, $counts());
-        self::assertSame($events, $this->events);
-        self::assertSame($providerCalls, $this->providerCalls);
-    }
-
-    /**
-     * Confirms durable completion after acknowledgement loss without replaying mutations
-     */
-    public function testLostCompletionAcknowledgement(): void
-    {
-        $actual = $this->container->get(TransactionalUnitOfWork::class);
-        $transactionalUnitOfWork = $this->createStub(TransactionalUnitOfWork::class);
-        $transactionalUnitOfWork->method('isClosed')->willReturnCallback($actual->isClosed(...));
-        $transactionalUnitOfWork->method('commitTransactional')->willReturnCallback(function (callable $write) use (
-            $actual
-        ): mixed {
-            $result = $actual->commitTransactional($write);
-            if ($this->connection->fetchOne("SELECT 1 FROM audit_evidence WHERE action = 'user.bootstrap_completed'")) {
-                throw new RuntimeException('private-acknowledgement-marker');
-            }
-
-            return $result;
-        });
-        $this->container->set(
-            TransactionalUnitOfWork::class,
-            static fn(): TransactionalUnitOfWork => $transactionalUnitOfWork
-        );
-        self::assertTrue($this->bootstrap($this->command())->isComplete());
-        self::assertSame(1, (int) $this->connection->fetchOne(
-            "SELECT count(*) FROM audit_evidence WHERE action = 'user.bootstrap_completed'"
-        ));
-    }
-
-    /**
-     * Inspects missing or changed target facts without inventing completion
-     */
-    public function testSafeInspection(): void
-    {
-        $command = $this->command();
-        $bootstrapProgress = $this->container->get(BootstrapProgress::class);
-        $userId = $command->userId();
-        $email = $command->email();
-        $operator = $command->operator();
-        self::assertSame('missing', $bootstrapProgress->inspect($userId, $email, $operator)->invitation());
-        self::assertSame(0, (int) $this->connection->fetchOne('SELECT count(*) FROM audit_evidence'));
-        self::assertTrue($this->bootstrap($command)->isComplete());
-        $this->connection->executeStatement("UPDATE users SET email = 'changed@example.test' WHERE id = ?", [
-            (string) $command->userId()
-        ]);
-        self::assertSame('unknown', $bootstrapProgress->inspect($userId, $email, $operator)->invitation());
-    }
-
-    /**
-     * Runs the owned trusted operator use case
-     */
-    private function bootstrap(BootstrapSuperAdmin $command): BootstrapState
-    {
         try {
-            $this->container->get(CommandBus::class)->execute($command);
-        } catch (IncompleteBootstrap $failure) {
-            return $failure->state();
+            $process = $this->bootstrap('restored@example.test');
+            self::assertSame(1, $process->getExitCode());
+            self::assertStringContainsString('bootstrap refused', $process->getErrorOutput());
+            foreach (['super_admin_bootstrap', 'activation_grants', 'users', 'roles', 'permissions'] as $table) {
+                self::assertSame(0, (int) $this->connection->fetchOne('SELECT count(*) FROM '.$table));
+            }
+        } finally {
+            $this->connection->executeStatement("COMMENT ON DATABASE $database IS NULL");
         }
-
-        return $this->container->get(BootstrapProgress::class)->inspect(
-            $command->userId(),
-            $command->email(),
-            $command->operator()
-        );
     }
 
     /**
-     * Creates independent invocation infrastructure on the guarded fixture connection
+     * Confirms exact pending state and defers delivery through the native Console
      */
-    private function newContainer(): Container
+    public function testNativeBootstrapClosesPermanentlyAndDeliversAfterCommit(): void
+    {
+        $first = $this->bootstrap('first@example.test');
+        self::assertSame(0, $first->getExitCode(), $first->getErrorOutput());
+        self::assertStringContainsString('Pending Super Admin prepared.', $first->getOutput());
+        self::assertStringNotContainsString('first@example.test', $first->getOutput());
+        $row = $this->connection->fetchAssociative('SELECT * FROM super_admin_bootstrap');
+        self::assertIsArray($row);
+        self::assertSame(SystemId::generate()->toString(), $row['system_id']);
+        self::assertStringContainsString((string) $row['user_id'], $first->getOutput());
+        self::assertSame('pending_activation', $this->connection->fetchOne('SELECT state FROM users'));
+        self::assertNull($this->connection->fetchOne('SELECT password_hash FROM users'));
+        self::assertEqualsCanonicalizing(
+            [InstallationManagedPolicy::USER_ROLE_ID, InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID],
+            $this->connection->fetchFirstColumn('SELECT role_id FROM user_role_assignments')
+        );
+        self::assertSame('pending', $this->connection->fetchOne('SELECT delivery_status FROM activation_grants'));
+        self::assertSame(
+            $row['activation_delivery_id'],
+            $this->connection->fetchOne('SELECT delivery_id FROM activation_grants')
+        );
+        self::assertSame(0, (int) $this->connection->fetchOne('SELECT count(*) FROM audit_evidence'));
+        $beforeRetry = $this->bootstrap('second@example.test');
+        self::assertSame(1, $beforeRetry->getExitCode());
+        self::assertStringContainsString('bootstrap refused', $beforeRetry->getErrorOutput());
+        self::assertStringNotContainsString('second@example.test', $beforeRetry->getErrorOutput());
+        self::assertSame(1, (int) $this->connection->fetchOne('SELECT count(*) FROM users'));
+
+        $container = require dirname(__DIR__, 3).'/config/services.php';
+        $container->set(Connection::class, fn(): Connection => $this->connection);
+        $observed = [];
+        $provider = $this->createMock(CredentialDeliveryProvider::class);
+        $provider->expects(self::exactly(2))->method('deliver')->willReturnCallback(
+            function () use (&$observed): CredentialDeliveryOutcome {
+                $observed[] = [
+                    $this->connection->isTransactionActive(),
+                    (int) $this->connection->fetchOne('SELECT count(*) FROM super_admin_bootstrap'),
+                    $this->connection->fetchOne(
+                        "SELECT delivery_id FROM activation_grants WHERE delivery_status = 'claimed'"
+                    )
+                ];
+
+                return CredentialDeliveryOutcome::PERMANENT_FAILURE;
+            }
+        );
+        $container->set(CredentialDeliveryProvider::class, static fn(): CredentialDeliveryProvider => $provider);
+        $console = new ApplicationTester($container->get(SafeConsoleApplication::class));
+        $target = (string) $row['user_id'];
+        $delivery = (string) $row['activation_delivery_id'];
+        $input = ['command' => 'access:bootstrap:invitation', 'user-id' => $target, '--internal' => true];
+        $deliveryInput = $input + ['operation' => 'deliver', 'delivery-id' => $delivery, '--confirm' => true];
+        self::assertSame(0, $console->run($deliveryInput));
+        self::assertSame([[false, 1, $delivery]], $observed);
+        self::assertSame(
+            'permanent_failure',
+            $this->connection->fetchOne('SELECT delivery_status FROM activation_grants')
+        );
+
+        $recovery = $input + ['operation' => 'resend', '--confirm' => true];
+        self::assertSame(1, $console->run($recovery + ['delivery-id' => ActivationDeliveryId::generate()->toString()]));
+        self::assertStringContainsString('recovery refused', $console->getDisplay());
+        self::assertSame(0, $console->run($recovery + ['delivery-id' => $delivery]));
+        self::assertSame(1, $console->run($recovery + ['delivery-id' => $delivery]));
+        self::assertSame(0, $console->run($input));
+        self::assertStringContainsString('Original activation delivery ID: '.$delivery, $console->getDisplay());
+        $successor = $this->connection->fetchOne(
+            'SELECT delivery_id FROM activation_grants WHERE generation = 1 AND bootstrap'
+        );
+        self::assertIsString($successor);
+        self::assertNotSame($delivery, $successor);
+        self::assertSame([[false, 1, $delivery], [false, 1, $successor]], $observed);
+        self::assertStringContainsString('Current activation delivery ID: '.$successor, $console->getDisplay());
+
+        $this->connection->executeStatement('DELETE FROM users');
+        self::assertSame($row, $this->connection->fetchAssociative('SELECT * FROM super_admin_bootstrap'));
+        self::assertSame(1, $this->bootstrap('third@example.test')->getExitCode());
+        self::assertSame(0, (int) $this->connection->fetchOne('SELECT count(*) FROM users'));
+    }
+
+    /**
+     * Keeps the host's existing elevated membership authoritative even without a bootstrap record
+     */
+    public function testExistingSuperAdminRefusesBootstrap(): void
+    {
+        $first = $this->bootstrap('existing@example.test');
+        self::assertSame(0, $first->getExitCode(), $first->getErrorOutput());
+        $this->connection->executeStatement('TRUNCATE super_admin_bootstrap, activation_grants');
+
+        $second = $this->bootstrap('other@example.test');
+        self::assertSame(1, $second->getExitCode());
+        self::assertSame(0, (int) $this->connection->fetchOne('SELECT count(*) FROM super_admin_bootstrap'));
+        self::assertSame(1, (int) $this->connection->fetchOne('SELECT count(*) FROM users'));
+    }
+
+    /**
+     * Rolls back catalog additions when the requested email already belongs to an ordinary User
+     */
+    public function testDuplicateEmailCommitsNoBootstrapChanges(): void
     {
         $container = require dirname(__DIR__, 3).'/config/services.php';
         $container->set(Connection::class, fn(): Connection => $this->connection);
-        $container->set(Clock::class, fn(): Clock => $this->clock);
-        $generator = $this->createStub(ActivationCredentialGenerator::class);
-        $generator->method('generate')->willReturn(
-            ActivationCredential::fromString('bootstrap-private-credential-marker')
-        );
-        $container->set(ActivationCredentialGenerator::class, static fn(): ActivationCredentialGenerator => $generator);
-        $provider = $this->createStub(CredentialDeliveryProvider::class);
-        $provider->method('deliver')->willReturnCallback(function (): CredentialDeliveryOutcome {
-            self::assertFalse($this->connection->isTransactionActive());
-            $this->providerCalls++;
-            if ($this->providerCalls === 1) {
-                self::assertSame(0, (int) $this->connection->fetchOne('SELECT count(*) FROM user_role_assignments'));
-            }
-            throw new RuntimeException('Authorization: private-provider-marker https://private/credential');
-        });
-        $container->set(CredentialDeliveryProvider::class, static fn(): CredentialDeliveryProvider => $provider);
-        $container->get(EventDispatcher::class)->addHandler(
-            ClassName::underscore(AllEvents::class),
-            function (EventMessage $message): void {
-                if ($message->payload() instanceof UserInvited || $message->payload() instanceof RoleAssignedToUser) {
-                    self::assertFalse($this->connection->isTransactionActive());
-                    $this->events[] = $message->payload()->toArray();
-                }
-            }
+        $email = EmailAddress::fromString('existing@example.test');
+        $user = User::invite(UserId::generate(), $email, new DateTimeImmutable());
+        $container->get(TransactionalUnitOfWork::class)->commitTransactional(
+            fn() => $container->get(UserRepository::class)->add($user)
         );
 
-        return $container;
+        $process = $this->bootstrap($email->canonical());
+        self::assertSame(1, $process->getExitCode());
+        self::assertStringContainsString('bootstrap refused', $process->getErrorOutput());
+        self::assertSame($user->getId()->toString(), $this->connection->fetchOne('SELECT id FROM users'));
+        foreach (['super_admin_bootstrap', 'activation_grants', 'roles', 'permissions'] as $table) {
+            self::assertSame(0, (int) $this->connection->fetchOne('SELECT count(*) FROM '.$table));
+        }
     }
 
     /**
-     * Uses the owning ID factories for explicit operator and target values
+     * Launches the actual Console against the guarded fixture database
      */
-    private function command(): BootstrapSuperAdmin
+    private function bootstrap(string $email): Process
     {
-        $operatorId = UserId::generate();
-
-        return new BootstrapSuperAdmin(
-            new TrustedOperator($operatorId, 'bootstrap:'.$operatorId->toString()),
-            EmailAddress::fromString('first@example.test'),
-            UserId::generate()
+        $process = new Process(
+            [PHP_BINARY, dirname(__DIR__, 3).'/scripts/console.php', 'access:bootstrap:admin', $email, '--confirm'],
+            env: [
+                'APP_ENV'                     => 'test',
+                'DATABASE_URL'                => (string) getenv('TEST_DATABASE_URL'),
+                'APP_CREDENTIAL_DELIVERY_KEY' => (string) getenv('APP_CREDENTIAL_DELIVERY_KEY'),
+                'APP_ACCESS_TOKEN_CONFIG'     => (string) getenv('APP_ACCESS_TOKEN_CONFIG'),
+                'APP_CSRF_MAC_KEY'            => (string) getenv('APP_CSRF_MAC_KEY'),
+                'APP_BROWSER_ORIGIN'          => (string) getenv('APP_BROWSER_ORIGIN')
+            ]
         );
+        $process->run();
+
+        return $process;
     }
 }
