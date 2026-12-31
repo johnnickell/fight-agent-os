@@ -504,4 +504,5 @@
 | [TASK-00846](00846-TASK.md) | Delete the Pi harness, legacy skills and Pi-only verification | done | — |
 | [TASK-00847](00847-TASK.md) | Use Fight Common to export Agent OS account form validation | ready-for-agent | — |
 | [TASK-00848](00848-TASK.md) | Preserve the browser origin on React Foundation API mutations | done | — |
+| [TASK-00849](00849-TASK.md) | Resume an open PR without a historical Build receipt or a QA branch conflict | ready-for-agent | — |
 <!-- /planning:records -->
