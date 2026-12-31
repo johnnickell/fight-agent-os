@@ -92,9 +92,10 @@ Before setup, [select checks from the complete change](BUILD.md#select-affected-
 against the approved base. Recognized planning and guidance changes use offline Planning and whitespace.
 Before adding a pass beyond the selection, name the failure it would catch and why the selected checks miss it.
 Use focused checks while iterating. Work runs one final gate on the finished implementation.
-For Agent OS TASKs, run `./bin/verify --base refs/heads/develop` (or use the actual approved base ref);
-use `./bin/verify --full` when all passes are required. The runner validates reuse and accepts `--force`
-for deliberate fresh execution. Inspect the final diff and status and run `git diff --check`. Refresh generated
+For Agent OS TASKs, record the approved base commit at intake and run `./bin/verify --base "$approved_base_oid"`.
+Use the recorded commit rather than a branch name that can move during the gate. Land still checks for
+incoming changes. Use `./bin/verify --full` when all passes are required. The runner validates reuse and
+accepts `--force` for deliberate fresh execution. Inspect the final diff and status and run `git diff --check`. Refresh generated
 planning views before the final gate when the TASK authorizes planning edits. Use standalone read-only Planning
 validation only if Planning is required and the selected gate does not already cover the same tree.
 

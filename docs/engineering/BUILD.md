@@ -72,14 +72,17 @@ the report, it must run conservatively or fail; it must not mark a required chec
 ## Run the local verification passes
 
 ```sh
-./bin/verify --base refs/heads/develop
+./bin/verify --base "$approved_base_oid"
 ./bin/verify --full
-./bin/verify --base refs/heads/develop --force=frontend
-./bin/verify --base refs/heads/develop --exclude=php --exclude=frontend --exclude=browser_smoke
+./bin/verify --base "$approved_base_oid" --force=frontend
+./bin/verify --base "$approved_base_oid" --exclude=php --exclude=frontend --exclude=browser_smoke
 ./bin/verify --full --force
 ```
 
-Use the task's actual comparison ref. A planning-only priority edit can use this command during ordinary
+`approved_base_oid` is the full commit ID of the approved comparison base recorded at task intake.
+Pin it so a branch update during verification does not invalidate the run. Do not use an older commit
+just to reuse evidence; [Land still checks for incoming changes](LANDING.md#reconcile-an-advancing-base).
+A planning-only priority edit can use this command during ordinary
 [planning publication](LANDING.md#publish-planning-and-documentation), with no runtime setup. The first
 command includes the current staged, unstaged and untracked
 changes. `--full` selects all three passes and HTTPS smoke; it still reuses verified evidence. `--force`
