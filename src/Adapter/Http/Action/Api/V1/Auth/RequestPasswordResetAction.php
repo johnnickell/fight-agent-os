@@ -87,8 +87,8 @@ final readonly class RequestPasswordResetAction
     #[Validation(formName: 'password_reset_request', rules: [[
         'field' => 'email',
         'label' => 'Email',
-        'rules' => 'required|type[string]|min_length[1]|max_length[254]|email'
-    ]])]
+        'rules' => 'required|type[string]|min_length[1]|max_length[254]'
+    ], ['field' => 'email', 'label' => 'Email', 'rules' => 'email', 'serverOnly' => true]])]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         /** @var array{email: string} $input */

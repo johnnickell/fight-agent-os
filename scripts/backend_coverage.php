@@ -65,11 +65,9 @@ foreach ($hits as $file => $lines) {
 }
 
 $fileExclusions = [
-    'src/Adapter/Persistence/Guard/DatabaseTargetGuard.php' => 'Destructive test-tool safety, verified directly',
-    'src/Adapter/Validation/PublicForms.php'                => 'Publication composition registry'
+    'src/Adapter/Persistence/Guard/DatabaseTargetGuard.php' => 'Destructive test-tool safety, verified directly'
 ];
 $openApiIo = 'Native private OpenAPI filesystem admission';
-$catalogIo = 'Native public form catalog filesystem admission';
 $installationIo = 'Native installation catalog filesystem admission';
 $rootIo = 'Native approved-root filesystem and process permission probes, verified directly';
 $runtimeLines = [
@@ -95,12 +93,6 @@ $runtimeLines = [
         72 => ['if ($size === false || $size < 2 || $size > 2097152) {', $openApiIo],
         73 => ['return false;', $openApiIo],
         76 => ['return file_get_contents($path);', $openApiIo]
-    ],
-    'src/Adapter/Validation/Catalog.php'                        => [
-        141 => ['is_link($path) || realpath(dirname($path)) !== dirname($path)', $catalogIo],
-        142 => ['|| !is_file($path) || filesize($path) > 262144', $catalogIo],
-        144 => ['return false;', $catalogIo],
-        147 => ['return file_get_contents($path);', $catalogIo]
     ],
     'src/Adapter/Security/Password/Argon2idPasswords.php'       => [
         30 => ['throw new RuntimeException();', 'Installed PHP lacks native Argon2id support'],

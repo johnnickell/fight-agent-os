@@ -9,8 +9,7 @@ use App\Adapter\Http\Api\V1\Auth\CsrfCookie;
 use App\Adapter\Http\Api\Validation\InputFailures;
 use App\Adapter\Http\Attribute\JsonBody;
 use App\Adapter\Http\Attribute\QueryString;
-use App\Adapter\Validation\PublicForms;
-use App\Adapter\Validation\SchemaProjection;
+use App\Adapter\Validation\PublicFormFiles;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
 use Fight\Common\Application\Attribute\Validation;
 use Fight\Common\Application\Http\JSend\JSendEnvelope;
@@ -24,6 +23,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use ReflectionMethod;
+use RuntimeException;
 use Slim\Routing\RouteContext;
 use stdClass;
 use Throwable;
@@ -36,22 +36,10 @@ use Throwable;
 final readonly class ApiInputValidation implements MiddlewareInterface
 {
     /**
-     * @var list<array{name: string, action: class-string,
-     *     fields: array<string, array{client_field: string, rules: list<array{index: int, message: string}>}>
-     * }>
-     */
-    private array $publicForms;
-
-    /**
      * Constructs ApiInputValidation
-     *
-     * @param list<array{name: string, action: class-string, fields: array<string, array{
-     *     client_field: string, rules: list<array{index: int, message: string}>
-     * }>}>|null $publicForms
      */
-    public function __construct(private JSendResponseFactory $responseFactory, ?array $publicForms = null)
+    public function __construct(private JSendResponseFactory $responseFactory, private PublicFormFiles $publicForms)
     {
-        $this->publicForms = $publicForms ?? PublicForms::registrations();
     }
 
     /**
@@ -114,8 +102,14 @@ final readonly class ApiInputValidation implements MiddlewareInterface
                 $validation = $declarations[0]->newInstance();
                 $rules = $validation->rules();
                 $parsed = RulesParser::parse($rules);
-                if (count($parsed) !== count($rules)) {
-                    throw new LogicException('Repeated API field declaration.');
+                $definitions = [];
+                foreach ($rules as $rule) {
+                    $field = $rule['field'];
+                    $visibility = ($rule['serverOnly'] ?? false) ? 'private' : 'public';
+                    if (isset($definitions[$field][$visibility])) {
+                        throw new LogicException('Repeated API field declaration.');
+                    }
+                    $definitions[$field][$visibility] = true;
                 }
                 foreach ($parsed as $field => $fieldRules) {
                     if (!preg_match('/\A[a-z][a-z0-9_]*\z/D', $field)) {
@@ -249,15 +243,17 @@ final readonly class ApiInputValidation implements MiddlewareInterface
             (new ValidationService())->validate($input, $rules);
         } catch (ValidationException $exception) {
             $public = [];
-            foreach ($this->publicForms as $registration) {
-                if ($registration['action'] === $class && $registration['name'] === $validation?->formName()) {
-                    $public = SchemaProjection::project([$registration])[$registration['name']]['fields'];
-                    break;
+            $formName = $validation?->formName();
+            if ($formName !== null) {
+                try {
+                    $public = $this->publicForms->find($formName)['fields'] ?? [];
+                } catch (RuntimeException) {
+                    // Unavailable metadata must not turn a normal validation rejection into a server error.
                 }
             }
             $failures = [];
             foreach (array_intersect_key($exception->getErrors(), $allowed) as $field => $messages) {
-                $approved = array_column($public[$field]['rules'] ?? [], 'message');
+                $approved = array_column($public[$field]->rules ?? [], 'message');
                 // The package returns text, not rule identities. A private rule with identical
                 // text is ambiguous, so never publish that text as a selected rule's failure.
                 $counts = array_count_values(array_column($parsed[$field], 'error'));

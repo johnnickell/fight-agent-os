@@ -16,7 +16,7 @@ See [public activation](../engineering/ACTIVATION.md) for the implemented
 possession-only JSON/Origin/CSRF/rate/session contract, not public registration. See
 [invitation API](../engineering/INVITATION_API.md) for exact permissions, confirmation, rate policy and
 independently committed partial/uncertain outcomes. See
-[validation metadata](VALIDATIONS.md) for its explicit private-artifact export, read and future form-registration
+[validation metadata](VALIDATIONS.md) for its private per-form export, read and Action declaration
 contract. Its `info.version: 0.1.0` labels the representative contract, not an authentication release.
 
 ## Export and validate

@@ -82,7 +82,7 @@ final class BuildCache
     public function fingerprint(): string
     {
         $generated = [];
-        foreach (['var/openapi', 'var/validations'] as $path) {
+        foreach (['var/openapi', 'var/validations/forms'] as $path) {
             $generated[$path] = $this->tree($this->root.'/'.$path);
         }
         require_once __DIR__.'/tooling.php';

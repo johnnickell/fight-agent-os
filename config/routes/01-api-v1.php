@@ -73,40 +73,40 @@ use App\Adapter\Http\Middleware\Api\Auth\PasswordChangeGuard;
 use App\Adapter\Http\Middleware\Api\Auth\ResetCompletionGuard;
 use App\Adapter\Http\Middleware\Api\Auth\ResetRequestGuard;
 use App\Adapter\Http\Middleware\Api\Validation\ApiInputValidation;
-use Fight\Common\Application\Service\Container;
+use Psr\Container\ContainerInterface;
 use Slim\App;
 use Slim\Routing\RouteCollectorProxy;
 
-/** @var App $app */
-/** @var Container $container */
-// Group middleware executes after routing: security -> validation -> endpoint controls -> Action.
-$app->group('/api/v1', function (RouteCollectorProxy $api) use ($container): void {
+/** @var App<ContainerInterface|null> $app */
+// Resolve middleware when dispatching so build commands can read route metadata without booting services.
+// Execution order: security -> validation -> endpoint controls -> Action.
+$app->group('/api/v1', function (RouteCollectorProxy $api): void {
     $api->get('/documentation/bootstrap', ReadSwaggerBootstrapAction::class.':handle');
     $api->get('/documentation/openapi', ReadPrivateOpenApiAction::class.':handle');
     $api->get('/auth/csrf', CsrfBootstrapAction::class.':handle')
-        ->add($container->get(CsrfBootstrapGuard::class))
+        ->add(CsrfBootstrapGuard::class)
         ->setName('api.v1.auth.csrf');
     $api->post('/auth/login', LoginAction::class.':handle')
-        ->add($container->get('auth.guard.login'))
+        ->add('auth.guard.login')
         ->setName('api.v1.auth.login');
     $api->post('/auth/password-reset', RequestPasswordResetAction::class.':handle')
-        ->add($container->get(ResetRequestGuard::class))
+        ->add(ResetRequestGuard::class)
         ->setName('api.v1.auth.password-reset');
     $api->post('/auth/password-reset/complete', CompletePasswordResetAction::class.':handle')
-        ->add($container->get(ResetCompletionGuard::class))
+        ->add(ResetCompletionGuard::class)
         ->setName('api.v1.auth.password-reset.complete');
     $api->post('/auth/password/change', ChangePasswordAction::class.':handle')
-        ->add($container->get(PasswordChangeGuard::class))
+        ->add(PasswordChangeGuard::class)
         ->setName('api.v1.auth.password.change');
     $api->post('/auth/refresh', RefreshAction::class.':handle')
-        ->add($container->get('auth.guard.refresh'))
+        ->add('auth.guard.refresh')
         ->setName('api.v1.auth.refresh');
     $api->post('/auth/logout', LogoutAction::class.':handle')
-        ->add($container->get('auth.guard.logout'))
+        ->add('auth.guard.logout')
         ->setName('api.v1.auth.logout');
     $api->post('/auth/activate', ActivateInvitationAction::class.':handle')
-        ->add($container->get(ActivationAdmission::class))
-        ->add($container->get(BrowserMutationGuard::class))
+        ->add(ActivationAdmission::class)
+        ->add(BrowserMutationGuard::class)
         ->setName('api.v1.auth.activate');
     $api->post('/invitations', IssueInvitationAction::class.':handle')->setName('api.v1.invitations.issue');
     $api->post('/invitations/{user_id}/retry', RetryInvitationAction::class.':handle')
@@ -229,5 +229,5 @@ $app->group('/api/v1', function (RouteCollectorProxy $api) use ($container): voi
     $api->get('/validations/{form_name}', ReadValidationAction::class.':handle')
         ->setName('api.v1.validations.read');
 })
-    ->add($container->get(ApiInputValidation::class))
-    ->add($container->get(ApiActionSecurity::class));
+    ->add(ApiInputValidation::class)
+    ->add(ApiActionSecurity::class);

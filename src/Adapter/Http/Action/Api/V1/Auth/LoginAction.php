@@ -87,14 +87,15 @@ final readonly class LoginAction
         [
             'field' => 'email',
             'label' => 'Email',
-            'rules' => 'required|type[string]|min_length[1]|max_length[254]|email'
+            'rules' => 'required|type[string]|min_length[1]|max_length[254]'
         ],
+        ['field' => 'email', 'label' => 'Email', 'rules' => 'email', 'serverOnly' => true],
         [
             'field' => 'password',
             'label' => 'Password',
             'rules' => 'required|type[string]|min_length[1]|max_length[128]'
         ],
-        ['field' => 'remember', 'label' => 'Remember', 'rules' => 'required|type[bool]']
+        ['field' => 'remember', 'label' => 'Remember', 'rules' => 'required|type[bool]', 'serverOnly' => true]
     ])]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {

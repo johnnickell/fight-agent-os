@@ -8,7 +8,7 @@ from a fresh clone, but they have different owners. **Application runtime must n
 Keep generated application files and persistent local runtime state under `var/`, not `.runs/` or a top-level
 `generated/` directory:
 
-- `var/validations/catalog.json`: the exported private catalog read by the application.
+- `var/validations/forms/`: the exported private form files read by the application.
 - `var/openapi/openapi.json`: the private generated API contract and its freshness-check input.
 - `var/client/build/`: compiled browser assets and private manifest; only allowlisted hashes are served at `/build/`.
 - `var/client/check/production/`: isolated production-check output, never pruned over live browser assets.

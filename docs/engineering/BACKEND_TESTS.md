@@ -1,7 +1,7 @@
 # Backend behavior and coverage
 
 Use `./bin/backend-tests` for the complete backend phase. Run `./bin/up` after changing the CLI image to
-install Xdebug **3.5.0**. Locked Composer dependencies and a current private public-form catalog must already
+install Xdebug **3.5.0**. Locked Composer dependencies and current private validation files must already
 be present (`./bin/validations check`; use `./bin/validations export` to prepare it). The phase does not
 install packages or contact providers. Xdebug is off for ordinary application execution.
 
@@ -66,16 +66,15 @@ It leaves unrelated files untouched. A failed phase is not a success receipt reg
 The existing coverage exclusions identify:
 
 - `Adapter/Persistence/Guard/DatabaseTargetGuard.php`: destructive test-tool safety, probed directly.
-- `Adapter/Validation/PublicForms.php`: explicit publication composition registry.
 - The named bus registration methods listed in `scripts/backend_coverage.php`: static message-class metadata,
   not use-case behavior.
 - The named empty private constructors listed there: prevent instantiating static persistence helpers without
   excluding any of their behavior.
-- Exact native filesystem statements in `PrivateOpenApi::readArtifact`, `Catalog::readArtifact`, and
+- Exact native filesystem statements in `PrivateOpenApi::readArtifact` and
   `JsonManagedPolicy::readArtifact`: file path, accessibility, size and read operations. The checker rejects
-  drift at the listed lines; new statements are not automatically exempt. `SwaggerApiTest`,
-  `ValidationCatalogTest`, and the Integration authorization catalog tests exercise real files. Unit tests
-  still cover decoding, validation, and what happens when either installation catalog cannot be read.
+  drift at the listed lines; new statements are not automatically exempt. `SwaggerApiTest` and the Integration
+  authorization catalog tests exercise real files. Unit tests still cover decoding, validation and read failures.
+  `PublicFormFilesTest` exercises the validation file reader with temporary files and needs no coverage exclusion.
 - The missing Argon2id branch and the two native error handlers in `Argon2idPasswords`: depend on missing
   platform support or native hashing failure with fixed options. `PasswordSettingTest` exercises the real
   supported runtime; it does not simulate an unavailable or failing native implementation. The remaining

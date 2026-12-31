@@ -15,6 +15,7 @@ use App\Adapter\Persistence\Authentication\PostgresAuthAttempts;
 use App\Adapter\Persistence\Guard\DatabaseTargetGuard;
 use App\Adapter\Security\Authentication\AuthAdmission;
 use App\Adapter\Security\HmacCsrfProofs;
+use App\Adapter\Validation\PublicFormFiles;
 use App\Application\Security\Csrf\Clock\CsrfClock;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
@@ -96,7 +97,10 @@ final class AuthRequestControlsTest extends TestCase
             $action = $operation === AuthOperation::LOGIN ? LoginJsonAction::class : EmptyAuthJsonAction::class;
             $this->app->post('/api/v1/auth/'.$operation->value, $action.':handle')
                 ->add(new AuthEndpointGuard($browser, $admission, $operation))
-                ->add(new ApiInputValidation($jsendResponseFactory));
+                ->add(new ApiInputValidation(
+                    $jsendResponseFactory,
+                    new PublicFormFiles(dirname(__DIR__, 3).'/'.PublicFormFiles::DIRECTORY)
+                ));
         }
         $this->app->addRoutingMiddleware();
         $this->logs = new TestHandler();

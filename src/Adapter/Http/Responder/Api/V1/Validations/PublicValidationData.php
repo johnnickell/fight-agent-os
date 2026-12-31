@@ -9,7 +9,7 @@ use Fight\Common\Domain\Type\Arrayable;
 /**
  * Class PublicValidationData
  *
- * Maps one validated catalog entry to its safe response fields
+ * Maps one published form to its safe response fields
  */
 final readonly class PublicValidationData implements Arrayable
 {

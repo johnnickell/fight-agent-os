@@ -205,9 +205,10 @@ final class LocalVerification
         Native::require($tool !== '', 'Cannot establish verification tool identity');
         $extras = match ($pass) {
             'planning' => [],
-            'php' => ['vendor', 'var/openapi', 'var/validations'],
+            'php' => ['vendor', 'var/openapi', 'var/validations/forms'],
             'frontend' => ['client/node_modules'],
-            'browser_smoke' => ['vendor', 'client/node_modules', 'var/client/check/production', 'var/validations',
+            'browser_smoke' => ['vendor', 'client/node_modules', 'var/client/check/production',
+                'var/validations/forms',
                 'var/browser-smoke/envelope.json']
         };
         foreach ($extras as $path) {

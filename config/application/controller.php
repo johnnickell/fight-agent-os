@@ -14,8 +14,7 @@ use App\Adapter\Http\Responder\Api\V1\Validations\ReadValidationResponder;
 use App\Adapter\Http\Web\ClientAssetManifest;
 use App\Adapter\Http\Web\ClientShellResponder;
 use App\Adapter\Http\Web\PublicRuntimeConfiguration;
-use App\Adapter\Validation\Catalog;
-use App\Adapter\Validation\PublicForms;
+use App\Adapter\Validation\PublicFormFiles;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Application\Service\Container;
@@ -48,7 +47,10 @@ return static function (Container $container): void {
         return new IndexAction();
     });
     $container->set(ApiInputValidation::class, static function (Container $container): ApiInputValidation {
-        return new ApiInputValidation($container->get(JSendResponseFactory::class));
+        return new ApiInputValidation(
+            $container->get(JSendResponseFactory::class),
+            $container->get(PublicFormFiles::class)
+        );
     });
     $container->set(CsrfBootstrapResponder::class, static function (Container $container): CsrfBootstrapResponder {
         return new CsrfBootstrapResponder($container->get(JSendResponseFactory::class));
@@ -70,18 +72,14 @@ return static function (Container $container): void {
         $container->get(QueryBus::class),
         $container->get(ReadCurrentPrincipalResponder::class)
     ));
-    $container->set(Catalog::class, static function (): Catalog {
-        return new Catalog(
-            dirname(__DIR__, 2).'/var/validations/catalog.json',
-            array_column(PublicForms::registrations(), 'name')
-        );
-    });
+    $container->set(PublicFormFiles::class, static fn (): PublicFormFiles =>
+        new PublicFormFiles(dirname(__DIR__, 2).'/'.PublicFormFiles::DIRECTORY));
     $container->set(ReadValidationResponder::class, static function (Container $container): ReadValidationResponder {
         return new ReadValidationResponder($container->get(JSendResponseFactory::class));
     });
     $container->set(ReadValidationAction::class, static function (Container $container): ReadValidationAction {
         return new ReadValidationAction(
-            $container->get(Catalog::class),
+            $container->get(PublicFormFiles::class),
             $container->get(ReadValidationResponder::class)
         );
     });

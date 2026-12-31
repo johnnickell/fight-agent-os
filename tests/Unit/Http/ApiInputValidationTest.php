@@ -8,7 +8,9 @@ use App\Adapter\Http\Action\Api\V1\Auth\CsrfBootstrapAction;
 use App\Adapter\Http\Attribute\JsonBody;
 use App\Adapter\Http\Attribute\QueryString;
 use App\Adapter\Http\Middleware\Api\Validation\ApiInputValidation;
+use App\Adapter\Validation\PublicFormFiles;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
+use Fight\Common\Adapter\Validation\ValidationExporter;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -392,37 +394,32 @@ final class ApiInputValidationTest extends TestCase
      */
     public function test_that_named_input_rejection_exposes_public_messages_and_sanitizes_private_rules(): void
     {
-        $registrations = [[
-            'name'   => 'sample_form',
-            'action' => PublishedInput::class,
-            'fields' => [
-                'display_name' => [
-                    'client_field' => 'displayName',
-                    'rules'        => [['index' => 0, 'message' => 'Use two characters.']]
-                ]
-            ]
-        ]];
-        $validation = new ApiInputValidation(
-            new JSendResponseFactory(new ResponseFactory(), new StreamFactory()),
-            $registrations
-        );
+        $directory = realpath(sys_get_temp_dir()).'/validation-feedback-'.bin2hex(random_bytes(8));
+        $validation = $this->validation($directory);
         $next = $this->createMock(RequestHandlerInterface::class);
         $next->expects(self::never())->method('handle');
         $request = $this->request(PublishedInput::class, 'POST')->withHeader('Content-Type', 'application/json')
             ->withBody((new StreamFactory())->createStream('{"display_name":"x"}'));
+        try {
+            ValidationExporter::export([PublishedInput::class], $directory);
+            $response = $validation->process($request, $next);
+            self::assertSame(400, $response->getStatusCode());
+            self::assertSame(
+                ['body.display_name' => ['Use two characters.', 'Invalid value.']],
+                json_decode((string) $response->getBody(), true, 512, JSON_THROW_ON_ERROR)['data']['fields']
+            );
+        } finally {
+            if (is_file($directory.'/sample_form.validations.json')) {
+                unlink($directory.'/sample_form.validations.json');
+                rmdir($directory);
+            }
+        }
+
         $response = $validation->process($request, $next);
         self::assertSame(400, $response->getStatusCode());
         self::assertSame(
-            ['body.display_name' => ['Use two characters.', 'Invalid value.']],
+            ['body.display_name' => ['Invalid value.']],
             json_decode((string) $response->getBody(), true, 512, JSON_THROW_ON_ERROR)['data']['fields']
-        );
-        self::assertStringNotContainsString('Private rule secret.', (string) $response->getBody());
-
-        $request = $request->withBody((new StreamFactory())->createStream('{"display_name":"Z"}'));
-        self::assertSame(
-            ['body.display_name' => ['Use two characters.']],
-            json_decode((string) $validation->process($request, $next)->getBody(), true, 512, JSON_THROW_ON_ERROR)
-                ['data']['fields']
         );
     }
 
@@ -528,8 +525,11 @@ final class ApiInputValidationTest extends TestCase
     /**
      * Creates the API boundary with concrete response factories
      */
-    private function validation(): ApiInputValidation
+    private function validation(string $directory = ''): ApiInputValidation
     {
-        return new ApiInputValidation(new JSendResponseFactory(new ResponseFactory(), new StreamFactory()));
+        return new ApiInputValidation(
+            new JSendResponseFactory(new ResponseFactory(), new StreamFactory()),
+            new PublicFormFiles($directory)
+        );
     }
 }

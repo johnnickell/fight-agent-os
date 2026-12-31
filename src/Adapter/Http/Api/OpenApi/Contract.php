@@ -56,8 +56,8 @@ use OpenApi\Attributes as OA;
         GET /api/v1/auth/csrf, GET /api/v1/validations/{form_name} and GET /api/v1/me
         are implemented here. The first two reads are public; /me requires current Bearer
         authority and projects safe identity and current role/permission names without credentials.
-        The validation catalog is explicitly
-        allowlisted and does not authorize any form operation. This document is repository-only;
+        Validation metadata is published by named Action declarations and does not authorize any form operation.
+        This document is repository-only;
         no OpenAPI, Swagger UI or diagnostic route is enabled in any environment.
         JSON responses use exactly application/json, JSend and snake_case data fields.
         Safe correlation is exposed only in X-Correlation-ID, not in the JSON envelope.

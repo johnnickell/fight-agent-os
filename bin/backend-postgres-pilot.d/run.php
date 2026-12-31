@@ -72,7 +72,7 @@ try {
     $docker = ['docker', '--host', $host];
     $compose = ['./bin/runtime', 'docker', 'compose'];
 
-    $step = 'reading the selected Compose images, limits and catalogs';
+    $step = 'reading the selected Compose images, limits and metadata';
     $model = json_decode(pilotCommand([...$compose, 'config', '--format', 'json']), true, flags: JSON_THROW_ON_ERROR);
     $webService = $model['services']['web'];
     $testDatabaseService = $model['services']['postgres_test'];
@@ -96,12 +96,19 @@ try {
             throw new RuntimeException('Cannot create private pilot output.');
         }
     }
-    foreach (['openapi/openapi.json', 'validations/catalog.json'] as $relative) {
-        if (
-            !mkdir($output.'/var/'.dirname($relative), 0700)
-            || !copy($runtimeOutputPath.'/'.$relative, $output.'/var/'.$relative)
-        ) {
-            throw new RuntimeException('Run ./bin/openapi export and ./bin/validations export first.');
+    pilotCommand([...$compose, 'exec', '-T', 'web', 'php', 'scripts/validations.php', 'check']);
+    $forms = glob($runtimeOutputPath.'/validations/forms/*.validations.json', GLOB_ERR);
+    if (!$forms || !is_file($runtimeOutputPath.'/openapi/openapi.json')) {
+        throw new RuntimeException('Run ./bin/openapi export and ./bin/validations export first.');
+    }
+    foreach (['openapi', 'validations/forms'] as $directory) {
+        if (!mkdir($output.'/var/'.$directory, 0700, true)) {
+            throw new RuntimeException('Cannot create private pilot metadata directory.');
+        }
+    }
+    foreach ([$runtimeOutputPath.'/openapi/openapi.json', ...$forms] as $source) {
+        if (is_link($source) || !copy($source, $output.'/var'.substr($source, strlen($runtimeOutputPath)))) {
+            throw new RuntimeException('Cannot copy private pilot metadata.');
         }
     }
     printf("Pilot %s (supervisor PID %d)\nOutput: %s\n", $run, getmypid(), $output);

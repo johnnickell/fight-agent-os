@@ -135,11 +135,12 @@ final readonly class CompletePasswordResetAction
     )]
     #[JsonBody]
     #[Validation(formName: 'password_reset_completion', rules: [
-        ['field' => 'user_id', 'label' => 'User', 'rules' => 'required|type[string]|uuid'],
+        ['field' => 'user_id', 'label' => 'User', 'rules' => 'required|type[string]|uuid', 'serverOnly' => true],
         [
-            'field' => 'credential',
-            'label' => 'Credential',
-            'rules' => 'required|type[string]|min_length[1]|max_length[4096]'
+            'field'      => 'credential',
+            'label'      => 'Credential',
+            'rules'      => 'required|type[string]|min_length[1]|max_length[4096]',
+            'serverOnly' => true
         ],
         [
             'field'  => 'password',

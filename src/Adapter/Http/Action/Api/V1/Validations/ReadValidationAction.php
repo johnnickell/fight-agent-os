@@ -6,7 +6,7 @@ namespace App\Adapter\Http\Action\Api\V1\Validations;
 
 use App\Adapter\Http\Attribute\PublicAccess;
 use App\Adapter\Http\Responder\Api\V1\Validations\ReadValidationResponder;
-use App\Adapter\Validation\Catalog;
+use App\Adapter\Validation\PublicFormFiles;
 use OpenApi\Attributes as OA;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -24,7 +24,7 @@ final readonly class ReadValidationAction
     /**
      * Constructs ReadValidationAction
      */
-    public function __construct(private Catalog $catalog, private ReadValidationResponder $responder)
+    public function __construct(private PublicFormFiles $forms, private ReadValidationResponder $responder)
     {
     }
 
@@ -42,7 +42,7 @@ final readonly class ReadValidationAction
         description: <<<'TEXT'
             Public read only; no authentication, credentials, cookies, body,
             Content-Type or query input. Does not authorize a form operation.
-            Complete private generation required.
+            Reads the requested file installed from the private build output.
             TEXT,
         security: [],
         parameters: [new OA\Parameter(
@@ -72,10 +72,10 @@ final readonly class ReadValidationAction
         array $routeArguments
     ): ResponseInterface {
         $name = $routeArguments['form_name'] ?? '';
-        if (!Catalog::identifier($name)) {
+        if (!PublicFormFiles::identifier($name)) {
             throw new HttpBadRequestException($request);
         }
-        $schema = $this->catalog->find($name);
+        $schema = $this->forms->find($name);
         if ($schema === null) {
             throw new HttpNotFoundException($request);
         }
