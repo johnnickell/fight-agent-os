@@ -25,7 +25,11 @@ One TASK normally produces one independently reviewable PR outcome. Stage explic
 
 Resolve the base worktree through Git's common directory and registered-worktree metadata. The canonical handoff is `<base-worktree>/.runs/reviews/<TASK-ID>/review.md` ([review standards](REVIEW.md)); numbered siblings, if present, are historical and never select the current verdict.
 
-For first implementation, a missing report is normal. For revision, read the canonical report and match its TASK, branch, reviewed base/head, status, findings and verdict to the implementation snapshot being corrected.
+For first implementation, a missing report is normal. When correcting Review findings, read the canonical
+report and match its TASK, branch, reviewed base/head, status, findings and verdict to the snapshot being
+corrected. A maintainer's new edit to an [open PR](../../skills/build/SKILL.md#revise-an-open-pr) starts from
+verified publication, not a historical review. Use matching old reports as context; obtain independent
+Review for the new candidate.
 
 Version 3 is the current format; version-2 canonical reports remain usable if their identity and recorded snapshot match. If the branch has moved, trace the intervening changes rather than guessing that findings still apply.
 

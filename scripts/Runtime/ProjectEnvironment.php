@@ -281,13 +281,16 @@ final class ProjectEnvironment
         $entry = $byTask[0] ?? null;
         if ($entry !== null) {
             Native::require(
-                $entry['path'] !== $root && (!$restore || $bound !== false || $entry['path'] === $slot)
-                && ($expected === false || $expected === $entry['branch'])
+                $entry['path'] !== $root && ($expected === false || $expected === $entry['branch'])
                 && self::taskBranch($entry['branch'], $name)
                 && (!$restore || count(array_keys(array_column($entries, 'branch'), $branch, true)) === 1),
                 'Selected slot has a different Git assignment: '.$entry['path']
             );
             $target = Installation::resolve($root, $entry['path'], teardown: $action === 'down');
+            Native::require(
+                !$restore || Native::text(['git', 'rev-parse', '--verify', 'HEAD'], $target->checkout) === $base,
+                'Registered checkout head differs from the verified publication: '.$target->checkout
+            );
             if ($target->hasRegisteredSource()) {
                 self::record($target->checkout, $task);
             }
