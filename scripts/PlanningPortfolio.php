@@ -249,7 +249,7 @@ final class PlanningPortfolio
     }
 
     /**
-     * Indexes sorted child IDs so parent closure can read their current statuses
+     * Builds an index of sorted child IDs so parent closure can read their current statuses
      *
      * @param array $records Delivery records
      *
@@ -580,7 +580,10 @@ final class PlanningPortfolio
                 ) {
                     continue;
                 }
-                $completed = array_any($childIds, static fn (string $child): bool => $records[$child][1]['status'] === 'done');
+                $completed = array_any(
+                    $childIds,
+                    static fn (string $child): bool => $records[$child][1]['status'] === 'done'
+                );
                 $status = $completed ? 'done' : 'wontfix';
                 $text = $this->read($path);
                 if (preg_match(self::FRONTMATTER, $text, $header, PREG_OFFSET_CAPTURE) !== 1) {
