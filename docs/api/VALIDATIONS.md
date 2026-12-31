@@ -56,3 +56,22 @@ On a rejected submission, PHP returns a detailed field message only if it occurs
 rules and identifies one server rule on that field. Private or ambiguous errors, or errors when metadata is
 unavailable, remain `Invalid value.`. The existing Formik adapter matches field paths and exact public
 messages against its loaded form; other failures are shown at form level.
+
+## From routed Actions to HTTP reads
+
+![Account forms: routed Actions feed Common at build time; the HTTP adapter reads a private file for a GET or rejected submission.](validations/route-to-artifact.png)
+
+Existing implementation at `967318f6b1da7070c70e77703f60f3a93aadb3fb`.
+[Editable diagram](validations/route-to-artifact.py). Dotted arrows show data direction, not caller direction.
+
+| Step | Source at that revision | What the source shows |
+| --- | --- | --- |
+| B1 | [API routes](../../config/routes/01-api-v1.php), [export command](../../scripts/validations.php) | The command loads the actual Slim route file and extracts the Action classes from the route collector. |
+| B2–B3 | [export command](../../scripts/validations.php), [Common lock](../../composer.lock), [Common v2.1.0 exporter contract](https://github.com/johnnickell/fight-common/blob/v2.1.0/docs/validation.md#exporting-form-metadata) | The CLI passes those classes to `ValidationExporter::export()` or `::check()`. Named declarations supply the public rules; `check()` compares the expected generation with the installed files without rewriting them. |
+| Packaging | [Compose](../../compose.yaml), [PostgreSQL pilot](../../bin/backend-postgres-pilot.d/run.php) | PHP-FPM mounts the parent directory read-only. The pilot runs `check` in the selected web service, then copies the per-form files to private runner output. |
+| H1 | [controller bindings](../../config/application/controller.php), [`PublicFormFiles::find()` and `readArtifact()`](../../src/Adapter/Validation/PublicFormFiles.php) | The shared reader takes the requested name, checks the private path and reads at most one file. It rejects invalid bytes before returning any fields. |
+| H2a | [`ReadValidationAction::handle()`](../../src/Adapter/Http/Action/Api/V1/Validations/ReadValidationAction.php), [`ReadValidationResponder::respond()`](../../src/Adapter/Http/Responder/Api/V1/Validations/ReadValidationResponder.php) | The Action looks up the name from the GET route. The responder wraps a found form in JSend. A malformed name is 400, an unknown name is 404, and the existing error handler sanitizes artifact errors. |
+| H2b | [`ApiInputValidation`](../../src/Adapter/Http/Middleware/Api/Validation/ApiInputValidation.php), [Formik adapter](../../packages/react/src/features/validation/usePublicForm.ts) | After server rules reject a submission, the middleware looks up public messages. Private, ambiguous or unavailable messages stay generic. Formik only uses matching published field feedback. |
+
+This source trace omits successful submission and account state changes. It does not establish that the files
+were packaged or served in a running deployment.
