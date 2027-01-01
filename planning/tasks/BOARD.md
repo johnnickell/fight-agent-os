@@ -30,7 +30,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 8 | [TASK-00086](00086-TASK.md) | Complete Wayfinder decisions and handoff readiness | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
 | 9 | [TASK-00088](00088-TASK.md) | Create and revise EPIC and TICKET artifacts | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
 | 12 | [TASK-00498](00498-TASK.md) | Grant and revoke Project access for Users | [TICKET-00024 — Register Projects and designated checkouts](../tickets/00024-TICKET.md) | ready-for-agent | — | — |
-| — | [TASK-00284](00284-TASK.md) | Configure Mailpit and Resend as runtime mail services | [TICKET-00068 — Deliver and recover new-mailbox confirmation credentials](../tickets/00068-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00368](00368-TASK.md) | Enroll and inspect the installation Runner | [TICKET-00093 — Operate the enrolled Runner and bounded dispatch](../tickets/00093-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00401](00401-TASK.md) | Administer the scoped starter catalog | [TICKET-00099 — Manage trusted immutable starter releases](../tickets/00099-TICKET.md) | ready-for-agent | — | — |
 
@@ -91,7 +90,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | Needed input or evidence | PR |
 |---|---|---|---|---|---|---|---|
-| 20 | [TASK-00522](00522-TASK.md) | Package a runnable immutable production application | [TICKET-00121 — Build an immutable production application artifact](../tickets/00121-TICKET.md) | needs-info | [TASK-00284](00284-TASK.md) | Qualify the existing real mail provider and production-safe startup composition before proving the checkout-free production artifact | — |
+| 20 | [TASK-00522](00522-TASK.md) | Package a runnable immutable production application | [TICKET-00121 — Build an immutable production application artifact](../tickets/00121-TICKET.md) | needs-info | — | Qualify the existing real mail provider and production-safe startup composition before proving the checkout-free production artifact | — |
 | — | [TASK-00402](00402-TASK.md) | Install verified immutable starter snapshots | [TICKET-00099 — Manage trusted immutable starter releases](../tickets/00099-TICKET.md) | needs-info | [TASK-00401](00401-TASK.md) | Use the five released v1.0.0 starter templates and their immutable manifests. | — |
 
 ## Human Action
@@ -420,6 +419,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00199](00199-TASK.md) | Keep expected HTTP-failure logs out of PHPUnit console | — (standalone bug) | done | — | [PR #77](https://github.com/johnnickell/fight-agent-os/pull/77) |
 | — | [TASK-00226](00226-TASK.md) | Describe Fight Agent OS as software to build software | — (standalone chore) | done | — | [PR #84](https://github.com/johnnickell/fight-agent-os/pull/84) |
 | — | [TASK-00248](00248-TASK.md) | Define the eight reviewed SDLC template specifications | [TICKET-00034 — Define the SDLC team templates and role-specific capabilities](../tickets/00034-TICKET.md) | done | — | [PR #280](https://github.com/johnnickell/fight-agent-os/pull/280) |
+| — | [TASK-00284](00284-TASK.md) | Configure Mailpit and Resend as runtime mail services | [TICKET-00068 — Deliver and recover new-mailbox confirmation credentials](../tickets/00068-TICKET.md) | done | — | [PR #691](https://github.com/johnnickell/fight-agent-os/pull/691) |
 | — | [TASK-00306](00306-TASK.md) | Add a local build coordinator through automatic PR publication | [TICKET-00084 — Coordinate local TASK delivery through an open reviewed PR](../tickets/00084-TICKET.md) | done | — | [PR #84](https://github.com/johnnickell/fight-agent-os/pull/84) |
 | — | [TASK-00309](00309-TASK.md) | Activate and enforce visible file screening across Pi workflow sessions | [TICKET-00039 — Require relevance screening before loading file contents](../tickets/00039-TICKET.md) | done | — | [PR #107](https://github.com/johnnickell/fight-agent-os/pull/107) |
 | — | [TASK-00447](00447-TASK.md) | Work in the responsive Pi terminal workspace | [TICKET-00110 — Work in a Pi terminal workspace with agent activity and live Docker logs](../tickets/00110-TICKET.md) | done | — | [PR #118](https://github.com/johnnickell/fight-agent-os/pull/118) |

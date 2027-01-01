@@ -152,7 +152,7 @@
 | [TASK-00226](00226-TASK.md) | Describe Fight Agent OS as software to build software | done | — |
 | [TASK-00227](00227-TASK.md) | Accept the Agent persistence and restoration design | done | [TICKET-00059](../tickets/00059-TICKET.md) |
 | [TASK-00248](00248-TASK.md) | Define the eight reviewed SDLC template specifications | done | [TICKET-00034](../tickets/00034-TICKET.md) |
-| [TASK-00284](00284-TASK.md) | Configure Mailpit and Resend as runtime mail services | ready-for-agent | [TICKET-00068](../tickets/00068-TICKET.md) |
+| [TASK-00284](00284-TASK.md) | Configure Mailpit and Resend as runtime mail services | done | [TICKET-00068](../tickets/00068-TICKET.md) |
 | [TASK-00306](00306-TASK.md) | Add a local build coordinator through automatic PR publication | done | [TICKET-00084](../tickets/00084-TICKET.md) |
 | [TASK-00309](00309-TASK.md) | Activate and enforce visible file screening across Pi workflow sessions | done | [TICKET-00039](../tickets/00039-TICKET.md) |
 | [TASK-00312](00312-TASK.md) | Verify accepted behavior through managed QA | ready-for-agent | [TICKET-00083](../tickets/00083-TICKET.md) |
