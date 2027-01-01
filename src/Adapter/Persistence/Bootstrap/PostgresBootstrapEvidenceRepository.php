@@ -12,8 +12,6 @@ use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryI
 use Fight\AccessControl\Domain\AccessControl\Bootstrap\BootstrapEligibility;
 use Fight\AccessControl\Domain\AccessControl\Bootstrap\BootstrapEvidence;
 use Fight\AccessControl\Domain\AccessControl\Bootstrap\BootstrapEvidenceRepository;
-use Fight\AccessControl\Domain\AccessControl\Role\Role;
-use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use LogicException;
 
@@ -31,8 +29,7 @@ final readonly class PostgresBootstrapEvidenceRepository implements
      */
     public function __construct(
         private Connection $connection,
-        private AuthorizationReferenceFences $referenceFences,
-        private RoleId $superAdminRoleId
+        private AuthorizationReferenceFences $referenceFences
     ) {
     }
 
@@ -41,7 +38,7 @@ final readonly class PostgresBootstrapEvidenceRepository implements
      */
     public function getEligibilityUnderGuard(): BootstrapEligibility
     {
-        $this->holdGuard();
+        $this->referenceFences->holdBootstrapEligibility();
         if ($this->connection->fetchOne('SELECT 1 FROM super_admin_bootstrap') !== false) {
             return BootstrapEligibility::COMMITTED;
         }
@@ -49,16 +46,7 @@ final readonly class PostgresBootstrapEvidenceRepository implements
             return BootstrapEligibility::PENDING;
         }
 
-        $occupied = $this->connection->fetchOne(
-            <<<'SQL'
-SELECT 1 FROM user_role_assignments a JOIN roles r ON r.id = a.role_id
-WHERE a.role_id = ? OR r.name = ?
-LIMIT 1
-SQL,
-            [$this->superAdminRoleId->toString(), Role::SUPER_ADMIN_NAME]
-        );
-
-        if ($occupied !== false) {
+        if ($this->connection->fetchOne('SELECT 1 FROM users LIMIT 1') !== false) {
             return BootstrapEligibility::OCCUPIED;
         }
 
@@ -77,7 +65,7 @@ SQL);
      */
     public function add(BootstrapEvidence $evidence): void
     {
-        $this->holdGuard();
+        $this->referenceFences->holdBootstrapEligibility();
         $this->connection->insert('super_admin_bootstrap', [
             'singleton'              => 'true',
             'system_id'              => $evidence->systemId->toString(),
@@ -94,7 +82,7 @@ SQL);
     public function findOriginalDelivery(UserId $userId): ?ActivationDeliveryId
     {
         return $this->connection->transactional(function () use ($userId): ?ActivationDeliveryId {
-            $this->holdGuard();
+            $this->referenceFences->holdBootstrapEligibility();
             $stored = $this->connection->fetchOne(
                 'SELECT activation_delivery_id FROM super_admin_bootstrap WHERE user_id = ?',
                 [$userId->toString()]
@@ -108,14 +96,5 @@ SQL);
 
             return ActivationDeliveryId::fromString($stored);
         });
-    }
-
-    /**
-     * Acquires the existing catalog and membership write fences in their normal order
-     */
-    private function holdGuard(): void
-    {
-        $this->referenceFences->holdPermissionReferences();
-        $this->referenceFences->holdRoleReferences();
     }
 }

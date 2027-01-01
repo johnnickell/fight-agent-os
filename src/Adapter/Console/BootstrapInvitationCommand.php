@@ -7,7 +7,6 @@ namespace App\Adapter\Console;
 use App\Application\Bootstrap\View\BootstrapRecordView;
 use App\Domain\Bootstrap\Query\FindBootstrapRecord;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryId;
-use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\DeliverUserInvitation;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\ResendInvitationDelivery;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\RetryInvitationDelivery;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Query\FindInvitationDeliveryStatus;
@@ -55,10 +54,14 @@ final class BootstrapInvitationCommand extends Command
     protected function configure(): void
     {
         $this->addArgument('user-id', InputArgument::REQUIRED, 'Retained bootstrap User ID')
-            ->addArgument('operation', InputArgument::OPTIONAL, 'status, deliver, retry, or resend', 'status')
+            ->addArgument('operation', InputArgument::OPTIONAL, 'retry or resend; omit to inspect')
             ->addArgument('delivery-id', InputArgument::OPTIONAL, 'Exact activation delivery ID for recovery')
-            ->addOption('internal', null, InputOption::VALUE_NONE, 'Acknowledge trusted local operation')
-            ->addOption('confirm', null, InputOption::VALUE_NONE, 'Confirm the selected recovery operation');
+            ->addOption('confirm', null, InputOption::VALUE_NONE, 'Confirm the selected recovery operation')
+            ->setHelp(<<<'HELP'
+Inspect: access:bootstrap:invitation USER_ID
+Retry:   access:bootstrap:invitation USER_ID retry DELIVERY_ID --confirm
+Resend:  access:bootstrap:invitation USER_ID resend DELIVERY_ID --confirm
+HELP);
     }
 
     /**
@@ -74,12 +77,11 @@ final class BootstrapInvitationCommand extends Command
         $operation = $input->getArgument('operation');
         $requestedDeliveryId = $input->getArgument('delivery-id');
         if (
-            !$input->getOption('internal')
-            || !in_array($operation, ['status', 'deliver', 'retry', 'resend'], true)
-            || ($operation === 'status' && $requestedDeliveryId !== null)
-            || ($operation !== 'status' && ($requestedDeliveryId === null || !$input->getOption('confirm')))
+            $operation !== null
+            && (!in_array($operation, ['retry', 'resend'], true) || $requestedDeliveryId === null
+                || !$input->getOption('confirm'))
         ) {
-            $output->writeln('Use --internal and supply an exact delivery ID and --confirm for recovery.', $format);
+            $output->writeln('Use retry or resend with the exact delivery ID and --confirm.', $format);
 
             return self::INVALID;
         }
@@ -140,7 +142,6 @@ final class BootstrapInvitationCommand extends Command
             }
 
             $this->commandBus->execute(match ($operation) {
-                'deliver' => new DeliverUserInvitation($this->systemId, $userId, $deliveryId),
                 'retry' => new RetryInvitationDelivery($this->systemId, $userId, $deliveryId),
                 'resend' => new ResendInvitationDelivery($this->systemId, $userId, $deliveryId)
             });

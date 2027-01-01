@@ -13,7 +13,6 @@ use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryI
 use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
 use Fight\AccessControl\Domain\AccessControl\Bootstrap\BootstrapEligibility;
 use Fight\AccessControl\Domain\AccessControl\Bootstrap\BootstrapEvidence;
-use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -26,7 +25,7 @@ use PHPUnit\Framework\TestCase;
 final class PostgresBootstrapEvidenceRepositoryTest extends TestCase
 {
     /**
-     * Treats any permanent closure, pending marker or elevated membership as ineligible
+     * Treats any permanent closure, pending marker or existing User as ineligible
      *
      * @param list<int|false> $facts
      */
@@ -153,8 +152,7 @@ final class PostgresBootstrapEvidenceRepositoryTest extends TestCase
     {
         return new PostgresBootstrapEvidenceRepository(
             $connection,
-            new AuthorizationReferenceFences($connection),
-            RoleId::generate()
+            new AuthorizationReferenceFences($connection)
         );
     }
 }

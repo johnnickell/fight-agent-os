@@ -112,7 +112,7 @@ final class BootstrapTest extends TestCase
         self::assertSame('pending', $this->connection->fetchOne('SELECT delivery_status FROM activation_grants'));
         self::assertSame(
             $row['activation_delivery_id'],
-            $this->connection->fetchOne('SELECT delivery_id FROM activation_grants')
+            $this->connection->fetchOne('SELECT delivery_id FROM activation_grants WHERE bootstrap')
         );
         self::assertSame(0, (int) $this->connection->fetchOne('SELECT count(*) FROM audit_evidence'));
         $beforeRetry = $this->bootstrap('second@example.test');
@@ -142,9 +142,12 @@ final class BootstrapTest extends TestCase
         $console = new ApplicationTester($container->get(SafeConsoleApplication::class));
         $target = (string) $row['user_id'];
         $delivery = (string) $row['activation_delivery_id'];
-        $input = ['command' => 'access:bootstrap:invitation', 'user-id' => $target, '--internal' => true];
-        $deliveryInput = $input + ['operation' => 'deliver', 'delivery-id' => $delivery, '--confirm' => true];
-        self::assertSame(0, $console->run($deliveryInput));
+        $input = ['command' => 'access:bootstrap:invitation', 'user-id' => $target];
+        self::assertSame(0, $console->run([
+            'command'    => 'credential:delivery',
+            'operation'  => 'run',
+            '--internal' => true
+        ]), $console->getDisplay());
         self::assertSame([[false, 1, $delivery]], $observed);
         self::assertSame(
             'permanent_failure',
@@ -168,12 +171,15 @@ final class BootstrapTest extends TestCase
 
         $this->connection->executeStatement('DELETE FROM users');
         self::assertSame($row, $this->connection->fetchAssociative('SELECT * FROM super_admin_bootstrap'));
+        self::assertSame(0, $console->run($input));
+        self::assertStringContainsString('Original activation delivery ID: '.$delivery, $console->getDisplay());
+        self::assertStringNotContainsString('Current activation delivery ID:', $console->getDisplay());
         self::assertSame(1, $this->bootstrap('third@example.test')->getExitCode());
         self::assertSame(0, (int) $this->connection->fetchOne('SELECT count(*) FROM users'));
     }
 
     /**
-     * Keeps the host's existing elevated membership authoritative even without a bootstrap record
+     * Refuses bootstrap for an existing elevated User even without a bootstrap record
      */
     public function testExistingSuperAdminRefusesBootstrap(): void
     {
@@ -188,9 +194,9 @@ final class BootstrapTest extends TestCase
     }
 
     /**
-     * Rolls back catalog additions when the requested email already belongs to an ordinary User
+     * Closes first-account setup when one ordinary User already exists, even for a different email
      */
-    public function testDuplicateEmailCommitsNoBootstrapChanges(): void
+    public function testOrdinaryUserClosesBootstrapWithoutWrites(): void
     {
         $container = require dirname(__DIR__, 3).'/config/services.php';
         $container->set(Connection::class, fn(): Connection => $this->connection);
@@ -200,11 +206,11 @@ final class BootstrapTest extends TestCase
             fn() => $container->get(UserRepository::class)->add($user)
         );
 
-        $process = $this->bootstrap($email->canonical());
+        $process = $this->bootstrap('candidate@example.test');
         self::assertSame(1, $process->getExitCode());
-        self::assertStringContainsString('bootstrap refused', $process->getErrorOutput());
-        self::assertSame($user->getId()->toString(), $this->connection->fetchOne('SELECT id FROM users'));
-        foreach (['super_admin_bootstrap', 'activation_grants', 'roles', 'permissions'] as $table) {
+        self::assertStringContainsString('first-account setup is closed', $process->getErrorOutput());
+        self::assertSame([$user->getId()->toString()], $this->connection->fetchFirstColumn('SELECT id FROM users'));
+        foreach (['super_admin_bootstrap', 'activation_grants', 'roles', 'permissions', 'audit_evidence'] as $table) {
             self::assertSame(0, (int) $this->connection->fetchOne('SELECT count(*) FROM '.$table));
         }
     }

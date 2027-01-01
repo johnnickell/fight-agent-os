@@ -76,8 +76,8 @@ existing containers. Deliberately qualify a changed setup boundary before adding
 Fresh setup uses the target's documented wrappers: image build, locked Composer install (scripts/plugins disabled),
 `bin/client setup` (locked npm with lifecycle scripts disabled), client build, database start/migrate, full
 `bin/up --worktree` and `bin/validations export/check` for the exact-source public activation/login catalog. It opts only that disposable project into the existing local catcher, then invokes the
-[trusted bootstrap](SUPER_ADMIN_BOOTSTRAP.md) once with a library-generated operator UUID and synthetic
-`human-qa@example.test`. It imports no main/private/production data or settings. Missing setup capability or
+[trusted bootstrap](SUPER_ADMIN_BOOTSTRAP.md) once with explicit confirmation and the synthetic address
+`human-qa@example.test`. The console generates the User ID and uses the configured System actor. It imports no main/private/production data or settings. Missing setup capability or
 bootstrap/mail delivery is a failed startup, not an invented account or successful readiness claim.
 
 A final ready result includes exact revision, checkout, verified HTTPS root/CSRF URL, a private scenario-file

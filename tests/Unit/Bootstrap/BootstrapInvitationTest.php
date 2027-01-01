@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace Tests\Unit\Bootstrap;
 
 use App\Adapter\Console\BootstrapInvitationCommand;
+use App\Adapter\Console\SafeConsoleApplication;
 use App\Application\Bootstrap\View\BootstrapRecordView;
 use App\Domain\Bootstrap\Query\FindBootstrapRecord;
 use DateTimeImmutable;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryId;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin;
-use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\DeliverUserInvitation;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\ResendInvitationDelivery;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\RetryInvitationDelivery;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Query\FindInvitationDeliveryStatus;
@@ -30,6 +30,8 @@ use Fight\Common\Domain\Value\Internet\EmailAddress;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use Symfony\Component\Console\Input\ArgvInput;
+use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Tester\CommandTester;
 
@@ -39,7 +41,27 @@ use Symfony\Component\Console\Tester\CommandTester;
 final class BootstrapInvitationTest extends TestCase
 {
     /**
-     * Refuses requests without local admission, confirmation or valid identifiers before any dispatch
+     * Rejects the removed inspection flag with safe guidance for the intended command
+     */
+    public function testRemovedInspectionFlagPointsToCommandHelp(): void
+    {
+        $queryBus = $this->createMock(QueryBus::class);
+        $queryBus->expects(self::never())->method('fetch');
+        $commandBus = $this->createMock(SynchronousCommandBus::class);
+        $commandBus->expects(self::never())->method('execute');
+        $application = new SafeConsoleApplication();
+        $application->setAutoExit(false);
+        $application->addCommand(new BootstrapInvitationCommand($queryBus, $commandBus, SystemId::generate()));
+        $userId = UserId::generate()->toString();
+        $input = new ArgvInput(['console', 'access:bootstrap:invitation', $userId, '--internal']);
+        $output = new BufferedOutput();
+
+        self::assertSame(2, $application->run($input, $output));
+        self::assertSame('Invalid console input; use ./bin/console help <command>.'."\n", $output->fetch());
+    }
+
+    /**
+     * Refuses invalid recovery requests before any dispatch
      *
      * @phpstan-param array<string, bool|string> $inputs
      */
@@ -69,22 +91,28 @@ final class BootstrapInvitationTest extends TestCase
      */
     public static function unadmitted(): iterable
     {
-        yield 'missing local admission' => [[], OutputInterface::VERBOSITY_NORMAL, 'Use --internal'];
-        yield 'missing confirmation' => [
-            ['--internal' => true, 'operation' => 'retry'],
+        $deliveryId = ActivationDeliveryId::generate()->toString();
+        yield 'missing delivery ID' => [
+            ['operation' => 'retry', '--confirm' => true],
             OutputInterface::VERBOSITY_NORMAL,
-            'Use --internal'
+            'Use retry or resend'
+        ];
+        yield 'missing confirmation' => [
+            ['operation' => 'retry', 'delivery-id' => $deliveryId],
+            OutputInterface::VERBOSITY_NORMAL,
+            'Use retry or resend'
+        ];
+        yield 'worker-only delivery' => [
+            ['operation' => 'deliver', 'delivery-id' => $deliveryId, '--confirm' => true],
+            OutputInterface::VERBOSITY_NORMAL,
+            'Use retry or resend'
         ];
         yield 'invalid delivery ID' => [
-            ['--internal' => true, 'operation' => 'resend', 'delivery-id' => 'invalid', '--confirm' => true],
+            ['operation' => 'resend', 'delivery-id' => 'invalid', '--confirm' => true],
             OutputInterface::VERBOSITY_NORMAL,
             'Supply valid'
         ];
-        yield 'silent request' => [
-            ['--internal' => true, 'operation' => 'status'],
-            OutputInterface::VERBOSITY_SILENT,
-            ''
-        ];
+        yield 'silent request' => [[], OutputInterface::VERBOSITY_SILENT, ''];
     }
 
     /**
@@ -155,8 +183,7 @@ final class BootstrapInvitationTest extends TestCase
                     self::assertInstanceOf($expectedCommand, $command);
                     $payload = $command->toArray();
                     self::assertSame($user->toString(), $payload['user_id']);
-                    $deliveryId = $payload['expected_activation_delivery_id'] ?? $payload['activation_delivery_id'];
-                    self::assertSame($current->toString(), $deliveryId);
+                    self::assertSame($current->toString(), $payload['expected_activation_delivery_id']);
 
                     return true;
                 }
@@ -167,8 +194,9 @@ final class BootstrapInvitationTest extends TestCase
             $commandBus,
             SystemId::generate()
         ));
-        $inputs = ['user-id' => $user->toString(), '--internal' => true, 'operation' => $operation];
+        $inputs = ['user-id' => $user->toString()];
         if ($operation !== 'status') {
+            $inputs['operation'] = $operation;
             $inputs['--confirm'] = true;
             $inputs['delivery-id'] = $scenario === 'old delivery' ? $original->toString() : $current->toString();
         }
@@ -191,7 +219,6 @@ final class BootstrapInvitationTest extends TestCase
         yield ['ordinary', 'status', null, 0, 'No current bootstrap invitation'];
         yield ['old delivery', 'resend', null, 1, 'recovery refused'];
         yield ['active', 'retry', null, 1, 'recovery refused'];
-        yield ['current', 'deliver', DeliverUserInvitation::class, 0, 'operation completed'];
         yield ['current', 'retry', RetryInvitationDelivery::class, 0, 'operation completed'];
         yield ['current', 'resend', ResendInvitationDelivery::class, 0, 'operation completed'];
     }
@@ -209,7 +236,7 @@ final class BootstrapInvitationTest extends TestCase
             SystemId::generate()
         ));
 
-        self::assertSame(1, $tester->execute(['user-id' => UserId::generate()->toString(), '--internal' => true]));
+        self::assertSame(1, $tester->execute(['user-id' => UserId::generate()->toString()]));
         self::assertStringContainsString('Inspect this attempt', $tester->getDisplay());
         self::assertStringNotContainsString('private diagnostic', $tester->getDisplay());
     }
