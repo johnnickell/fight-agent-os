@@ -15,6 +15,7 @@
 | [TASK-00111](00111-TASK.md) | Operate the canonical Roadmap and work queue | ready-for-agent | [TICKET-00029](../tickets/00029-TICKET.md) |
 | [TASK-00139](00139-TASK.md) | Start and inspect an authorized TASK from the project board | ready-for-agent | [TICKET-00032](../tickets/00032-TICKET.md) |
 | [TASK-00140](00140-TASK.md) | Prepare and recover owned worktrees containers and test databases | ready-for-agent | [TICKET-00032](../tickets/00032-TICKET.md) |
+| [TASK-00284](00284-TASK.md) | Configure Mailpit and Resend as runtime mail services | done | [TICKET-00068](../tickets/archive/00068-TICKET.md) |
 | [TASK-00312](00312-TASK.md) | Verify accepted behavior through managed QA | ready-for-agent | [TICKET-00083](../tickets/00083-TICKET.md) |
 | [TASK-00315](00315-TASK.md) | Publish one recoverable GitHub PR | ready-for-agent | [TICKET-00083](../tickets/00083-TICKET.md) |
 | [TASK-00316](00316-TASK.md) | Verify evidence and finish human PR handoff | ready-for-agent | [TICKET-00083](../tickets/00083-TICKET.md) |

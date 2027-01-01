@@ -67,10 +67,12 @@ reported as successful delivery. Credential to the old mailbox is forbidden.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| None | — | — |
+| [TASK-00284](../../tasks/00284-TASK.md) | Configure Mailpit and Resend as runtime mail services | done |
 <!-- /planning:children -->
 
 ## Decisions and progress
+
+[TASK-00284](../../tasks/00284-TASK.md) completed the runtime mail configuration prerequisite for the production artifact. This ticket's email-change delivery and recovery scope remains retired. The original decomposition below is historical.
 
 Approved as area 3 of EPIC-00015's four-TICKET split. Builds on
 [TICKET-00011](00011-TICKET.md)'s bounded package human delivery, not a completed production mailer;

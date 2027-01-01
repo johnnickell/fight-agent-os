@@ -23,13 +23,10 @@ $production = $container->get(HttpSecurityConfiguration::class)->isProduction();
 $container->get(AuthAdmission::class);
 $container->get(ActivationAdmission::class);
 $container->get(InvitationRatePolicy::class);
+// HTTP startup validates delivery configuration; key-free CLI status/expiry remain available.
+$container->get(CredentialDeliveryProvider::class);
 if ($production) {
     $container->get(PostgresAuthAttempts::class)->check();
-}
-
-// HTTP startup validates delivery-enabled composition; key-free CLI status/expiry remain available.
-if ($production || getenv('APP_CREDENTIAL_DELIVERY_ADAPTER') === 'catcher') {
-    $container->get(CredentialDeliveryProvider::class);
 }
 
 AppFactory::setContainer($container);

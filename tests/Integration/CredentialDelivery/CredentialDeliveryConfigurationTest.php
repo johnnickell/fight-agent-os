@@ -126,6 +126,8 @@ final class CredentialDeliveryConfigurationTest extends TestCase
         $environment = $overrides + [
             'APP_ENV'                         => 'test',
             'APP_CREDENTIAL_DELIVERY_ADAPTER' => 'catcher',
+            'APP_MAILPIT_SMTP_HOST'           => 'mailcatcher',
+            'APP_MAILPIT_SMTP_PORT'           => '1025',
             'APP_CREDENTIAL_DELIVERY_KEY'     => hash('sha256', 'public worker test fixture'),
             'APP_BROWSER_ORIGIN'              => 'https://app.example.test',
             'APP_ACTIVATION_ORIGIN'           => 'https://app.example.test',

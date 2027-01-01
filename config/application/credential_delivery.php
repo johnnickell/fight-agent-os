@@ -13,6 +13,7 @@ use App\Adapter\CredentialDelivery\SodiumCredentialDeliveryCipher;
 use App\Adapter\CredentialDelivery\SystemDeliveryClock;
 use App\Adapter\Mail\CatcherMailDelivery;
 use App\Adapter\Mail\MailDelivery;
+use App\Adapter\Mail\ResendMailDelivery;
 use App\Application\CredentialDelivery\CredentialExpiryRunner;
 use App\Application\CredentialDelivery\CredentialRecoveryRunner;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\Service\InvitationDeliveryCipher;
@@ -24,13 +25,23 @@ use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Application\Service\Container;
 use Fight\Common\Application\Templating\TemplateEngine;
+use Symfony\Component\HttpClient\CurlHttpClient;
 use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
 use Symfony\Component\Mailer\Transport\Smtp\SmtpTransport;
 use Symfony\Component\Mailer\Transport\Smtp\Stream\SocketStream;
 
 return static function (Container $container): void {
     $environment = getenv('APP_ENV');
-    $selection = getenv('APP_CREDENTIAL_DELIVERY_ADAPTER') ?: 'null';
+    $selection = static function () use ($environment): string {
+        $adapter = getenv('APP_CREDENTIAL_DELIVERY_ADAPTER');
+        $adapter = $adapter === false ? 'null' : $adapter;
+        $local = in_array($environment, ['test', 'development', 'local'], true);
+        if (!in_array($adapter, $local ? ['catcher', 'null', 'memory'] : ['resend'], true)) {
+            throw new RuntimeException('Configure a supported credential delivery adapter for this environment.');
+        }
+
+        return $adapter;
+    };
 
     $cipher = static function (string $purpose): SodiumCredentialDeliveryCipher {
         $key = getenv('APP_CREDENTIAL_DELIVERY_KEY');
@@ -81,11 +92,18 @@ return static function (Container $container): void {
             getenv('APP_PASSWORD_RESET_ORIGIN'),
             getenv('APP_PASSWORD_RESET_PATH')
         ));
-    $container->set(SmtpTransport::class, static function () use ($environment): SmtpTransport {
-        // Only the explicit test fixture can choose the fixed runner-local endpoint.
-        $nativeSmoke = $environment === 'test' && getenv('FIGHT_BROWSER_SMOKE_ASSETS') === '1'
-            && getenv('BROWSER_SMOKE_NATIVE') === '1';
-        $transport = new EsmtpTransport($nativeSmoke ? '127.0.0.1' : 'mailcatcher', 1025, false);
+    $container->set(SmtpTransport::class, static function (): SmtpTransport {
+        $host = getenv('APP_MAILPIT_SMTP_HOST') ?: '';
+        $port = filter_var(getenv('APP_MAILPIT_SMTP_PORT'), FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 1, 'max_range' => 65535]
+        ]);
+        if (
+            ($host !== '127.0.0.1' && preg_match('/\A[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?\z/iD', $host) !== 1)
+            || $port === false
+        ) {
+            throw new InvalidArgumentException('Configure a private Mailpit hostname and SMTP port.');
+        }
+        $transport = new EsmtpTransport($host, $port, false);
         $transport->setAutoTls(false);
         $stream = $transport->getStream();
         assert($stream instanceof SocketStream);
@@ -93,10 +111,21 @@ return static function (Container $container): void {
 
         return $transport;
     });
-    $container->set(MailDelivery::class, static fn(Container $container): MailDelivery => new CatcherMailDelivery(
-        $container->get(SmtpTransport::class),
-        $environment === false ? '' : $environment
-    ));
+    $container->set(CurlHttpClient::class, static fn(): CurlHttpClient => new CurlHttpClient());
+    $container->set(MailDelivery::class, static function (Container $container) use (
+        $environment,
+        $selection
+    ): MailDelivery {
+        return match ($selection()) {
+            'catcher' => new CatcherMailDelivery($container->get(SmtpTransport::class), (string) $environment),
+            'resend'  => new ResendMailDelivery(
+                $container->get(CurlHttpClient::class),
+                getenv('APP_RESEND_FROM') ?: '',
+                getenv('APP_RESEND_API_KEY') ?: ''
+            ),
+            default => throw new RuntimeException('The selected credential adapter does not send mail.')
+        };
+    });
     $container->set(InvitationMailProvider::class, static fn(Container $container): InvitationMailProvider =>
         new InvitationMailProvider(
             $container->get('credential-delivery.activation-link'),
@@ -117,24 +146,16 @@ return static function (Container $container): void {
             $container->get(PasswordResetMailProvider::class)
         ));
     $container->set(CredentialDeliveryProvider::class, static function (Container $container) use (
-        $environment,
         $selection
     ): CredentialDeliveryProvider {
-        if (!in_array($environment, ['test', 'development', 'local'], true) || $selection === 'catcher') {
+        $adapter = $selection();
+        if (in_array($adapter, ['catcher', 'resend'], true)) {
             // Validate required secure inputs before a delivery-enabled runtime can mutate work.
             $container->get(InvitationDeliveryCipher::class);
-            $container->get('credential-delivery.activation-link');
-            $container->get('credential-delivery.password-reset-link');
-        }
-        if (!in_array($environment, ['test', 'development', 'local'], true)) {
-            throw new RuntimeException('A real credential delivery provider is required in this environment.');
+
+            return $container->get(CredentialMailProvider::class);
         }
 
-        return match ($selection) {
-            'catcher' => $container->get(CredentialMailProvider::class),
-            'null' => new NullCredentialDeliveryProvider(),
-            'memory' => new InMemoryCredentialDeliveryProvider(),
-            default => throw new RuntimeException('Unsupported local credential delivery adapter.')
-        };
+        return $adapter === 'null' ? new NullCredentialDeliveryProvider() : new InMemoryCredentialDeliveryProvider();
     });
 };

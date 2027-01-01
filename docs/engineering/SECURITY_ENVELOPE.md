@@ -34,9 +34,9 @@ qualified local gateway model, not permission to enroll a public proxy. The shar
 known-name HTTP navigation to its fixed HTTPS origin; application HTTP mutations remain rejected. Ordinary
 local main retains its documented HTTP development root, which cannot authenticate or bootstrap cookies.
 
-Production-like boot still **refuses all currently available delivery adapters**: there is no qualified real
-provider. A valid-controls probe reaching that denial proves fail-closed composition, not a successful production
-startup or production Swagger qualification. Do not substitute catcher/memory/null or bypass delivery preflight.
+Production-like boot requires [explicit Resend settings](MAIL_DELIVERY.md) and rejects development-only
+adapters. Boot validates configuration without sending; successful startup does not verify provider access,
+production delivery or production Swagger. Do not substitute catcher/memory/null or bypass delivery preflight.
 
 ## Response and CORS policy
 

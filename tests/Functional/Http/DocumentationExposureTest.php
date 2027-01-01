@@ -26,8 +26,7 @@ final class DocumentationExposureTest extends TestCase
      */
     public static function unavailable_urls(): iterable
     {
-        // Production HTTP boot now refuses the absent real mail provider before routes are available.
-        // Its fail-closed composition is validated directly, not by this product HTTP suite.
+        // This suite uses local no-send settings; hosted boot requires explicit Resend configuration.
         foreach (['local', 'development', 'test'] as $environment) {
             $paths = [
                 '/swagger', '/openapi.yaml', '/docs/api/openapi.yaml', '/openapi.json',
