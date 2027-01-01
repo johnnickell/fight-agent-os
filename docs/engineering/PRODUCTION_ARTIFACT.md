@@ -28,6 +28,47 @@ same artifact for promotion; never rebind an accepted identifier to a rebuild. B
 package versions. Debian package resolution can change between builds. The bundled font and browser third-party
 notices accompany the hashed assets; password corpus license and integrity metadata are in `/app/resources/passwords`.
 
+## CI candidate handoff
+
+The existing **Frontend pass** builds the actual production image after selected checks and fixture cleanup.
+It packages smoke-affected changes on `develop`/`main` pushes and PRs targeting those branches, and also
+packages same-repository `release/<CalVer>` PRs into those branches even when smoke is unaffected. The shared
+selector must first verify the event checkout. For PRs the source is the checked-out synthetic merge, not the
+release branch tip. Release PRs use the branch CalVer; other runs use a provisional UTC date and run ID.
+Record the run and attempt alongside CalVer and the digests. No version is accepted for promotion by building it.
+
+CI exercises the same image for both runtime roles with disposable PostgreSQL, synthetic settings and private
+TLS. It checks the HTTPS browser shell and compiled script, CSRF, login validation, the packaged password corpus
+and Argon2id. It sends no mail. The run summary binds the exact source, lock hashes, Buildx version, OCI index,
+platform manifest and config digests, and the `image.tar` transport checksum. Check all required results on the
+same event commit separately; a packaged-runtime pass alone does not qualify it for delivery.
+
+**Delivery is disabled.** An Actions artifact in this public repository is available to signed-in users with
+repository read access, not just staging operators. A package's license label and the MIT application license
+are not approval to distribute the complete image. Review the exact `/usr/share/fight/` Composer and Debian
+inventories, `/usr/share/doc/` notices, PHP licenses, browser bundle and font notices, password corpus and its
+CC BY-SA terms, and the private exports for that image. Resolve source/notice obligations and any supplier
+access restrictions before approving the audience. No candidate archive or runtime inventory is uploaded.
+The repository owner must approve the channel, reader audience, exact eligible source and redistribution, and
+retention covering the staging/promotion handoff. Native Actions retention is suitable only if that audience
+is approved. Otherwise identify an already authorized restricted channel. Do not add publication credentials
+or privileged PR execution, or treat expiry/missing bytes as a reason to rebuild.
+
+When authorized delivery exists, obtain the completed producer run's original `candidate.json` separately
+from the archive download. Confirm required check results, event commit and run attempt in GitHub. Download
+exactly `candidate.json` and `image.tar` from the approved artifact into an empty directory, then run:
+
+```sh
+python3 scripts/production_candidate.py verify "$original_candidate_json" "$download_directory"
+```
+
+The verifier needs Python 3.11+. It compares the original record and transport checksum, then independently
+checks the OCI index, runnable manifest, config and layer digests in the archive. It neither builds, loads,
+starts nor deploys anything. A missing or partial set stays unverified. For separately authorized staging
+handoff, Docker with the containerd store can load the verified archive and inspect the recorded index digest;
+use the runtime contract below. Record the successful retrieval, exact identities and expiry before treating
+it as available. Promotion takes those same bytes; do not rebind an accepted CalVer to a rerun.
+
 ## Runtime contract
 
 Use both roles from the **same image digest**, with a read-only root, UID/GID `33:33`, no added capabilities

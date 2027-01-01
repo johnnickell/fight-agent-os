@@ -58,3 +58,40 @@ jobs:
             .runs/build/reports/client/
             .runs/build/reports/browser-smoke/summary.json
             var/client/check/production/
+      - name: Prepare the production image store
+        id: production_docker
+        if: >-
+          (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main' ||
+          github.base_ref == 'develop' || github.base_ref == 'main') &&
+          (steps.scope.outputs.smoke == 'true' ||
+          (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'release/')))
+        uses: docker/setup-docker-action@e43656e248c0bd0647d3f5c195d116aacf6fcaf4 # v4
+        with:
+          version: v29.10.2
+          daemon-config: '{"features":{"containerd-snapshotter":true}}'
+      - name: Build and probe the exact production candidate
+        if: steps.production_docker.outcome == 'success'
+        shell: bash
+        env:
+          RELEASE_REF: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref || '' }}
+        run: |
+          commit=$(git rev-parse HEAD)
+          test "$commit" = "$GITHUB_SHA"
+          case "$RELEASE_REF" in
+            release/*) version=${RELEASE_REF#release/} ;;
+            *) version="$(date -u +%Y.%m.%d)-rc.$GITHUB_RUN_ID" ;;
+          esac
+          directory=$(mktemp -d "$RUNNER_TEMP/fight-candidate.XXXXXXXX")
+          trap 'rm -rf -- "$directory"' EXIT
+          mkdir "$directory/bundle"
+          ./bin/production-build "$commit" "$version" "$directory/buildx.json"
+          image=$(jq -er '."image.name"' "$directory/buildx.json")
+          bash scripts/production_probe.sh "$image"
+          docker image save --output "$directory/bundle/image.tar" "$image"
+          python3 scripts/production_candidate.py record "$directory/buildx.json" "$directory/bundle"
+          {
+            echo 'Packaged runtime probes passed. Candidate delivery blocked: channel and redistribution not approved.'
+            echo '```json'
+            cat "$directory/bundle/candidate.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
