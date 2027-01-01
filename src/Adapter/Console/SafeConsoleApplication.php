@@ -40,7 +40,7 @@ final class SafeConsoleApplication extends Application
     {
         $message = 'Console failed or its outcome is uncertain; inspect trusted persisted state.';
         if ($e instanceof ExceptionInterface) {
-            $message = 'Invalid console input; use ./bin/console help user:invite.';
+            $message = 'Invalid console input; use ./bin/console help <command>.';
         }
         $output->writeln($message, OutputInterface::OUTPUT_RAW | OutputInterface::VERBOSITY_QUIET);
     }

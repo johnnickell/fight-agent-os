@@ -125,7 +125,7 @@ final class OrdinaryInvitationTest extends TestCase
         self::assertSame(2, $exit);
         self::assertContains($text, [
             InviteUserCommand::USAGE."\n", AddUserRoleCommand::USAGE."\n",
-            'Invalid console input; use ./bin/console help user:invite.'."\n"
+            'Invalid console input; use ./bin/console help <command>.'."\n"
         ]);
         self::assertSame([], $this->effects);
         self::assertSame([], $this->evidence);
@@ -466,7 +466,7 @@ final class OrdinaryInvitationTest extends TestCase
     {
         [$exit, $text] = $this->console($this->operation(), 'user:invitz', ['-vvv']);
         self::assertSame(2, $exit);
-        self::assertSame('Invalid console input; use ./bin/console help user:invite.'."\n", $text);
+        self::assertSame('Invalid console input; use ./bin/console help <command>.'."\n", $text);
         $application = new SafeConsoleApplication();
         $application->setAutoExit(false);
         $command = new ConsoleCommand('fault');

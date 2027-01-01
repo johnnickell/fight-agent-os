@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Bootstrap;
 
 use App\Adapter\Console\BootstrapInvitationCommand;
+use App\Adapter\Console\SafeConsoleApplication;
 use App\Application\Bootstrap\View\BootstrapRecordView;
 use App\Domain\Bootstrap\Query\FindBootstrapRecord;
 use DateTimeImmutable;
@@ -29,6 +30,8 @@ use Fight\Common\Domain\Value\Internet\EmailAddress;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use Symfony\Component\Console\Input\ArgvInput;
+use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Tester\CommandTester;
 
@@ -37,6 +40,26 @@ use Symfony\Component\Console\Tester\CommandTester;
  */
 final class BootstrapInvitationTest extends TestCase
 {
+    /**
+     * Rejects the removed inspection flag with safe guidance for the intended command
+     */
+    public function testRemovedInspectionFlagPointsToCommandHelp(): void
+    {
+        $queryBus = $this->createMock(QueryBus::class);
+        $queryBus->expects(self::never())->method('fetch');
+        $commandBus = $this->createMock(SynchronousCommandBus::class);
+        $commandBus->expects(self::never())->method('execute');
+        $application = new SafeConsoleApplication();
+        $application->setAutoExit(false);
+        $application->addCommand(new BootstrapInvitationCommand($queryBus, $commandBus, SystemId::generate()));
+        $userId = UserId::generate()->toString();
+        $input = new ArgvInput(['console', 'access:bootstrap:invitation', $userId, '--internal']);
+        $output = new BufferedOutput();
+
+        self::assertSame(2, $application->run($input, $output));
+        self::assertSame('Invalid console input; use ./bin/console help <command>.'."\n", $output->fetch());
+    }
+
     /**
      * Refuses invalid recovery requests before any dispatch
      *
