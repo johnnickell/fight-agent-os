@@ -2,7 +2,7 @@
 
 ![Installed diagnostics request flow, with HTTP admission, registered query and bounded read-only probes](runtime-flow.png)
 
-Implementation source revision: `3f89d959a5f064f431695411d975e11288055f54` ([TASK-00663](../../../planning/tasks/00663-TASK.md)).
+Implementation source revision: `3f89d959a5f064f431695411d975e11288055f54` ([TASK-00663](../../../planning/tasks/archive/00663-TASK.md)).
 The [editable diagram](runtime-flow.py) shows a permitted request through the registered query. Its dotted arrows
 are runtime calls or data, not static dependencies. The Application handler depends on `InstallationProbe`;
 composition injects `PlanningInstallationProbe`.

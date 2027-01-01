@@ -2,7 +2,7 @@
 
 ## Decision and scope
 
-For [TASK-00138](../../planning/tasks/00138-TASK.md), select fixed-image, non-root Docker containers with a frozen
+For [TASK-00138](../../planning/tasks/archive/00138-TASK.md), select fixed-image, non-root Docker containers with a frozen
 read-only source snapshot and **loopback-only private test services** as the next check-runtime mechanism.
 This follows the [tool-mediated profile](TOOL_MEDIATED_EXECUTION.md), not the retired Engineer-root VM strategy.
 The October 6 experiment below qualifies bounded primitives and executes the existing PHP/PostgreSQL suite;
@@ -658,7 +658,7 @@ owns production composition, not a transfer of these still-missing minimum proof
 
 ## Owned execution-domain retirement — Q4 qualification
 
-The [finite completion contract](../../planning/tasks/00138-TASK.md#completion-contract-and-resume-plan--2026-10-13)
+The [finite completion contract](../../planning/tasks/archive/00138-TASK.md#completion-contract-and-resume-plan--2026-10-13)
 requires a measured independent fence, not another missing-socket or empty-inventory sample. Run
 `ada70cfc-fe45-46fa-ba93-0b6ac5056fa0` in `.runs/tasks/TASK-00138/engine-fence/` passed **25 scoped observations**
 on October 13, 23:39:30–23:39:51 UTC. It closes the prior full-store retirement gap for a **pre-owned private

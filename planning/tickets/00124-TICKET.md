@@ -7,7 +7,7 @@ status: ready-for-agent
 
 # Back up and restore coherent application state
 
-For the [first hosted delivery](00028-TICKET.md#first-hosted-delivery), both restores cover all enabled services. The Agent reconciliation requirements below apply whenever protected state or effects are present or uncertain.
+For the [first hosted delivery](archive/00028-TICKET.md#first-hosted-delivery), both restores cover all enabled services. The Agent reconciliation requirements below apply whenever protected state or effects are present or uncertain.
 
 ## Problem statement
 

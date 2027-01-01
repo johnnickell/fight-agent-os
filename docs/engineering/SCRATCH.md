@@ -105,7 +105,7 @@ within the existing access boundary. If interrupted, resume only with the origin
 owner. Repeat inventory, verify exclusions, and distinguish completed timings from blocked attempts. This does
 not change routine Land and is not a worktree retirement, purge or hosted import procedure.
 
-See the [Agent OS pilot result](../../planning/tasks/00752-TASK.md#completion-notes) for a worked outcome without
+See the [Agent OS pilot result](../../planning/tasks/archive/00752-TASK.md#completion-notes) for a worked outcome without
 real historical moves.
 
 ## Relocation and verification

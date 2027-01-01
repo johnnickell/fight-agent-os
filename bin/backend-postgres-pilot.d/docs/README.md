@@ -3,7 +3,7 @@
 This view shows one opt-in run in the existing implementation at
 `21562066acadcaa9c93d5193281f96a20c0f3c48`. The host supervisor owns the Docker socket and cleanup.
 PHPUnit can reach its own PostgreSQL instance but does not get the socket or access to the baseline network.
-[Run the pilot](../../../planning/tasks/00687-TASK.md#run-the-pilot-again).
+[Run the pilot](../../../planning/tasks/archive/00687-TASK.md#run-the-pilot-again).
 
 ![Existing PostgreSQL pilot runtime: host admission, private runner and database, and cleanup](runtime-flow.png)
 

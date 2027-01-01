@@ -1,7 +1,7 @@
 # Proposal: Recoverable Agent credential operations in Fight Access Control
 
 **Status: proposed upstream contract, not implementation authority.** John approved this direction on 2026-09-27
-for [TASK-00138](../../planning/tasks/00138-TASK.md), independent review finding R1. This document prepares a
+for [TASK-00138](../../planning/tasks/archive/00138-TASK.md), independent review finding R1. This document prepares a
 separately scoped package handoff. Upstream acceptance, EPIC → TICKET → TASK planning, implementation, release
 and Agent OS adoption remain separate. No upstream record ID or release version is allocated here.
 

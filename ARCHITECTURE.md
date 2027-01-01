@@ -6,7 +6,7 @@ software. Its browser and shared skills serve engineering workflows. It starts w
 ## Contract and implementation status
 
 [Engineering standards](docs/engineering/STANDARDS.md#architecture) own the shared normative contract approved
-in [EPIC-00023](planning/epics/00023-EPIC.md). ADR 0001/0002/0005, WF-008 and the binding link note retain rationale,
+in [EPIC-00023](planning/epics/archive/00023-EPIC.md). ADR 0001/0002/0005, WF-008 and the binding link note retain rationale,
 history and explicit amendments. Follow that contract for new/revised PHP work and assessments, not source shape
 as an alternative rule. The approved target is aggregate-first Project-owned CQRS with registered coordinating
 handlers, collection-like repositories, adapter-owned admission and presentation, generic transactions with
@@ -33,8 +33,8 @@ is renamed by this documentation change. Unfinished individual plans remain TICK
 
 ## Implementation inventory and historical checkpoints
 
-[TASK-00059](planning/tasks/00059-TASK.md) records acceptance and integration of the original user directory
-in PR #172. [TASK-00578](planning/tasks/00578-TASK.md) replaces its server projection and requires separate
+[TASK-00059](planning/tasks/archive/00059-TASK.md) records acceptance and integration of the original user directory
+in PR #172. [TASK-00578](planning/tasks/archive/00578-TASK.md) replaces its server projection and requires separate
 independent acceptance.
 
 - `src/Domain/`: business state, invariants, value objects, and capability interfaces as introduced

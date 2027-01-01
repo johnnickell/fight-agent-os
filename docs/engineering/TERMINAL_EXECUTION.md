@@ -1,7 +1,7 @@
 # Terminal execution contract
 
 Implementation handoff for [TICKET-00032](../../planning/tickets/00032-TICKET.md) and
-[TASK-00138](../../planning/tasks/00138-TASK.md). The
+[TASK-00138](../../planning/tasks/archive/00138-TASK.md). The
 [approved blended roadmap](../../planning/ROADMAP.md#approved-blended-delivery-strategy) supersedes global
 terminal-first ordering; this contract retains the terminal outcome, its internal dependencies and safety gates.
 The October 6 [tool-mediated boundary](TOOL_MEDIATED_EXECUTION.md) replaces the first Engineer-root VM strategy.

@@ -16,4 +16,4 @@ inspection, delivery claims and exact-invitation recovery are outside the diagra
 | Ordinary invitation and assignment 3 | The ordinary handlers record operator evidence in a separate transaction through [`PostgresAuditEvidenceRepository`](../../../src/Adapter/Persistence/Repository/PostgresAuditEvidenceRepository.php). The CLI checks durable progress before success. |
 
 See [Console invitation and correction](../CONSOLE_INVITATIONS.md) and [Super Admin bootstrap](../SUPER_ADMIN_BOOTSTRAP.md)
-for operator steps. Runtime verification is recorded in [TASK-00794](../../../planning/tasks/00794-TASK.md).
+for operator steps. Runtime verification is recorded in [TASK-00794](../../../planning/tasks/archive/00794-TASK.md).

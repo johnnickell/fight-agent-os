@@ -2,7 +2,7 @@
 
 ## Question
 
-For [WF-053](../tickets/WF-053-inventory-legacy-capabilities-and-retirement-gates.md), what useful Local Development,
+For [WF-053](../tickets/archive/WF-053-inventory-legacy-capabilities-and-retirement-gates.md), what useful Local Development,
 Omphalos, Ideaverse, `$aios` and `$fight` capabilities must remain while Fight Agent OS reaches first production,
 and what evidence and separate authority would a later replacement require?
 
@@ -155,14 +155,14 @@ that those private files ship with Agent OS or may be copied into it.
 - **S10:** Installed `$fight` router — complete document, with installation symlink target checked as metadata.
 - **S11:** Standalone Fight engineering suite index — complete document; no canonical workflow was invoked.
 - **R1:** [Rollout baseline](private-production-rollout-baseline.md),
-  [WF-046 local infrastructure](../tickets/WF-046-define-optional-local-routing-trust-and-recovery.md),
-  [WF-047 execution boundary](../tickets/WF-047-bound-remote-harness-git-and-candidate-execution.md),
-  [WF-050 owner handoff](../tickets/WF-050-define-private-launch-readiness-and-recovery.md#final-practical-owner-handoff),
-  [WF-052 wizard](../tickets/WF-052-define-future-local-domain-management-flow.md).
-- **R2:** [EPIC-00001](../../epics/00001-EPIC.md) and [EPIC-00002](../../epics/00002-EPIC.md): recorded completed fresh
+  [WF-046 local infrastructure](../tickets/archive/WF-046-define-optional-local-routing-trust-and-recovery.md),
+  [WF-047 execution boundary](../tickets/archive/WF-047-bound-remote-harness-git-and-candidate-execution.md),
+  [WF-050 owner handoff](../tickets/archive/WF-050-define-private-launch-readiness-and-recovery.md#final-practical-owner-handoff),
+  [WF-052 wizard](../tickets/archive/WF-052-define-future-local-domain-management-flow.md).
+- **R2:** [EPIC-00001](../../epics/archive/00001-EPIC.md) and [EPIC-00002](../../epics/archive/00002-EPIC.md): recorded completed fresh
   project-local foundations, not newly rerun acceptance. Current [handoff rules](../../../docs/engineering/HANDOFFS.md)
   and individual current skills govern today's work; the historical EPIC snapshots are not universal replacement receipts.
-- **R3:** [Rollout ownership and delivery limits](../private-production-rollout-map.md#ownership-and-evidence),
+- **R3:** [Rollout ownership and delivery limits](../archive/maps/private-production-rollout-map.md#ownership-and-evidence),
   including the previously traced existing owners. No new acceptance or source/runtime hold clearance is claimed.
 
 ## Open questions and stopping point
@@ -175,7 +175,7 @@ rebuild all legacy capabilities in Agent OS or permanently prohibit a later user
 WF-053 can close on this bounded inventory and existing preservation/authorization rules. Map decisions are now
 resolved or explicitly deferred. At inventory closeout, the delivery ownership amendments and production-packaging
 EPIC destination were unapproved. **Subsequently John approved that bounded planning handoff**; see the
-[authoritative map handoff](../private-production-rollout-map.md#approved-first-production-planning-handoff).
+[authoritative map handoff](../archive/maps/private-production-rollout-map.md#approved-first-production-planning-handoff).
 The subsequent confirmed grill wrote [EPIC-00021](../../epics/00021-EPIC.md); the later requested
 [existing-owner requirement reconciliation](private-production-owner-reconciliation.md) is now recorded, retaining
 the provider lifecycle TASK delta. The inventory itself changed no delivery record, source project or external state. No new public

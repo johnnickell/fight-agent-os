@@ -82,7 +82,7 @@ warning details. It is not proof of a live scan or of which filesystem warned in
 
 ## Shared tooling at the removal boundary
 
-**Historical diagram at `fe0249565840db109856c6c564455d38543db93c`.** The trace includes the later removal checks in [TASK-00771](../../../planning/tasks/00771-TASK.md#completion-notes).
+**Historical diagram at `fe0249565840db109856c6c564455d38543db93c`.** The trace includes the later removal checks in [TASK-00771](../../../planning/tasks/archive/00771-TASK.md#completion-notes).
 
 ![Agent OS recovery and Git authority, shared Docker retirement and final consumer checks](shared-tooling-removal.png)
 
@@ -162,7 +162,7 @@ container startup order, process visibility or proof of retirement.
 
 ![Checks before and during automatic dependency retirement](empty-dependency-retirement.png)
 
-[TASK-00832](../../../planning/tasks/00832-TASK.md) replaces this procedure for published worktrees.
+[TASK-00832](../../../planning/tasks/archive/00832-TASK.md) replaces this procedure for published worktrees.
 [Editable Python](empty-dependency-retirement.py).
 
 | Step | Source trace at `2551dc3078f3f84ebd3e5275226dd6cdb2535fec` |

@@ -18,4 +18,4 @@ this amendment does not claim a verified transcript or timestamp-by-timestamp co
 
 These adaptations are specified in [EPIC-00007](../epics/00007-EPIC.md),
 [EPIC-00008](../epics/00008-EPIC.md), [isolated startup](../tickets/00032-TICKET.md) and
-[QA](../tickets/00033-TICKET.md). Existing Agent OS event authority, privacy and package boundaries prevail.
+[QA](../tickets/archive/00033-TICKET.md). Existing Agent OS event authority, privacy and package boundaries prevail.

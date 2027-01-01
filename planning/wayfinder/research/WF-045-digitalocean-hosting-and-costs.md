@@ -5,7 +5,7 @@
 Which DigitalOcean topology and finite operating budget should John consider for the first private Fight Agent
 OS web/API installation and production-like staging, without buying a candidate-execution platform?
 
-Research for [WF-045](../tickets/WF-045-compare-digitalocean-hosting-and-operating-costs.md), observed
+Research for [WF-045](../tickets/archive/WF-045-compare-digitalocean-hosting-and-operating-costs.md), observed
 **2026-10-23 UTC**. Currency: **USD**, published list prices before taxes, credits, discounts or currency conversion.
 Public documentation is evidence of advertised facilities, not a quote, account entitlement, capacity reservation,
 qualified image, deployment or human selection. No cloud/account API, credential enrollment, application-provider
@@ -309,12 +309,12 @@ Wayfinder notes; configuration/planning inspection, not a full source audit or f
 
 - R1: [README](../../../README.md), [Compose](../../../compose.yaml),
   [FPM Dockerfile](../../../etc/docker/fpm/Dockerfile), [Composer requirements](../../../composer.json).
-- R2: [TICKET-00023](../../tickets/00023-TICKET.md), [TASK-00072](../../tasks/00072-TASK.md).
+- R2: [TICKET-00023](../../tickets/archive/00023-TICKET.md), [TASK-00072](../../tasks/archive/00072-TASK.md).
 - R3: [ADR 0003](../../adr/0003-browser-authentication-security-profile.md).
-- R4: [TICKET-00117](../../tickets/00117-TICKET.md), including mandatory physical-resource and failure qualification.
+- R4: [TICKET-00117](../../tickets/archive/00117-TICKET.md), including mandatory physical-resource and failure qualification.
 - R5: [WF-044 provider research](WF-044-per-user-openrouter-and-allowance.md).
-- R6: [TICKET-00011](../../tickets/00011-TICKET.md).
-- R7: [TICKET-00058](../../tickets/00058-TICKET.md).
+- R6: [TICKET-00011](../../tickets/archive/00011-TICKET.md).
+- R7: [TICKET-00058](../../tickets/archive/00058-TICKET.md).
 
 ## Verification and limits
 
@@ -337,6 +337,6 @@ mail, database, hosting, runtime, throughput or restoration qualification was ru
 
 WF-045 can close as a **dated comparison and recommendation only**, not a hosting purchase, accepted budget,
 production image/source qualification or delivery-owner amendment. Current map frontier after reconciliation:
-[WF-046 — Define optional local routing, trust and recovery](../tickets/WF-046-define-optional-local-routing-trust-and-recovery.md).
+[WF-046 — Define optional local routing, trust and recovery](../tickets/archive/WF-046-define-optional-local-routing-trust-and-recovery.md).
 
 Next: `/skill:wayfinder work WF-046`

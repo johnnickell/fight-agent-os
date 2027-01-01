@@ -7,7 +7,7 @@ status: ready-for-agent
 
 # Operate isolated staging and production environments
 
-For the [first hosted delivery](00028-TICKET.md#first-hosted-delivery), operate only the enabled staging and production services. Full provider, managed file and live/archive requirements below apply to the expanded TASK-00533 release.
+For the [first hosted delivery](archive/00028-TICKET.md#first-hosted-delivery), operate only the enabled staging and production services. Full provider, managed file and live/archive requirements below apply to the expanded TASK-00533 release.
 
 ## Problem statement
 
@@ -31,7 +31,7 @@ operational differences. Maintain staging database updates, supervision and cons
 
 Deliver real public TLS and renewal, exact trusted origins/proxies, scoped secure cookies without parent-domain
 sharing, debug-off operation and the existing authorization/header/throttling behavior. Reuse
-[TICKET-00022](00022-TICKET.md)'s security contracts and [TICKET-00023](00023-TICKET.md)'s applicable installation
+[TICKET-00022](archive/00022-TICKET.md)'s security contracts and [TICKET-00023](archive/00023-TICKET.md)'s applicable installation
 seams; do not import workstation trust/root mounts or claim local-only tasks already deliver public hosting.
 Keep secrets outside images, source, browser persistence/readback and ordinary logs. Preserve encryption/key
 versions required by outstanding operations and retained backups; Bitwarden's human recovery role grants no
@@ -100,7 +100,7 @@ failure without exposing secrets. Current application authorities remain server-
 ## Coordination
 
 A's artifact and early application/storage/diagnosis contracts feed this installation. Supply topology, service,
-secret-version and resource interfaces early to [TICKET-00123](00123-TICKET.md), [TICKET-00124](00124-TICKET.md) and
+secret-version and resource interfaces early to [TICKET-00123](archive/00123-TICKET.md), [TICKET-00124](00124-TICKET.md) and
 [TICKET-00125](00125-TICKET.md); do not create whole-TICKET cycles or wait for their completed production journeys.
 Existing owners retain code/policy and actual qualification; production application of their contracts belongs
 here. Ordinary local development and unrelated installations remain unchanged.

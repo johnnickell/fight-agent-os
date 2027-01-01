@@ -204,8 +204,8 @@ There is no path filter, including for drafts and PRs into temporary qualificati
 **Frontend pass** owns the only hosted smoke invocation, even when both PHP and frontend inputs change.
 Only the smoke prerequisites add native PHP/FPM, PostgreSQL, Nginx, and Mailpit to that job. The old hosted
 **Build / build** may still appear as a non-required job until retirement reaches the branch. See
-[TASK-00620](../../planning/tasks/00620-TASK.md) for pilot evidence and
-[TASK-00621](../../planning/tasks/00621-TASK.md) for the cutover and its verification status.
+[TASK-00620](../../planning/tasks/archive/00620-TASK.md) for pilot evidence and
+[TASK-00621](../../planning/tasks/archive/00621-TASK.md) for the cutover and its verification status.
 
 ## Automatic build reuse
 

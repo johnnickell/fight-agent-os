@@ -6,7 +6,7 @@ Console owns local admission, input parsing and output; registered handlers own 
 HTTP or browser role-administration entry, permission or additional atomicity is introduced.
 See the [command flow](console-invitations/README.md) for the ownership and commit boundaries.
 
-Under the [TASK-00573 cutover](../../planning/tasks/00573-TASK.md#approved-access-control-v0110-adoption),
+Under the [TASK-00573 cutover](../../planning/tasks/archive/00573-TASK.md#approved-access-control-v0110-adoption),
 `user:invite` and `user:role:add` use the canonical nil `SystemId` for package commands. Package `user.invited`
 and `user.role_assigned` facts identify the system, not the shell operator. Agent OS records the operator
 separately in `user.console_role_assigned`. Shell trust and atomic invitation audit still apply; historical
@@ -191,8 +191,8 @@ assertions, not silently removed. Owning tools validate wiring/source paths dire
 
 Serialize `./bin/database test-reset` then `./bin/phpunit --filter OrdinaryInvitation` for focused PostgreSQL work.
 `./bin/backend-tests` measures backend coverage; `./bin/build` remains the mandatory full local gate. Fresh-process
-recovery history belongs to [TASK-00037](../../planning/tasks/00037-TASK.md); TASK-00446 refactor evidence and
-counts/warnings belong to [TASK-00446](../../planning/tasks/00446-TASK.md). No real-inbox delivery,
+recovery history belongs to [TASK-00037](../../planning/tasks/archive/00037-TASK.md); TASK-00446 refactor evidence and
+counts/warnings belong to [TASK-00446](../../planning/tasks/archive/00446-TASK.md). No real-inbox delivery,
 scheduler, production certification, crash-kill testing, hosted CI, independent acceptance or publication follows
 from an Engineer gate. Fresh independent Review and affected behavioral QA remain required; visual screenshots
 are N/A for these non-interactive commands.

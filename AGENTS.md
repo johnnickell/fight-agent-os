@@ -2,12 +2,8 @@
 
 ## Work routing
 
-For “What's next?”, `next`, or an unqualified `/ask-matt`, go straight to the [Board](planning/tasks/BOARD.md)
-before general project orientation. Read its current human decision and active work; otherwise select the first
-executable ready TASK in Board order. Use the [Wayfinder index](planning/wayfinder/README.md) for map status and current frontier pointers.
-Follow [lightweight work routing](planning/CONVENTIONS.md#lightweight-work-routing) for validation,
-bounded evidence reads and planning handoffs. Recommend and stop; load execution guidance when work is invoked.
-This routing path does not require reading README, architecture, full project context, task history or receiving skills.
+For “what’s next?”, follow [work routing](planning/CONVENTIONS.md#lightweight-work-routing)
+and the [Board](planning/tasks/BOARD.md). Recommend one next step and stop.
 
 ## Deliver a TASK
 
@@ -15,28 +11,8 @@ Use the [shared skills](skills/README.md) from the target repository for new Bui
 
 ## Project guidance
 
-Write every human-facing answer, plan, report and PR description in plain language. Follow the
-[shared writing rules](docs/engineering/QUALITY.md#plain-language-output): answer first, explain necessary
-technical terms, remove repetition, and preserve facts, qualifications and exact commands.
-
-Keep verification proportional to the changed behavior. Each added check must cover a concrete risk that
-existing checks do not already cover. Do not duplicate dependency installation, validation, test suites or
-release lanes for unchanged inputs. Reuse qualifying build evidence; run dependency preparation only on a
-cache miss. Validate tooling with its owning commands, without adding tests of wrappers, checks or release
-machinery. Avoid tests that pass only with favorable scheduling, sleeps, or tight wall-clock limits.
-Investigate flaky failures. Replace a flaky test with deterministic coverage, or remove it and record the
-coverage lost. Do not hide flakes with retries or longer timeouts, or accept a warm rerun as proof that a
-clean build works. Expand release certification only for an explicitly approved compatibility requirement.
-
-For execution or substantive planning changes, load the applicable guidance below. The read-only routing
-path above takes precedence over broad orientation reads; it does not waive engineering or delivery rules.
-
-For Docker preparation and teardown, isolated worktrees and guarded source removal, follow
-[local tooling](docs/engineering/LOCAL_TOOLING.md).
-
-Read [README.md](README.md), [ARCHITECTURE.md](ARCHITECTURE.md), and [planning/CONVENTIONS.md](planning/CONVENTIONS.md).
-Use [planning/tasks/BOARD.md](planning/tasks/BOARD.md) for executable work and
-[planning/FOUNDATION.md](planning/FOUNDATION.md) for the starting scope and unfinished integrations.
+Follow the [engineering standards](docs/engineering/STANDARDS.md) and [quality checks](docs/engineering/QUALITY.md).
+Keep prose short. Explain decisions and operator steps the code cannot show.
 
 - This is a fresh, independent project. Do not import existing Factory workflows, historical plans, or approvals
 - Planning uses EPIC → TICKET → TASK. Grilling writes an EPIC; decomposition is a separate operation
@@ -44,14 +20,6 @@ Use [planning/tasks/BOARD.md](planning/tasks/BOARD.md) for executable work and
 - Follow repository terminology when using external planning skills. Do not silently map a TASK to a TICKET
 - Use [Writing for Agents](skills/writing-for-agents/SKILL.md) when authoring skills or agent-facing instructions
 - Maintain shared instructions in `skills/<name>/SKILL.md` once
-- For PHP implementation, planning or assessment, read the shared [architecture contract](docs/engineering/STANDARDS.md#architecture):
-  aggregate-first ownership, Project vocabulary, registered handlers, adapter admission, typed creation/results,
-  transaction/audit and application breaking-change/data rules. ADRs retain rationale and explicit amendments;
-  current code is not an alternative authority. Qualify suppliers and keep target versus implementation distinct
-- For console entry points, bus pipelines and shared container services, follow [shared services and dispatch](docs/engineering/STANDARDS.md#shared-services-and-bus-dispatch)
-- Use final classes and readonly properties by default, with Doctrine entity exceptions; readonly value objects
-- Use multiline docblocks, capitalized active-verb summaries without periods, and inheritDoc for inherited behavior
-- Keep PHP properties camelCase and HTTP JSON/database fields snake_case; follow Fight helper conventions where available
 - Write testable code, then tests. For bugs, reproduce and add a failing regression test before repairing
 - Test owned application behavior and important integration contracts; never add product-suite tests for architecture, dependency rules, container/configuration wiring, migrations, generated files, wrappers, build/planning/static-analysis mechanisms, or test infrastructure
 - Validate tooling and infrastructure with their owning tools; do not write product tests proving that Deptrac, PHPStan or other quality tools work. Focused mutation analysis of application behavior is allowed

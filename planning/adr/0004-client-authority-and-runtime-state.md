@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-09-28
 - **Decision owners:** Fight Agent OS maintainers
-- **Acceptance:** Explicitly approved by the human maintainer under [TASK-00025](../tasks/00025-TASK.md) on 2026-09-28
+- **Acceptance:** Explicitly approved by the human maintainer under [TASK-00025](../tasks/archive/00025-TASK.md) on 2026-09-28
 
 ## Context
 
@@ -11,18 +11,18 @@ The React foundation must not turn a token, a stale principal, or a second clien
 It needs predictable loading and recovery without persisting credentials or unfinished business workflows.
 This decision defines ownership and coordination contracts, not a state-library choice or working authentication.
 
-It specializes [EPIC-00003](../epics/00003-EPIC.md), [EPIC-00004](../epics/00004-EPIC.md),
-[TICKET-00012](../tickets/00012-TICKET.md), and the decisions in
-[WF-004](../wayfinder/tickets/WF-004-define-application-foundation-architecture.md),
-[WF-005](../wayfinder/tickets/WF-005-design-authentication-and-authorization-journeys.md), and
-[WF-007](../wayfinder/tickets/WF-007-prepare-implementation-handoff.md).
+It specializes [EPIC-00003](../epics/archive/00003-EPIC.md), [EPIC-00004](../epics/archive/00004-EPIC.md),
+[TICKET-00012](../tickets/archive/00012-TICKET.md), and the decisions in
+[WF-004](../wayfinder/tickets/archive/WF-004-define-application-foundation-architecture.md),
+[WF-005](../wayfinder/tickets/archive/WF-005-design-authentication-and-authorization-journeys.md), and
+[WF-007](../wayfinder/tickets/archive/WF-007-prepare-implementation-handoff.md).
 [ADR 0003](0003-browser-authentication-security-profile.md) remains authoritative for credentials, CSRF,
 refresh timing, cookie lifecycle, conflict recovery and browser coordination security. This ADR does not relax it.
 [ADR 0001](0001-application-ownership-and-orchestration.md) preserves package and server-policy ownership.
 
 ## Approved background-continuity supersession — TASK-00505
 
-The maintainer explicitly authorized [TASK-00505](../tasks/00505-TASK.md) to supersede the original immediate
+The maintainer explicitly authorized [TASK-00505](../tasks/archive/00505-TASK.md) to supersede the original immediate
 presentation-removal rules below for **routine** freshness, hidden-return and credential-renewal checks only.
 The original text is retained as decision history; this section governs those cases.
 
@@ -63,7 +63,7 @@ alone never makes the principal authenticated. Authentication UI derives its com
 Only a successfully decoded current-generation `/me` result may enter `authenticated`. The foundation may use
 an explicitly injected deterministic loader in tests and development evidence; it must not silently supply a
 fake authenticated principal in production while `/me` is absent. The actual server endpoint belongs to
-[TASK-00117](../tasks/00117-TASK.md); [TASK-00049](../tasks/00049-TASK.md) connects its production feature service.
+[TASK-00117](../tasks/archive/00117-TASK.md); [TASK-00049](../tasks/archive/00049-TASK.md) connects its production feature service.
 
 ### Authority states and freshness
 
@@ -236,8 +236,8 @@ different API host. Theme fallback remains safe independently; no dynamic code e
 ### Local debug and documentation availability amendment
 
 On 2026-09-30 the maintainer approved local-only Swagger, typed APP_ENV/APP_DEBUG configuration and safe
-public runtime flags under [TICKET-00010](../tickets/00010-TICKET.md). This is an explicit additive schema
-revision owned by [TASK-00154](../tasks/00154-TASK.md), not a claim that TASK-00026's current version-1 decoder
+public runtime flags under [TICKET-00010](../tickets/archive/00010-TICKET.md). This is an explicit additive schema
+revision owned by [TASK-00154](../tasks/archive/00154-TASK.md), not a claim that TASK-00026's current version-1 decoder
 already accepts extra fields. Its original narrow schema and implementation evidence remain historical facts.
 
 Evolve producer and all consumers together to `schema_version: 2`, preserving `api_base_path: "/api/v1"` and
@@ -246,7 +246,7 @@ fields. Strictly reject missing/extra/wrong-type or unsupported-version data; do
 and avoid indefinite dual schema ownership. These are public presentation flags, never permission grants.
 
 **Subsequent explicit WF-034 amendment:** the original 2026-09-30 rule restricted both safe debug and Swagger
-to exact local. The maintainer later expanded [TASK-00154](../tasks/00154-TASK.md) to independent configuration,
+to exact local. The maintainer later expanded [TASK-00154](../tasks/archive/00154-TASK.md) to independent configuration,
 without changing this ADR's authority ownership or schema shape. `app_debug` reflects strictly parsed APP_DEBUG
 (false if absent), even if deliberately true in a non-local named environment; malformed configuration fails
 safely. **Reject startup** with a non-sensitive error when exact APP_ENV is `prod` or `production` and
@@ -300,7 +300,7 @@ Theme-only storage notifications may update sibling tabs after enum validation; 
 No secret storage scan, hydration of business state or authority request is part of theme bootstrap.
 
 This selects preference semantics and bootstrap responsibility, not colors, tokens, final CSS, selector design
-or an accessibility certification. [TASK-00050](../tasks/00050-TASK.md) owns the production accessible selector,
+or an accessibility certification. [TASK-00050](../tasks/archive/00050-TASK.md) owns the production accessible selector,
 OS/storage behavior and integration with the accepted visual language; the foundation must preserve this seam.
 
 ## Alternatives and consequences
@@ -329,15 +329,15 @@ round trips and loss of browser drafts/intended routes on reload are deliberate 
 
 | Owner | Required implementation evidence |
 |---|---|
-| [TASK-00026](../tasks/00026-TASK.md) | Runtime schema success/rejection and safe boot failure; no authority in HTML/bundle/config; narrow shell/context boundaries and theme-bootstrap seam |
-| [TASK-00027](../tasks/00027-TASK.md) | Typed transport/codec, same-origin credential policy, memory-only CSRF/access seams, safe diagnostics and cancellation; no refresh implementation yet |
-| [TASK-00028](../tasks/00028-TASK.md) | Injected-loader transition matrix, freshness/controlled promises, one evaluator for nested routes/components, malformed authority and safe intended-route rejection; no claim of live `/me` |
-| [TASK-00046](../tasks/00046-TASK.md), [TASK-00047](../tasks/00047-TASK.md) | Real login/refresh/logout outcomes and safe intent consumption; server cookie/revocation evidence under ADR 0003 |
-| [TASK-00048](../tasks/00048-TASK.md) | Generation/round fences, bounded Locks/Channel/fallback, logout races and unsupported-browser behavior; deterministic tests and narrow secure-origin browser smoke |
-| [TASK-00117](../tasks/00117-TASK.md), [TASK-00049](../tasks/00049-TASK.md) | Single production `/me` endpoint/service, strict safe no-store View, real cache integration, permission change and stale-response tests; no second authority source |
-| [TASK-00050](../tasks/00050-TASK.md), [TASK-00051](../tasks/00051-TASK.md) | Theme invalid/missing/denied storage and OS tracking, production accessible control, permission-aware frame and forbidden states |
-| [TICKET-00022](../tickets/00022-TICKET.md) | Integrated HTTPS/security, storage and secret-redaction evidence, critical browser/accessibility journeys; not a substitute for lower-level tests |
-| [TASK-00154](../tasks/00154-TASK.md) | Explicit version-2 safe debug/availability flags, independently configured secret-free diagnostics, exact configured-environment READ_SWAGGER viewer/document access and existing memory-credential/theme integration; no long-lived token exception; reject APP_DEBUG=true in prod/production |
+| [TASK-00026](../tasks/archive/00026-TASK.md) | Runtime schema success/rejection and safe boot failure; no authority in HTML/bundle/config; narrow shell/context boundaries and theme-bootstrap seam |
+| [TASK-00027](../tasks/archive/00027-TASK.md) | Typed transport/codec, same-origin credential policy, memory-only CSRF/access seams, safe diagnostics and cancellation; no refresh implementation yet |
+| [TASK-00028](../tasks/archive/00028-TASK.md) | Injected-loader transition matrix, freshness/controlled promises, one evaluator for nested routes/components, malformed authority and safe intended-route rejection; no claim of live `/me` |
+| [TASK-00046](../tasks/archive/00046-TASK.md), [TASK-00047](../tasks/archive/00047-TASK.md) | Real login/refresh/logout outcomes and safe intent consumption; server cookie/revocation evidence under ADR 0003 |
+| [TASK-00048](../tasks/archive/00048-TASK.md) | Generation/round fences, bounded Locks/Channel/fallback, logout races and unsupported-browser behavior; deterministic tests and narrow secure-origin browser smoke |
+| [TASK-00117](../tasks/archive/00117-TASK.md), [TASK-00049](../tasks/archive/00049-TASK.md) | Single production `/me` endpoint/service, strict safe no-store View, real cache integration, permission change and stale-response tests; no second authority source |
+| [TASK-00050](../tasks/archive/00050-TASK.md), [TASK-00051](../tasks/archive/00051-TASK.md) | Theme invalid/missing/denied storage and OS tracking, production accessible control, permission-aware frame and forbidden states |
+| [TICKET-00022](../tickets/archive/00022-TICKET.md) | Integrated HTTPS/security, storage and secret-redaction evidence, critical browser/accessibility journeys; not a substitute for lower-level tests |
+| [TASK-00154](../tasks/archive/00154-TASK.md) | Explicit version-2 safe debug/availability flags, independently configured secret-free diagnostics, exact configured-environment READ_SWAGGER viewer/document access and existing memory-credential/theme integration; no long-lived token exception; reject APP_DEBUG=true in prod/production |
 
 Implementers must test owned runtime behavior at its narrowest useful boundary: success, denial, malformed
 input, outage, out-of-order completion and cleanup. Verify configuration/tooling/artifact concerns directly,

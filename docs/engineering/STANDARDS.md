@@ -1,15 +1,10 @@
 # Engineering Standards
 
-This is the shared normative architecture contract for Agent OS, including the approved
-[EPIC-00023 amendments](../../planning/epics/00023-EPIC.md). ADRs retain decision rationale, history and
-non-conflicting use-case guarantees; [ARCHITECTURE](../../ARCHITECTURE.md) describes implementation and direction.
-Nearby code is evidence, not an alternative authority. A source mismatch belongs to its scoped correction TASK;
-a missing supplier capability holds that slice. Neither permits silently weakening this contract.
+## Code and comments
 
-Review owns the detailed [quality checks](QUALITY.md) for changed code, tests and documentation. Work follows
-applicable standards and consults relevant detail when making an implementation decision; it need not load every
-checklist or duplicate review's assessment. Audit and architecture apply the checks within their declared scope.
-Use the instruction/documentation sections when maintaining AGENTS.md, README or CHANGELOG.
+Let names, types and tests explain behavior. Comment only a reason or constraint the code cannot show.
+Keep required annotations. Write Markdown for decisions and operator steps, link to the owner and
+delete repeated explanations when changing behavior. Apply the [quality checks](QUALITY.md) to the change.
 
 ## Shared use case conventions
 
@@ -154,12 +149,12 @@ Store. The primary table should normally be `projects`; related names express ac
 **Git repository** still means source control. A source descriptor is mutable evidence; forks/upstreams remain
 distinct targets, not equivalences. Host, Checkout (one Git common directory on a Host) and Worktree retain
 separate identities and links. Source metadata never proves physical availability or grants authority.
-[TASK-00575](../../planning/tasks/00575-TASK.md) owns the actual registration cutover: this naming contract does
+[TASK-00575](../../planning/tasks/archive/00575-TASK.md) owns the actual registration cutover: this naming contract does
 not rename today's commands, routes, permissions, markers or tables. Preserve the exact physical/source
 contracts in [ADR 0005](../../planning/adr/0005-repository-identity-and-link-consistency.md) as amended.
 
 The four Project CommandHandlers under `Application/Workspace/CommandHandler/Project` are the scoped
-placement pilot owned by [TASK-00692](../../planning/tasks/00692-TASK.md). The pilot does not move Domain,
+placement pilot owned by [TASK-00692](../../planning/tasks/archive/00692-TASK.md). The pilot does not move Domain,
 query handlers, Views, audit ports or other contexts.
 
 ### Owned state and data
@@ -229,7 +224,7 @@ or durable external-effect intent out of their owning guarantees. Do not infer r
 
 Qualify the concrete transaction and required-audit contracts together. A DBAL boundary alone does not supply
 Role audit; the Access Control handler must receive real audit persistence on the same connection. See
-[TICKET-00133](../../planning/tickets/00133-TICKET.md) for supplier and adoption ownership.
+[TICKET-00133](../../planning/tickets/archive/00133-TICKET.md) for supplier and adoption ownership.
 
 ### Agent setup and template review ownership
 
@@ -414,7 +409,7 @@ Adopt Common's safe HTTP boundary only after qualification: deliberate public pr
 one redaction-aware reporting owner, not stacked competing classifiers/reporters. Reconcile status, headers,
 validation, JSend shapes, OpenAPI and frontend consumers together. Common expected failures use `fail`, which
 is not automatically today's Agent OS wire contract. Protocol-specific metadata and mappings remain explicit;
-MCP/Console do not inherit HTTP status/envelopes. [TICKET-00136](../../planning/tickets/00136-TICKET.md) owns this
+MCP/Console do not inherit HTTP status/envelopes. [TICKET-00136](../../planning/tickets/archive/00136-TICKET.md) owns this
 cutover; existing safe errors stay executable until replaced, not silently reformatted by this document.
 
 ### Sensitive synchronous operations and supplier qualification
@@ -489,7 +484,7 @@ information the native type omits, such as a collection's element type.
 Keep established terms such as `$id` and `$url`, and names required by an external contract. Check named
 arguments and other callers before renaming a parameter.
 
-Use multiline docblocks with capitalized active-verb summaries and no terminal period. Document constructors as `Constructs ClassName`; inherited behavior uses multiline `@inheritDoc`.
+When required by tooling, use multiline docblocks with capitalized active-verb summaries and no terminal period. Document constructors as `Constructs ClassName`; inherited behavior uses multiline `@inheritDoc`.
 
 ## Tests
 

@@ -7,7 +7,7 @@ status: ready-for-agent
 
 # Establish authoritative Planning artifacts and lifecycles
 
-For the [first hosted delivery](00028-TICKET.md#first-hosted-delivery), use immutable references, without managed files. TASK-00087 retains research, prototype and upload integration. Earlier tasks cover only delivered record kinds.
+For the [first hosted delivery](archive/00028-TICKET.md#first-hosted-delivery), use immutable references, without managed files. TASK-00087 retains research, prototype and upload integration. Earlier tasks cover only delivered record kinds.
 
 ## December 13 delivery decision
 
@@ -99,7 +99,7 @@ Emergency redaction is narrow, attributed and tombstoned; it never becomes ordin
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00085](../tasks/00085-TASK.md) | Establish event-sourced Wayfinder planning authority | done |
+| [TASK-00085](../tasks/archive/00085-TASK.md) | Establish event-sourced Wayfinder planning authority | done |
 | [TASK-00086](../tasks/00086-TASK.md) | Complete Wayfinder decisions and handoff readiness | ready-for-agent |
 | [TASK-00088](../tasks/00088-TASK.md) | Create and revise EPIC and TICKET artifacts | ready-for-agent |
 | [TASK-00089](../tasks/00089-TASK.md) | Create and revise implementation TASK artifacts | ready-for-agent |
@@ -111,7 +111,7 @@ Emergency redaction is narrow, attributed and tombstoned; it never becomes ordin
 
 ## Decisions and progress
 
-Implements [WF-010 — Define the authoritative Planning domain and lifecycle](../wayfinder/tickets/WF-010-define-authoritative-planning-domain-and-lifecycle.md)
+Implements [WF-010 — Define the authoritative Planning domain and lifecycle](../wayfinder/tickets/archive/WF-010-define-authoritative-planning-domain-and-lifecycle.md)
 and reuses [ADR 0001](../adr/0001-application-ownership-and-orchestration.md) plus
 [ADR 0002](../adr/0002-postgresql-consistency-and-durable-effects.md). It depends on the EPIC-00003 persistence
 foundation and the TICKET-00024 Project identity contract; domain work may proceed once that contract is stable.

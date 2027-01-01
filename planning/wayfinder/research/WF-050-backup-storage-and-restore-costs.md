@@ -2,7 +2,7 @@
 
 ## Question
 
-For [WF-050](../tickets/WF-050-define-private-launch-readiness-and-recovery.md), what do 30 days of daily recovery
+For [WF-050](../tickets/archive/WF-050-define-private-launch-readiness-and-recovery.md), what do 30 days of daily recovery
 points and a temporary restore cost alongside the selected separate SFO3 application/Managed PostgreSQL topology?
 John explicitly requested [DigitalOcean Spaces](https://www.digitalocean.com/products/spaces) pricing and expects
 low initial application CPU/memory needs. This is cost research, not an account quote or infrastructure purchase.

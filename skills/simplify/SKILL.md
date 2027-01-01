@@ -5,6 +5,8 @@ description: Find and remove unnecessary complexity in a requested scope while p
 
 # Simplify
 
+Remove [duplicate prose](../../docs/engineering/STANDARDS.md#code-and-comments) and comments that repeat the code.
+
 Start with the requested scope, checkout, revision and permission to assess or edit.
 Read the target's instructions. Trace callers before proposing deletion. Look for unused paths,
 duplicate decisions and custom code already covered by native tools.

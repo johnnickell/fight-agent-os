@@ -3,8 +3,8 @@
 - **Status:** Accepted
 - **Date:** 2026-09-25
 - **Decision owners:** Fight Agent OS maintainers
-- **Acceptance:** Explicitly approved by the human maintainer under [TASK-00017](../tasks/00017-TASK.md) on 2026-09-25
-- **Precision clarification:** Explicitly approved during [TASK-00044](../tasks/00044-TASK.md) repair resumption; recorded 2026-10-13 (see below)
+- **Acceptance:** Explicitly approved by the human maintainer under [TASK-00017](../tasks/archive/00017-TASK.md) on 2026-09-25
+- **Precision clarification:** Explicitly approved during [TASK-00044](../tasks/archive/00044-TASK.md) repair resumption; recorded 2026-10-13 (see below)
 
 ## Context and threats
 
@@ -13,9 +13,9 @@ bounded cookie-backed continuity across reloads and tabs. A stolen Bearer token,
 origin confusion, login guessing, tab races, stale identity, and leaked configuration must not silently create or
 prolong authority. The token is not an authorization or permission snapshot.
 
-This specializes [WF-005](../wayfinder/tickets/WF-005-design-authentication-and-authorization-journeys.md),
-[WF-007](../wayfinder/tickets/WF-007-prepare-implementation-handoff.md),
-[TICKET-00010](../tickets/00010-TICKET.md), [TICKET-00017](../tickets/00017-TICKET.md),
+This specializes [WF-005](../wayfinder/tickets/archive/WF-005-design-authentication-and-authorization-journeys.md),
+[WF-007](../wayfinder/tickets/archive/WF-007-prepare-implementation-handoff.md),
+[TICKET-00010](../tickets/archive/00010-TICKET.md), [TICKET-00017](../tickets/archive/00017-TICKET.md),
 [ADR 0001](0001-application-ownership-and-orchestration.md) and
 [ADR 0002](0002-postgresql-consistency-and-durable-effects.md). The installed Fight Access Control
 `AuthenticationService` supplies package-owned `login`, `refresh`, `logout`, `TokenSet`, refresh-session state and
@@ -248,15 +248,15 @@ are bounded implementation choices for their named TASKs; they must be fixed and
 
 | Owner | Required evidence before claiming the profile is enforced |
 |---|---|
-| [TASK-00018](../tasks/00018-TASK.md) | Real `GET /api/v1/auth/csrf` bootstrap, transport-free query/verifier, nonce cookie, short-lived MAC proof and same-origin/no-store evidence; no claim that issuance alone protects mutations |
-| [TASK-00021](../tasks/00021-TASK.md) | Document the implemented bootstrap plus future Bearer vs scoped cookie/CSRF semantics in OpenAPI without claiming JWT/login already work |
-| [TASK-00044](../tasks/00044-TASK.md) | Claim/header/key/time matrix, rotation cutoff and authoritative request-resolution security/HTTP/PostgreSQL tests; reject unsupported duplicate-key parsing rather than guessing |
-| [TASK-00045](../tasks/00045-TASK.md) | Apply TASK-00018's CSRF verifier and cookie/Origin/Fetch/JSON/HTTPS guards before login/refresh/logout, with limiter/rollback/concurrency and redaction tests; production limiter must exist |
-| [TASK-00117](../tasks/00117-TASK.md) | JWT-by-default FQCN Action/permission metadata guard and real authenticated `/me` query, without weakening credential-flow protections |
-| [TASK-00046](../tasks/00046-TASK.md) | Both lifetime policies, generic login failure, token/cookie response and intended-route tests |
-| [TASK-00047](../tasks/00047-TASK.md) | Atomic refresh/replay/conflict/current-logout race, cookie expiry and terminal outcome tests |
-| [TASK-00048](../tasks/00048-TASK.md) | Client tab-generation, conservative `iat`/`exp` skew/delay/wake scheduling, lock/channel timeout/fallback, storage scans and real secure-origin browser smoke |
-| [TICKET-00022](../tickets/00022-TICKET.md) | Integrated production-like HTTPS, authorization, redaction and critical-browser verification |
+| [TASK-00018](../tasks/archive/00018-TASK.md) | Real `GET /api/v1/auth/csrf` bootstrap, transport-free query/verifier, nonce cookie, short-lived MAC proof and same-origin/no-store evidence; no claim that issuance alone protects mutations |
+| [TASK-00021](../tasks/archive/00021-TASK.md) | Document the implemented bootstrap plus future Bearer vs scoped cookie/CSRF semantics in OpenAPI without claiming JWT/login already work |
+| [TASK-00044](../tasks/archive/00044-TASK.md) | Claim/header/key/time matrix, rotation cutoff and authoritative request-resolution security/HTTP/PostgreSQL tests; reject unsupported duplicate-key parsing rather than guessing |
+| [TASK-00045](../tasks/archive/00045-TASK.md) | Apply TASK-00018's CSRF verifier and cookie/Origin/Fetch/JSON/HTTPS guards before login/refresh/logout, with limiter/rollback/concurrency and redaction tests; production limiter must exist |
+| [TASK-00117](../tasks/archive/00117-TASK.md) | JWT-by-default FQCN Action/permission metadata guard and real authenticated `/me` query, without weakening credential-flow protections |
+| [TASK-00046](../tasks/archive/00046-TASK.md) | Both lifetime policies, generic login failure, token/cookie response and intended-route tests |
+| [TASK-00047](../tasks/archive/00047-TASK.md) | Atomic refresh/replay/conflict/current-logout race, cookie expiry and terminal outcome tests |
+| [TASK-00048](../tasks/archive/00048-TASK.md) | Client tab-generation, conservative `iat`/`exp` skew/delay/wake scheduling, lock/channel timeout/fallback, storage scans and real secure-origin browser smoke |
+| [TICKET-00022](../tickets/archive/00022-TICKET.md) | Integrated production-like HTTPS, authorization, redaction and critical-browser verification |
 
 A later deployment task owns actual key provisioning, safe rotation operation, HTTPS/proxy enrollment and
 incident response. Do not infer deployment readiness from this decision. Implementing TASKs must follow this
@@ -298,7 +298,7 @@ requirements remain unchanged.
 
 ## Approved background-continuity amendment — TASK-00505
 
-The maintainer explicitly authorized this bounded supersession in [TASK-00505](../tasks/00505-TASK.md).
+The maintainer explicitly authorized this bounded supersession in [TASK-00505](../tasks/archive/00505-TASK.md).
 The original wake rule required restoration even with usable volatile credentials. Routine hidden-tab return
 now checks their conservative monotonic budget: retain a usable token and coalesce one background `/me` check;
 otherwise use the existing bounded refresh coordinator. Pause routine timers while hidden and resume once.

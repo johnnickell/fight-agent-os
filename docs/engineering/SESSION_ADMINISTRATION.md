@@ -34,7 +34,7 @@ Success and error responses are `Cache-Control: no-store`; the attribute-owned O
 Deletion requires a reason trimmed by package `SessionRevocationReason`, 1–500 Unicode characters. Agent OS
 rejects control characters and its existing audit policy's credential/secret/authorization/URL terms before
 mutation. Never put credentials or private information in a reason: lexical checks are not a universal secret
-detector. Under the [TASK-00122 amendment](../../planning/tasks/00122-TASK.md#current-amendment--task-00573),
+detector. Under the [TASK-00122 amendment](../../planning/tasks/archive/00122-TASK.md#current-amendment--task-00573),
 the validated reason is stored in protected audit only. It is not returned in HTTP or logged. Do not log
 request bodies or package failure events' original commands, which can carry the reason.
 

@@ -2,49 +2,10 @@
 
 ## Lightweight work routing
 
-For “What's next?”, `next`, or an unqualified `/ask-matt`, use the routing entry in root AGENTS.md.
-This read-only path precedes general orientation; full implementation, review, QA and delivery requirements
-still apply when the selected workflow is invoked.
-
-1. Run the documented read-only planning validator once when available. Failure stops selection with the
-   actual error and planning-owner handoff; do not refresh views. Without a validator, disclose that limitation
-   and check selected record metadata against the authored Board; do not claim generated freshness.
-2. Read only the Board's current human decision, active work, and (if no active work) first ready entry.
-   Use local section names and authoritative order. Return all active TASKs, not a new winner. Inspect selected
-   TASK metadata and its current handoff, plus blocker metadata only as needed. An unresolved contradiction
-   is a named input gap, not permission to audit every record or infer acceptance from `done`.
-3. Read the Wayfinder index's map-status/frontier inventory. Closed or decision-complete maps need no historical
-   reread. For active/open maps, read only current frontier and decision/dependency status or explicit external
-   prerequisite evidence needed for availability. Unknown state or an absent frontier needs its owner's input.
-   Multiple available maps remain independent choices; no global priority is implied.
-4. Use the Board/Roadmap's current planning handoff for unfinished decomposition, including closed maps.
-   Verify the named phase in the owning record's current progress/approval section. Map closure, parent status
-   and child counts do not prove complete decomposition. If the handoff is missing or contradictory, report
-   the missing phase/owner; do not reconstruct it by reading every closed map and descendant.
-5. Read canonical review/QA identity and disposition only when they change the selected route. Unresolved
-   identity is an evidence handoff, never acceptance. Confirm a suggested skill from supplied capability
-   metadata/bindings; load its full instructions and references when invoked, not merely to recommend it.
-6. Completed TASKs and historical publication checkpoints do not create a pending-merge route. Land owns
-   accepted TASK/current-doc closeout and exact live PR validation during publication. Do not scan historical
-   PRs, create persistent delivery queues or request routine post-merge maintenance. An explicitly requested
-   delivery observation remains read-only and subject-specific under [handoff rules](../docs/engineering/HANDOFFS.md#live-delivery-handoff-evaluation).
-
-Prefer heading searches and bounded section reads. Aim to retrieve no more than about 24,000 characters
-of routing evidence; stop with a precise unresolved input before exceeding that scope unless the user requests
-a deeper audit. Do not read append-only task histories, other worktrees' entire tasks, general architecture,
-or all receiving skills to produce a recommendation. Return TASK, WAYFINDER, and relevant PLANNING/HUMAN INPUT;
-stop without invoking a workflow or changing files. Missing indexes are reported, not fabricated.
-
-During authorized planning updates, keep current Board/Roadmap handoffs source-linked and concise: target,
-phase, pending decision/owner. Keep Wayfinder inventory/frontier pointers current. These are navigation aids,
-not another backlog or proof of delivery. Preserve generated sections and historical decisions in their owning
-records; do not preserve redundant Board journals as routing instructions. Follow the
-[authored routing boundary](#authored-routing-boundary).
-
-Routing sources: [TASK Board](tasks/BOARD.md), [Wayfinder inventory](wayfinder/README.md), [Roadmap](ROADMAP.md).
-
-Individual Markdown records own requirements, status, dependencies, and execution priority. Boards, indexes,
-and Roadmap status tables are generated views. Authored strategy and decision narratives remain editable.
+For “what’s next?”, run `./bin/planning-check` once and read the [Board](tasks/BOARD.md).
+Report human decisions and active work first. Otherwise recommend the first authorized, unblocked
+ready TASK in Board order. If none qualifies, identify the first hold and what clears it.
+Open only the records needed to explain the choice. A recommendation does not start work.
 
 ## Hierarchy and paths
 
@@ -189,53 +150,14 @@ retains its own rules.
 
 ## Board and generated views
 
-`tasks/BOARD.md` shows Active Work, Ready Frontier, Waiting, the three [needs-info categories](#needs-info-hold-categories),
-Human Action, Needs Triage, and Recently Closed. Every section shows Order, TASK ID, Title, Parent TICKET, Status,
-Blocked by, and PR; hold sections also show the record's needed input or evidence. Parent cells show ID
-and title. Artifact and blocker IDs are visible links. Archives have separate indexes.
-
-For "What's next?" or `/ask-matt`, return the current human decision/question and active TASK; otherwise return
-the first executable TASK in Ready Frontier. Do not start a second TASK merely because its ID is lower. If there
-is no executable work, say so. Execution priority is authored in record metadata rather than generated rows.
+Edit the owning record. Run `./bin/planning-check --write` to refresh parents, indexes and the
+[Board](tasks/BOARD.md), then `./bin/planning-check` to verify. The Board lists open TASKs by
+status and priority. Keep strategy in the [Roadmap](ROADMAP.md) and history in the archive.
+Archive only on request with `./bin/archive-planning`.
 
 ### Authored routing boundary
 
-The Board's authored introduction contains navigation and only current human decisions or actionable work-selection
-holds. Do not add a “Current assessment handoff” section, per-TASK acceptance/publication checkpoints, candidate
-hashes, Review/QA counts, delivery-pending narratives or ignored receipt inventories, including under another heading.
-Keep acceptance, warnings and historical proof in the owning TASK and canonical reports; live delivery/cleanup
-results belong in the active ignored handoff and actual PR. Generated Recently Closed rows remain unchanged.
-
-Work, Build and Land synchronize only actionable routing facts when the next decision/action changes; completing,
-accepting or publishing a TASK does not require a new authored Board entry. Remove ended/redundant routing pointers
-rather than prepend a new checkpoint or carry them as preserved history. Keep a genuinely pending human decision
-source-linked and brief: target, decision/phase and owner. Never infer merge or erase the underlying hold.
-
-Roadmap and README may describe current strategy/capabilities, not mirror a per-TASK delivery journal. Do not move
-removed Board material there. Preserving historical evidence means retaining owning records/reports, not copying
-checkpoints into navigation surfaces. No live PR sweep, delivery queue or post-merge maintenance is required.
-
-`ROADMAP.md` retains strategy and milestone narrative; its EPIC status table is generated. Standalone chores
-appear on the Board without inventing an EPIC. Live EPICs and TICKETs have generated child tables. Archived
-progress prose remains historical completion evidence, not a live status source.
-
-`ROADMAP.md` also generates a Planning Frontier for every non-terminal EPIC without TICKETs and every
-non-terminal TICKET without TASKs. Completed children close their parents automatically; there is no separate
-parent-closeout queue.
-
-Generated sections use `<!-- planning:NAME -->` and `<!-- /planning:NAME -->`. After editing source records:
-
-```bash
-./bin/planning-check --write
-./bin/planning-check
-```
-
-The first command validates records and links, closes eligible parents, then refreshes marked sections. The second is read-only and fails
-on stale views, invalid identifiers/parents, missing links, and dependency cycles. When the final gate includes
-Planning validation on the same tree, it replaces the standalone read-only invocation; follow the
-[verification decision](../docs/engineering/EXECUTION.md#verification-and-evidence). The gate does not refresh
-planning. Verify documentation and tooling directly;
-do not add tests of Markdown, wrappers, configuration text, or planning tooling to the product suite.
+Keep approvals and delivery history on the owning record. The Board only projects current work.
 
 ## Wayfinder
 

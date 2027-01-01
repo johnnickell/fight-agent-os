@@ -212,7 +212,7 @@ The explicitly approved disposable experiment is limited evidence, not a second 
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00138](../tasks/00138-TASK.md) | Define and qualify tool-mediated execution boundaries | done |
+| [TASK-00138](../tasks/archive/00138-TASK.md) | Define and qualify tool-mediated execution boundaries | done |
 | [TASK-00139](../tasks/00139-TASK.md) | Start and inspect an authorized TASK from the project board | ready-for-agent |
 | [TASK-00140](../tasks/00140-TASK.md) | Prepare and recover owned worktrees containers and test databases | ready-for-agent |
 <!-- /planning:children -->
@@ -249,10 +249,10 @@ contracts, including event-store/Command authority, exact idempotency, current g
 and safe quiescence; this note creates no second implementation slice or new status/blocker.
 
 [TICKET-00093](00093-TICKET.md) owns enrolled Runner operation, transport/capacity and drain/halt integration over
-those existing contracts. [TICKET-00094](00094-TICKET.md) supplies exact evidence/private Artifacts and their safe
+those existing contracts. [TICKET-00094](archive/00094-TICKET.md) supplies exact evidence/private Artifacts and their safe
 retention; this TICKET still validates the complete handoff and transitions to Awaiting review.
-[TICKET-00095](00095-TICKET.md) provides the separately authorized web research seam.
-[TICKET-00096](00096-TICKET.md), [TICKET-00097](00097-TICKET.md) and [TICKET-00098](00098-TICKET.md) own safe
+[TICKET-00095](archive/00095-TICKET.md) provides the separately authorized web research seam.
+[TICKET-00096](00096-TICKET.md), [TICKET-00097](00097-TICKET.md) and [TICKET-00098](archive/00098-TICKET.md) own safe
 history/projections, sessions browser presentation and honest usage/forecasting respectively. None replaces
 execution authority or adds a browser/forecast/Planning-cutover blocker to the first terminal milestone.
 

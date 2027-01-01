@@ -25,7 +25,7 @@ instruction correctly stops with evidence/limits, without inventing work or trea
 
 ## Fix: retrospective bug handoff and duplicate rejection
 
-Use the historical reported symptom in [TASK-00020](../../planning/tasks/00020-TASK.md): `/apiary/missing` was
+Use the historical reported symptom in [TASK-00020](../../planning/tasks/archive/00020-TASK.md): `/apiary/missing` was
 intercepted by the old global JSend middleware. The record describes a failing regression followed by correction;
 that is historical evidence, not a newly reproduced failure. The draft below exercises the handoff fields; it is
 superseded by the existing owner and must not become a new live TASK.
@@ -114,7 +114,7 @@ in the [skill comparison](SKILL_GAPS.md#architecture-and-security-source-decisio
 
 ## Release: scoped author qualification — 2026-09-27
 
-[TASK-00143](../../planning/tasks/00143-TASK.md) adds the portable [release skill](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/release/SKILL.md).
+[TASK-00143](../../planning/tasks/archive/00143-TASK.md) adds the portable [release skill](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/release/SKILL.md).
 Read the actual Fight Common release README/accepted ADR 0027 and Access Control release wrapper/Delivery standard
 to derive the two conditional profiles. Their certification schemas and asset policies differ; neither profile
 replaces current target authority. Official Git, GitHub CLI/immutable-release and Packagist references are linked
@@ -229,7 +229,7 @@ The revised [closeout contract](LANDING.md#acceptance-candidate-and-administrati
 
 These are direct instruction traces, not simulated hosting results, live Pi invocations, or independent approval.
 No runtime tests of instructions were added. Fresh revision checks and gate results are recorded in
-[TASK-00144](../../planning/tasks/00144-TASK.md); earlier receipts above remain historical.
+[TASK-00144](../../planning/tasks/archive/00144-TASK.md); earlier receipts above remain historical.
 
 
 ## QA skill: bounded qualification — 2026-09-28
@@ -237,7 +237,7 @@ No runtime tests of instructions were added. Fresh revision checks and gate resu
 This is historical TASK-00146 qualification. TASK-00150's [follow-up below](#qa-and-review-responsibilities-follow-up--2026-09-30)
 supersedes the non-interactive skip rule; current [QA applicability](QA.md#applicability) governs new work.
 
-[TASK-00146](../../planning/tasks/00146-TASK.md) adds the [qa skill](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/qa/SKILL.md), canonical report
+[TASK-00146](../../planning/tasks/archive/00146-TASK.md) adds the [qa skill](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/qa/SKILL.md), canonical report
 and work/review/next/land handoffs. This qualification covers instructions and available tools; it is not an
 independent TASK acceptance or an end-to-end model-driven QA run.
 
@@ -286,7 +286,7 @@ non-interactive work without required/requested QA can proceed to `land` without
 
 ## QA and review responsibilities follow-up — 2026-09-30
 
-[TASK-00150](../../planning/tasks/00150-TASK.md) moves the detailed quality assessment to review and makes
+[TASK-00150](../../planning/tasks/archive/00150-TASK.md) moves the detailed quality assessment to review and makes
 post-review QA depend on changed behavior, including non-UI contracts. Direct builder walkthroughs traced the
 actual work/review/qa/next/land/audit entrypoints, shared rules and report template:
 

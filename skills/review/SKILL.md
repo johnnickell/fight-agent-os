@@ -5,6 +5,8 @@ description: Independently assess a TASK change for correctness and fit with rep
 
 # Review
 
+Flag [misleading guidance](../../docs/engineering/STANDARDS.md#code-and-comments) when it would change a decision. Avoid requesting prose that restates code.
+
 Use the checkout, TASK, base, candidate commit and relevant check results. Read the target's
 instructions and compare the actual diff with the agreed base. Keep the candidate unchanged.
 For PHP or React, review the changed slice against the [shared use-case conventions](../../docs/engineering/STANDARDS.md#shared-use-case-conventions).

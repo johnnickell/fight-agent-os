@@ -18,7 +18,7 @@ and reconciles interrupted or failed outcomes without blindly repeating migratio
 Deliver the actual Fight-specific staging-to-production promotion and recovery path under
 [EPIC-00021](../epics/00021-EPIC.md), not a runbook-only demonstration or new release engine. Consume the immutable
 artifact from [TICKET-00121](00121-TICKET.md), isolated environment composition from
-[TICKET-00122](00122-TICKET.md), real mail from [TICKET-00123](00123-TICKET.md) and coherent recovery from
+[TICKET-00122](00122-TICKET.md), real mail from [TICKET-00123](archive/00123-TICKET.md) and coherent recovery from
 [TICKET-00124](00124-TICKET.md).
 
 Build once, validate the exact artifact digest in staging and promote those bytes without rebuilding. Identify
@@ -114,7 +114,7 @@ universal orchestration platform. Current account/connection authority is not gr
 
 A–D supply real early artifact/environment/mail/recovery contracts; this later composed journey never reverse-blocks
 their development or safe staging verification. The existing Planning/provider/security/diagnosis owners keep their
-requirements and actual qualification holds. [TICKET-00058](00058-TICKET.md)/TASK-00222 may later consume this
+requirements and actual qualification holds. [TICKET-00058](archive/00058-TICKET.md)/TASK-00222 may later consume this
 qualified project target/runbook; this operator-run delivery neither implements that managed Workflow nor clears
 its independent acceptance/target holds. EPIC-00020's Board priority remains unchanged.
 
@@ -212,7 +212,7 @@ own steps; no inherited receipt is presented as fresh application or production 
 
 John separately authorized the planning commit, non-force push, PR to `develop` and owned worktree/container cleanup.
 [PR #161](https://github.com/johnnickell/fight-agent-os/pull/161) is open for human review; no merge or implementation
-acceptance is inferred. The [current map publication handoff](../wayfinder/private-production-rollout-map.md#current-planning-publication)
+acceptance is inferred. The [current map publication handoff](../wayfinder/archive/maps/private-production-rollout-map.md#current-planning-publication)
 records integrated-base verification and the full-build limitation: no dedicated Compose web service was running.
 Earlier counts/no-commit/no-push checkpoints remain historical. Private receipts are preserved outside the disposable
 worktree at the canonical base under ignored `.runs/handoffs/private-production-rollout-publication/`.

@@ -23,8 +23,8 @@ TASK-00399 and TASK-00346 retain `needs-info`, and TASK-00350's operational host
 
 Research observed official documentation on **2026-10-23 UTC**. No credential, account, model, allowance or
 management API was accessed. Only unauthenticated public documentation was fetched. No model, SDK or runtime is
-qualified or selected by this note. [WF-044](../tickets/WF-044-qualify-per-user-openrouter-and-allowance-ownership.md)
-owns reconciliation; [the map](../private-production-rollout-map.md) retains the subsequent frontier.
+qualified or selected by this note. [WF-044](../tickets/archive/WF-044-qualify-per-user-openrouter-and-allowance-ownership.md)
+owns reconciliation; [the map](../archive/maps/private-production-rollout-map.md) retains the subsequent frontier.
 
 ## Findings
 
@@ -200,7 +200,7 @@ MIT license or the API schema's MIT metadata; no blanket license/eligibility con
 | TICKET-00090 / existing snapshot, conversation and invocation owners | Retain user/connection/configuration identity across durable attempts and linked continuations; reconnect cannot choose another account/key | TASK-00350 protected operational host/broker/storage supplier remains unmapped; source documentation does not fill it |
 | TICKET-00104 / [TASK-00428](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00428-TASK.md) | Replace explicit installation-key binding with the selected initiating user's protected connection; preserve bounded advisory help and deterministic model-free recovery | Pre-registration Agent/snapshot/assignment scope hold remains; no general assistant expansion |
 | TICKET-00092 / TICKET-00107 consumers | Verify inherited per-user selection, privacy, admission, original outcomes and usage; select first launch journey under WF-049 | Do not duplicate provider/conversation engines or assume all browser surfaces exist |
-| TICKET-00023 / [TASK-00072](../../tasks/00072-TASK.md), execution/host owners | Supply narrowly scoped secret custody/runtime/backup primitives where accepted; qualify the actual provider service/worker separately | TASK-00072 excludes provider traffic/production deployment; its secret mounts alone do not implement per-user storage or a protected broker |
+| TICKET-00023 / [TASK-00072](../../tasks/archive/00072-TASK.md), execution/host owners | Supply narrowly scoped secret custody/runtime/backup primitives where accepted; qualify the actual provider service/worker separately | TASK-00072 excludes provider traffic/production deployment; its secret mounts alone do not implement per-user storage or a protected broker |
 
 No row is a delivery-record amendment, new TASK, accepted blocker edge or qualification clearance. The exact
 self-service secret submission/replacement/removal UI/use-case supplier is **not yet allocated**; later TICKET-00089
@@ -249,13 +249,13 @@ research scratch under `.runs/notes/wf-044-openrouter/` in the selected checkout
 
 Repository ownership sources:
 
-- **R1:** [TICKET-00089](../../tickets/00089-TICKET.md), [TASK-00343](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00343-TASK.md), [TASK-00346](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00346-TASK.md).
-- **R2:** [TICKET-00104](../../tickets/00104-TICKET.md), [TASK-00428](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00428-TASK.md), [TICKET-00107](../../tickets/00107-TICKET.md).
-- **R3:** [TICKET-00061](../../tickets/00061-TICKET.md), [tool-mediated boundary](../../../docs/engineering/TOOL_MEDIATED_EXECUTION.md).
+- **R1:** [TICKET-00089](../../tickets/archive/00089-TICKET.md), [TASK-00343](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00343-TASK.md), [TASK-00346](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00346-TASK.md).
+- **R2:** [TICKET-00104](../../tickets/archive/00104-TICKET.md), [TASK-00428](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00428-TASK.md), [TICKET-00107](../../tickets/archive/00107-TICKET.md).
+- **R3:** [TICKET-00061](../../tickets/archive/00061-TICKET.md), [tool-mediated boundary](../../../docs/engineering/TOOL_MEDIATED_EXECUTION.md).
 - **R4:** [TASK-00344](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00344-TASK.md), [TASK-00345](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00345-TASK.md).
-- **R5:** [TICKET-00098](../../tickets/00098-TICKET.md), [TASK-00399](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00399-TASK.md).
-- **R6:** [TASK-00350](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00350-TASK.md), [TICKET-00090](../../tickets/00090-TICKET.md).
-- **R7:** [TASK-00072](../../tasks/00072-TASK.md).
+- **R5:** [TICKET-00098](../../tickets/archive/00098-TICKET.md), [TASK-00399](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00399-TASK.md).
+- **R6:** [TASK-00350](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00350-TASK.md), [TICKET-00090](../../tickets/archive/00090-TICKET.md).
+- **R7:** [TASK-00072](../../tasks/archive/00072-TASK.md).
 - **R8:** [TASK-00396](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00396-TASK.md).
 - **R9:** [Bounded baseline and amendment register](private-production-rollout-baseline.md).
 

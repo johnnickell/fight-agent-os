@@ -260,7 +260,7 @@ fetches source or grants execution. This handoff creates no attempt, runtime aut
 ### Original requirement approval
 
 Approved as area 3 of EPIC-00009's six-TICKET split. Applies
-[WF-021](../wayfinder/tickets/WF-021-define-new-project-creation-and-registration.md) and
+[WF-021](../wayfinder/tickets/archive/WF-021-define-new-project-creation-and-registration.md) and
 [ADR 0001](../adr/0001-application-ownership-and-orchestration.md),
 [ADR 0002](../adr/0002-postgresql-consistency-and-durable-effects.md),
 [ADR 0003](../adr/0003-browser-authentication-security-profile.md) and
@@ -270,5 +270,5 @@ Approved as area 3 of EPIC-00009's six-TICKET split. Applies
 [TICKET-00102](00102-TICKET.md) and [TICKET-00103](00103-TICKET.md) supply owned stage contracts. Define early
 admission/effect/result primitives before final browser integration, not mutually blocked whole-TICKET journeys.
 Reuse installation/Runner/authentication owners; creation is not a new prerequisite of terminal TASK execution.
-Optional [TICKET-00104](00104-TICKET.md) assistance never gates this path. Exact TASKs remain separate; this approval
+Optional [TICKET-00104](archive/00104-TICKET.md) assistance never gates this path. Exact TASKs remain separate; this approval
 creates no attempt, consent grant, queue message, filesystem effect, cleanup, runtime or changed Board priority.

@@ -77,7 +77,7 @@ to make a selected directory pass. If the service runs as a different owner, OS 
   operator-chosen `root:NAME`, configured/mounted/readable, write grant/writability and safe reasons. It does
   not enumerate a directory or prove arbitrary descendants are usable. A later checkout operation must still
   resolve and authorize its own contained path. The authenticated browser query and its permission belong to
-  [TASK-00074](../../planning/tasks/00074-TASK.md); this task adds no browser route.
+  [TASK-00074](../../planning/tasks/archive/00074-TASK.md); this task adds no browser route.
 
 ## Runtime flow
 

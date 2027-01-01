@@ -35,7 +35,7 @@ uses a different socket, and each relay connects to its own inspected backend. T
 
 [Editable diagram](preview-flow.py). This is the request path at `f007932f856efdce0ae270f3089e6b23cb4cca56`.
 Step 1 compresses the front door. The view omits assignment, preview startup order, and certificate provisioning.
-[TASK-00775](../../../planning/tasks/00775-TASK.md) records the disposable HTTPS checks; the diagram does not qualify a live rollout.
+[TASK-00775](../../../planning/tasks/archive/00775-TASK.md) records the disposable HTTPS checks; the diagram does not qualify a live rollout.
 
 | Step | Source | What it does |
 |---|---|---|
