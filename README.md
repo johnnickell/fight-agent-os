@@ -34,7 +34,8 @@ React/TypeScript.
 - **Local development:** Docker tooling, HTTPS, isolated worktree runtimes and optional local-domain
   registration are available. Agent OS uses a [versioned PHP tooling provider](docs/engineering/LOCAL_TOOLING.md#shared-php-tooling-api-1)
   for its local wrappers. DNS, certificate trust and shared ingress require explicit setup.
-- **Deployment:** production qualification remains unfinished. [Credential mail](docs/engineering/MAIL_DELIVERY.md)
+- **Deployment:** the [production artifact](docs/engineering/PRODUCTION_ARTIFACT.md) runs without a checkout.
+  Hosted delivery and deployment are separate work. [Credential mail](docs/engineering/MAIL_DELIVERY.md)
   uses private Mailpit locally and supports explicitly configured Resend for hosted environments.
 
 See the [capability inventory](planning/FOUNDATION.md), [roadmap](planning/ROADMAP.md) and
