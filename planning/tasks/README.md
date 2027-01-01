@@ -505,4 +505,5 @@
 | [TASK-00847](00847-TASK.md) | Use Fight Common to export Agent OS account form validation | done | — |
 | [TASK-00848](00848-TASK.md) | Preserve the browser origin on React Foundation API mutations | done | — |
 | [TASK-00849](00849-TASK.md) | Resume an open PR without a historical Build receipt or a QA branch conflict | done | — |
+| [TASK-00850](00850-TASK.md) | Restrict Agent OS bootstrap to the first User and align recovery | ready-for-agent | — |
 <!-- /planning:records -->
