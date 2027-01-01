@@ -27,13 +27,19 @@ RUN composer dump-autoload --optimize --no-plugins --no-scripts \
     && composer install --no-dev --no-interaction --prefer-dist --no-progress --no-plugins --no-scripts \
     && composer check-platform-reqs --no-dev \
     && composer licenses --no-dev --format=json > composer-licenses.json \
+    && find vendor -mindepth 3 -maxdepth 3 -type d \( -name tests -o -name .github \) -exec rm -rf {} + \
     && chmod -R g+rX var/openapi var/validations
 
 FROM php-base
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends ca-certificates libpq5 nginx \
     && apt-get purge --yes --auto-remove $PHPIZE_DEPS \
-    && rm -rf /var/lib/apt/lists/* /var/www/html/* \
+    && mkdir -p /usr/share/fight/php-licenses \
+    && tar -xf /usr/src/php.tar.xz -C /usr/share/fight/php-licenses --wildcards '*/LICENSE*' '*/COPYING*' '*/NOTICE*' \
+    && rm -rf /var/lib/apt/lists/* /var/www/html/* /usr/src/php.tar.xz* /usr/local/include \
+        /usr/local/bin/docker-php-* /usr/local/bin/phpize /usr/local/bin/php-config \
+        /usr/local/bin/pear /usr/local/bin/peardev /usr/local/bin/pecl /usr/local/bin/phar* \
+    && find /usr/local/lib/php -mindepth 1 -maxdepth 1 ! -name extensions -exec rm -rf {} + \
     && mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
     && rm "$PHP_INI_DIR/php.ini-development" \
     && install -d -m 0755 /etc/fight
