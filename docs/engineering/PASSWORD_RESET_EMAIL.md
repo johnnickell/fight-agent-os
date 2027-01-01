@@ -2,7 +2,7 @@
 
 TASK-00053 maps Access Control's existing direct reset handler to the shared Twig/`TemplateEngine` and
 `MailDelivery` capability. The sole durable work remains the package reset generation. There is no consumer
-queue, production mail vendor or scheduler enrollment. [TASK-00055 supplies completion HTTP/UI](PASSWORD_RESET_COMPLETION.md), pending independent Review/QA. TASK-00054 now adds the
+queue or scheduler enrollment. The [same runtime mail settings](MAIL_DELIVERY.md) apply to invitations and resets. [TASK-00055 supplies completion HTTP/UI](PASSWORD_RESET_COMPLETION.md), pending independent Review/QA. TASK-00054 now adds the
 [generic request journey](PASSWORD_RESET_REQUEST.md); its reset delivery is asynchronous through the existing
 runner, not immediate SMTP in the public request.
 
@@ -10,7 +10,7 @@ runner, not immediate SMTP in the public request.
 
 Follow [local invitation email](INVITATION_EMAIL.md) for independent keys, isolated Compose project/loopback
 ports, locked dependency setup, catcher startup, private inspection and mailbox cleanup. In the selected
-checkout's private ignored `.env`, catcher mode now requires **both** activation and reset canonical settings:
+runtime's private settings, sending modes require **both** activation and reset canonical settings:
 
 ```dotenv
 APP_PASSWORD_RESET_ORIGIN=https://localhost:18443
@@ -21,10 +21,10 @@ Use the actual trusted HTTPS listener if one is separately configured; these val
 or completion page by themselves; TASK-00055 supplies the canonical completion journey. No request Host/forwarded header, destination or persisted value chooses origin/path.
 `CanonicalCredentialLink` shares the existing narrow HTTPS grammar with invitation links: no userinfo, query,
 fragment, IP/ambiguous host, encoded/dot path segments or insecure local exception. Invalid reset configuration
-fails catcher-enabled HTTP boot and delivery preflight before work mutation. Production-like startup additionally
-refuses every currently available provider; catcher/memory/null never substitute for a real enrolled vendor.
+fails mail-enabled HTTP boot and delivery preflight before work mutation. Hosted startup requires explicitly
+selected Resend; catcher/memory/null never substitute for it.
 
-Apply changed `.env` with `./bin/up`, then use the existing bounded internal operations:
+For a selected linked checkout, apply changed settings with `./bin/up --worktree "$CHECKOUT"`, then use the existing bounded internal operations:
 
 ```sh
 ./bin/credential-delivery run --internal --page-size=100 --capacity=10
@@ -45,7 +45,7 @@ screenshots or SMTP debug output. Preserve the external delivery key while outst
 ## Qualified routing and completion contract
 
 TASK-00053 originally qualified Access Control **v0.6.0**, source/lock reference
-`dc4621d13851dd08cdf85ed9715ead24b1051e80`. The current lock and TASK-00054 request integration use
+`dc4621d13851dd08cdf85ed9715ead24b1051e80`. The original TASK-00054 request integration used
 Access Control **v0.8.0**, `319738255e682d587642b67856039f882b9588d6`, and Common **v1.3.0**,
 `7de6cad6e8a9752973ad9f8e27e285b0c1510582`. The invocation exposes purpose, generation ID, destination and
 credential, but no UserId, expiry or claim token. Under the owner's [approved bounded contract](../../planning/tasks/00053-TASK.md#approved-invocation-routing-and-fragment-contract),
@@ -80,8 +80,8 @@ state overwrite, and completion must reject obsolete grants. Expiry prevents a n
 atomic cancellation of an in-flight external effect. No additional lifecycle promise is introduced.
 
 A matching delivered/permanent/expired outcome destroys live-row recoverable ciphertext. Success followed by
-lost outcome commit can duplicate mail after lease recovery with the **same generation Message-ID**. Message-ID
-is not provider deduplication: at-least-once, never exactly-once. No production privileges, scheduler availability,
+lost outcome commit can duplicate mail after lease recovery with the **same generation identity**. The catcher
+Message-ID is not deduplication. See [Resend recovery limits](MAIL_DELIVERY.md#resend-acceptance-and-recovery). No production privileges, scheduler availability,
 real-inbox delivery or physical WAL/backup erasure are certified. PHP/Twig/Symfony can make temporary string
 copies; reference minimization and redacted/nonserializable invocation/message objects are not reliable zeroization.
 Reset-provider `print_r`/`var_dump` output exposes only a fixed mapping label, not the injected query-bus/container

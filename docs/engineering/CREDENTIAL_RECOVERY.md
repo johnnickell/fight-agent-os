@@ -63,8 +63,8 @@ development Mailpit service. Follow [local invitation email](INVITATION_EMAIL.md
 [password-reset email](PASSWORD_RESET_EMAIL.md) for both required canonical HTTPS configurations, `.env`, mailbox
 access, exact reset routing/fragment contract and cleanup. The delivery key also rejects repeated/low-diversity
 bytes (fewer than 16 distinct decoded bytes); this is not proof of entropy. Generate random material, never a password.
-Production-like HTTP boot and delivery preflight fail closed without a real provider. Compose consumes `APP_ENV`;
-setting it to production never permits a catcher fallback. **`expire` and `status` do not resolve keys, ciphers or
+Hosted HTTP boot and delivery preflight require [explicit Resend configuration](MAIL_DELIVERY.md) and fail
+closed without it. `APP_ENV` restricts allowed selections; it does not select a provider or permit a fallback. **`expire` and `status` do not resolve keys, ciphers or
 providers**; cleanup can remove expired bytes even when the delivery key is unavailable.
 
 ## Bounds and results
@@ -121,6 +121,6 @@ PostgreSQL rollback, competing snapshots, stale-provider and grant/promotion win
 
 At-least-once delivery and the provider-success/outcome-commit crash window still permit duplicate effects with one
 stable delivery identity. No exactly-once guarantee, durable event replay, physical erasure of backups/WAL, scheduler
-operation, real-provider idempotency or production privilege certification follows. Tests use fixed clocks, separate
+operation, unlimited provider deduplication or production privilege certification follows. See the [Resend limits](MAIL_DELIVERY.md#resend-acceptance-and-recovery). Tests use fixed clocks, separate
 connections and controlled failure boundaries, not OS-process kills or a deployed scheduler. Independent review and
 behavioral QA remain separate from implementation evidence.

@@ -29,6 +29,7 @@
     "symfony/cache": "^8.1",
     "symfony/console": "^8.1",
     "symfony/filesystem": "^8.1",
+    "symfony/http-client": "^8.1.11",
     "symfony/mailer": "^8.1",
     "symfony/mercure": "^0.7",
     "symfony/process": "^8.1",

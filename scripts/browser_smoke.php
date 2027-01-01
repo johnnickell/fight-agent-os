@@ -50,6 +50,7 @@ $run = $root.'/var/browser-smoke/run-'.bin2hex(random_bytes(12));
 mkdir($run, 0700, true);
 $origin = $envelope['origin'];
 $fixtureId = bin2hex(random_bytes(16));
+$mailpitHost = getenv('BROWSER_SMOKE_NATIVE') === '1' ? '127.0.0.1' : 'mailcatcher';
 $environment = [
     'APP_ENV'                         => 'test',
     'APP_DEBUG'                       => 'false',
@@ -61,6 +62,8 @@ $environment = [
     'APP_PASSWORD_RESET_ORIGIN'       => $origin,
     'APP_PASSWORD_RESET_PATH'         => '/reset-password/complete',
     'APP_CREDENTIAL_DELIVERY_ADAPTER' => 'catcher',
+    'APP_MAILPIT_SMTP_HOST'           => $mailpitHost,
+    'APP_MAILPIT_SMTP_PORT'           => '1025',
     'APP_CSRF_MAC_KEY'                => bin2hex(random_bytes(32)),
     'APP_AUTH_RATE_KEY'               => bin2hex(random_bytes(32)),
     'APP_ACTIVATION_RATE_KEY'         => bin2hex(random_bytes(32)),
@@ -122,12 +125,11 @@ $runCommand = static function (array $command) use ($root, $environment): void {
 /**
  * Accesses only the explicitly prepared disposable catcher, retaining bodies in memory
  */
-$mailbox = static function (bool $delete = false): int {
-    $host = getenv('BROWSER_SMOKE_NATIVE') === '1' ? '127.0.0.1' : 'mailcatcher';
+$mailbox = static function (bool $delete = false) use ($mailpitHost): int {
     $context = stream_context_create(['http' => [
         'method' => $delete ? 'DELETE' : 'GET', 'timeout' => 5, 'follow_location' => 0
     ]]);
-    $body = file_get_contents('http://'.$host.':8025/api/v1/messages', false, $context);
+    $body = file_get_contents('http://'.$mailpitHost.':8025/api/v1/messages', false, $context);
     if ($body === false) {
         throw new RuntimeException('Disposable catcher unavailable.');
     }

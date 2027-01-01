@@ -1,8 +1,8 @@
 # Local invitation email
 
 TASK-00040 maps the locked Access Control `CredentialDeliveryProvider` directly to generic
-[`MailDelivery`](../../src/Adapter/Mail/MailDelivery.php). It sends invitations to a disposable Mailpit
-catcher, **not a real inbox**. No production mail vendor or scheduler is enrolled here. [TASK-00043 activation](ACTIVATION.md) now supplies
+[`MailDelivery`](../../src/Adapter/Mail/MailDelivery.php). With `catcher`, invitations go to a disposable Mailpit
+mailbox, **not a real inbox**. See [runtime mail settings](MAIL_DELIVERY.md) for hosted delivery and its limits. [TASK-00043 activation](ACTIVATION.md) now supplies
 the public UI/API; this runbook retains TASK-00040's delivery-specific evidence separately.
 Do not expose this development stack or its mailbox to untrusted users.
 
@@ -29,13 +29,15 @@ Before editing configuration or applying migrations on an already running instal
 ./bin/runtime --worktree "$CHECKOUT" docker compose stop https
 ```
 
-Worktree configuration comes from the canonical checkout's ignored `var/worktrees/<project>/task.env`,
+Worktree configuration comes from `task.env` in the selected runtime reported by `bin/runtime inspect`,
 not the linked checkout's `.env`. Privately edit only the intended installation's settings. For TASK-00072,
 the enrolled origin is `https://task-00072-b46c674612.local.fight-agent.dev`; use these non-secret settings:
 
 ```dotenv
 APP_ENV=development
 APP_CREDENTIAL_DELIVERY_ADAPTER=catcher
+APP_MAILPIT_SMTP_HOST=mailcatcher
+APP_MAILPIT_SMTP_PORT=1025
 APP_ACTIVATION_ORIGIN=https://task-00072-b46c674612.local.fight-agent.dev
 APP_ACTIVATION_PATH=/activate
 APP_PASSWORD_RESET_ORIGIN=https://task-00072-b46c674612.local.fight-agent.dev
@@ -79,9 +81,8 @@ From that same checkout, after explicit runtime/dependency preparation and confi
 `database`, `mail-catcher`, `exec`, `console` and `credential-delivery` infer this linked checkout's project;
 keep running them from here. `up/down` require the explicit selector. Startup never applies migrations or
 rotates secrets. If migration or readiness fails, diagnose it before sending; do not substitute main or bypass
-TLS verification. SMTP is fixed to private Compose
-`mailcatcher:1025` with a five-second socket timeout; no host SMTP port, arbitrary DSN, relay or production fallback
-is configured. Mailpit v1.27.10 is digest-pinned in Compose. Its database is a bounded tmpfs mailbox with at most
+TLS verification. Configure the private Compose SMTP endpoint `mailcatcher:1025` as shown above. The socket
+uses a five-second timeout; no host SMTP port, arbitrary DSN, relay or production fallback is configured. Mailpit v1.27.10 is digest-pinned in Compose. Its database is a bounded tmpfs mailbox with at most
 100 messages; it disappears when the container is removed and is not a delivery/audit store.
 
 On a new installation, use the [bootstrap runbook](SUPER_ADMIN_BOOTSTRAP.md) and then run the delivery worker.
@@ -142,7 +143,7 @@ commands if needed. Never use unselected down as a substitute. Other Compose pro
 ## Contracts and limits
 
 TASK-00040 originally qualified Access Control **v0.5.0** (`46ffcf75f1e14dbc5b58a5049e05a600ce5cf8a0`).
-The current unchanged Composer lock selects Access Control **v0.6.0**, source/lock reference
+The original routing follow-up used Access Control **v0.6.0**, source/lock reference
 `dc4621d13851dd08cdf85ed9715ead24b1051e80`, and Common **v1.3.0**,
 `7de6cad6e8a9752973ad9f8e27e285b0c1510582`. The public invocation provides only purpose, destination,
 credential and stable delivery-generation ID: **no expiry timestamp, user ID or claim token**. The fixed
@@ -169,7 +170,7 @@ fixed by composition, never selected from persisted work; Twig debug and templat
 The deterministic alternatives omit the recipient from the body, include expiry/recovery and non-forwarding
 guidance, and use no remote images/fonts/scripts or tracking. HTML declares `no-referrer` and a
 restrictive CSP; MIME adds automatic-response suppression and `Referrer-Policy`. Mail clients need not enforce
-these headers. The fixed sender is `invitations@example.test`, not a verified production sender.
+these headers. The catcher sender is `invitations@example.test`; hosted mail requires its separately configured verified sender.
 
 The package alone owns grant material, claims, retry/backoff, leases, outcome/audit writes and stale-worker fencing.
 Origin and claim commits precede SMTP; the outcome commits afterward. No schema, intent, outbox, command alias or

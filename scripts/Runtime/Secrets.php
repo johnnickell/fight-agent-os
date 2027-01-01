@@ -35,6 +35,8 @@ final class Secrets
             'APP_PASSWORD_RESET_ORIGIN'       => $origin,
             'APP_PASSWORD_RESET_PATH'         => '/reset-password/complete',
             'APP_CREDENTIAL_DELIVERY_ADAPTER' => 'null',
+            'APP_MAILPIT_SMTP_HOST'           => 'mailcatcher',
+            'APP_MAILPIT_SMTP_PORT'           => '1025',
             'POSTGRES_DB'                     => 'agent_os',
             'POSTGRES_USER'                   => 'agent_os',
             'POSTGRES_TEST_DB'                => 'agent_os_test',

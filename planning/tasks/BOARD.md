@@ -30,6 +30,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 8 | [TASK-00086](00086-TASK.md) | Complete Wayfinder decisions and handoff readiness | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
 | 9 | [TASK-00088](00088-TASK.md) | Create and revise EPIC and TICKET artifacts | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
 | 12 | [TASK-00498](00498-TASK.md) | Grant and revoke Project access for Users | [TICKET-00024 — Register Projects and designated checkouts](../tickets/00024-TICKET.md) | ready-for-agent | — | — |
+| — | [TASK-00284](00284-TASK.md) | Configure Mailpit and Resend as runtime mail services | [TICKET-00068 — Deliver and recover new-mailbox confirmation credentials](../tickets/00068-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00368](00368-TASK.md) | Enroll and inspect the installation Runner | [TICKET-00093 — Operate the enrolled Runner and bounded dispatch](../tickets/00093-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00401](00401-TASK.md) | Administer the scoped starter catalog | [TICKET-00099 — Manage trusted immutable starter releases](../tickets/00099-TICKET.md) | ready-for-agent | — | — |
 
@@ -90,7 +91,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | Needed input or evidence | PR |
 |---|---|---|---|---|---|---|---|
-| 20 | [TASK-00522](00522-TASK.md) | Package a runnable immutable production application | [TICKET-00121 — Build an immutable production application artifact](../tickets/00121-TICKET.md) | needs-info | — | Qualify the existing real mail provider and production-safe startup composition before proving the checkout-free production artifact | — |
+| 20 | [TASK-00522](00522-TASK.md) | Package a runnable immutable production application | [TICKET-00121 — Build an immutable production application artifact](../tickets/00121-TICKET.md) | needs-info | [TASK-00284](00284-TASK.md) | Qualify the existing real mail provider and production-safe startup composition before proving the checkout-free production artifact | — |
 | — | [TASK-00402](00402-TASK.md) | Install verified immutable starter snapshots | [TICKET-00099 — Manage trusted immutable starter releases](../tickets/00099-TICKET.md) | needs-info | [TASK-00401](00401-TASK.md) | Use the five released v1.0.0 starter templates and their immutable manifests. | — |
 
 ## Human Action
