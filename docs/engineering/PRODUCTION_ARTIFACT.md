@@ -60,9 +60,14 @@ secrets. See [browser request security](BROWSER_AUTH_REQUESTS.md), [tokens](ACCE
 fixed Resend HTTPS endpoint; startup does not contact it. Host/project checkout observation and local suppliers
 such as Mailpit are not requirements for hosted boot.
 
-The database owner runs migrations explicitly from the same image before starting FPM. With the selected
-private database network and protected app secret mount, use `--entrypoint php` and the command
-`vendor/bin/doctrine-migrations migrate --no-interaction`. Use `scripts/console.php` in the same way for
-[authorized application console operations](CONSOLE_INVITATIONS.md). These are separate invocations, not
-startup options. The image does not provision PostgreSQL, storage, email, DNS, front-door TLS or backups.
+Prepare the installation explicitly from the same image before serving requests. With the selected private
+network and app secret mount, use `--entrypoint php` for each authorized one-off operation:
+
+- Database owner: `vendor/bin/doctrine-migrations migrate --no-interaction`.
+- Installation authority owner: `scripts/managed_policy.php preview --internal`, then
+  `scripts/managed_policy.php apply --internal` after inspecting the [managed catalog plan](MANAGED_POLICY.md).
+  Protected endpoints need the reconciled permissions; the application does not seed them at boot.
+- Application operator: `scripts/console.php` for [authorized console operations](CONSOLE_INVITATIONS.md).
+
+These are separate invocations, not startup options. The image does not provision PostgreSQL, storage, email, DNS, front-door TLS or backups.
 Local artifact qualification is not hosted delivery, deployment or live provider verification.

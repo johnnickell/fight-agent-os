@@ -19,7 +19,7 @@ fi
 # Only objects from the named commit enter BuildKit; no checkout, .env, or local dependencies.
 git -C "$root" archive "$1" -- LICENSE bootstrap cli-config.php client composer.json composer.lock config \
     database etc/docker/production etc/docker/php/runtime-secrets.{ini,php} migrations.php packages/react \
-    public resources/passwords scripts/{OpenApi,console.php,installation_capability_probe.php,openapi.php,validations.php} \
+    public resources/passwords scripts/{OpenApi,console.php,installation_capability_probe.php,managed_policy.php,openapi.php,validations.php} \
     src templates |
     docker buildx build --file etc/docker/production/Dockerfile --load --metadata-file "$3" \
         --build-arg "REVISION=$1" --build-arg "VERSION=$2" -

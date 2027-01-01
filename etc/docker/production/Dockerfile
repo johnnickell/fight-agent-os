@@ -50,7 +50,7 @@ COPY config/ config/
 COPY database/ database/
 COPY public/ public/
 COPY resources/passwords/ resources/passwords/
-COPY scripts/console.php scripts/installation_capability_probe.php scripts/
+COPY scripts/console.php scripts/installation_capability_probe.php scripts/managed_policy.php scripts/
 COPY src/ src/
 COPY templates/ templates/
 COPY --from=dependencies /app/vendor/ vendor/
