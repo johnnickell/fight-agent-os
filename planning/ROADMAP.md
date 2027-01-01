@@ -27,8 +27,12 @@ in the hosts. Share a new abstraction only after a second real caller needs it.
 - Use the [six core skills](../skills/README.md) from the target checkout for new Builds.
   Keep independent Review and QA, shared project tooling and repository CI. The operator merges.
   Request [optional skills](../skills/README.md#optional-skills) as needed.
-- Keep private staging moving in parallel. Deploy an immutable build with HTTPS, restricted access,
-  PostgreSQL, off-host backup, restore and rollback. Keep public production a separate decision.
+- Run [private deployment](epics/00021-EPIC.md) alongside starter work. The first release lets John
+  sign in at `https://fight-agent.dev` and recover the current application. Public signup stays closed.
+  1. [Publish](tasks/00523-TASK.md) one tested private image through `fight-deployments`.
+  2. [Stage it](tasks/00524-TASK.md) over HTTPS and [operate enabled services](tasks/00525-TASK.md).
+  3. [Restore an off-host backup](tasks/00529-TASK.md) and [roll back the application](tasks/00532-TASK.md).
+  4. [Promote the staged digest](tasks/00900-TASK.md) after John's approval. No rebuild or automatic deployment.
 - After the first useful delivery, use actual time, cost and manual interventions to decide what to improve.
   Add tenant administration and isolation before taking outside tenants. Director scheduling and executive
   oversight follow the human-started workflow.
