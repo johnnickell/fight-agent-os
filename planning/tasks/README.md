@@ -49,7 +49,7 @@
 | [TASK-00727](00727-TASK.md) | Allocate project task keys and resolve them across the harness | ready-for-agent | [TICKET-00026](../tickets/00026-TICKET.md) |
 | [TASK-00782](00782-TASK.md) | Patch the Agent OS standalone host PHP CLI to 8.5.14 or later | needs-info | — |
 | [TASK-00850](00850-TASK.md) | Restrict Agent OS bootstrap to the first User and align recovery | done | — |
-| [TASK-00851](00851-TASK.md) | Reject ambiguous database commands and make guarded test reset atomic | ready-for-agent | — |
+| [TASK-00851](00851-TASK.md) | Reject ambiguous database commands and make guarded test reset atomic | done | — |
 | [TASK-00852](00852-TASK.md) | Keep the caller transaction usable after a failed User insert | ready-for-agent | — |
 | [TASK-00853](00853-TASK.md) | Align published OpenAPI with existing admission and response behavior | ready-for-agent | — |
 | [TASK-00854](00854-TASK.md) | Keep public account journeys usable after Strict Mode effect replay | ready-for-agent | — |
@@ -97,4 +97,5 @@
 | [TASK-00896](00896-TASK.md) | Resolve routing failure schemas at their contract check | ready-for-agent | — |
 | [TASK-00897](00897-TASK.md) | Share the known-policy invitation preview fixture | ready-for-agent | — |
 | [TASK-00898](00898-TASK.md) | Trim repeated descriptions from four test class docblocks | ready-for-agent | — |
+| [TASK-00899](00899-TASK.md) | Adopt atomic ordinary invitations in Agent OS | needs-info | [TICKET-00016](../tickets/archive/00016-TICKET.md) |
 <!-- /planning:records -->

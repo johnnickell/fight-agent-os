@@ -11,7 +11,6 @@
 | 21 | [TASK-00523](00523-TASK.md) | Build and deliver the exact production candidate through GitHub CI | [TICKET-00121 — Build an immutable production application artifact](../tickets/00121-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00368](00368-TASK.md) | Enroll and inspect the installation Runner | [TICKET-00093 — Operate the enrolled Runner and bounded dispatch](../tickets/00093-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00401](00401-TASK.md) | Administer the scoped starter catalog | [TICKET-00099 — Manage trusted immutable starter releases](../tickets/00099-TICKET.md) | ready-for-agent | — | — |
-| — | [TASK-00851](00851-TASK.md) | Reject ambiguous database commands and make guarded test reset atomic | — (standalone bug) | ready-for-agent | — | — |
 | — | [TASK-00852](00852-TASK.md) | Keep the caller transaction usable after a failed User insert | — (standalone bug) | ready-for-agent | — | — |
 | — | [TASK-00853](00853-TASK.md) | Align published OpenAPI with existing admission and response behavior | — (standalone bug) | ready-for-agent | — | — |
 | — | [TASK-00854](00854-TASK.md) | Keep public account journeys usable after Strict Mode effect replay | — (standalone bug) | ready-for-agent | — | — |
@@ -105,6 +104,7 @@
 |---|---|---|---|---|---|---|---|
 | — | [TASK-00425](00425-TASK.md) | Initialize configuration and resolve the first database context | [TICKET-00103 — Register the created checkout and complete the handoff](../tickets/00103-TICKET.md) | needs-info | [TASK-00424](00424-TASK.md) | Choose the initial project database configuration during creation. Existing repository migration is separate. | — |
 | — | [TASK-00782](00782-TASK.md) | Patch the Agent OS standalone host PHP CLI to 8.5.14 or later | — (standalone chore) | needs-info | — | StaticPHP has yet to publish a verified patched PHP 8.5 CLI archive for Intel Macs. | [PR #673](https://github.com/johnnickell/fight-agent-os/pull/673) |
+| — | [TASK-00899](00899-TASK.md) | Adopt atomic ordinary invitations in Agent OS | [TICKET-00016 — Deliver the invitation and activation lifecycle](../tickets/archive/00016-TICKET.md) | needs-info | — | Needs a tagged, adoptable Fight AccessControl release containing PR #412; v0.13.0 does not contain it. | [PR #700](https://github.com/johnnickell/fight-agent-os/pull/700) |
 
 ## Engineering qualification needed
 
