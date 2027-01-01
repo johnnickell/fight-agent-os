@@ -12,6 +12,8 @@ The web application and `./bin/credential-delivery run --internal` resolve the s
 
 Inject hosted settings into the web PHP worker and delivery CLI from protected runtime environment configuration, not from an image, `.env.example` or a committed file. Keep staging and production senders and [domain-restricted Sending keys](https://resend.com/docs/api-reference/api-keys/create-api-key) separate. The hosted PHP runtime needs the cURL extension. Local validation checks syntax only; it cannot prove that Resend will authorize a key or sender. Account enrollment, DNS, deployment and real sends require separate authority. Do not use a broad account key to check domain settings from the application.
 
+See the [credential mail runtime flow](mail-delivery/README.md) for the shared startup checks and the later send path.
+
 ## Resend acceptance and recovery
 
 - The adapter makes one TLS-verified `POST https://api.resend.com/emails` with no redirects or automatic retries, a three-second connection limit and a five-second total limit. It sends both rendered alternatives and the existing generation ID as `Idempotency-Key`. A successful [Send Email response](https://resend.com/docs/api-reference/emails/send-email) with a nonempty `id` means **accepted by Resend**, not received in an inbox. After acceptance, [Resend can retry transmission to the recipient's mail server](https://resend.com/docs/dashboard/emails/manage-emails) for up to 14 hours; this is not an application retry and does not extend credential validity. No provider ID, raw response/error, key, address or message body goes into application status or diagnostics.

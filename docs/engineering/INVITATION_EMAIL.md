@@ -185,9 +185,9 @@ message serialization is refused and ordinary dumps redact content. SMTP session
 success/failure, with no logger or message-event subscriber. PHP/Symfony may make temporary string copies:
 zeroization, swap/core-dump protection and physical erasure of backups/WAL are not guaranteed.
 
-Production-like HTTP startup resolves secure delivery composition and refuses missing/weak/malformed delivery
-keys, invalid canonical URLs, and the absence of a real provider. Every currently offered adapter is refused there;
-setting `catcher` or `memory` never bypasses that guard. The CLI runner validates before cleanup/mutation;
+Hosted HTTP startup requires [explicit Resend configuration](MAIL_DELIVERY.md). It rejects `catcher`, `null`,
+`memory`, missing or invalid settings, weak or malformed delivery keys, and invalid canonical URLs. There is no
+fallback. The CLI runner validates before cleanup or mutation;
 key-free `status`, `expire`, unrelated Console list/help remain available without resolving the provider. This is
 fail-closed composition, not production enrollment or deployment certification. `./bin/build` and independent
 Review/QA remain separate. PHPUnit forces the default adapter to `null`, so developer catcher configuration cannot
