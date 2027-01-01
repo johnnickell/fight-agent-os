@@ -11,7 +11,6 @@
 | 21 | [TASK-00523](00523-TASK.md) | Build and deliver the exact production candidate through GitHub CI | [TICKET-00121 — Build an immutable production application artifact](../tickets/00121-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00368](00368-TASK.md) | Enroll and inspect the installation Runner | [TICKET-00093 — Operate the enrolled Runner and bounded dispatch](../tickets/00093-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00401](00401-TASK.md) | Administer the scoped starter catalog | [TICKET-00099 — Manage trusted immutable starter releases](../tickets/00099-TICKET.md) | ready-for-agent | — | — |
-| — | [TASK-00851](00851-TASK.md) | Reject ambiguous database commands and make guarded test reset atomic | — (standalone bug) | ready-for-agent | — | — |
 | — | [TASK-00852](00852-TASK.md) | Keep the caller transaction usable after a failed User insert | — (standalone bug) | ready-for-agent | — | — |
 | — | [TASK-00853](00853-TASK.md) | Align published OpenAPI with existing admission and response behavior | — (standalone bug) | ready-for-agent | — | — |
 | — | [TASK-00854](00854-TASK.md) | Keep public account journeys usable after Strict Mode effect replay | — (standalone bug) | ready-for-agent | — | — |
