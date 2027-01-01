@@ -48,5 +48,5 @@
 | [TASK-00726](00726-TASK.md) | Choose a unique project prefix in web setup | ready-for-agent | [TICKET-00029](../tickets/00029-TICKET.md) |
 | [TASK-00727](00727-TASK.md) | Allocate project task keys and resolve them across the harness | ready-for-agent | [TICKET-00026](../tickets/00026-TICKET.md) |
 | [TASK-00782](00782-TASK.md) | Patch the Agent OS standalone host PHP CLI to 8.5.14 or later | needs-info | — |
-| [TASK-00850](00850-TASK.md) | Restrict Agent OS bootstrap to the first User and align recovery | ready-for-agent | — |
+| [TASK-00850](00850-TASK.md) | Restrict Agent OS bootstrap to the first User and align recovery | done | — |
 <!-- /planning:records -->
