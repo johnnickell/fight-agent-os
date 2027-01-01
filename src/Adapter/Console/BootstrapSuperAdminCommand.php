@@ -24,7 +24,7 @@ use Throwable;
  *
  * Translates explicit trusted-console confirmation without exposing private diagnostics
  */
-#[AsCommand(name: 'access:bootstrap:admin', description: 'Bootstrap the first Super Admin when none exists')]
+#[AsCommand(name: 'access:bootstrap:admin', description: 'Prepare the first User as a pending Super Admin')]
 final class BootstrapSuperAdminCommand extends Command
 {
     public const string USAGE = 'Required: access:bootstrap:admin EMAIL --confirm';
@@ -44,8 +44,9 @@ final class BootstrapSuperAdminCommand extends Command
      */
     protected function configure(): void
     {
-        $this->addArgument('email', InputArgument::REQUIRED, 'Pending Super Admin email');
-        $this->addOption('confirm', null, InputOption::VALUE_NONE, 'Confirm preparation of the first Super Admin');
+        $this->addArgument('email', InputArgument::REQUIRED, 'Pending Super Admin email')
+            ->addOption('confirm', null, InputOption::VALUE_NONE, 'Confirm preparation of the first Super Admin')
+            ->setHelp(self::USAGE);
     }
 
     /**
@@ -74,7 +75,7 @@ final class BootstrapSuperAdminCommand extends Command
             $this->commandBus->execute(new BootstrapSuperAdmin($this->systemId, $userId, $email));
         } catch (StateConflict) {
             $error->writeln(
-                'Super Admin bootstrap refused. Check eligibility, restore status and the managed catalog.',
+                'Super Admin bootstrap refused; first-account setup is closed. Check the bootstrap runbook.',
                 $format
             );
 

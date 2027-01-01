@@ -97,7 +97,7 @@ final class BootstrapTest extends TestCase
     public static function results(): iterable
     {
         yield 'success' => ['success', 0, 'Pending Super Admin prepared.'];
-        yield 'refused' => ['refused', 1, 'Super Admin bootstrap refused.'];
+        yield 'refused' => ['refused', 1, 'first-account setup is closed.'];
         yield 'uncertain' => ['uncertain', 1, 'Bootstrap may have committed. Inspect this attempt before retrying.'];
     }
 

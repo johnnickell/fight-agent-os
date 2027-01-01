@@ -8,7 +8,6 @@ use App\Adapter\Persistence\Bootstrap\PostgresBootstrapEvidenceRepository;
 use App\Adapter\Persistence\Locking\AuthorizationReferenceFences;
 use App\Application\Bootstrap\BootstrapEvidenceLookup;
 use App\Application\Bootstrap\QueryHandler\FindBootstrapRecordHandler;
-use App\Domain\Authorization\InstallationManagedPolicy;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\Service\ActivationCredentialGenerator;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\Service\InvitationDeliveryCipher;
@@ -18,7 +17,6 @@ use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepo
 use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionRepository;
-use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleRepository;
 use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
@@ -31,8 +29,7 @@ return static function (Container $container): void {
     $container->set(PostgresBootstrapEvidenceRepository::class, static fn(Container $container) =>
         new PostgresBootstrapEvidenceRepository(
             $container->get(Connection::class),
-            $container->get(AuthorizationReferenceFences::class),
-            RoleId::fromString(InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID)
+            $container->get(AuthorizationReferenceFences::class)
         ));
     $container->set(BootstrapEvidenceLookup::class, static fn(Container $container): BootstrapEvidenceLookup =>
         $container->get(PostgresBootstrapEvidenceRepository::class));

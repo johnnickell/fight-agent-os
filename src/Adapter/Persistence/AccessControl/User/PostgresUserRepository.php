@@ -65,8 +65,7 @@ final readonly class PostgresUserRepository implements UserRepository
     {
         $this->assertTransaction();
         $this->authenticationFences->hold($user->getId());
-        $this->referenceFences->holdPermissionReferences();
-        $this->referenceFences->holdRoleReferences();
+        $this->referenceFences->holdBootstrapEligibility();
         if (!$this->lockAuthoritativeRoles($user->getRoleIds())) {
             throw new PersistenceConflict('The user identity or role reference is invalid.');
         }
@@ -108,8 +107,7 @@ final readonly class PostgresUserRepository implements UserRepository
             return false;
         }
         $this->authenticationFences->hold($user->getId());
-        $this->referenceFences->holdPermissionReferences();
-        $this->referenceFences->holdRoleReferences();
+        $this->referenceFences->holdBootstrapEligibility();
         $ids = [];
         $names = [];
         foreach ($expectedRoles as $role) {

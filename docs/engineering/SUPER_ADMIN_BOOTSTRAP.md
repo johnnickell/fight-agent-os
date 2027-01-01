@@ -16,7 +16,8 @@ managed catalog entries, pending User, both `ROLE_USER` and `ROLE_SUPER_ADMIN` a
 activation grant and permanent bootstrap record together. The user completes normal activation before
 signing in.
 
-Bootstrap refuses a permanent bootstrap record, a marked bootstrap grant, an existing Super Admin, a
+Any existing User closes setup, regardless of email, Role or state. Bootstrap also refuses a permanent
+bootstrap record (even after User deletion), a marked bootstrap grant, unknown installation state, a
 managed-catalog conflict or a database fenced by the [restore procedure](PLANNING_RUNTIME.md#backup-and-recovery).
 Keep the permanent record with the backup. If the restored history is uncertain, reconcile the installation
 before resuming writes. Use the [managed policy runbook](MANAGED_POLICY.md) to inspect catalog drift separately.
@@ -40,10 +41,10 @@ Exit 2 means missing confirmation or invalid input. Exit 1 can mean refusal or a
 If the command says it may have committed, inspect the saved User ID before trying another operation.
 
 ```sh
-./bin/console access:bootstrap:invitation "$BOOTSTRAP_USER_ID" status --internal
+./bin/console access:bootstrap:invitation "$BOOTSTRAP_USER_ID"
 ```
 
-Status reports the original delivery ID from permanent evidence and any verified current generation.
+Inspection reports the original delivery ID from permanent evidence and any verified current generation.
 A missing result or a read failure does not prove rollback. Escalate if you cannot verify the attempt.
 Only an authoritative confirmation of rollback permits a fresh bootstrap.
 
@@ -51,22 +52,23 @@ Recover only a pending User's exact current bootstrap generation. Compare the di
 with the one you intend to recover. If a successor is current, explicitly select it before dispatching.
 
 ```sh
-./bin/console access:bootstrap:invitation "$BOOTSTRAP_USER_ID" deliver "$DELIVERY_ID" --internal --confirm
+./bin/console access:bootstrap:invitation "$BOOTSTRAP_USER_ID" retry "$DELIVERY_ID" --confirm
+./bin/console access:bootstrap:invitation "$BOOTSTRAP_USER_ID" resend "$DELIVERY_ID" --confirm
 ```
 
 | Operation | When to use it |
 | --- | --- |
-| `deliver` | The exact pending delivery is due. |
 | `retry` | The exact unexpired delivery has a recorded retryable failure. The operation makes the same generation due again. |
 | `resend` | The exact unexpired delivery has a recorded permanent failure. The operation replaces it with a new seven-day generation for the same User and email. |
 
-Use the same command with the appropriate operation. Retry and resend can start delivery after commit.
-Reinspect the current generation before dispatching again. At or after expiry, escalate. Bootstrap recovery cannot change the address or reopen
-first-account setup.
+Use the worker for a pending delivery that is already due. A successful retry or resend means the
+recovery write committed; a delivery attempt can follow, but success does not prove arrival or activation.
+Reinspect before repeating recovery. At or after expiry, escalate. Recovery cannot change the address
+or reopen first-account setup.
 
 ## Package and storage contract
 
-The [AccessControl host contract](https://github.com/johnnickell/fight-access-control/blob/af3d08573fd7f1e3c6347c667d1df8c0023b729f/docs/super-admin-bootstrap.md)
+The [AccessControl host contract](https://github.com/johnnickell/fight-access-control/blob/develop/docs/super-admin-bootstrap.md)
 defines admission, delivery and recovery. The [Console flow](console-invitations/README.md) traces Agent
 OS wiring. Bootstrap and its recovery are available only through the trusted local Console. Historical
 staged-bootstrap records remain available for inspection.

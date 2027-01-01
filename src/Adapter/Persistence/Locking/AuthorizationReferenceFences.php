@@ -24,6 +24,15 @@ final readonly class AuthorizationReferenceFences
     }
 
     /**
+     * Serializes bootstrap eligibility with User creation and managed catalog writes through commit
+     */
+    public function holdBootstrapEligibility(): void
+    {
+        $this->holdPermissionReferences();
+        $this->holdRoleReferences();
+    }
+
+    /**
      * Acquires locks on referenced permissions during a write
      */
     public function holdPermissionReferences(): void
