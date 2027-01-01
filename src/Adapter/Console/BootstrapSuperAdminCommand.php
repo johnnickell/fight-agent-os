@@ -75,7 +75,7 @@ final class BootstrapSuperAdminCommand extends Command
             $this->commandBus->execute(new BootstrapSuperAdmin($this->systemId, $userId, $email));
         } catch (StateConflict) {
             $error->writeln(
-                'Super Admin bootstrap refused; first-account setup is closed. Check the bootstrap runbook.',
+                'Super Admin bootstrap refused; first-account setup is closed or blocked. Check the bootstrap runbook.',
                 $format
             );
 

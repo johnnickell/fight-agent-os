@@ -18,7 +18,6 @@ use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
 use Fight\AccessControl\Domain\AccessControl\User\User;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
-use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Tester\ApplicationTester;
@@ -198,20 +197,80 @@ final class BootstrapTest extends TestCase
      */
     public function testOrdinaryUserClosesBootstrapWithoutWrites(): void
     {
+        $user = $this->connection->transactional(fn(): User => $this->addOrdinaryUser());
+
+        $this->assertBootstrapRefusedWithoutWrites($this->bootstrap('candidate@example.test'), $user);
+    }
+
+    /**
+     * Waits for ordinary User creation to commit before deciding first-account eligibility
+     */
+    public function testConcurrentOrdinaryUserClosesBootstrapWithoutWrites(): void
+    {
+        $observer = DriverManager::getConnection($this->connection->getParams());
+        $applicationName = 'bootstrap-test-'.bin2hex(random_bytes(8));
+        $process = $this->bootstrapProcess('candidate@example.test');
+        $process->setTimeout(15);
+
+        $this->connection->beginTransaction();
+        try {
+            $user = $this->addOrdinaryUser();
+            $writerPid = (int) $this->connection->fetchOne('SELECT pg_backend_pid()');
+            $process->start(env: ['PGAPPNAME' => $applicationName]);
+            $deadline = microtime(true) + 5;
+            do {
+                $blocked = $observer->fetchOne(<<<'SQL'
+SELECT EXISTS (
+    SELECT 1 FROM pg_stat_activity
+    WHERE datname = current_database() AND application_name = ? AND ? = ANY(pg_blocking_pids(pid))
+)
+SQL, [$applicationName, $writerPid]);
+                if (!$blocked) {
+                    usleep(10000);
+                }
+            } while (!$blocked && $process->isRunning() && microtime(true) < $deadline);
+            self::assertTrue($blocked, 'Native bootstrap must wait for the uncommitted ordinary User creation.');
+
+            $this->connection->commit();
+            $process->wait();
+            $this->assertBootstrapRefusedWithoutWrites($process, $user);
+        } finally {
+            $process->stop(0);
+            if ($this->connection->isTransactionActive()) {
+                $this->connection->rollBack();
+            }
+            $observer->close();
+        }
+    }
+
+    /**
+     * Adds a User without bootstrap Roles through the configured repository
+     */
+    private function addOrdinaryUser(): User
+    {
         $container = require dirname(__DIR__, 3).'/config/services.php';
         $container->set(Connection::class, fn(): Connection => $this->connection);
         $email = EmailAddress::fromString('existing@example.test');
         $user = User::invite(UserId::generate(), $email, new DateTimeImmutable());
-        $container->get(TransactionalUnitOfWork::class)->commitTransactional(
-            fn() => $container->get(UserRepository::class)->add($user)
-        );
+        $container->get(UserRepository::class)->add($user);
 
-        $process = $this->bootstrap('candidate@example.test');
-        self::assertSame(1, $process->getExitCode());
-        self::assertStringContainsString('first-account setup is closed', $process->getErrorOutput());
+        return $user;
+    }
+
+    /**
+     * Checks that the ordinary User is the only durable effect
+     */
+    private function assertBootstrapRefusedWithoutWrites(Process $process, User $user): void
+    {
+        self::assertSame(1, $process->getExitCode(), $process->getErrorOutput());
+        self::assertStringContainsString('first-account setup is closed or blocked', $process->getErrorOutput());
         self::assertSame([$user->getId()->toString()], $this->connection->fetchFirstColumn('SELECT id FROM users'));
-        foreach (['super_admin_bootstrap', 'activation_grants', 'roles', 'permissions', 'audit_evidence'] as $table) {
-            self::assertSame(0, (int) $this->connection->fetchOne('SELECT count(*) FROM '.$table));
+        $tables = [
+            'super_admin_bootstrap', 'activation_grants', 'roles', 'permissions', 'role_permissions',
+            'user_role_assignments', 'audit_evidence'
+        ];
+        foreach ($tables as $table) {
+            self::assertSame(0, (int) $this->connection->fetchOne('SELECT count(*) FROM '.$table), $table);
         }
     }
 
@@ -220,7 +279,18 @@ final class BootstrapTest extends TestCase
      */
     private function bootstrap(string $email): Process
     {
-        $process = new Process(
+        $process = $this->bootstrapProcess($email);
+        $process->run();
+
+        return $process;
+    }
+
+    /**
+     * Prepares the native Console process for the guarded PostgreSQL target
+     */
+    private function bootstrapProcess(string $email): Process
+    {
+        return new Process(
             [PHP_BINARY, dirname(__DIR__, 3).'/scripts/console.php', 'access:bootstrap:admin', $email, '--confirm'],
             env: [
                 'APP_ENV'                     => 'test',
@@ -231,8 +301,5 @@ final class BootstrapTest extends TestCase
                 'APP_BROWSER_ORIGIN'          => (string) getenv('APP_BROWSER_ORIGIN')
             ]
         );
-        $process->run();
-
-        return $process;
     }
 }
