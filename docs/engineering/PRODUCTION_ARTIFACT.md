@@ -2,6 +2,7 @@
 
 `bin/production-build` builds one Docker image from an exact commit. Run that image as both `fpm` and `nginx`
 (two containers, one image identity). It does not replace contributor Compose or publish anything.
+See the [runtime flow and source trace](production-artifact/README.md).
 
 ## Build and identify
 
