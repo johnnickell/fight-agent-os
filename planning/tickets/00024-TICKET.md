@@ -101,6 +101,8 @@ independent. Existing human Role vocabulary `ROLE_REPOSITORY_ADMIN` and `ROLE_DE
 | [TASK-00079](../tasks/archive/00079-TASK.md) | Confirm and designate checkout and worktree links | done |
 | [TASK-00080](../tasks/archive/00080-TASK.md) | Complete Project reconciliation and lifecycle operations | done |
 | [TASK-00498](../tasks/00498-TASK.md) | Grant and revoke Project access for Users | ready-for-agent |
+| [TASK-00876](../tasks/00876-TASK.md) | Keep project registration and designation input contracts in ProjectInput | ready-for-agent |
+| [TASK-00881](../tasks/00881-TASK.md) | Keep Project conflict preview and checkout receipts tied to their owning checks | ready-for-agent |
 <!-- /planning:children -->
 
 ## Decisions and progress
