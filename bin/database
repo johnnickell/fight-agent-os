@@ -4,11 +4,11 @@ set -eu
 cd "$(dirname "$0")/.."
 command="${1:-}"
 
-case "$command" in
-  start)
+case "$#:$command" in
+  1:start)
     exec ./bin/runtime docker compose up --detach --wait postgres postgres_test
     ;;
-  check|migrate|status|test-reset|test-status|test)
+  1:check|1:migrate|1:status|1:test-reset|1:test-status|1:test)
     ;;
   *)
     echo "Usage: ./bin/database {start|check|migrate|status|test-reset|test-status|test}" >&2

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Adapter\Persistence\Guard\DatabaseTargetGuard;
+use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Tools\DsnParser;
 
@@ -30,8 +31,10 @@ $connection = DriverManager::getConnection((new DsnParser([
 $guard->assertConnected($connection, $expected);
 
 if ($action === 'reset') {
-    $connection->executeStatement('DROP SCHEMA public CASCADE');
-    $connection->executeStatement('CREATE SCHEMA public AUTHORIZATION CURRENT_USER');
+    $connection->transactional(static function (Connection $connection): void {
+        $connection->executeStatement('DROP SCHEMA public CASCADE');
+        $connection->executeStatement('CREATE SCHEMA public AUTHORIZATION CURRENT_USER');
+    });
     fwrite(STDOUT, "Guarded test schema reset completed.\n");
 } else {
     $version = $connection->fetchOne('SHOW server_version');
