@@ -130,11 +130,12 @@ final readonly class ActivateInvitationAction
     )]
     #[JsonBody]
     #[Validation(formName: 'invitation_activation', rules: [
-        ['field' => 'user_id', 'label' => 'User', 'rules' => 'required|type[string]|uuid'],
+        ['field' => 'user_id', 'label' => 'User', 'rules' => 'required|type[string]|uuid', 'serverOnly' => true],
         [
-            'field' => 'credential',
-            'label' => 'Credential',
-            'rules' => 'required|type[string]|min_length[1]|max_length[512]'
+            'field'      => 'credential',
+            'label'      => 'Credential',
+            'rules'      => 'required|type[string]|min_length[1]|max_length[512]',
+            'serverOnly' => true
         ],
         [
             'field'  => 'password',

@@ -31,7 +31,8 @@ final class DocumentationExposureTest extends TestCase
         foreach (['local', 'development', 'test'] as $environment) {
             $paths = [
                 '/swagger', '/openapi.yaml', '/docs/api/openapi.yaml', '/openapi.json',
-                '/.runs/openapi/openapi.json', '/var/openapi/openapi.json', '/var/validations/catalog.json',
+                '/.runs/openapi/openapi.json', '/var/openapi/openapi.json',
+                '/var/validations/forms/login.validations.json',
                 '/var/client/build/manifest.json', '/var/https/certs/localhost-key.pem',
                 '/diagnostics', '/api/v1/diagnostics'
             ];

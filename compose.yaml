@@ -137,6 +137,7 @@ services:
       - ./resources:/app/resources:ro
       - ./var/client/build:/app/var/client/build:ro
       - ./var/openapi:/app/var/openapi:ro
+      # Mount the parent so Common can replace the forms directory without remounting FPM.
       - ./var/validations:/app/var/validations:ro
     read_only: true
     tmpfs: ["/tmp:rw,nosuid,size=64m", "/usr/local/var/run:rw,nosuid,size=1m"]

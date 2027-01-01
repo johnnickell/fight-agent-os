@@ -8,7 +8,7 @@ and starts a change that ends in a reviewed pull request. A human merges. Start 
 1. **Ship BootstrapSuperAdmin.** Start with Symfony's fresh PostgreSQL install and Console command.
    Deliver the same behavior in Slim, Laravel, Yii, CodeIgniter and [Agent OS](tasks/00794-TASK.md).
    Update the host wiring and lock Common v2.1.0 and AccessControl v0.13.0 together.
-   Follow each host's upgrade with the shared validation exporter, including [Agent OS](tasks/00847-TASK.md).
+   Use the shared validation exporter after each host upgrade.
 2. **Release all five starters at v1.0.0.** Follow the [AccessControl roadmap](https://github.com/johnnickell/fight-access-control/blob/develop/planning/epics/00022-EPIC.md)
    one use case at a time, beginning with invitations and activation after bootstrap. Keep Agent OS aligned
    in each change. Fight Systems records shipped behavior in EventCatalog. Carry tests with the code.

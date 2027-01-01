@@ -22,11 +22,14 @@ final class PublishedInput
         [
             'field'  => 'display_name',
             'label'  => 'Name',
-            'rules'  => 'min_length[2]|starts_with[Z]',
-            'errors' => [
-                'min_length'  => 'Use two characters.',
-                'starts_with' => 'Private rule secret.'
-            ]
+            'rules'  => 'min_length[2]',
+            'errors' => ['min_length' => 'Use two characters.']
+        ], [
+            'field'      => 'display_name',
+            'label'      => 'Name',
+            'rules'      => 'starts_with[Z]',
+            'errors'     => ['starts_with' => 'Private rule secret.'],
+            'serverOnly' => true
         ]
     ])]
     public function handle(): void

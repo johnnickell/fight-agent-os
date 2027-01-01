@@ -63,7 +63,7 @@ nonnegative 429/503 retry delays become `Retry-After`. Native arbitrary exceptio
 A retry hint describes admission/availability only: it neither schedules client work nor proves rollback,
 exactly-once execution, a safe replay, mail receipt or an uncommitted prior command.
 
-`ApiInputValidation` keeps its declared field/source allowlists and public-form message projection. It never
+`ApiInputValidation` keeps its declared field/source allowlists and matches safe messages against the exported form file. It never
 publishes a raw validator map. Common public projections accept only independently selected plain JSON values,
 not entities, resources, arbitrary objects or `JsonSerializable` callbacks. Private diagnostic text is not
 made safe by membership in a recognized exception category.

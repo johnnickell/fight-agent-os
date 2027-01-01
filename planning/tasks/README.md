@@ -502,7 +502,7 @@
 | [TASK-00844](00844-TASK.md) | Keep selected planning, design, engineering and delivery skills portable | done | — |
 | [TASK-00845](00845-TASK.md) | Remove Pi installation from shared tooling and new project work | done | — |
 | [TASK-00846](00846-TASK.md) | Delete the Pi harness, legacy skills and Pi-only verification | done | — |
-| [TASK-00847](00847-TASK.md) | Use Fight Common to export Agent OS account form validation | ready-for-agent | — |
+| [TASK-00847](00847-TASK.md) | Use Fight Common to export Agent OS account form validation | done | — |
 | [TASK-00848](00848-TASK.md) | Preserve the browser origin on React Foundation API mutations | done | — |
 | [TASK-00849](00849-TASK.md) | Resume an open PR without a historical Build receipt or a QA branch conflict | done | — |
 <!-- /planning:records -->
