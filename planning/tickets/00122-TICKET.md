@@ -39,7 +39,7 @@ runtime vault integration.
 
 Configure and supervise required application, worker, projector and scheduling processes, including explicit
 startup/update/stop/restart procedures and safe reconciliation after interruption. Start staging with one worker
-if possible, at most one genuinely required projector and one cron container. The requested 512 MB PHP limit is
+if possible, at most one genuinely required projector and one scheduler. The requested 512 MB PHP limit is
 per-process, not an aggregate memory allowance; preserve OS/database/service headroom and modest concurrency.
 Production counts require actual measurement. Coordinate email cadence with TICKET-00123 and backups with
 TICKET-00124 rather than inventing additional runners.
