@@ -1,7 +1,7 @@
 # Repository identity and checkout linking — accepted technical contract
 
 **Supporting note for [ADR 0005](../../planning/adr/0005-repository-identity-and-link-consistency.md), not a separate ADR or decision authority.**
-Prepared under [TASK-00077](../../planning/tasks/00077-TASK.md) and [TICKET-00024](../../planning/tickets/00024-TICKET.md), 2026-10-19.
+Prepared under [TASK-00077](../../planning/tasks/archive/00077-TASK.md) and [TICKET-00024](../../planning/tickets/00024-TICKET.md), 2026-10-19.
 John accepted the ADR and this complete technical contract without amendments on 2026-10-19; see the ADR's
 [human acceptance record](../../planning/adr/0005-repository-identity-and-link-consistency.md#human-acceptance) for the exact subjects.
 
@@ -34,7 +34,7 @@ For first-link consent, bind and re-observe the activation along with the exact 
 
 ## EPIC-00023 binding amendments — TASK-00564
 
-The approved [EPIC-00023](../../planning/epics/00023-EPIC.md) and
+The approved [EPIC-00023](../../planning/epics/archive/00023-EPIC.md) and
 [ADR 0005 amendment](../../planning/adr/0005-repository-identity-and-link-consistency.md#epic-00023-identity-and-coordination-amendment--task-00564)
 explicitly change sections 1, 2 and 5 below. [Standards](STANDARDS.md#architecture) own the shared contract.
 This note still owns the detailed source/physical protocol; its original acceptance/hash subjects remain history.
@@ -64,7 +64,7 @@ Direct native Linux qualification remains required; a macOS VM bind is not nativ
 
 ## Context and decision boundary
 
-[WF-008](../../planning/wayfinder/tickets/WF-008-establish-repository-identity-and-registration-boundaries.md)
+[WF-008](../../planning/wayfinder/tickets/archive/WF-008-establish-repository-identity-and-registration-boundaries.md)
 settles the product meaning: one Repository is one intended collaboration/publication target in one Workspace.
 Paths, remotes, provider IDs and Git markers are evidence, not system identity. This decision makes those
 semantics implementable without claiming that PostgreSQL and Git configuration can commit together.
@@ -75,7 +75,7 @@ transaction authority, constraints and external effects. ADR 0005 adds no packag
 outbox, generic job platform or event store. It selects no production migration, endpoint, UI or permission
 assignment. Everything below is part of ADR 0005's accepted contract.
 
-The planned [approved-root capability](../../planning/tasks/00073-TASK.md) is a physical-link prerequisite, not something
+The planned [approved-root capability](../../planning/tasks/archive/00073-TASK.md) is a physical-link prerequisite, not something
 this design TASK implements. Registration metadata still requires completed TASK prerequisites; actual link writers
 must also wait for that capability and qualify the host-specific filesystem guarantees below.
 

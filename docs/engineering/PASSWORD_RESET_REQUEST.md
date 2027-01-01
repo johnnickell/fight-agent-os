@@ -54,7 +54,7 @@ exceeding 250ms can distinguish durations. This is bounded normalization of obvi
 
 ## Package lifecycle and delivery
 
-The lock retains the [adopted Access Control v0.11.0 and Common v1.5.1 releases](../../planning/tasks/00573-TASK.md#approved-access-control-v0110-adoption).
+The lock retains the [adopted Access Control v0.11.0 and Common v1.5.1 releases](../../planning/tasks/archive/00573-TASK.md#approved-access-control-v0110-adoption).
 The Action dispatches `RequestPasswordReset` through the configured command bus;
 it neither constructs a grant nor sends mail. The shared package handler owns active eligibility, one-hour
 purpose-bound hashed authority, encrypted recoverable material, predecessor replacement, audit and the

@@ -14,8 +14,8 @@ conflict with explicit installation-key language in TICKET-00089 and TICKET-0010
 independent. TASK-00399 still lacks a qualified allowance source and mapped protected refresh supplier.
 
 This is a bounded source/configuration inspection on 2026-10-23, not a full code audit or external provider/hosting
-qualification. The approval lives in [WF-043](../tickets/WF-043-bound-private-release-and-environment-names.md);
-[the map](../private-production-rollout-map.md) owns the selected frontier.
+qualification. The approval lives in [WF-043](../tickets/archive/WF-043-bound-private-release-and-environment-names.md);
+[the map](../archive/maps/private-production-rollout-map.md) owns the selected frontier.
 
 ## Findings
 
@@ -34,19 +34,19 @@ qualification. The approval lives in [WF-043](../tickets/WF-043-bound-private-re
 
 | Existing source | Current contract / evidence | Proposal for later authorized planning |
 |---|---|---|
-| [TICKET-00089](../../tickets/00089-TICKET.md) | Installation-held OpenRouter key; local Pi `openai-codex`; explicit choices, bounded disclosure/spend, protected original outcomes | Add per-user browser connection ownership and selection without deleting local development support. Reassess TASK-00343–00346 consumers; do not rewrite them now |
-| [TICKET-00104](../../tickets/00104-TICKET.md) | Creation-specific advisory help explicitly uses an installation-held OpenRouter server key | Align this browser consumer and TASK-00428 with per-user connections; retain deterministic help/recovery without a model |
-| [TICKET-00107](../../tickets/00107-TICKET.md) | Bounded instruction suggestions reuse provider/conversation owners; no autonomous save | Verify inherited connection/user isolation after provider amendment; do not broaden into general chat |
-| [TICKET-00090](../../tickets/00090-TICKET.md), [TICKET-00091](../../tickets/00091-TICKET.md), [TICKET-00092](../../tickets/00092-TICKET.md) | Existing durable conversation, proposals and browser Planning owners | Bind exact initiating user/connection/configuration to attempts and linked continuations; choose one journey without a second engine |
-| [TICKET-00098](../../tickets/00098-TICKET.md), [TASK-00399](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00399-TASK.md) | Recorded usage separate from independently scoped account/key allowance; qualified source/protected refresh mapping still missing | Identify supported source, units/reset/freshness and safe refresh owner; propose exact supplier mapping only when known. Do not clear `needs-info` or infer balances |
-| [TICKET-00023](../../tickets/00023-TICKET.md) | Installation-owned runtime, approved roots, guidance, capability checks; explicit human-run privileged effects | Determine generic configuration seams versus optional private overlay and local component. Do not duplicate installation authority |
-| [TICKET-00061](../../tickets/00061-TICKET.md) | Current authenticated Agent tool use, protected broker/first-party MCP, per-use authority and replay protection | Qualify remote harness/local-machine binding and exact missing participants. MCP is transport, not permission or authoritative allowance proof |
+| [TICKET-00089](../../tickets/archive/00089-TICKET.md) | Installation-held OpenRouter key; local Pi `openai-codex`; explicit choices, bounded disclosure/spend, protected original outcomes | Add per-user browser connection ownership and selection without deleting local development support. Reassess TASK-00343–00346 consumers; do not rewrite them now |
+| [TICKET-00104](../../tickets/archive/00104-TICKET.md) | Creation-specific advisory help explicitly uses an installation-held OpenRouter server key | Align this browser consumer and TASK-00428 with per-user connections; retain deterministic help/recovery without a model |
+| [TICKET-00107](../../tickets/archive/00107-TICKET.md) | Bounded instruction suggestions reuse provider/conversation owners; no autonomous save | Verify inherited connection/user isolation after provider amendment; do not broaden into general chat |
+| [TICKET-00090](../../tickets/archive/00090-TICKET.md), [TICKET-00091](../../tickets/archive/00091-TICKET.md), [TICKET-00092](../../tickets/archive/00092-TICKET.md) | Existing durable conversation, proposals and browser Planning owners | Bind exact initiating user/connection/configuration to attempts and linked continuations; choose one journey without a second engine |
+| [TICKET-00098](../../tickets/archive/00098-TICKET.md), [TASK-00399](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00399-TASK.md) | Recorded usage separate from independently scoped account/key allowance; qualified source/protected refresh mapping still missing | Identify supported source, units/reset/freshness and safe refresh owner; propose exact supplier mapping only when known. Do not clear `needs-info` or infer balances |
+| [TICKET-00023](../../tickets/archive/00023-TICKET.md) | Installation-owned runtime, approved roots, guidance, capability checks; explicit human-run privileged effects | Determine generic configuration seams versus optional private overlay and local component. Do not duplicate installation authority |
+| [TICKET-00061](../../tickets/archive/00061-TICKET.md) | Current authenticated Agent tool use, protected broker/first-party MCP, per-use authority and replay protection | Qualify remote harness/local-machine binding and exact missing participants. MCP is transport, not permission or authoritative allowance proof |
 | [Tool-mediated execution](../../../docs/engineering/TOOL_MEDIATED_EXECUTION.md), [terminal contract](../../../docs/engineering/TERMINAL_EXECUTION.md) | Trusted application owns Git/check operations; scoped Agents do not receive shell, host Docker socket or provider credentials | Decide trusted Git location and separately qualified candidate-check locations; retain production state/policy ownership and resource/secret separation |
 | [TICKET-00102](../../tickets/00102-TICKET.md) | Initial GitHub publication uses protected source-host authority; prefers SSH; GitHub API/CLI operations remain distinct | Reuse appropriate adapters, but do not call initial publication a general fetch/push/PR/check owner. Resolve dedicated SSH scope versus login keys and GitHub API rights |
-| [TICKET-00017](../../tickets/00017-TICKET.md), [TICKET-00022](../../tickets/00022-TICKET.md) | Authentication recorded `done`; integrated production security envelope remains a separate accepted requirement | Requalify actual deployment ingress/origin/cookies/proxy/secrets, not infer production acceptance from login |
-| [TICKET-00011](../../tickets/00011-TICKET.md) | Completed recoverable credential effects exclude production enrollment and scheduling | Identify production mail adapter and protected scheduling/operator suppliers; use existing package queue/recovery, not another outbox |
-| [TICKET-00058](../../tickets/00058-TICKET.md) | Managed project-specific deployment requires qualified runbook, exact candidate/effect and health/recovery approval | Separate Fight's first operator-run deployment from completion of the entire managed Release Manager product; identify actual runbook supplier |
-| [TICKET-00117](../../tickets/00117-TICKET.md) | Installation/recovery of accepted diagnosis capability; independent health, finite resources and qualification gates | Map launch operations into existing owners; no silent scope reduction of full observability requirements or claim that Loki is already deployed |
+| [TICKET-00017](../../tickets/archive/00017-TICKET.md), [TICKET-00022](../../tickets/archive/00022-TICKET.md) | Authentication recorded `done`; integrated production security envelope remains a separate accepted requirement | Requalify actual deployment ingress/origin/cookies/proxy/secrets, not infer production acceptance from login |
+| [TICKET-00011](../../tickets/archive/00011-TICKET.md) | Completed recoverable credential effects exclude production enrollment and scheduling | Identify production mail adapter and protected scheduling/operator suppliers; use existing package queue/recovery, not another outbox |
+| [TICKET-00058](../../tickets/archive/00058-TICKET.md) | Managed project-specific deployment requires qualified runbook, exact candidate/effect and health/recovery approval | Separate Fight's first operator-run deployment from completion of the entire managed Release Manager product; identify actual runbook supplier |
+| [TICKET-00117](../../tickets/archive/00117-TICKET.md) | Installation/recovery of accepted diagnosis capability; independent health, finite resources and qualification gates | Map launch operations into existing owners; no silent scope reduction of full observability requirements or claim that Loki is already deployed |
 
 Rows identify candidate amendments or qualification needs, not approved owner edits. Existing TASK priorities,
 `needs-info` holds, dependencies and closed-map approvals are unchanged. Foundation summaries contain historical
@@ -106,7 +106,7 @@ remain decisions, not consequences of naming approval.
 
 ## Open questions
 
-- [WF-044](../tickets/WF-044-qualify-per-user-openrouter-and-allowance-ownership.md): supported OpenRouter facilities,
+- [WF-044](../tickets/archive/WF-044-qualify-per-user-openrouter-and-allowance-ownership.md): supported OpenRouter facilities,
   per-user protected connection/refresh ownership, account/key semantics and precise proposed amendments.
 - Hosting prices, regions, database editions, staging/backup/HA and operational costs have **not** been researched;
   the initial Droplet recommendation is not a selection. No Kubernetes need is established.
@@ -153,7 +153,7 @@ closure the map frontier was WF-046; the baseline above preserves charting-time 
 
 ## WF-046 follow-up
 
-[WF-046](../tickets/WF-046-define-optional-local-routing-trust-and-recovery.md) closes John's approved local-operation
+[WF-046](../tickets/archive/WF-046-define-optional-local-routing-trust-and-recovery.md) closes John's approved local-operation
 policy: shared scoped workstation-only DNS across registered project namespaces, fail-closed routing, stable
 TASK/ten-hex Checkout fingerprints, protected per-machine CA custody and project base/wildcard leaves. Guided
 onboarding belongs in eventual easy-install, with explicit privileged steps and independent recovery. Enrolled
@@ -169,7 +169,7 @@ implementation, runtime change or new delivery record follows; at WF-046 closure
 
 ## WF-047 follow-up
 
-[WF-047](../tickets/WF-047-bound-remote-harness-git-and-candidate-execution.md) closes architecture/policy with
+[WF-047](../tickets/archive/WF-047-bound-remote-harness-git-and-candidate-execution.md) closes architecture/policy with
 hosted coordination, optional human TASK responsibility, pinned latest-`develop` source context, central identity/
 reference allocation and read-only hosted Git. Contributors retain feature/PR publication and local Agent bash
 checks until a qualified MCP/browser replacement. Browser provisioning integrates protected recipient binding
@@ -184,7 +184,7 @@ frontier was WF-048 for real hosting/staging cost and promotion tradeoffs, not r
 
 ## WF-048 follow-up
 
-[WF-048](../tickets/WF-048-define-staging-and-artifact-promotion.md) closes the policy/owner handoff: separate SFO3
+[WF-048](../tickets/archive/WF-048-define-staging-and-artifact-promotion.md) closes the policy/owner handoff: separate SFO3
 application Droplets and Managed PostgreSQL clusters, smaller parity staging, non-HA production conditional on
 verified backups/recovery, and a combined below-$100/month infrastructure/operations preference if feasible.
 The earlier $200 discussion figure is superseded, not approved; no temporary reserve or complete quote exists.
@@ -208,7 +208,7 @@ not an application build or live-provider/hosting qualification. At WF-048 closu
 
 ## WF-049 follow-up
 
-[WF-049](../tickets/WF-049-select-first-browser-journey-and-switching-behavior.md) closes browser Wayfinder Planning
+[WF-049](../tickets/archive/WF-049-select-first-browser-journey-and-switching-behavior.md) closes browser Wayfinder Planning
 as the first journey, paired with the file-to-database transition for production rollout. John explicitly rejects
 new readiness TASKs/tests or a demand for production to exist before implementation/first deployment. Preserve
 ordinary checks, actual migration approval and agreed recovery precautions; assess real use and handle observed
@@ -260,7 +260,7 @@ and explicit John approval for database restore. The combined sub-$100/month pre
 services; temporary recovery needs a separate quote/approval, not an automatic reserve. No complete tax-inclusive
 quote or workload/recovery qualification follows from the $56.35 pre-tax subtotal.
 
-[WF-050's final practical handoff](../tickets/WF-050-define-private-launch-readiness-and-recovery.md#final-practical-owner-handoff)
+[WF-050's final practical handoff](../tickets/archive/WF-050-define-private-launch-readiness-and-recovery.md#final-practical-owner-handoff)
 closes policy, retaining existing owners and concrete production package/public TLS/mail/schedule/runtime/storage/
 diagnosis/recovery suppliers as ordinary delivery work. John remains the exact-candidate production/recovery
 operator. No readiness project, new EPIC destination approval, delivery amendment or Board change is inferred.

@@ -662,7 +662,8 @@ final class PlanningPortfolio
         $board = $this->planning.'/tasks/BOARD.md';
         $tasks = array_filter(
             $records,
-            fn (array $record, string $id): bool => str_starts_with($id, 'TASK-') && !$this->archived($record[0]),
+            fn (array $record, string $id): bool => str_starts_with($id, 'TASK-')
+                && !$this->archived($record[0]) && !self::terminal($record[1]),
             ARRAY_FILTER_USE_BOTH
         );
         uksort($tasks, static function (string $left, string $right) use ($tasks): int {
@@ -677,7 +678,7 @@ final class PlanningPortfolio
         });
         $groups = array_fill_keys([
             'Active Work', 'Ready Frontier', 'Waiting', ...array_values(self::HOLDS),
-            'Human Action', 'Needs Triage', 'Recently Closed'
+            'Human Action', 'Needs Triage'
         ], []);
         foreach ($tasks as $id => [$path, $data]) {
             $blockers = [];
@@ -692,7 +693,6 @@ final class PlanningPortfolio
                 'ready-for-human' => 'Human Action',
                 'needs-triage' => 'Needs Triage',
                 'needs-info' => self::HOLDS[$data['hold_category']],
-                'done', 'wontfix' => 'Recently Closed',
                 default => $blockers === [] ? 'Ready Frontier' : 'Waiting',
             };
             $parent = $data['ticket'] ?? '';
@@ -708,7 +708,7 @@ final class PlanningPortfolio
                 $pullRequestUrl === '' ? '—' : '[PR #'.basename($pullRequestUrl)."]($pullRequestUrl)"];
         }
         $sections = [];
-        foreach ($groups as $name => $rows) {
+        foreach (array_filter($groups) as $name => $rows) {
             $headers = ['Order', 'TASK ID', 'Title', 'Parent TICKET', 'Status', 'Blocked by'];
             if (in_array($name, self::HOLDS, true)) {
                 $headers[] = 'Needed input or evidence';
@@ -716,7 +716,7 @@ final class PlanningPortfolio
             $sections[] = "## $name\n\n".self::table([...$headers, 'PR'], $rows);
         }
 
-        return implode("\n\n", $sections);
+        return $sections === [] ? 'No open TASKs.' : implode("\n\n", $sections);
     }
 
     /**

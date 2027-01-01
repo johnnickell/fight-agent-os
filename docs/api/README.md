@@ -90,7 +90,7 @@ Common fail/error cutover, explicit protocol headers, one diagnostics sink and s
 
 `./bin/build` already runs these behavioral tests through PHPUnit; it does not export/package an artifact.
 Standalone artifact freshness/validation remains an explicit `./bin/openapi check` requirement until
-[TASK-00033](../../planning/tasks/00033-TASK.md) integrates the owning command into the complete gate. Do not add
+[TASK-00033](../../planning/tasks/archive/00033-TASK.md) integrates the owning command into the complete gate. Do not add
 another orchestrator or call export as an acceptance side effect. Direct tooling checks, not product tests of
 attributes, generated JSON, wrappers or deliberately corrupted validator fixtures, qualify generation.
 
@@ -169,7 +169,7 @@ artifact and receipt together outside public assets. Do not install generation t
 HTTP request. A runtime installed with `--no-dev` needs no generator to execute current Actions; PHP leaves their
 OpenAPI attributes uninstantiated. An independently copied old artifact never substitutes for current build proof.
 
-[TASK-00154](../../planning/tasks/00154-TASK.md) implements the [private themed viewer](../engineering/SWAGGER.md)
+[TASK-00154](../../planning/tasks/archive/00154-TASK.md) implements the [private themed viewer](../engineering/SWAGGER.md)
 now at `/swagger`, with separate Bearer-protected `/api/v1/documentation/bootstrap` and
 `/api/v1/documentation/openapi` reads. Both require an exact configured environment entry and current
 authoritative `READ_SWAGGER`; a role claim, APP_DEBUG, public validation metadata or export command grants

@@ -252,15 +252,15 @@ was left untouched, not claimed clean. Earlier verification receipts remain hist
 The earlier mapping requests below are resolved only to the extent explicitly recorded above; independent holds persist.
 
 Approved as area 4 of EPIC-00007's remaining six-TICKET split. Applies
-[WF-017](../wayfinder/tickets/WF-017-define-execution-history-and-event-authority.md),
-[WF-018](../wayfinder/tickets/WF-018-prototype-sessions-first-browser-experience.md), the EPIC's accepted phase-detail
+[WF-017](../wayfinder/tickets/archive/WF-017-define-execution-history-and-event-authority.md),
+[WF-018](../wayfinder/tickets/archive/WF-018-prototype-sessions-first-browser-experience.md), the EPIC's accepted phase-detail
 amendment, [ADR 0001](../adr/0001-application-ownership-and-orchestration.md),
 [ADR 0002](../adr/0002-postgresql-consistency-and-durable-effects.md) and
 [ADR 0004](../adr/0004-client-authority-and-runtime-state.md).
 
 Consume early TICKET-00032/00093 producers and TICKET-00094 evidence, not their completed end-to-end acceptance.
 [TICKET-00097](00097-TICKET.md) owns browser presentation and archive/restore visibility operations;
-[TICKET-00098](00098-TICKET.md) owns measured accounting/forecast semantics. Define projection/visibility contracts
+[TICKET-00098](archive/00098-TICKET.md) owns measured accounting/forecast semantics. Define projection/visibility contracts
 without whole-TICKET cycles; forecasts and final browser integration cannot reverse-block core history. Existing
 TASKs and supplier holds remain unchanged; no observation capture, subscription or runtime is enabled by planning.
 

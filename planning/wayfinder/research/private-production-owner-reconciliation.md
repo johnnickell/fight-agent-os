@@ -2,13 +2,13 @@
 
 ## Outcome and authority
 
-John approved the [map handoff](../private-production-rollout-map.md#approved-first-production-planning-handoff),
+John approved the [map handoff](../archive/maps/private-production-rollout-map.md#approved-first-production-planning-handoff),
 confirmed [EPIC-00021](../../epics/00021-EPIC.md), then explicitly requested reconciliation of the existing provider/
 Planning owners before TICKET decomposition. This **2026-10-24 requirement amendment** applies those settled
 choices; it is not implementation, acceptance, a new provider study or permission for account/runtime effects.
 
-The source decisions remain [WF-044](../tickets/WF-044-qualify-per-user-openrouter-and-allowance-ownership.md) and
-[WF-049](../tickets/WF-049-select-first-browser-journey-and-switching-behavior.md), with independent environment/
+The source decisions remain [WF-044](../tickets/archive/WF-044-qualify-per-user-openrouter-and-allowance-ownership.md) and
+[WF-049](../tickets/archive/WF-049-select-first-browser-journey-and-switching-behavior.md), with independent environment/
 recovery boundaries from WF-048/050 and the first-production exclusions in EPIC-00021. Their dated research is not
 fresh source qualification. No new TICKET/TASK or ID was allocated in this reconciliation. Subsequent approved
 TICKET and lifecycle TASK allocations are identified below; their evidence is separate from this historical receipt.
@@ -17,18 +17,18 @@ TICKET and lifecycle TASK allocations are identified below; their evidence is se
 
 | Behavior | Authoritative amended owner | Bounded existing TASK integration |
 |---|---|---|
-| Initiating-user OpenRouter connections, encrypted custody and self-service lifecycle | [TICKET-00089](../../tickets/00089-TICKET.md) | TASK-00346 consumes the selected protected connection. Subsequently approved TASK-00520 owns complete lifecycle/custody/API/UI; TASK-00521 consumes optional allowance in settings. No catalog/allowance task is silently made the lifecycle owner |
-| Safe permitted catalog, current provider metadata and default selection | TICKET-00089, [TICKET-00085](../../tickets/00085-TICKET.md), [TICKET-00092](../../tickets/00092-TICKET.md) | TASK-00343 stays nonsecret/network-free; TASK-00346 supplies bounded model metadata; TASK-00323 persists authorized default revisions; TASK-00367 presents initial picker/refresh/default controls |
+| Initiating-user OpenRouter connections, encrypted custody and self-service lifecycle | [TICKET-00089](../../tickets/archive/00089-TICKET.md) | TASK-00346 consumes the selected protected connection. Subsequently approved TASK-00520 owns complete lifecycle/custody/API/UI; TASK-00521 consumes optional allowance in settings. No catalog/allowance task is silently made the lifecycle owner |
+| Safe permitted catalog, current provider metadata and default selection | TICKET-00089, [TICKET-00085](../../tickets/archive/00085-TICKET.md), [TICKET-00092](../../tickets/archive/00092-TICKET.md) | TASK-00343 stays nonsecret/network-free; TASK-00346 supplies bounded model metadata; TASK-00323 persists authorized default revisions; TASK-00367 presents initial picker/refresh/default controls |
 | Environment/user/connection-bound admission and original liabilities | TICKET-00089 | TASK-00344 binds exact connection generation and independent environment limits; TASK-00345 preserves normalized original outcomes and stopped/failed/superseded usage |
-| Immutable context/model change and explicit between-turn continuation | [TICKET-00088](../../tickets/00088-TICKET.md), [TICKET-00090](../../tickets/00090-TICKET.md), TICKET-00092 | TASK-00342 retains confirmed linked successor/context preview; TASK-00367 presents it. Finish/Stop and original-outcome recovery precede switching; default refresh never rebinds active work |
+| Immutable context/model change and explicit between-turn continuation | [TICKET-00088](../../tickets/archive/00088-TICKET.md), [TICKET-00090](../../tickets/archive/00090-TICKET.md), TICKET-00092 | TASK-00342 retains confirmed linked successor/context preview; TASK-00367 presents it. Finish/Stop and original-outcome recovery precede switching; default refresh never rebinds active work |
 | Standalone conversation/turn usage query | TICKET-00090 | TASK-00352 adds the current-authorized query over TASK-00345 facts and TASK-00344 budget views; no new ledger, transcript store, Workflow or provider read |
 | Browser conversation usage/budget/optional allowance display | TICKET-00092 | TASK-00365 renders independently loaded safe results; secondary failure does not erase readable Planning or alter admission. TASK-00396/00391 remain Workflow-only, not assumed standalone suppliers |
-| Optional independently scoped provider allowance | [TICKET-00098](../../tickets/00098-TICKET.md) | TASK-00346 supplies ordinary-key `GET /api/v1/key`; TASK-00399 owns explicit refresh admission and sanitized recorded observations/queries/presentation. Source/adapter mapping accepted, actual qualification held |
-| Creation-specific optional assistance | [TICKET-00104](../../tickets/00104-TICKET.md) | TASK-00428 uses the initiating user's exact connection through existing admission/session/provider owners; pre-registration actual Agent/assignment holds remain. TASK-00429's browser presentation inherits no credential custody |
-| Selected-file optional instruction assistance | [TICKET-00107](../../tickets/00107-TICKET.md) | TASK-00434 uses the same per-user boundary; TASK-00435 remains the browser consumer. Direct edits and separate Save remain model-independent |
+| Optional independently scoped provider allowance | [TICKET-00098](../../tickets/archive/00098-TICKET.md) | TASK-00346 supplies ordinary-key `GET /api/v1/key`; TASK-00399 owns explicit refresh admission and sanitized recorded observations/queries/presentation. Source/adapter mapping accepted, actual qualification held |
+| Creation-specific optional assistance | [TICKET-00104](../../tickets/archive/00104-TICKET.md) | TASK-00428 uses the initiating user's exact connection through existing admission/session/provider owners; pre-registration actual Agent/assignment holds remain. TASK-00429's browser presentation inherits no credential custody |
+| Selected-file optional instruction assistance | [TICKET-00107](../../tickets/archive/00107-TICKET.md) | TASK-00434 uses the same per-user boundary; TASK-00435 remains the browser consumer. Direct edits and separate Save remain model-independent |
 
-Parent [EPIC-00006](../../epics/00006-EPIC.md), [EPIC-00009](../../epics/00009-EPIC.md) and
-[EPIC-00010](../../epics/00010-EPIC.md) now align with those requirements. This does not import a new identity,
+Parent [EPIC-00006](../../epics/archive/00006-EPIC.md), [EPIC-00009](../../epics/00009-EPIC.md) and
+[EPIC-00010](../../epics/archive/00010-EPIC.md) now align with those requirements. This does not import a new identity,
 credential-delivery, provider, usage or conversation subsystem. Jev credentials and local Pi/Codex retain their
 independent existing authority; per-user hosted generation does not silently retarget them.
 
@@ -150,7 +150,7 @@ and lifecycle TASK allocations:
 These are planning checks, not application/provider acceptance. No `./bin/build`, independent Review/QA, paid
 qualification or runtime check was run; those remain delivery obligations. Work remains uncommitted/unpublished.
 
-The [subsequent lifecycle handoff](../../tickets/00089-TICKET.md#approved-connection-lifecycle-additions-and-current-handoff)
+The [subsequent lifecycle handoff](../../tickets/archive/00089-TICKET.md#approved-connection-lifecycle-additions-and-current-handoff)
 records the new allocation and its verification separately; the original counts and metadata receipt above are unchanged.
 
 TASK-00532 consumes the staging/recovery supplier; TASK-00533 adds final-candidate promotion and qualified browser

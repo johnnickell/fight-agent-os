@@ -1,6 +1,6 @@
 # Docker Sandboxes qualification
 
-Historical candidate evaluation for [TASK-00138](../../planning/tasks/00138-TASK.md). The October 6
+Historical candidate evaluation for [TASK-00138](../../planning/tasks/archive/00138-TASK.md). The October 6
 [tool-mediated amendment](TOOL_MEDIATED_EXECUTION.md) supersedes this Engineer-root VM profile for the first slice.
 All requirements, decisions and no-launch statements below retain their original September scope. This document
 preserves observations/failures; it is not the current implementation checklist, a claim that the old profile passed,

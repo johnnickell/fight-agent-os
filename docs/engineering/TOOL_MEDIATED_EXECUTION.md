@@ -5,7 +5,7 @@
 John approved replacing the first Engineer-root/private-Docker VM strategy with a narrower, tool-mediated
 Engineer, then explicitly authorized updating TASK-00138 and its parent contracts. This is the current boundary
 for [EPIC-00007](../../planning/epics/00007-EPIC.md), [TICKET-00032](../../planning/tickets/00032-TICKET.md) and
-[TASK-00138](../../planning/tasks/00138-TASK.md). It supersedes their September 27 VM-specific requirements for
+[TASK-00138](../../planning/tasks/archive/00138-TASK.md). It supersedes their September 27 VM-specific requirements for
 this slice, not the historical observations or independent review verdicts.
 
 The Engineer reads and proposes source changes; the application owns filesystem permissions, Git administration,

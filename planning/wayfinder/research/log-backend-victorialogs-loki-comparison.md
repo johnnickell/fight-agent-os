@@ -8,7 +8,7 @@ measurements and recommends **Loki for next integration qualification**, superse
 recommendation below. No production backend is selected. This note preserves the preceding read-only research
 and preflight history; its no-runtime-evidence statements describe those earlier stages, not the current frontier.
 
-For [WF-040 — Select the log search backend](../tickets/WF-040-select-the-log-search-backend.md), which existing
+For [WF-040 — Select the log search backend](../tickets/archive/WF-040-select-the-log-search-backend.md), which existing
 backend should be qualified first for Agent OS diagnosis, bounded collection, local verified archives and temporary
 browser search?
 

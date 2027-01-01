@@ -213,7 +213,7 @@ remain separate approved requirements awaiting decomposition.
 ### Original requirement approval
 
 Approved as area 2 of EPIC-00009's six-TICKET split. Applies
-[WF-021](../wayfinder/tickets/WF-021-define-new-project-creation-and-registration.md),
+[WF-021](../wayfinder/tickets/archive/WF-021-define-new-project-creation-and-registration.md),
 [ADR 0001](../adr/0001-application-ownership-and-orchestration.md) and
 [ADR 0002](../adr/0002-postgresql-consistency-and-durable-effects.md).
 

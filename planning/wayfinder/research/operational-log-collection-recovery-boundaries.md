@@ -2,7 +2,7 @@
 
 ## Question
 
-For [WF-038 — Define log collection and failure recovery](../tickets/WF-038-define-log-collection-and-failure-recovery.md),
+For [WF-038 — Define log collection and failure recovery](../tickets/archive/WF-038-define-log-collection-and-failure-recovery.md),
 what can Docker/container collection and existing collector buffers actually recover, and where do durability,
 resource and privilege claims require qualification?
 
@@ -35,7 +35,7 @@ Docker selection. Guessed upstream buffering/API paths returned 404; the success
 ### The application runtime is not a qualified collection system
 
 [compose.yaml](../../../compose.yaml) declares the current web/PostgreSQL foundation and optional HTTPS services,
-not the complete service graph planned in [WF-023](../tickets/WF-023-define-local-runtime-and-shared-ingress-topology.md).
+not the complete service graph planned in [WF-023](../tickets/archive/WF-023-define-local-runtime-and-shared-ingress-topology.md).
 It has no explicit logging driver/options or collector. That means daemon settings govern unless overridden; the
 actual live driver's settings were not inspected. Do not claim Docker's documented default is the observed host
 configuration. The existing application's resource limits are not collector capacity measurements.
@@ -137,7 +137,7 @@ API boundary needs an explicit, qualified trust design; this note does not appro
   byte rates and actual resource overhead, not searchable-retention days or unmeasured hours of recovery.
 - The initial research recommendation favored preserving queued records and pausing source ingestion. John
   subsequently selected newer context/oldest-eligible eviction in WF-038. Its
-  [accepted exhaustion direction](../tickets/WF-038-define-log-collection-and-failure-recovery.md#accepted-partial-direction--favor-newer-logs-at-exhaustion)
+  [accepted exhaustion direction](../tickets/archive/WF-038-define-log-collection-and-failure-recovery.md#accepted-partial-direction--favor-newer-logs-at-exhaustion)
   owns the decision; the initial recommendation is not current policy. Qualify actual eviction granularity,
   independent loss reporting and preservation eligibility rather than silently substituting drop-newest.
 - Local disk queues do not survive destruction of that storage. Continuous archival/off-machine recovery remains

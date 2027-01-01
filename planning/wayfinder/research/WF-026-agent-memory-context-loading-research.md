@@ -4,7 +4,7 @@
 
 Should a Fight Agent's system prompt and task handoff require loading memory up front, or guide it to retrieve
 its own private and authorized shared memory as needed? This informs [WF-026 — Define sandbox memory retrieval
-and MCP access](../tickets/WF-026-define-sandbox-memory-retrieval-and-mcp-access.md), not Pi implementation or a
+and MCP access](../tickets/archive/WF-026-define-sandbox-memory-retrieval-and-mcp-access.md), not Pi implementation or a
 new memory permission.
 
 ## Short answer

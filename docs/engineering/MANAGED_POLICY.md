@@ -3,7 +3,7 @@
 Use this operation when preparing an installation or reconciling managed authority after an approved policy
 change. It does not create users, invite anyone, bootstrap a Super Admin, expose Swagger, or enable live Agents.
 The required protected-tier and PostgreSQL contracts were qualified in
-[TASK-00126](../../planning/tasks/00126-TASK.md), historically with Fight Access Control **v0.5.0** at
+[TASK-00126](../../planning/tasks/archive/00126-TASK.md), historically with Fight Access Control **v0.5.0** at
 `46ffcf75f1e14dbc5b58a5049e05a600ce5cf8a0`. TASK-00078 inspects the current lock/installation at **v0.6.0**,
 `dc4621d13851dd08cdf85ed9715ead24b1051e80`, and exercises its current authority and reference-fence contracts.
 TASK-00462 exercises this additive catalog on the unchanged current lock: Fight Access Control **v0.8.0**,
@@ -31,7 +31,7 @@ with the desired installation policy. HTTP catalog and Role entries check protec
 [`InstallationPermissionAdmission`](../../src/Adapter/Authorization/InstallationPermissionAdmission.php);
 the package cross-user session handlers keep their separate read and revocation authorization callbacks.
 No PHP definition or expanded Super Admin membership catalog remains. The original foundation catalog was
-[TICKET-00015](../../planning/tickets/00015-TICKET.md)'s 22 permissions; TASK-00591 preserves identities and
+[TICKET-00015](../../planning/tickets/archive/00015-TICKET.md)'s 22 permissions; TASK-00591 preserves identities and
 ordinary defaults while applying EPIC-00025's complete-Super-Admin amendment:
 
 - Managed `ROLE_USER` (`01a132ed-a1d6-4d5a-ba84-55c8cafc8f43`) receives only `VIEW_DASHBOARD`,
@@ -205,4 +205,4 @@ are storage-only test data, not enrolled live credentials. No product tests of c
 
 Run `./bin/database test-reset` before focused PostgreSQL tests after a gate cleans the test schema. Use
 `./bin/phpunit --filter ManagedPolicy` for this boundary and `./bin/build` for the complete gate. Actual counts,
-warnings and local operational receipts belong in [TASK-00036](../../planning/tasks/00036-TASK.md).
+warnings and local operational receipts belong in [TASK-00036](../../planning/tasks/archive/00036-TASK.md).

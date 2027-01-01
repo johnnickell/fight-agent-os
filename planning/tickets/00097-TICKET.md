@@ -223,7 +223,7 @@ actual TASK-00142/00373 recovery qualification; claim release still requires con
 TASK-00205/00265, not another Start form, normal-work confirmation, eligibility rule or pending engine. Its completion
 is not a prerequisite of independently useful lifecycle controls.
 
-[TICKET-00098's current handoff](00098-TICKET.md#approved-task-decomposition-and-current-handoff) maps
+[TICKET-00098's current handoff](archive/00098-TICKET.md#approved-task-decomposition-and-current-handoff) maps
 TASK-00398's independent usage/timing breakdowns, TASK-00399's separate allowance and TASK-00400's explainable
 forecasts/comparisons into these surfaces. All consume TASK-00391, with early TASK-00396/00397 facts transitively.
 [TASK-00399](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00399-TASK.md) owns explicit refresh admission and sanitized observations; its accepted
@@ -290,14 +290,14 @@ Preserve safe disclosure, existing host/authority holds and terminal-first prior
 is added to core history; TASK-00389's narrow Mercure addition reuses the existing installation boundary.
 
 Approved as area 5 of EPIC-00007's remaining six-TICKET split. Applies
-[WF-018](../wayfinder/tickets/WF-018-prototype-sessions-first-browser-experience.md),
-[WF-017](../wayfinder/tickets/WF-017-define-execution-history-and-event-authority.md), EPIC-00007's search/metrics/
+[WF-018](../wayfinder/tickets/archive/WF-018-prototype-sessions-first-browser-experience.md),
+[WF-017](../wayfinder/tickets/archive/WF-017-define-execution-history-and-event-authority.md), EPIC-00007's search/metrics/
 phase-detail amendments, [ADR 0003](../adr/0003-browser-authentication-security-profile.md) and
 [ADR 0004](../adr/0004-client-authority-and-runtime-state.md).
 
 Consume real shell/authentication, TICKET-00032/00093 commands, TICKET-00094 evidence, TICKET-00096 queries and
 TICKET-00098 usage/forecast facts. Decompose the visibility operation early where projections need its contract,
-without reversing producers onto completed UI. [TICKET-00052](00052-TICKET.md)/[TICKET-00064](00064-TICKET.md)
+without reversing producers onto completed UI. [TICKET-00052](archive/00052-TICKET.md)/[TICKET-00064](archive/00064-TICKET.md)
 retain start/pending ownership; TICKET-00083 extends later managed phases. Browser and forecast delivery are not
 new blockers of the terminal-first milestone. No TASK, runtime UI, visibility change or operational effect is
 created by this approval, and existing supplier readiness holds and Board priority remain unchanged.

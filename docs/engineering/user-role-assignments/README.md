@@ -7,7 +7,7 @@ The documentation-only evidence continuation leaves that implementation unchange
 ![Existing User Role change flow](role-change.png)
 
 [Editable Python](role-change.py) · [Open PNG](role-change.png) ·
-[Owning TASK](../../../planning/tasks/00121-TASK.md) · [Architecture contract](../STANDARDS.md#entry-admission-and-authorization-timing)
+[Owning TASK](../../../planning/tasks/archive/00121-TASK.md) · [Architecture contract](../STANDARDS.md#entry-admission-and-authorization-timing)
 
 ## Source and arrow traces
 

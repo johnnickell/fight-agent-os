@@ -112,7 +112,7 @@ catalog chunk/directive warnings and unsupported ESLint 9 installation warnings 
 
 Initial evidence is checkout-local under `.runs/tasks/TASK-00509/runs/20261022-work-initial/`;
 fresh repair evidence is under `.runs/tasks/TASK-00509/runs/20261023-work-repair1/`. See the
-[TASK](../../planning/tasks/00509-TASK.md) for the current gate disposition and continuation.
+[TASK](../../planning/tasks/archive/00509-TASK.md) for the current gate disposition and continuation.
 
 ## Explicit adoption and safe rollback
 

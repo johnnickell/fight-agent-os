@@ -79,7 +79,7 @@ are owned behavior/integration checks, not tests of planning files or tool wrapp
 Inspected Common paths: `planning/epics/00006-EPIC.md`, `planning/tickets/00023-TICKET.md` through `00027-TICKET.md`,
 `planning/tasks/00104-TASK.md` through `00113-TASK.md`, `src/Application/Mcp/McpCapability.php`,
 `McpCapabilityRegistry.php`, and the uncommitted `src/Adapter/Http/Mcp/McpRequestHandler.php`.
-Agent OS source: [Harness EPIC](../../planning/epics/00006-EPIC.md),
+Agent OS source: [Harness EPIC](../../planning/epics/archive/00006-EPIC.md),
 [terminal authority](TERMINAL_AUTHORITY.md), and [R2/R3 qualification](R2_R3_QUALIFICATION_FOLLOWUP.md).
 
 Recommended next decision: approve separate upstream Resources/Skills planning and corresponding Agent OS Harness

@@ -79,7 +79,7 @@ that its current machine/network is the user's San Antonio connection.
 
 John subsequently selected smaller staging with the same software and deployment setup, non-HA production
 conditional on verified recovery, a combined below-$100/month infrastructure preference and operator-approved
-exact-artifact promotion. [WF-048](../tickets/WF-048-define-staging-and-artifact-promotion.md) now closes policy
+exact-artifact promotion. [WF-048](../tickets/archive/WF-048-define-staging-and-artifact-promotion.md) now closes policy
 and owner handoffs; actual cost/capacity and recovery qualification remain open under the WF-050 handoff.
 Existing application/security/storage requirements remain; small staging cannot prove production-load capacity.
 

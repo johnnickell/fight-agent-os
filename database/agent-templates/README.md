@@ -1,8 +1,8 @@
 # SDLC template specifications
 
-This is the current eight-template **authoring catalog**. [TASK-00248](../../planning/tasks/00248-TASK.md)
+This is the current eight-template **authoring catalog**. [TASK-00248](../../planning/tasks/archive/00248-TASK.md)
 records acceptance of the [historical revision-2 catalog](#publication-and-acceptance-boundary).
-[TASK-00818](../../planning/tasks/00818-TASK.md) updates the [QA Engineer prompt](qa-engineer.md#role-prompt)
+[TASK-00818](../../planning/tasks/archive/00818-TASK.md) updates the [QA Engineer prompt](qa-engineer.md#role-prompt)
 in specification revision 3. The historical acceptance does not cover that update or approve the current
 catalog as seed input for [TASK-00299](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00299-TASK.md).
 
@@ -26,10 +26,10 @@ are the prompt text; the surrounding sections retain the assignment and capabili
 | [Hotfix Engineer](hotfix-engineer.md#role-prompt) | None; explicit addition |
 
 Authorities: [Team roles](../../docs/engineering/TEAM.md),
-[WF-014](../../planning/wayfinder/tickets/WF-014-define-skill-trust-and-harness-distribution.md),
-[WF-015](../../planning/wayfinder/tickets/WF-015-define-coordinated-task-authority-protocol.md), and their
-accepted amendments in [TICKET-00034](../../planning/tickets/00034-TICKET.md) and
-[EPIC-00006](../../planning/epics/00006-EPIC.md). Architect is a Senior Engineer specialization, not a
+[WF-014](../../planning/wayfinder/tickets/archive/WF-014-define-skill-trust-and-harness-distribution.md),
+[WF-015](../../planning/wayfinder/tickets/archive/WF-015-define-coordinated-task-authority-protocol.md), and their
+accepted amendments in [TICKET-00034](../../planning/tickets/archive/00034-TICKET.md) and
+[EPIC-00006](../../planning/epics/archive/00006-EPIC.md). Architect is a Senior Engineer specialization, not a
 separate identity. [Triage](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00200-TASK.md) is a separately approved extension, not a
 ninth member of this required catalog.
 
@@ -107,8 +107,8 @@ Applicability is Workspace-available specification intent, usable only for an ex
 Project/operation. It gives no installation-wide data access. TASK-00299 owns one atomic initial seed and retained
 history; after initialization the database owns current selections. These specifications are authoring inputs,
 never a recurring reconciler, source fallback or automatic update of existing Agents, credentials or sessions.
-[TICKET-00076](../../planning/tickets/00076-TICKET.md) owns later human publication and
-[TICKET-00078](../../planning/tickets/00078-TICKET.md) explicit one-time Permission reconciliation.
+[TICKET-00076](../../planning/tickets/archive/00076-TICKET.md) owns later human publication and
+[TICKET-00078](../../planning/tickets/archive/00078-TICKET.md) explicit one-time Permission reconciliation.
 
 The first managed milestone stays **Team Lead → Software Engineer → durable Awaiting review**. Only PHP-owned
 validated operations establish claims, eligibility, grants, provisioning, protected check results and transitions.
@@ -119,6 +119,6 @@ Technical and QA repairs share the existing revision allowance; neither resets i
 
 **Human acceptance: recorded** for the complete revision-2 catalog at
 `8a39a28734031476a9f9c4b44bdda723c2045519`, followed by independent technical Review ACCEPT and instruction
-QA PASS (35 scenarios). [TASK-00248](../../planning/tasks/00248-TASK.md) records the decision and evidence.
+QA PASS (35 scenarios). [TASK-00248](../../planning/tasks/archive/00248-TASK.md) records the decision and evidence.
 Implementation authorization, walkthroughs and mechanical checks alone are not human acceptance.
 This document authorizes no seed, grant, launch, publication, merge, release or deployment.

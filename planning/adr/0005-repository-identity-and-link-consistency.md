@@ -2,13 +2,13 @@
 
 - **Status:** Accepted by John on 2026-10-19
 - **Date:** 2026-10-19
-- **Owners:** Fight Agent OS maintainers; prepared under [TASK-00077](../tasks/00077-TASK.md)
+- **Owners:** Fight Agent OS maintainers; prepared under [TASK-00077](../tasks/archive/00077-TASK.md)
 
 The [database-only amendment](#approved-database-only-linking-amendment--task-00079) controls first checkout linking. Read earlier marker, writer, intent and recovery provisions as decision history where they conflict.
 
 ## EPIC-00023 identity and coordination amendment — TASK-00564
 
-John's approved [EPIC-00023](../epics/00023-EPIC.md) amends business vocabulary, creation, admission and
+John's approved [EPIC-00023](../epics/archive/00023-EPIC.md) amends business vocabulary, creation, admission and
 coordination here and in the binding technical note. [Engineering standards](../../docs/engineering/STANDARDS.md#architecture)
 own the shared rules. The six decisions below now state those amendments explicitly; the original acceptance,
 exact subject hashes and approved bootstrap split remain historical evidence, not approval of this implementation.
@@ -28,9 +28,9 @@ A path or remote URL cannot do that reliably: two clones can have the same remot
 can carry the same local marker. We also need an honest answer when linking stops halfway through.
 PostgreSQL and Git configuration cannot commit together.
 
-[WF-008](../wayfinder/tickets/WF-008-establish-repository-identity-and-registration-boundaries.md) already
+[WF-008](../wayfinder/tickets/archive/WF-008-establish-repository-identity-and-registration-boundaries.md) already
 sets the product meaning. This decision supplies the identity, matching and recovery rules; it does not
-register anything or implement the future [approved-root capability](../tasks/00073-TASK.md).
+register anything or implement the future [approved-root capability](../tasks/archive/00073-TASK.md).
 
 ## The concepts, with an example
 

@@ -4,13 +4,13 @@ The ordinary `./bin/up` development stack includes HTTPS at **https://localhost:
 `GET /api/v1/auth/csrf`, plus the [browser application](../../client/README.md) at `/` after
 `./bin/client setup` and `./bin/client build`. Journey-owned login, activation and session controls use this
 transport inside the [shared security envelope](SECURITY_ENVELOPE.md); production enrollment remains separate.
-[TASK-00145](../../planning/tasks/00145-TASK.md) owns this transport slice;
-[TASK-00063](../../planning/tasks/00063-TASK.md) retains integrated security and production runtime policy.
+[TASK-00145](../../planning/tasks/archive/00145-TASK.md) owns this transport slice;
+[TASK-00063](../../planning/tasks/archive/00063-TASK.md) retains integrated security and production runtime policy.
 
 Ordinary main `bin/up` remains this direct localhost stack, independent of shared ingress. It explicitly selects
 `compose.yaml` and `.env`, ignores ambient `COMPOSE_FILE` and stale generated main/task proxy overrides, and never
 auto-selects a proxy. TASK-00543's earlier failure without ingress was a regression, now repaired.
-`bin/up --worktree SELECTOR` is different: it requires [TASK-00553](../../planning/tasks/00553-TASK.md)'s separately
+`bin/up --worktree SELECTOR` is different: it requires [TASK-00553](../../planning/tasks/archive/00553-TASK.md)'s separately
 operated shared ingress and actual-name certificates, and fails clearly until those exist. See
 [shared ingress operations](LOCAL_INGRESS.md) for `bin/ingress`, explicit `bin/up --shared-ingress` main opt-in
 and human `bin/https setup --ingress [--worktree SELECTOR]` actual-name leaves. That extension never enrolls

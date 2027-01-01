@@ -183,7 +183,7 @@ cannot make a screenshot required. Review and Land check evidence against the ac
 add screenshot requirements.
 
 For behavior, use the real interface and check outputs and effects. For example, the repair-limit notice in
-[TASK-00799](../../planning/tasks/00799-TASK.md) can be checked with a sanitized transcript from a real
+[TASK-00799](../../planning/tasks/archive/00799-TASK.md) can be checked with a sanitized transcript from a real
 interactive terminal, repair counts and observed command effects. In a browser, perform the interaction and
 assert the relevant page or application state. Neither case needs a screenshot waiver or PR image table.
 Do not request screen access for a nonvisual check.

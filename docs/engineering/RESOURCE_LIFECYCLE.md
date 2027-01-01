@@ -216,9 +216,9 @@ data. The earlier TASK-00543 main-up failure was a regression, not an acceptable
 branch, prepares stale outputs and runs pending migrations in the selected API before reporting any ready URLs.
 See the [local integration flow and source trace](resource-lifecycle/README.md#local-integration-flow).
 
-[TASK-00543](../../planning/tasks/00543-TASK.md#accepted-implementation-checkpoint--2026-11-02) has independent
+[TASK-00543](../../planning/tasks/archive/00543-TASK.md#accepted-implementation-checkpoint--2026-11-02) has independent
 Review and QA acceptance on its integrated candidate; publication and final delivery checks remain separate.
-[TASK-00553](../../planning/tasks/00553-TASK.md)'s shared supplier also has independent Review and QA acceptance
+[TASK-00553](../../planning/tasks/archive/00553-TASK.md)'s shared supplier also has independent Review and QA acceptance
 on its recorded candidate. Follow [shared local HTTPS operations](LOCAL_INGRESS.md) for explicit
 `bin/ingress setup/up/down/status/remove` and explicit actual-name certificate setup through `bin/https`.
 Its [scoped task process](LOCAL_INGRESS.md#scoped-task-preparation-and-retirement) owns tool-based leaf/front-door
@@ -430,5 +430,5 @@ Exercise the PHP lifecycle through `bin/runtime`, `bin/up` and `bin/down` on the
 Verify its project, resources and locator before and after teardown; check that held source and foreign consumers
 stay in place. Record exact commands, postconditions and any incomplete effects. The removed legacy fixture
 probe covered the retired implementation, not PHP human QA, `finish` or full-stack HTTPS. Its historical
-results remain in [TASK-00543](../../planning/tasks/00543-TASK.md). Validate infrastructure directly, not with
+results remain in [TASK-00543](../../planning/tasks/archive/00543-TASK.md). Validate infrastructure directly, not with
 product tests of wrappers, Docker or quality tools.

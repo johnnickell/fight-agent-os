@@ -66,7 +66,7 @@ qualification, dependency adoption, independent acceptance or release verificati
 
 ## EPIC-00023 architecture amendment — TASK-00564
 
-John's approved [EPIC-00023](../epics/00023-EPIC.md) changes the following requirements of this ADR.
+John's approved [EPIC-00023](../epics/archive/00023-EPIC.md) changes the following requirements of this ADR.
 [Engineering standards](../../docs/engineering/STANDARDS.md#architecture) own the current shared contract;
 this amendment records which earlier decisions changed, not implementation acceptance.
 
@@ -111,7 +111,7 @@ and own lifecycle/session/required audit atomicity and post-commit events. No di
 is required; concurrent unrelated email changes must not reject disabling or be lost. Preserve the supported
 complete-state repository contract using the shared per-user fence before transactional snapshot loading,
 not a narrowed CAS, stale authentication-version overwrite or nested transaction. This scoped amendment does
-not change delete/restore, role removal or any sibling TASK. See [TASK-00119](../tasks/00119-TASK.md).
+not change delete/restore, role removal or any sibling TASK. See [TASK-00119](../tasks/archive/00119-TASK.md).
 
 ## TASK-00060 invitation admission amendment — 2026-11-03
 
@@ -141,7 +141,7 @@ as conflict. No package upgrade or whole-application refactor is authorized by t
 
 This supersedes conflicting original admission/orchestration wording below only for the named invitation path.
 Original approvals and TASK-00118's separate read correction remain historical and applicable in their scopes.
-See [TASK-00060](../tasks/00060-TASK.md) and [current API contracts](../../docs/engineering/INVITATION_API.md).
+See [TASK-00060](../tasks/archive/00060-TASK.md) and [current API contracts](../../docs/engineering/INVITATION_API.md).
 
 ## TASK-00118 single permission declaration — 2026-11-03
 
@@ -171,7 +171,7 @@ orchestration test below and identify context, aggregate/capability and responsi
 unnecessary `Application/Users` types leaves no new owned use case to classify. This bounded correction does
 not authorize moving unrelated Application inventory or weakening mutation and non-HTTP authorization.
 The original acceptance and alternatives remain historical decisions; this explicit clarification governs the
-affected reads. See [TASK-00118](../tasks/00118-TASK.md) for implementation and renewed acceptance status.
+affected reads. See [TASK-00118](../tasks/archive/00118-TASK.md) for implementation and renewed acceptance status.
 
 ## Context
 
@@ -186,10 +186,10 @@ copying package policy, hiding package contracts behind aliases, or moving busin
 code. It also needs a narrow place for behavior that genuinely belongs to this application or coordinates more
 than one ownership boundary.
 
-This decision specializes [EPIC-00003](../epics/00003-EPIC.md) and the closed
-[WF-004 decision](../wayfinder/tickets/WF-004-define-application-foundation-architecture.md). It retains the
-source and dependency conventions accepted by [WF-001](../wayfinder/tickets/WF-001-recover-source-conventions.md)
-and [WF-003](../wayfinder/tickets/WF-003-qualify-dependency-baseline.md).
+This decision specializes [EPIC-00003](../epics/archive/00003-EPIC.md) and the closed
+[WF-004 decision](../wayfinder/tickets/archive/WF-004-define-application-foundation-architecture.md). It retains the
+source and dependency conventions accepted by [WF-001](../wayfinder/tickets/archive/WF-001-recover-source-conventions.md)
+and [WF-003](../wayfinder/tickets/archive/WF-003-qualify-dependency-baseline.md).
 
 ## Decision
 
@@ -339,11 +339,11 @@ The following are explicitly prohibited:
 
 | Rule | Enforcement owner |
 |---|---|
-| Direct package-type composition and inward dependency direction | [TASK-00010](../tasks/00010-TASK.md) introduces the representative composition and Deptrac checks; semantic ownership and injection concerns remain review responsibilities |
-| Exact transaction capability, PostgreSQL adapter contracts, shared connection, and atomic state/durable-intent behavior | [TICKET-00009](../tickets/00009-TICKET.md) and its persistence ADR/tests |
-| One-Action/one-interaction, endpoint Responders, explicit safe representations, transport validation, and centralized safe errors | [TICKET-00010](../tickets/00010-TICKET.md) with functional HTTP evidence |
-| Post-commit external delivery, recovery, retry, leasing, idempotency, and secret-safe provider adapters | [TICKET-00011](../tickets/00011-TICKET.md) with behavior and PostgreSQL concurrency evidence |
-| PHP syntax, the bundled Fight Common 1.2 PHPCS standard, PHPStan, Deptrac, Rector dry-run, backend tests/coverage, bounded frontend checks, and final gate integration | [TICKET-00013](../tickets/00013-TICKET.md) extends the early checks into `./bin/build` |
+| Direct package-type composition and inward dependency direction | [TASK-00010](../tasks/archive/00010-TASK.md) introduces the representative composition and Deptrac checks; semantic ownership and injection concerns remain review responsibilities |
+| Exact transaction capability, PostgreSQL adapter contracts, shared connection, and atomic state/durable-intent behavior | [TICKET-00009](../tickets/archive/00009-TICKET.md) and its persistence ADR/tests |
+| One-Action/one-interaction, endpoint Responders, explicit safe representations, transport validation, and centralized safe errors | [TICKET-00010](../tickets/archive/00010-TICKET.md) with functional HTTP evidence |
+| Post-commit external delivery, recovery, retry, leasing, idempotency, and secret-safe provider adapters | [TICKET-00011](../tickets/archive/00011-TICKET.md) with behavior and PostgreSQL concurrency evidence |
+| PHP syntax, the bundled Fight Common 1.2 PHPCS standard, PHPStan, Deptrac, Rector dry-run, backend tests/coverage, bounded frontend checks, and final gate integration | [TICKET-00013](../tickets/archive/00013-TICKET.md) extends the early checks into `./bin/build` |
 
 The final pre-submit gate uses a thin `bin/build` entrypoint to invoke a PHP phase orchestrator such as
 `scripts/build.php` inside the already-running Docker Compose PHP service. It does not rebuild a one-off image on
@@ -425,8 +425,8 @@ package authorization, release evidence, and an updated stable dependency baseli
 
 ## Evidence reviewed
 
-- [EPIC-00003](../epics/00003-EPIC.md) and the closed
-  [WF-004 decision](../wayfinder/tickets/WF-004-define-application-foundation-architecture.md).
+- [EPIC-00003](../epics/archive/00003-EPIC.md) and the closed
+  [WF-004 decision](../wayfinder/tickets/archive/WF-004-define-application-foundation-architecture.md).
 - [Architecture](../../ARCHITECTURE.md), [engineering standards](../../docs/engineering/STANDARDS.md), and the
   current `src/Adapter`, `config/common/{command,query,event,persistence}.php`, and composition files.
 - Locked Fight Access Control `v0.2.0` public namespaces and representative contracts: `InvitePendingUser`,
@@ -436,7 +436,7 @@ package authorization, release evidence, and an updated stable dependency baseli
   compatibility `UnitOfWork`, service-aware routers, Doctrine transaction adapters, and shipped PHPCS standard.
 - The Fight Common quality-phase order and the Agent OS Compose `web` service/current `bin/build`, used as evidence
   for the accepted PHP-orchestrated, running-container gate direction without importing source-project scripts.
-- [TASK-00010](../tasks/00010-TASK.md) and downstream persistence, HTTP, delivery, and quality-gate TICKETs used to
+- [TASK-00010](../tasks/archive/00010-TASK.md) and downstream persistence, HTTP, delivery, and quality-gate TICKETs used to
   assign enforcement rather than claiming rules are already automated.
 
 ## Acceptance

@@ -2,7 +2,7 @@
 
 ## Question
 
-For [WF-051](../tickets/WF-051-assess-optional-household-chatgpt-oauth.md), can John and household users bring their
+For [WF-051](../tickets/archive/WF-051-assess-optional-household-chatgpt-oauth.md), can John and household users bring their
 own ChatGPT subscriptions into browser Planning at `fight-agent.dev`, with protected per-user credentials, real
 tool support and honest usage reporting, without replacing the selected OpenRouter first-release path?
 
@@ -214,8 +214,8 @@ Official pages fetched 2026-10-24; paths below are the source of the individual 
 - S13: [ChatGPT/Codex pricing](https://learn.chatgpt.com/docs/pricing.md), plan cards and usage FAQ sections.
 - S14: [Codex app-server](https://learn.chatgpt.com/docs/app-server.md), auth endpoints and rate-limit/usage sections.
 - R1: [WF-044 provider ownership](WF-044-per-user-openrouter-and-allowance.md),
-  [WF-049 model/usage handoff](../tickets/WF-049-select-first-browser-journey-and-switching-behavior.md#existing-owner-handoff-and-concrete-gaps),
-  [WF-047 host/credential boundary](../tickets/WF-047-bound-remote-harness-git-and-candidate-execution.md).
+  [WF-049 model/usage handoff](../tickets/archive/WF-049-select-first-browser-journey-and-switching-behavior.md#existing-owner-handoff-and-concrete-gaps),
+  [WF-047 host/credential boundary](../tickets/archive/WF-047-bound-remote-harness-git-and-candidate-execution.md).
   These remain prior planning/owner evidence, not freshly qualified implementations.
 
 Discovery used the official [developer index](https://developers.openai.com/llms.txt),
