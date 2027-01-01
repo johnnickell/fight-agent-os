@@ -96,15 +96,29 @@ jobs:
           test "$commit" = "$GITHUB_SHA"
           directory=$(mktemp -d "$RUNNER_TEMP/fight-candidate.XXXXXXXX")
           trap 'rm -rf -- "$directory"' EXIT
-          mkdir "$directory/bundle"
+          printf 'Production build: %s/actions/runs/%s/attempts/%s; event=%s; ref=%s; source=%s; CalVer=%s\n' \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+            "$GITHUB_EVENT_NAME" "$GITHUB_REF" "$commit" "$VERSION"
+          docker buildx version
           ./bin/production-build "$commit" "$VERSION" "$directory/buildx.json"
           image=$(jq -er '."image.name"' "$directory/buildx.json")
+          index=$(jq -er '."containerimage.digest" | select(test("^sha256:[0-9a-f]{64}$"))' "$directory/buildx.json")
+          loaded=$(docker image inspect --format '{{.Descriptor.Digest}} {{.Os}}/{{.Architecture}}' "$image")
+          read -r loaded_index platform <<< "$loaded"
+          test "$index" = "$loaded_index"
+          manifest=$(docker image inspect --platform "$platform" --format '{{.Descriptor.Digest}}' "$image")
+          [[ "$manifest" =~ ^sha256:[0-9a-f]{64}$ && "$manifest" != "$index" ]]
+          labels=$(docker image inspect --platform "$platform" \
+            --format '{{index .Config.Labels "org.opencontainers.image.revision"}} {{index .Config.Labels "org.opencontainers.image.version"}}' "$image")
+          test "$labels" = "$commit $VERSION"
+          composer_lock=$(sha256sum < composer.lock)
+          client_lock=$(sha256sum < client/package-lock.json)
+          expected_locks=$(printf '%s  composer.lock\n%s  /usr/share/fight/client/package-lock.json' \
+            "${composer_lock%% *}" "${client_lock%% *}")
+          packaged_locks=$(docker run --rm --network none --entrypoint cat "$image" /usr/share/fight/locks.sha256)
+          test "$packaged_locks" = "$expected_locks"
+          printf 'Loaded OCI index=%s; platform=%s; runnable manifest=%s\n' "$index" "$platform" "$manifest"
+          printf 'Verified packaged locks (SHA-256):\n%s  composer.lock\n%s  client/package-lock.json\n' \
+            "${composer_lock%% *}" "${client_lock%% *}"
           bash scripts/production_probe.sh "$image"
-          docker image save --output "$directory/bundle/image.tar" "$image"
-          python3 scripts/production_candidate.py record "$directory/buildx.json" "$directory/bundle"
-          {
-            echo 'Production image built and packaged runtime probes passed. Candidate delivery is disabled pending approval of channel, readers, redistribution and retention.'
-            echo '```json'
-            cat "$directory/bundle/candidate.json"
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          echo 'Packaged runtime probes passed. Public CI does not publish the image.' | tee -a "$GITHUB_STEP_SUMMARY"

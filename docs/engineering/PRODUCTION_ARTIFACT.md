@@ -40,35 +40,34 @@ Record the run and attempt alongside CalVer and the digests. No version is accep
 
 CI exercises the same image for both runtime roles with disposable PostgreSQL, synthetic settings and private
 TLS. It checks the HTTPS browser shell and compiled script, CSRF, login validation, the packaged password corpus
-and Argon2id. It sends no mail. The run summary binds the exact source, lock hashes, Buildx version, OCI index,
-platform manifest and config digests, and the `image.tar` transport checksum. Check all required results on the
-same event commit separately; a packaged-runtime pass alone does not qualify it for delivery.
+and Argon2id. It sends no mail. The **Build and probe the exact production candidate** job step logs the run
+and attempt, event ref, checked-out commit, CalVer, Buildx version, OCI index, runnable manifest and platform,
+and the verified SHA-256 identities of the packaged Composer and npm lockfiles. The Buildx exporter logs the
+config digest. Use those logs and the shared selector's event evidence to verify all required results on the
+same event commit. Public CI does not publish the image, upload an archive or have access to the private package.
 
-**Delivery is disabled.** An Actions artifact in this public repository is available to signed-in users with
-repository read access, not just staging operators. A package's license label and the MIT application license
-are not approval to distribute the complete image. Review the exact `/usr/share/fight/` Composer and Debian
-inventories, `/usr/share/doc/` notices, PHP licenses, browser bundle and font notices, password corpus and its
-CC BY-SA terms, and the private exports for that image. Resolve source/notice obligations and any supplier
-access restrictions before approving the audience. No candidate archive or runtime inventory is uploaded.
-The repository owner must approve the channel, reader audience, exact eligible source and redistribution, and
-retention covering the staging/promotion handoff. Native Actions retention is suitable only if that audience
-is approved. Otherwise identify an already authorized restricted channel. Do not add publication credentials
-or privileged PR execution, or treat expiry/missing bytes as a reason to rebuild.
+### Private publication
 
-When authorized delivery exists, obtain the completed producer run's original `candidate.json` separately
-from the archive download. Confirm required check results, event commit and run attempt in GitHub. Download
-exactly `candidate.json` and `image.tar` from the approved artifact into an empty directory, then run:
+`johnnickell/fight-deployments` owns the manually dispatched publication workflow. It checks out the exact
+approved app SHA, calls `bin/production-build COMMIT VERSION METADATA_FILE`, and runs
+`bash scripts/production_probe.sh IMAGE` against the loaded image named by `image.name` in the Buildx metadata.
+Only after the probes pass does it publish that same image to private GHCR using the private repository's
+`GITHUB_TOKEN`. Do not grant the public app repository package access. Public CI qualifies its own build; a
+separate private build, even from the same source, is not evidence of identical bytes. The private run records
+its source, CalVer, locks, run/attempt and tested/published OCI identities separately.
 
-```sh
-python3 scripts/production_candidate.py verify "$original_candidate_json" "$download_directory"
-```
+Before publication, confirm the intended private readers, retention through handoff and redistribution of the
+exact image. Review its `/usr/share/fight/` Composer and Debian inventories, `/usr/share/doc/` notices, PHP
+licenses, browser and font notices, the password corpus's CC BY-SA terms, and the private exports. A package
+license label is not clearance for the whole image. Keep credentials and private inventories out of public logs.
 
-The verifier needs Python 3.11+. It compares the original record and transport checksum, then independently
-checks the OCI index, runnable manifest, config and layer digests in the archive. It neither builds, loads,
-starts nor deploys anything. A missing or partial set stays unverified. For separately authorized staging
-handoff, Docker with the containerd store can load the verified archive and inspect the recorded index digest;
-use the runtime contract below. Record the successful retrieval, exact identities and expiry before treating
-it as available. Promotion takes those same bytes; do not rebind an accepted CalVer to a rerun.
+An authorized reader retrieves by immutable digest and compares the registry manifest and runtime identities with
+the private producer record without rebuilding or deploying. Missing, partial or unavailable publication stays
+unverified. If the intended app SHA is only available to the private workflow after merge, record private
+publication/retrieval as pending; do not substitute an unmerged SHA. Independent hosted QA of the exact final
+public draft is still required before readiness. [TASK-00524](../../planning/tasks/00524-TASK.md) owns staging,
+its package access and deploy/promotion operations; use the runtime contract below. Promote the same privately
+published bytes under separate authority, never by rebinding an accepted CalVer to a rebuild.
 
 ## Runtime contract
 

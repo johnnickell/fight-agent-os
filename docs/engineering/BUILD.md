@@ -205,7 +205,8 @@ There is no path filter, including for drafts and PRs into temporary qualificati
 **Frontend pass** owns the only hosted smoke invocation, even when both PHP and frontend inputs change.
 Only the smoke prerequisites add native PHP/FPM, PostgreSQL, Nginx, and Mailpit to that job. On approved targets,
 a same-repository `release/<CalVer>` PR can select [production packaging](PRODUCTION_ARTIFACT.md#ci-candidate-handoff)
-even if native checks are unaffected. Recognized planning-only changes never select it. The old hosted
+even if native checks are unaffected. Recognized planning-only changes never select it. Public CI logs the
+exact build and OCI identities but does not publish the image or have private package access. The old hosted
 **Build / build** may still appear as a non-required job until retirement reaches the branch. See
 [TASK-00620](../../planning/tasks/archive/00620-TASK.md) for pilot evidence and
 [TASK-00621](../../planning/tasks/archive/00621-TASK.md) for the cutover and its verification status.
