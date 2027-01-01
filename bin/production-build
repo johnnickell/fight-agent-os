@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# != 3 || ! $1 =~ ^[0-9a-f]{40}$ || ! $2 =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}(\.([2-9]|[1-9][0-9]+))?(-rc\.[1-9][0-9]*)?$ ]]; then
+    printf 'Usage: %s COMMIT YYYY.MM.DD[.N][-rc.N] METADATA_FILE\n' "$0" >&2
+    exit 2
+fi
+
+root=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
+if [[ $(git -C "$root" rev-parse --verify --quiet "$1^{commit}") != "$1" ]]; then
+    printf 'Provide an existing exact commit ID.\n' >&2
+    exit 2
+fi
+if [[ -e $3 || -L $3 ]]; then
+    printf 'Choose a new build metadata file.\n' >&2
+    exit 2
+fi
+
+# Only objects from the named commit enter BuildKit; no checkout, .env, or local dependencies.
+git -C "$root" archive "$1" -- LICENSE bootstrap cli-config.php client composer.json composer.lock config \
+    database etc/docker/production etc/docker/php/runtime-secrets.{ini,php} migrations.php packages/react \
+    public resources/passwords scripts/{OpenApi,console.php,installation_capability_probe.php,openapi.php,validations.php} \
+    src templates |
+    docker buildx build --file etc/docker/production/Dockerfile --load --metadata-file "$3" \
+        --build-arg "REVISION=$1" --build-arg "VERSION=$2" -

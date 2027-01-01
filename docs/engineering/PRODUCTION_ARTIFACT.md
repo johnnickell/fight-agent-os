@@ -1,0 +1,68 @@
+# Production artifact
+
+`bin/production-build` builds one Docker image from an exact commit. Run that image as both `fpm` and `nginx`
+(two containers, one image identity). It does not replace contributor Compose or publish anything.
+
+## Build and identify
+
+Use Docker Buildx on an authorized build host. The build downloads pinned base images, locked Composer/npm
+packages and Debian runtime updates. It needs no application secrets. The streamed Git archive is the only
+source context; no checkout mounts, ignored files, local dependencies or `.runs/` are sent. Build stages
+install tools, compile the browser bundle and run the existing OpenAPI and validation exporters. Only runtime
+packages and generated application inputs reach the final image.
+
+```sh
+./bin/production-build "$commit" "$version" "$new_metadata_file"
+image=$(jq -r '."containerimage.config.digest"' "$new_metadata_file")
+docker image inspect "$image"
+```
+
+Use application CalVer `YYYY.MM.DD`, `.2` and up for additional releases on the same UTC date, and optional
+`-rc.N`. The convention for separately authorized Git release branches is `release/<version>`; this build
+neither requires nor creates a release branch or tag. Use a new metadata file outside the source context.
+Record the commit, target platform, the Buildx metadata (including the image manifest and config digests),
+and the image inspected by config ID. A Docker tag or branch tip is not that identity. Retain/transfer the
+same artifact for promotion; never rebind an accepted identifier to a rebuild. Base pins are in the Dockerfile;
+`/usr/share/fight/` holds the locked npm inputs, lock hashes, Composer license inventory and resolved Debian
+package versions. Debian package resolution can change between builds. The bundled font and browser third-party
+notices accompany the hashed assets; password corpus license and integrity metadata are in `/app/resources/passwords`.
+
+## Runtime contract
+
+Use both roles from the **same image digest**, with a read-only root, UID/GID `33:33`, no added capabilities
+and `no-new-privileges`. Set resource limits for both. The two roles need separate writable `/tmp` mounts
+(e.g. 64 MiB tmpfs each). Never mount over `/app` or `/app/var`; browser assets, validation metadata and OpenAPI
+there are immutable. If using application local file storage or the scheduler, mount only the corresponding
+`/app/var/storage` or `/app/var/scheduler` directory, privately owned and writable by UID 33. Twig uses no disk
+cache. FPM master and application diagnostics go to stderr; NGINX does not log request paths or headers.
+
+- **FPM:** attach to a private application network with the name/alias `php`, FastCGI port 9000 not published.
+  Supply the application settings below and access to a migrated PostgreSQL database. The startup preflight
+  runs the existing HTTP boot checks (including the PostgreSQL auth-admission table and Resend composition),
+  checks packaged inputs and exits nonzero if they fail. Neither role sends mail or mutates schema on startup.
+- **NGINX:** supply only `APP_BROWSER_ORIGIN` (exact canonical HTTPS origin, same as FPM), and readable,
+  read-only `/run/secrets/tls.crt` and `/run/secrets/tls.key`. Use a certificate for that origin. NGINX listens
+  on 8443 and must receive real TLS; the owner maps the origin port to that listener. It rejects wrong Host
+  and passes canonical HTTPS metadata and the transport peer to PHP, not forwarded-header assertions. Serve
+  only the HTTPS listener, never FastCGI. Confirm readiness through HTTPS root and the same-origin CSRF API;
+  a running process alone is not an application check.
+
+FPM accepts `APP_ENV=staging` or `production` (`prod` alias) with debug off and Swagger unset or `[]`. Set
+`APP_AUTH_TRANSPORT=direct`, `APP_AUTH_TRUSTED_PROXIES=[]`, the canonical browser/activation/reset origin,
+paths `/activate` and `/reset-password/complete`, and the explicit auth and invitation budgets listed in
+[`.env.example`](../../.env.example). Set `APP_CREDENTIAL_DELIVERY_ADAPTER=resend` and an approved
+`APP_RESEND_FROM`. Inject `DATABASE_URL`, `APP_ACCESS_TOKEN_CONFIG`, the independent CSRF, authentication,
+activation and delivery keys, and `APP_RESEND_API_KEY` using protected runtime settings. The existing
+`/run/secrets/application` read-only JSON string map is supported; nonempty process settings take precedence.
+Keep these settings and database/storage state separate by environment. The gateway does not need application
+secrets. See [browser request security](BROWSER_AUTH_REQUESTS.md), [tokens](ACCESS_TOKENS.md) and
+[mail delivery](MAIL_DELIVERY.md) for the owning formats and limits. Actual sends need reachability to the
+fixed Resend HTTPS endpoint; startup does not contact it. Host/project checkout observation and local suppliers
+such as Mailpit are not requirements for hosted boot.
+
+The database owner runs migrations explicitly from the same image before starting FPM. With the selected
+private database network and protected app secret mount, use `--entrypoint php` and the command
+`vendor/bin/doctrine-migrations migrate --no-interaction`. Use `scripts/console.php` in the same way for
+[authorized application console operations](CONSOLE_INVITATIONS.md). These are separate invocations, not
+startup options. The image does not provision PostgreSQL, storage, email, DNS, front-door TLS or backups.
+Local artifact qualification is not hosted delivery, deployment or live provider verification.

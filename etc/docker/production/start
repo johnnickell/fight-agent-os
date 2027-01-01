@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+
+case "${1:-}" in
+    fpm)
+        php /etc/fight/startup.php fpm
+        exec php-fpm --fpm-config /etc/fight/php-fpm.conf
+        ;;
+    nginx)
+        php /etc/fight/startup.php nginx > /tmp/fight-nginx.conf
+        exec nginx -c /tmp/fight-nginx.conf -g 'daemon off;'
+        ;;
+    *)
+        printf 'Select fpm or nginx.\n' >&2
+        exit 2
+        ;;
+esac
