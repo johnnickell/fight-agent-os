@@ -6,6 +6,7 @@ COPY packages/react/ packages/react/
 RUN mkdir -p .runs/build/reports/client \
     && cd client \
     && npm ci --no-audit --no-fund \
+    && npm run package-build \
     && npm run build
 
 FROM php:8.5.14-fpm-bookworm@sha256:8d7da055fe7a7992630ce226c5b8845000a465c602a5170cbe0064345a9109d1 AS php-base
