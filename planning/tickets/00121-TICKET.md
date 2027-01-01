@@ -104,7 +104,7 @@ owners retain their behavior; missing capabilities return to those owners rather
 ## Decisions and progress
 
 John approved this as slice A of EPIC-00021's five-TICKET split. Source decisions are WF-048/050 through the
-[approved map handoff](../wayfinder/private-production-rollout-map.md#approved-first-production-planning-handoff).
+[approved map handoff](../wayfinder/archive/maps/private-production-rollout-map.md#approved-first-production-planning-handoff).
 Follow [ADR 0001](../adr/0001-application-ownership-and-orchestration.md) and
 [ADR 0004](../adr/0004-client-authority-and-runtime-state.md). At requirement approval, TASK decomposition remained
 pending; the separately approved split below now completes it. Implementation and operational acceptance remain incomplete. No build, purchase, publication or runtime effect is

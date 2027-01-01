@@ -4,7 +4,7 @@ This is a historical source comparison. Use the [shared skill library](../../ski
 
 ## Local coordination amendment — 2026-10-13
 
-[TASK-00306](../../planning/tasks/00306-TASK.md) adds the original project-local
+[TASK-00306](../../planning/tasks/archive/00306-TASK.md) adds the original project-local
 [build skill](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/build/SKILL.md) under explicit maintainer authority. It coordinates existing
 work/review/QA/land responsibilities through fresh Pi processes, five shared repair cycles and automatic
 authorized PR/capture publication. It does not import the Factory launcher or give work/review publication
@@ -12,7 +12,7 @@ authority. The historical comparison below remains source-assessment evidence; i
 approved local coordinator is superseded by this amendment. Managed roles and durable Workflow enforcement
 remain [TICKET-00083](../../planning/tickets/00083-TICKET.md)'s separate scope.
 
-This is a bounded comparison for [TASK-00130](../../planning/tasks/00130-TASK.md), not an adoption of Fight Software Factory authority. Source snapshot: local read-only `fight-software-factory` checkout `5ba0fc0` (paths below relative to that checkout). Current authority is [ADR 0001](../../planning/adr/0001-application-ownership-and-orchestration.md), [engineering standards](STANDARDS.md), [review standards](REVIEW.md), and the project-local `work`/`review` skills. The maintainer approved four separately bounded skill [TASKs](../../planning/tasks/BOARD.md); none is installed by TASK-00130.
+This is a bounded comparison for [TASK-00130](../../planning/tasks/archive/00130-TASK.md), not an adoption of Fight Software Factory authority. Source snapshot: local read-only `fight-software-factory` checkout `5ba0fc0` (paths below relative to that checkout). Current authority is [ADR 0001](../../planning/adr/0001-application-ownership-and-orchestration.md), [engineering standards](STANDARDS.md), [review standards](REVIEW.md), and the project-local `work`/`review` skills. The maintainer approved four separately bounded skill [TASKs](../../planning/tasks/BOARD.md); none is installed by TASK-00130.
 
 | Source at Factory `5ba0fc0` | Comparison with Agent OS; disposition and reason |
 |---|---|
@@ -21,14 +21,14 @@ This is a bounded comparison for [TASK-00130](../../planning/tasks/00130-TASK.md
 | `docs/engineering/standards/Naming.md` and `PHP.md` — intent/fact message names, camelCase/snake_case mapping, Fight docblocks | **Adopt compatible subset:** existing local conventions now explicitly cover transport-specific placement. Do not impose Factory's sample namespace path or require new wrapper types solely for naming consistency. |
 | `docs/engineering/standards/Testing.md` — behavior paths, bug-first regression, complete gate, line-coverage goal | **Adapt:** meaningful success/rejection/failure and owned contract evidence at narrow seams, actual coverage reporting and canonical `./bin/build`. **Reject:** raw 100% line goal, mandatory screenshots for documentation, Factory's private-hosted CI policy and documentation-only gate reuse as Agent OS rules. Do not add tooling-text, seeded-failure or test-only-route product tests. |
 | `docs/engineering/standards/Review.md`, `skills/Fight-Review-Skill.md`, `skills/Fight-Work-Skill.md` — stable Spec/Standards criteria, evidence and independence | **Adapt:** stable project-local IDs with two named passes in one independent invocation; builder uses them only for internal completeness. **Reject:** required GPT reviewer pair, numerical scores/overrides, Factory orchestration/spokes and automatic push/PR as part of work. Agent OS review writes one canonical report, and `land` separately owns publication. |
-| `skills/Fight-Audit-Skill.md` — read-only broader-scope audit, adversarial findings, proposed groupings | **Handoff:** [TASK-00131](../../planning/tasks/00131-TASK.md) designs the project-local audit skill. Its PDF/Desktop output and Factory map/grill commands are not Agent OS requirements. |
+| `skills/Fight-Audit-Skill.md` — read-only broader-scope audit, adversarial findings, proposed groupings | **Handoff:** [TASK-00131](../../planning/tasks/archive/00131-TASK.md) designs the project-local audit skill. Its PDF/Desktop output and Factory map/grill commands are not Agent OS requirements. |
 
 ## Skill handoffs from TASK-00130
 
-1. **[Audit — TASK-00131](../../planning/tasks/00131-TASK.md):** one scoped read-only cross-module assessment beyond a TASK diff, with sampling limits, counterchecked findings and work-group recommendations. No code repair, certification or automatic planning.
-2. **[Fix — TASK-00132](../../planning/tasks/00132-TASK.md):** diagnose a reported problem and draft a human-approved standalone `kind: bug` TASK; `work` owns the failing regression and repair. Reject Factory's combined fix-and-publish workflow.
-3. **[Architecture — TASK-00133](../../planning/tasks/00133-TASK.md):** examine one bounded architectural question for package ownership, CQRS flow, authority, transaction/effect guarantees and dependency semantics. Verify Matt Pocock's `improve-architecture` source and relevant Mathias Verraes/Robert C. Martin work before adapting anything; Agent OS naming and accepted ADRs prevail. No autonomous refactoring or independent TASK approval.
-4. **[Adopt — TASK-00134](../../planning/tasks/00134-TASK.md):** compare a chosen project's existing authority, conventions and Fight package contracts with current Agent OS guidance; offer graded alignment choices, not automatic adoption or a PR.
+1. **[Audit — TASK-00131](../../planning/tasks/archive/00131-TASK.md):** one scoped read-only cross-module assessment beyond a TASK diff, with sampling limits, counterchecked findings and work-group recommendations. No code repair, certification or automatic planning.
+2. **[Fix — TASK-00132](../../planning/tasks/archive/00132-TASK.md):** diagnose a reported problem and draft a human-approved standalone `kind: bug` TASK; `work` owns the failing regression and repair. Reject Factory's combined fix-and-publish workflow.
+3. **[Architecture — TASK-00133](../../planning/tasks/archive/00133-TASK.md):** examine one bounded architectural question for package ownership, CQRS flow, authority, transaction/effect guarantees and dependency semantics. Verify Matt Pocock's `improve-architecture` source and relevant Mathias Verraes/Robert C. Martin work before adapting anything; Agent OS naming and accepted ADRs prevail. No autonomous refactoring or independent TASK approval.
+4. **[Adopt — TASK-00134](../../planning/tasks/archive/00134-TASK.md):** compare a chosen project's existing authority, conventions and Fight package contracts with current Agent OS guidance; offer graded alignment choices, not automatic adoption or a PR.
 
 ## Complete Factory skill inventory at `5ba0fc0`
 
@@ -36,12 +36,12 @@ The table enumerates all 16 `skills/Fight-*-Skill.md` files in that snapshot. So
 
 | Factory source path | Agent OS counterpart or disposition | Boundary / reason |
 |---|---|---|
-| `skills/Fight-Adopt-Skill.md` | **Selected, adapt:** [TASK-00134](../../planning/tasks/00134-TASK.md) | Compare project authority and offer choices; no automatic project rewrite, enrollment, push or PR. |
+| `skills/Fight-Adopt-Skill.md` | **Selected, adapt:** [TASK-00134](../../planning/tasks/archive/00134-TASK.md) | Compare project authority and offer choices; no automatic project rewrite, enrollment, push or PR. |
 | `skills/Fight-Ask-Skill.md` | **Defer:** read-only questions need no dedicated skill yet; [next](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/next/SKILL.md) routes only the planning frontier | Do not confuse the Factory read-only repository explorer with the local next-work router or grant a question permission to create records. |
-| `skills/Fight-Audit-Skill.md` | **Selected, adapt:** [TASK-00131](../../planning/tasks/00131-TASK.md) | Read-only broader-scope evidence; no required PDF/Desktop artifact or automatic TASK creation. |
+| `skills/Fight-Audit-Skill.md` | **Selected, adapt:** [TASK-00131](../../planning/tasks/archive/00131-TASK.md) | Read-only broader-scope evidence; no required PDF/Desktop artifact or automatic TASK creation. |
 | `skills/Fight-Build-Skill.md` | **Do not transfer:** [work](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/work/SKILL.md), [review](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/review/SKILL.md), [land](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/land/SKILL.md) remain separate | No Factory launcher, spokes, auto-review/repair loop or automatic publication. |
 | `skills/Fight-Deploy-Skill.md` | **Defer:** no project-local deploy workflow approved | Production mutation needs its own target, runbook and explicit authority; a green build is not deployment proof. |
-| `skills/Fight-Fix-Skill.md` | **Selected, narrow:** [TASK-00132](../../planning/tasks/00132-TASK.md) | Diagnose and draft an approved bug TASK; regression-first implementation belongs to `work`, not fix-and-publish. |
+| `skills/Fight-Fix-Skill.md` | **Selected, narrow:** [TASK-00132](../../planning/tasks/archive/00132-TASK.md) | Diagnose and draft an approved bug TASK; regression-first implementation belongs to `work`, not fix-and-publish. |
 | `skills/Fight-Grill-Skill.md` | **Existing bounded counterpart:** [grill](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/grill/SKILL.md) | Interview into one EPIC only; decomposition remains separate. |
 | `skills/Fight-Land-Skill.md` | **Existing bounded counterpart:** [land](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/land/SKILL.md) | Publish accepted work as a PR; do not import Factory's automatic merge/release cleanup authority. |
 | `skills/Fight-Map-Skill.md` | **Existing bounded counterpart:** [wayfinder](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/wayfinder/SKILL.md) | WF decision map and handoff before EPIC; no automatic grilling or archival. [research](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/research/SKILL.md), [prototype](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/prototype/SKILL.md), [design](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/design/SKILL.md) supply separate bounded evidence, not Factory map stages. |
@@ -57,7 +57,7 @@ Local [design-review](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25
 
 ## Checklist exercise: TASK-00020 boundary correction
 
-Apply the current [Spec and Standards IDs](REVIEW.md#two-named-passes) to the **original proposed global JSend/correlation middleware**, using the accepted [TASK-00020](../../planning/tasks/00020-TASK.md) API-only requirement and its recorded revision as the comparison. This is a retrospective desk exercise, not a claim of a prior two-agent review or fresh execution of the old tree. The revised implementation gates exact `/api` and `/api/` descendants before routing, leaves non-API paths alone, and locates only the actual middleware in `Middleware`; the TASK records its focused and full-gate results. These are historical receipts, not TASK-00130 build evidence.
+Apply the current [Spec and Standards IDs](REVIEW.md#two-named-passes) to the **original proposed global JSend/correlation middleware**, using the accepted [TASK-00020](../../planning/tasks/archive/00020-TASK.md) API-only requirement and its recorded revision as the comparison. This is a retrospective desk exercise, not a claim of a prior two-agent review or fresh execution of the old tree. The revised implementation gates exact `/api` and `/api/` descendants before routing, leaves non-API paths alone, and locates only the actual middleware in `Middleware`; the TASK records its focused and full-gate results. These are historical receipts, not TASK-00130 build evidence.
 
 | Pass / ID | Direct question against original global proposal | Desk outcome and evidence to request |
 |---|---|---|
@@ -84,11 +84,11 @@ TASK-00135 expands it without importing another project's authority.
 | Graphify | Added locally: scoped query/trace and explicitly requested maintenance, source/freshness/provenance checks; no automatic install, hooks or broad extraction |
 | Writing for Agents | Added locally now with exact upstream attribution/license; EPIC-00006 later distributes trusted revisioned resources |
 | Audit / fix / architecture / adopt | Implemented locally under TASK-00131–00134 in the approved skill batch; architecture includes human-first interfaces and namespace cohesion |
-| Security audit | Implemented locally under [TASK-00136](../../planning/tasks/00136-TASK.md); bounded threat/evidence assessment, no automatic repair |
-| QA | Local [qa](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/qa/SKILL.md) and canonical behavioral handoff under [TASK-00146](../../planning/tasks/00146-TASK.md); [TASK-00150](../../planning/tasks/00150-TASK.md) broadens adversarial non-UI exercises and visual evidence guidance; managed QA remains with [TICKET-00033](../../planning/tickets/00033-TICKET.md) |
+| Security audit | Implemented locally under [TASK-00136](../../planning/tasks/archive/00136-TASK.md); bounded threat/evidence assessment, no automatic repair |
+| QA | Local [qa](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/qa/SKILL.md) and canonical behavioral handoff under [TASK-00146](../../planning/tasks/archive/00146-TASK.md); [TASK-00150](../../planning/tasks/archive/00150-TASK.md) broadens adversarial non-UI exercises and visual evidence guidance; managed QA remains with [TICKET-00033](../../planning/tickets/archive/00033-TICKET.md) |
 | Skill maintenance | Use Writing for Agents plus explicit inventory/provenance checks; add automation only after demonstrated need |
 | Domain modeling / testing / conflict resolution | Improve existing planning/work/review guidance; ordinary feature TDD is not required; meaningful 100% unit coverage is the goal |
-| Release / hotfix | Package [release](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/release/SKILL.md) guidance added under [TASK-00143](../../planning/tasks/00143-TASK.md); target-owned certification, resumable stages and human signing. Hotfix, deployment and managed automation remain separate work under [Team roles](TEAM.md) |
+| Release / hotfix | Package [release](https://github.com/johnnickell/fight-agent-os/blob/dc7cd25cfbc5d461e19ae0efcb24b7b8f1063aca/.pi/skills/release/SKILL.md) guidance added under [TASK-00143](../../planning/tasks/archive/00143-TASK.md); target-owned certification, resumable stages and human signing. Hotfix, deployment and managed automation remain separate work under [Team roles](TEAM.md) |
 | Portable handoff | Reuse existing work/review evidence contracts first; a cross-session convenience skill remains a later candidate |
 | Self-learning | Deferred until reliable usage, review, recovery and outcome metrics exist; no automatic instruction mutation |
 | Daily planning / closeout | Excluded from this engineering suite |
@@ -145,7 +145,7 @@ formal TASK review. Local skill discovery metadata is verified separately from a
 
 ## Test, code and documentation quality source decisions
 
-[TASK-00150](../../planning/tasks/00150-TASK.md) incorporates four ideas from
+[TASK-00150](../../planning/tasks/archive/00150-TASK.md) incorporates four ideas from
 [brandhaug/skills](https://github.com/brandhaug/skills/tree/9cb193614af39847d80ab687ef3a8de01841632e),
 inspected at commit `9cb193614af39847d80ab687ef3a8de01841632e` on 2026-09-30. The pinned tree contains no license
 file; no upstream skill text or agent prompts are vendored into tracked files. The local
@@ -172,7 +172,7 @@ that the four upstream skills supply a QA workflow. [QA standards](QA.md) own ap
 
 ## Clear answers and focused simplification — 2026-11-12
 
-[TASK-00592](../../planning/tasks/00592-TASK.md) implements the maintainer-approved additions: `what`, `ask`,
+[TASK-00592](../../planning/tasks/archive/00592-TASK.md) implements the maintainer-approved additions: `what`, `ask`,
 `ci`, `handoff`, `learn` and `simplify`, with shared plain-language output and meaningful test guidance.
 This supersedes the earlier Ask deferral for this named need. Learn teaches the human; it does not implement
 Factory Self-Learn, telemetry analysis or automatic memory/policy updates. CI diagnoses failures and retains

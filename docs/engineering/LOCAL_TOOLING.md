@@ -181,7 +181,7 @@ can retry, while a [completed selection without an available checkpoint](https:/
 holds. The second fixture skipped upload on purpose; no existing artifact was removed. This kit remains an
 explicit pilot override; neither channel was promoted. The [Linux ingress supplier](tooling-kit/pilot-ingress.md)
 at `10ede6027cb8bc6f8816d93cf6d2260b0e846b46` is separate from the action and kit. See
-[TASK-00772](../../planning/tasks/00772-TASK.md#completion-notes) for the planning publication and starter results.
+[TASK-00772](../../planning/tasks/archive/00772-TASK.md#completion-notes) for the planning publication and starter results.
 
 #### Manual exact restore
 
@@ -432,7 +432,7 @@ user's current scope. Implementation and direct qualification do not establish i
 
 ### Historical OrbStack mount experiment
 
-This experiment documents the risk accepted in [TASK-00779](../../planning/tasks/00779-TASK.md). It is not
+This experiment documents the risk accepted in [TASK-00779](../../planning/tasks/archive/00779-TASK.md). It is not
 an acceptance test, a removal prerequisite, or permission to inspect peers. Follow the current configured
 mount checks in the [resource lifecycle guide](RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task).
 

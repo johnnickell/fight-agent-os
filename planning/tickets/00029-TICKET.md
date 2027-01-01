@@ -7,11 +7,11 @@ status: ready-for-agent
 
 # Deliver the registered Planning Dashboard
 
-For the [first hosted delivery](00028-TICKET.md#first-hosted-delivery), support the enabled record types, permissions and evidence links. Managed uploads and prototype views follow TASK-00087. Keep the accessible activation and queue journeys.
+For the [first hosted delivery](archive/00028-TICKET.md#first-hosted-delivery), support the enabled record types, permissions and evidence links. Managed uploads and prototype views follow TASK-00087. Keep the accessible activation and queue journeys.
 
 ## December 13 delivery decision
 
-Project registration, selection and prefix choice precede activation. Support an empty queue. Use [TICKET-00028](00028-TICKET.md) for activation and retire the import UI. Local skills and browser users share one authority.
+Project registration, selection and prefix choice precede activation. Support an empty queue. Use [TICKET-00028](archive/00028-TICKET.md) for activation and retire the import UI. Local skills and browser users share one authority.
 
 ## Problem statement
 
@@ -97,7 +97,7 @@ failure and never imply that a client-side optimistic move succeeded before serv
 ## Decisions and progress
 
 Implements the direct human browser portions of
-[WF-012 — Define browser planning and conversation ownership](../wayfinder/tickets/WF-012-define-browser-planning-and-conversation-ownership.md)
+[WF-012 — Define browser planning and conversation ownership](../wayfinder/tickets/archive/WF-012-define-browser-planning-and-conversation-ownership.md)
 while explicitly deferring browser Agent conversations. It depends on TICKET-00024 through TICKET-00028 and reuses
 TICKET-00010, TICKET-00012, TICKET-00014, TICKET-00017, TICKET-00018 and TICKET-00022 rather than recreating API,
 React, design, authentication, shell or integrated security foundations.

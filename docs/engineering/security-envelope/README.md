@@ -27,5 +27,5 @@ root; production transport rejection is not a claim that local HTTP redirects. A
 source checkpoint, normal canonical browser ingress was held while diagnostic supplier-port HTTPS worked.
 The later TASK-00063 external-front-door recovery and independent QA qualified ordinary port-443 journeys;
 the subsequently retained minimal tooling runtime is not current browser readiness. See the
-[accepted implementation checkpoint](../../../planning/tasks/00063-TASK.md#accepted-implementation-closeout--2026-11-10)
+[accepted implementation checkpoint](../../../planning/tasks/archive/00063-TASK.md#accepted-implementation-closeout--2026-11-10)
 for that bounded evidence and remaining limits. Source-arrow inspection is not proof of operational effects.

@@ -6,7 +6,7 @@ recommendations, not pending human choices. No viewer was implemented, permissio
 
 ## Question
 
-For [WF-041 — Select the authorized log browser integration](../tickets/WF-041-select-the-authorized-log-browser-integration.md),
+For [WF-041 — Select the authorized log browser integration](../tickets/archive/WF-041-select-the-authorized-log-browser-integration.md),
 should the accepted operator diagnosis journey use native Agent OS UI or an existing Loki viewer?
 
 ## Short answer
@@ -138,7 +138,7 @@ contracts, but inspection exposed a genuine authority-policy decision rather tha
 
 - The [managed catalog](../../../src/Domain/Authorization/InstallationManagedPolicy.php) has no log permissions.
 - The [managed-policy contract](../../../docs/engineering/MANAGED_POLICY.md#policy-ownership) and
-  [TICKET-00031](../../tickets/00031-TICKET.md#validation-and-permissions) make installation-wide permissions
+  [TICKET-00031](../../tickets/archive/00031-TICKET.md#validation-and-permissions) make installation-wide permissions
   `SUPER_ADMIN_ONLY` and forbid delegating protected definitions to custom roles or directly to Agents.
 - Therefore protected log permissions would mean initial Super Admin-only access, not freely assignable log
   operators. Making global log access delegable requires an explicit owner-policy amendment; merely naming a
@@ -154,7 +154,7 @@ dependency installation or service startup is authorized. Terminal-first milesto
 ## Approved resolution and current handoff
 
 John subsequently selected **“super-admin only initially.”**
-[WF-041's approved resolution](../tickets/WF-041-select-the-authorized-log-browser-integration.md#approved-audience-resolution)
+[WF-041's approved resolution](../tickets/archive/WF-041-select-the-authorized-log-browser-integration.md#approved-audience-resolution)
 retains protected intent-specific log permissions through the existing managed authority, with no Role-name bypass
 or custom-role/direct-Agent delegation. Non-admin operator support is deferred and requires explicit future policy
 reconciliation, not an automatic TASK. The catalog is unchanged; enrollment remains an implementation prerequisite.
@@ -184,6 +184,6 @@ Next: `/skill:wayfinder work WF-042`.
 
 Repository sources: [client foundation](../../../client/README.md),
 [sessions Dashboard owner](../../tickets/00097-TICKET.md),
-[WF-036 source/access choice](../tickets/WF-036-select-initial-log-sources-and-diagnosis-journeys.md),
-[WF-039 restore contract](../tickets/WF-039-define-searchable-retention-and-verified-archives.md),
-and [WF-040 accepted backend direction](../tickets/WF-040-select-the-log-search-backend.md#accepted-resolution--conditional-planning-selection).
+[WF-036 source/access choice](../tickets/archive/WF-036-select-initial-log-sources-and-diagnosis-journeys.md),
+[WF-039 restore contract](../tickets/archive/WF-039-define-searchable-retention-and-verified-archives.md),
+and [WF-040 accepted backend direction](../tickets/archive/WF-040-select-the-log-search-backend.md#accepted-resolution--conditional-planning-selection).

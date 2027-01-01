@@ -2,7 +2,7 @@
 
 See also [password change after an unconfirmed result](#password-change-after-an-unconfirmed-result).
 
-Work candidate for [TASK-00596](../../../planning/tasks/00596-TASK.md), implementation source `93c2ad0c85b0b36be21d2f1a2f854e4193d3527b`, based on
+Work candidate for [TASK-00596](../../../planning/tasks/archive/00596-TASK.md), implementation source `93c2ad0c85b0b36be21d2f1a2f854e4193d3527b`, based on
 `dbe74e35efde21cc3b305d582d8e7b216e628826`. The adjacent revision identifies the sources represented by the image.
 
 ![Dependency arrows from the Agent OS host into the shared React library and the library's browser request to the server](ownership.png)
@@ -26,7 +26,7 @@ The npm package does not import the host. Swagger, Dashboard, and the route mani
 
 ![Password change sequence: reserve in browser storage before the POST, keep the marker if the result is uncertain, and clear it on successful explicit sign-in rather than cookie restore](password-change-recovery.png)
 
-Existing React Foundation implementation for [TASK-00708](../../../planning/tasks/00708-TASK.md) at
+Existing React Foundation implementation for [TASK-00708](../../../planning/tasks/archive/00708-TASK.md) at
 `d5145dd287286d800b603f71e2fe431ef47185fa`. [Editable Python](password-change-recovery.py).
 The numbered steps trace source, not a recorded browser session. To retrieve the exact cited source,
 use `git show d5145dd287286d800b603f71e2fe431ef47185fa:<repo-relative-path>`.

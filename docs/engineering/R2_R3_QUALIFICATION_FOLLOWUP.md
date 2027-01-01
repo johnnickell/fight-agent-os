@@ -229,7 +229,7 @@ is retained and the corrected checks were rerun. No product-suite infrastructure
 
 Fresh logs, file digests, environment/ownership observations and local-link verification are in
 `.runs/task-00138/quarantine-study/`, separate from the retained September 27 receipts. See the
-[TASK completion notes](../../planning/tasks/00138-TASK.md#bounded-external-quarantine-and-independent-validation--2026-09-28-utc)
+[TASK completion notes](../../planning/tasks/archive/00138-TASK.md#bounded-external-quarantine-and-independent-validation--2026-09-28-utc)
 for the acceptance/Standards mapping and exact changed paths. Repository verification does not alter the canonical
 review, accept the synthetic subjects into production or close the unresolved qualification requirements.
 

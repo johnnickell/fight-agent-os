@@ -96,10 +96,10 @@ independent. Existing human Role vocabulary `ROLE_REPOSITORY_ADMIN` and `ROLE_DE
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00077](../tasks/00077-TASK.md) | Accept the repository identity and link-consistency ADR | done |
-| [TASK-00078](../tasks/00078-TASK.md) | Register and inspect stable repositories | done |
-| [TASK-00079](../tasks/00079-TASK.md) | Confirm and designate checkout and worktree links | done |
-| [TASK-00080](../tasks/00080-TASK.md) | Complete Project reconciliation and lifecycle operations | done |
+| [TASK-00077](../tasks/archive/00077-TASK.md) | Accept the repository identity and link-consistency ADR | done |
+| [TASK-00078](../tasks/archive/00078-TASK.md) | Register and inspect stable repositories | done |
+| [TASK-00079](../tasks/archive/00079-TASK.md) | Confirm and designate checkout and worktree links | done |
+| [TASK-00080](../tasks/archive/00080-TASK.md) | Complete Project reconciliation and lifecycle operations | done |
 | [TASK-00498](../tasks/00498-TASK.md) | Grant and revoke Project access for Users | ready-for-agent |
 <!-- /planning:children -->
 
@@ -109,7 +109,7 @@ TASK-00566 applies the accepted standards and ADR amendments to unfinished requi
 not current executable APIs. TASK-00574/00575 own bootstrap/registration source and needed-data migration;
 TASK-00498 owns access naming/consumers/catalog together. Existing Role names remain until their explicitly owned cutover. Completed TASK-00077/00078 and their approvals stay historical.
 
-Implements [WF-008 — Establish repository identity and registration boundaries](../wayfinder/tickets/WF-008-establish-repository-identity-and-registration-boundaries.md).
+Implements [WF-008 — Establish repository identity and registration boundaries](../wayfinder/tickets/archive/WF-008-establish-repository-identity-and-registration-boundaries.md).
 It depends on TICKET-00023 approved-root availability and supplies Project/Checkout/Worktree identities to
 TICKET-00025, TICKET-00026, TICKET-00028, and TICKET-00029. New-project creation remains outside EPIC-00005.
 

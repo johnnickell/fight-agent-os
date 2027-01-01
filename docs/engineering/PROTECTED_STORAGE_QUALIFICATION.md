@@ -6,7 +6,7 @@ John approved **encrypted PostgreSQL-backed ordered delivery storage with protec
 broker-held signing** for qualification on October 6. This replaces the earlier Keychain/user-session candidate
 below, after considering installation burden, always-on laptop/desktop service and future cloud deployment.
 The [execution catalog](TERMINAL_AUTHORITY.md#permission-catalog-and-operator-confirmation) is unchanged.
-[TASK-00138](../../planning/tasks/00138-TASK.md) remains in progress. No real credential enrollment, host service
+[TASK-00138](../../planning/tasks/archive/00138-TASK.md) remains in progress. No real credential enrollment, host service
 installation or production launch is authorized by this qualification.
 
 PostgreSQL remains the candidate for encrypted immutable delivery entries, exact binding metadata, opaque receipts,
@@ -468,7 +468,7 @@ TASK-00139 remains blocked; no production check or credential use becomes ready 
 
 ## Combined custody and schema admission — Q2 qualification
 
-The October 13 [finite completion contract](../../planning/tasks/00138-TASK.md#completion-contract-and-resume-plan--2026-10-13)
+The October 13 [finite completion contract](../../planning/tasks/archive/00138-TASK.md#completion-contract-and-resume-plan--2026-10-13)
 limits this TASK to a selected, bounded mechanism—not the complete package adapter. Run
 `af917ace-37b2-492e-b5bf-ab979e013752` in `.runs/tasks/TASK-00138/q2-composition/` passed **86 scoped observations**.
 Unlike the earlier separate samples, this probe puts key custody, PHP/libsodium encryption, guarded PostgreSQL

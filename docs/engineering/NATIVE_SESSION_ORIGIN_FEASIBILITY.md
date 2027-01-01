@@ -3,12 +3,12 @@
 ## Decision
 
 **Needs-upstream; no-go within the currently qualified public API and installation boundary.** Neither of the
-**two** approaches below supplies the independent anchor required by [TASK-00507](../../planning/tasks/00507-TASK.md).
+**two** approaches below supplies the independent anchor required by [TASK-00507](../../planning/tasks/archive/00507-TASK.md).
 **Zero disposable proofs** were attempted: a mock verifier or another self-issued signer would not qualify the
 missing guarantee. This is a supported negative feasibility assessment, not production hardening or a universal
 impossibility result. Independent Review and applicable documentation/security QA remain separate.
 
-Keep TASK-00502's [explicitly accepted trusted-local-process boundary](../../planning/tasks/00502-TASK.md#owner-approved-trusted-local-process-amendment--2026-10-21)
+Keep TASK-00502's [explicitly accepted trusted-local-process boundary](../../planning/tasks/archive/00502-TASK.md#owner-approved-trusted-local-process-amendment--2026-10-21)
 unchanged. This note neither silently chooses weaker protection nor authorizes installation/upstream work.
 John can retain that boundary with no added operation, or separately authorize investigation of a protected native
 origin supplier. There is no implementation/rollout recommendation until that supplier and its UX are qualified.
@@ -222,7 +222,7 @@ OS-sandbox, universal hostile-local-process protection or provider attestation i
   project `fight-wt-4116abea7eff`, starting only web and its postgres/postgres_test dependencies. No full app,
   TLS/FPM/mail/ingress/trust, installed-host update or main data import. This does not expand the two approaches
   or supply origin proof. The final normal gate result, exact tested snapshot, counts/warnings and commit bridge
-  belong to [TASK-00507's completion notes](../../planning/tasks/00507-TASK.md#completion-notes) and canonical
+  belong to [TASK-00507's completion notes](../../planning/tasks/archive/00507-TASK.md#completion-notes) and canonical
   `.runs/tasks/TASK-00507/runs/work-handoff.md`; earlier failures remain historical, never relabeled passes.
   Config/teardown locator is canonical `var/worktrees/fight-wt-4116abea7eff/locator.json`; do not expose `task.env`.
   Teardown uses canonical `bin/down --worktree` with the exact selected checkout path, not main or foreign resources.

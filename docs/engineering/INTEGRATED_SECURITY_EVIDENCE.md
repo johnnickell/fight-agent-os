@@ -2,7 +2,7 @@
 
 This is Work's assertion-level reconciliation, not independent acceptance. Source: the routes/OpenAPI and
 TICKET-00014–00021 at the TASK's candidate. Exact execution receipts, counts, runtime and limitations belong in
-[the TASK](../../planning/tasks/00064-TASK.md) and its canonical Engineer handoff. Tests below live under
+[the TASK](../../planning/tasks/archive/00064-TASK.md) and its canonical Engineer handoff. Tests below live under
 `tests/Integration/Postgres/` unless qualified. Method names identify executable assertions, not inferred
 coverage from filenames or aggregate suite counts. No production behavior or supplier is replaced here.
 

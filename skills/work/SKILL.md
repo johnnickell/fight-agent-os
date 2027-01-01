@@ -5,6 +5,8 @@ description: Implement an authorized change and verify it in the assigned checko
 
 # Work
 
+Prefer clear names and types. Explain only [non-obvious constraints](../../docs/engineering/STANDARDS.md#code-and-comments).
+
 Read the assigned checkout's instructions and TASK. Confirm the starting revision, requested
 change and permission to edit. Preserve unrelated work.
 For PHP or React, apply the [shared use-case conventions](../../docs/engineering/STANDARDS.md#shared-use-case-conventions) to the slice you touch.

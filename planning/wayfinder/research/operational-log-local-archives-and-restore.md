@@ -2,7 +2,7 @@
 
 ## Question
 
-For [WF-039 — Define searchable retention and verified archives](../tickets/WF-039-define-searchable-retention-and-verified-archives.md),
+For [WF-039 — Define searchable retention and verified archives](../tickets/archive/WF-039-define-searchable-retention-and-verified-archives.md),
 can planned local SeaweedFS support verified compressed archives, and what must Agent OS own for retention,
 preservation and temporary browser search?
 
@@ -109,8 +109,8 @@ invent current permissions. Whole-host loss may destroy all local copies, as exp
 - [S9 — Data backup](https://github.com/seaweedfs/seaweedfs/wiki/Data-Backup)
 - [S10 — Async filer metadata backup](https://github.com/seaweedfs/seaweedfs/wiki/Async-Filer-Metadata-Backup)
 - [Release 4.48](https://github.com/seaweedfs/seaweedfs/releases/tag/4.48)
-- [Existing evidence owner: TICKET-00094](../../tickets/00094-TICKET.md)
-- [Existing runtime/storage decision: WF-023](../tickets/WF-023-define-local-runtime-and-shared-ingress-topology.md)
+- [Existing evidence owner: TICKET-00094](../../tickets/archive/00094-TICKET.md)
+- [Existing runtime/storage decision: WF-023](../tickets/archive/WF-023-define-local-runtime-and-shared-ingress-topology.md)
 
 ## Remaining qualification
 

@@ -103,7 +103,7 @@ TokenSet, and wraps its temporary access string for redacted PHP diagnostics.
 
 ## Package baseline
 
-The [adopted Access Control v0.11.0 and Common v1.5.1 releases](../../planning/tasks/00573-TASK.md#approved-access-control-v0110-adoption)
+The [adopted Access Control v0.11.0 and Common v1.5.1 releases](../../planning/tasks/archive/00573-TASK.md#approved-access-control-v0110-adoption)
 remain locked. PostgreSQL tests cover duplicate activation, competing invitation replacement, rollback at grant,
 user, session and required audit writes, and independently committed admission. The Action uses the existing
 session responder and device presentation owner rather than issuing its own cookies or maintaining another session graph.

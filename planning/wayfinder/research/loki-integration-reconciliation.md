@@ -1,13 +1,13 @@
 # Loki-first integration reconciliation
 
 **Acceptance update:** John approved the conditional Loki planning choice and explicit qualification-timing
-amendment. [WF-040's accepted resolution](../tickets/WF-040-select-the-log-search-backend.md#accepted-resolution--conditional-planning-selection)
+amendment. [WF-040's accepted resolution](../tickets/archive/WF-040-select-the-log-search-backend.md#accepted-resolution--conditional-planning-selection)
 is authoritative; amendments are appended to WF-038/039 and mandatory gates are carried into WF-042. The proposal
 history below does not imply approval is still pending or that production qualification has passed.
 
 ## Original question and recommendation
 
-For [WF-040](../tickets/WF-040-select-the-log-search-backend.md), can Loki fit the accepted source, retention,
+For [WF-040](../tickets/archive/WF-040-select-the-log-search-backend.md), can Loki fit the accepted source, retention,
 archive and preservation contracts without substituting backend defaults for Agent OS policy?
 
 **Recommend Loki OSS as a conditional planning choice, with application-owned retention/deletion and explicit
@@ -203,7 +203,7 @@ handoffs in WF-038/039 rather than silently rewriting their historical resolutio
 John subsequently approved the recommended conditional planning choice and gate amendment. This closes WF-040
 as planning selection only. All unresolved checks remain mandatory; no collector, storage deployment, new Docker
 grant, implementation or further experiment is authorized. See the accepted resolution above and
-[WF-042's carried gates](../tickets/WF-042-bound-observability-delivery-and-acceptance.md#mandatory-qualification-gates-carried-from-wf-040).
+[WF-042's carried gates](../tickets/archive/WF-042-bound-observability-delivery-and-acceptance.md#mandatory-qualification-gates-carried-from-wf-040).
 
 Next: `/skill:wayfinder work WF-041`.
 

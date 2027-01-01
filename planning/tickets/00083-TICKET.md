@@ -19,7 +19,7 @@ Retain the complete accepted [EPIC-00008](../epics/00008-EPIC.md) requirements a
 fresh independent Senior Engineer review, immutable subjects and findings, bounded Engineer revision, semantic
 PHP acceptance, independent behavioral QA, Release Manager publication, exact PR/evidence verification, safe
 owned cleanup, Dashboard history/forecast and trusted merge observation/reconciliation. The managed QA scope
-previously left undecomposed under [TICKET-00033](00033-TICKET.md) is explicitly owned here without weakening it.
+previously left undecomposed under [TICKET-00033](archive/00033-TICKET.md) is explicitly owned here without weakening it.
 Local `review`, `qa`, `land` and `build` skills do not satisfy these runtime requirements.
 
 Consume EPIC-00007's same Workflow identity and EPIC-00006's qualified Harness/session capabilities; preserve
@@ -125,24 +125,24 @@ allocation. No named role consumer becomes its supplier's prerequisite and no se
 Reuse attributable ordinary production evidence; do not add a proof-only TASK or duplicate role journeys.
 
 This selected TICKET's TASK decomposition is complete; other accepted map TICKETs remain undecomposed.
-TICKET-00085's subsequent [approved six-TASK split](00085-TICKET.md#approved-task-decomposition-and-current-handoff)
+TICKET-00085's subsequent [approved six-TASK split](archive/00085-TICKET.md#approved-task-decomposition-and-current-handoff)
 now supplies its package/connection/profile and onboarding owners, retaining precise resource/model/session holds.
-TICKET-00086's subsequent [approved resource split](00086-TICKET.md#approved-task-decomposition-and-current-handoff)
+TICKET-00086's subsequent [approved resource split](archive/00086-TICKET.md#approved-task-decomposition-and-current-handoff)
 now adds TASK-00327–00332 with explicit remaining supplier holds.
-TICKET-00087's subsequent [approved trusted-loader split](00087-TICKET.md#approved-task-decomposition-and-current-handoff)
+TICKET-00087's subsequent [approved trusted-loader split](archive/00087-TICKET.md#approved-task-decomposition-and-current-handoff)
 adds TASK-00333–00338 without clearing lower-level session/host holds.
-TICKET-00088's [approved snapshot split](00088-TICKET.md#approved-task-decomposition-and-current-handoff) now adds
+TICKET-00088's [approved snapshot split](archive/00088-TICKET.md#approved-task-decomposition-and-current-handoff) now adds
 TASK-00339–00342, preserving precise model/session/host holds.
-TICKET-00089's [approved provider split](00089-TICKET.md#approved-task-decomposition-and-current-handoff) now adds
+TICKET-00089's [approved provider split](archive/00089-TICKET.md#approved-task-decomposition-and-current-handoff) now adds
 TASK-00343–00347, retaining early attempt/session/host holds.
-TICKET-00090's [approved conversation split](00090-TICKET.md#approved-task-decomposition-and-current-handoff) now adds
+TICKET-00090's [approved conversation split](archive/00090-TICKET.md#approved-task-decomposition-and-current-handoff) now adds
 TASK-00348–00354, preserving operational host/broker and actual authority holds.
-TICKET-00091's [approved proposal split](00091-TICKET.md#approved-task-decomposition-and-current-handoff) adds
+TICKET-00091's [approved proposal split](archive/00091-TICKET.md#approved-task-decomposition-and-current-handoff) adds
 TASK-00355–00360 without clearing those holds. TICKET-00092's
-[approved browser split](00092-TICKET.md#approved-task-decomposition-and-current-handoff) adds TASK-00361–00367,
+[approved browser split](archive/00092-TICKET.md#approved-task-decomposition-and-current-handoff) adds TASK-00361–00367,
 retaining operational host/AFK participant and actual authority holds. TICKET-00093's
 [approved Runner split](00093-TICKET.md#approved-task-decomposition-and-current-handoff) adds TASK-00368–00373,
-without clearing those holds. TICKET-00094's [evidence split](00094-TICKET.md#approved-task-decomposition-and-current-handoff)
+without clearing those holds. TICKET-00094's [evidence split](archive/00094-TICKET.md#approved-task-decomposition-and-current-handoff)
 adds TASK-00374–00380; TASK-00445 gains TASK-00378's evidence chain, preserving independent session/admission holds.
 TICKET-00095 now adds TASK-00381–00384's web research without clearing independent holds or requiring a web call
 for every Review. TICKET-00096 adds TASK-00385–00389's safe history/live delivery, not new Review authority.
@@ -176,4 +176,4 @@ commit, push, PR or merge was performed. The isolated worktree retains the uncom
 
 Created on the maintainer's 2026-10-13 request to correct the EPIC mismatch. At creation the retained accepted
 managed scope awaited TASK decomposition, not new product scope or a placeholder TASK. No runtime or publication
-effect was performed. The independently usable local coordinator belongs to [TICKET-00084](00084-TICKET.md).
+effect was performed. The independently usable local coordinator belongs to [TICKET-00084](archive/00084-TICKET.md).

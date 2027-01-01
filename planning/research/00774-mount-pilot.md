@@ -24,7 +24,7 @@ was needed.
 | Task config, secrets and TLS | Runtime and supplier binds; no new host port | Unchanged |
 | Data and temporary state | PostgreSQL and SeaweedFS volumes; tmpfs for test DB, mail and service scratch | Unchanged |
 
-This targets one concrete output reader path, not every form of mount hold. [TASK-00769](../tasks/00769-TASK.md)
+This targets one concrete output reader path, not every form of mount hold. [TASK-00769](../tasks/archive/00769-TASK.md)
 showed that a live direct bind can still read the original backing after a host rename or replacement. It
 also showed why a named volume with a host device is not a workaround. The pilot removes the asset path
 from the three service views above, not from every possible consumer; the CLI still has a broader host

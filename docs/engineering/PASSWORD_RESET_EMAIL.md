@@ -48,7 +48,7 @@ TASK-00053 originally qualified Access Control **v0.6.0**, source/lock reference
 `dc4621d13851dd08cdf85ed9715ead24b1051e80`. The original TASK-00054 request integration used
 Access Control **v0.8.0**, `319738255e682d587642b67856039f882b9588d6`, and Common **v1.3.0**,
 `7de6cad6e8a9752973ad9f8e27e285b0c1510582`. The invocation exposes purpose, generation ID, destination and
-credential, but no UserId, expiry or claim token. Under the owner's [approved bounded contract](../../planning/tasks/00053-TASK.md#approved-invocation-routing-and-fragment-contract),
+credential, but no UserId, expiry or claim token. Under the owner's [approved bounded contract](../../planning/tasks/archive/00053-TASK.md#approved-invocation-routing-and-fragment-contract),
 `PasswordResetMailProvider` dispatches `FindCredentialDeliveryStatus` through the configured query bus using
 **exact invocation purpose + generation ID**. Its package-owned secret-free View provides that generation's
 immutable UserId. The PostgreSQL repository resolves the unique delivery ID including historical generations,
@@ -58,7 +58,7 @@ No credential/digest/ciphertext/claim token is exposed by this query projection.
 
 The exact fragment has only `user_id` then `credential`, each once. UserId is the canonical 36-character package
 UUID; credential is 1–4096 decoded bytes, preserved untrimmed and RFC3986-encoded entirely inside the fragment.
-No query carries authority. [TASK-00055](../../planning/tasks/00055-TASK.md) owns bounded one-time capture,
+No query carries authority. [TASK-00055](../../planning/tasks/archive/00055-TASK.md) owns bounded one-time capture,
 history removal, no-referrer behavior and completion; see [its implementation contract](PASSWORD_RESET_COMPLETION.md). Sending email alone does not complete reset. UserId alone
 supplies no reset authority. There is no email, delivery ID, advisory status or claim token in the fragment.
 

@@ -183,9 +183,9 @@ untouched, not claimed clean. Earlier receipts are historical, not fresh applica
 The earlier allocation requests below are superseded only where precisely mapped above; operational holds persist.
 
 Approved as area 1 of EPIC-00007's remaining six-TICKET split. Applies
-[WF-016](../wayfinder/tickets/WF-016-define-runner-dispatch-and-recovery.md),
-[WF-020](../wayfinder/tickets/WF-020-define-developer-onboarding-and-operator-guidance.md),
-[WF-023](../wayfinder/tickets/WF-023-define-local-runtime-and-shared-ingress-topology.md) and
+[WF-016](../wayfinder/tickets/archive/WF-016-define-runner-dispatch-and-recovery.md),
+[WF-020](../wayfinder/tickets/archive/WF-020-define-developer-onboarding-and-operator-guidance.md),
+[WF-023](../wayfinder/tickets/archive/WF-023-define-local-runtime-and-shared-ingress-topology.md) and
 [ADR 0001](../adr/0001-application-ownership-and-orchestration.md)/
 [ADR 0002](../adr/0002-postgresql-consistency-and-durable-effects.md).
 

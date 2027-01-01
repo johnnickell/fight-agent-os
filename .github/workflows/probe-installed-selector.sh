@@ -50,7 +50,8 @@ only_planning() {
     jq -e '.planning_only and .fallback == null and .passes.planning.selected and
         ([.passes.php, .passes.frontend, .passes.frontend.browser_smoke] | all(.selected == false))' >/dev/null
 }
-record=planning/tasks/00773-TASK.md
+record=$(grep -l '^status: ready-for-agent$' planning/tasks/[0-9]*-TASK.md | sed -n '1p')
+test -n "$record"
 perl -0pi -e 's{^order:[ \t]*(0*[1-9][0-9]*)?[ \t]*$}{"order: " . (($1 // "") =~ /\A0*1\z/ ? 2 : 1)}me
     or die "fixture priority not found"' "$record"
 planning --write

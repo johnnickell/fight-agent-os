@@ -321,13 +321,13 @@ This incoming coordination creates no implementation TASK, project or database-m
 ### Original requirement approval
 
 Approved as area 5 of EPIC-00009's six-TICKET split. Applies
-[WF-021](../wayfinder/tickets/WF-021-define-new-project-creation-and-registration.md),
+[WF-021](../wayfinder/tickets/archive/WF-021-define-new-project-creation-and-registration.md),
 [ADR 0001](../adr/0001-application-ownership-and-orchestration.md),
 [ADR 0002](../adr/0002-postgresql-consistency-and-durable-effects.md),
 [ADR 0003](../adr/0003-browser-authentication-security-profile.md) and
 [ADR 0004](../adr/0004-client-authority-and-runtime-state.md).
 
-Reuse [TICKET-00024](00024-TICKET.md), [TICKET-00025](00025-TICKET.md) and [TICKET-00029](00029-TICKET.md), plus
+Reuse [TICKET-00024](00024-TICKET.md), [TICKET-00025](archive/00025-TICKET.md) and [TICKET-00029](00029-TICKET.md), plus
 existing Harness profile primitives. [TICKET-00101](00101-TICKET.md) owns attempt/confirmation; this owner supplies
 final stage and receipt contracts before integrating the complete journey. No early catalog/Runner/identity/context
 supplier waits for this final acceptance. Capture actual database-mode and external starter-release prerequisites

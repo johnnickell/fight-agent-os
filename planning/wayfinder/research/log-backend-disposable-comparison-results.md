@@ -2,7 +2,7 @@
 
 ## Question and short answer
 
-For [WF-040 — Select the log search backend](../tickets/WF-040-select-the-log-search-backend.md), can the pinned
+For [WF-040 — Select the log search backend](../tickets/archive/WF-040-select-the-log-search-backend.md), can the pinned
 VictoriaLogs/Loki candidates preserve and query the accepted log shape, restore old records and remain useful
 within a small bounded local installation?
 

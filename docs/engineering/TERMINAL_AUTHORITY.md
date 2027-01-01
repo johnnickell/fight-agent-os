@@ -1,6 +1,6 @@
 # Terminal execution authority handoff
 
-Contract design for [TASK-00138](../../planning/tasks/00138-TASK.md), consumed by the
+Contract design for [TASK-00138](../../planning/tasks/archive/00138-TASK.md), consumed by the
 [terminal execution lifecycle](TERMINAL_EXECUTION.md). The October 6
 [tool-mediated strategy](TOOL_MEDIATED_EXECUTION.md) now owns the selected profile and R1–R3 remapping. This is not
 an enrollment, a permission grant, a working broker or permission to start TASK-00139. **Production remains not
@@ -211,7 +211,7 @@ history and prove a newer reconciled generation before use. These are production
 
 ### Q1 contract reconciliation and downstream activation
 
-Under the approved [finite completion contract](../../planning/tasks/00138-TASK.md#completion-contract-and-resume-plan--2026-10-13),
+Under the approved [finite completion contract](../../planning/tasks/archive/00138-TASK.md#completion-contract-and-resume-plan--2026-10-13),
 Q1 is a **settled design contract**, not package adoption. Its authoritative choices are the execution catalog and
 standing policy authorization above, immutable Markdown publication, PostgreSQL claim/intent fences, protected delivery
 storage and broker-held signing. There is no remaining design choice needed to implement authorized start/inspect.
@@ -315,7 +315,7 @@ and Common v1.2.0 (`a2cd615d9b5064c9c30e994655536176249cd73b`), not live operato
   losing that result also requires reconciliation, not blind rotation. `CurrentAgentPrincipalProvider` consumes the
   nonce in its own Unit of Work and caches the resulting principal per request. Use a fresh provider for each request;
   broker admission must additionally check the live attempt/grant and fence revocation races.
-- The foundation catalog in [TASK-00036](../../planning/tasks/00036-TASK.md) explicitly has twenty-one permissions
+- The foundation catalog in [TASK-00036](../../planning/tasks/archive/00036-TASK.md) explicitly has twenty-one permissions
   and excludes additions. Execution enrollment/start/inspection permissions need an explicit catalog extension and
   references, not an invented Super Admin bypass or an unrecorded change to that TASK.
 

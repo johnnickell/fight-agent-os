@@ -19,7 +19,7 @@ source observations below retain their historical subjects, not current absence 
 
 ## EPIC-00023 transaction and admission amendment — TASK-00564
 
-Under the approved [EPIC-00023](../epics/00023-EPIC.md),
+Under the approved [EPIC-00023](../epics/archive/00023-EPIC.md),
 [engineering standards](../../docs/engineering/STANDARDS.md#handler-owned-transactions-and-audit) own the shared
 current transaction contract. The original acceptance and exact package/version evidence below remain history.
 These are specific amendments, not removal of PostgreSQL, migration or credential-recovery guarantees:
@@ -58,16 +58,16 @@ snapshots below describe their recorded subjects, not today's lock or an asserti
 ## Agent persistence and restoration supplement — TASK-00227
 
 **Status: Accepted for implementation; live qualification remains open.** The maintainer explicitly accepted
-proposal `3487b1f1df60f1735bae82d16c9cf36473d6f813` for [TICKET-00059](../tickets/00059-TICKET.md), including
+proposal `3487b1f1df60f1735bae82d16c9cf36473d6f813` for [TICKET-00059](../tickets/archive/00059-TICKET.md), including
 the in-place rename to `agent_permissions`. The maintainer directed:
 
 > Use the existing controls for fresh admission if they can prove a late delivery or restarted old process can’t act on stale authority. If they fall short, show me the specific gap and propose the smallest fix. Keep any hold scoped to the affected operation. This accepts the design for implementation. Live qualification is still open.
 
-This decision does not complete [TASK-00227](../tasks/00227-TASK.md) or permit a migration, switch, restore or
+This decision does not complete [TASK-00227](../tasks/archive/00227-TASK.md) or permit a migration, switch, restore or
 Agent runtime admission. The maintainer later amended only the rule that a recovery history gap blocks all
 restored Agent traffic; see [resuming existing HMAC authentication](#resume-existing-hmac-authentication).
 The original acceptance, including `agent_permissions`, stands. ADR 0002's v0.2.0 baseline and Agent deferral,
-[TASK-00126](../tasks/00126-TASK.md)'s storage-only receipt, and [WF-033](../wayfinder/tickets/WF-033-define-agent-operation-adoption-boundary.md)'s
+[TASK-00126](../tasks/archive/00126-TASK.md)'s storage-only receipt, and [WF-033](../wayfinder/tickets/archive/WF-033-define-agent-operation-adoption-boundary.md)'s
 v0.5.0 observations describe their original subjects, not the present lock or live operation readiness.
 
 ### Use the locked current contract
@@ -266,10 +266,10 @@ write access on any deployed target.
   the existing sink's controls if they suffice; otherwise enforce current generation and applicable
   binding/order at the sink's atomic stage or cleanup boundary. An old arrival may only be inert or resolve
   its original outcome; it cannot select current material, recreate a tombstoned entry or acknowledge stale
-  authority in the app. Delivery/cleanup waits for the sink and worker owners in [TICKET-00060](../tickets/00060-TICKET.md)
+  authority in the app. Delivery/cleanup waits for the sink and worker owners in [TICKET-00060](../tickets/archive/00060-TICKET.md)
   to prove that behavior and preserve exact original outcomes through delay and restart. Materialization,
   activation and use that depend on unverified authority wait for the key and protected-entry owners to
-  prove the current key and use checks where each effect occurs, including [TICKET-00061](../tickets/00061-TICKET.md)'s
+  prove the current key and use checks where each effect occurs, including [TICKET-00061](../tickets/archive/00061-TICKET.md)'s
   independent activation and current-use controls. No separate admission service is assumed.
 
 These holds do not stop independent foundation operations or component implementation. Restore remains a
@@ -366,9 +366,9 @@ keep that route held rather than weakening the protected boundary.
 | [TASK-00232](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00232-TASK.md) | Operate the protected stop/switch protocol, including the schema/binary boundary: prove old-binary restart exclusion, session/worker/effect drain, independent capture and crash-safe generation publication on the exact installed boundary. |
 | [TASK-00233](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00233-TASK.md) | Authorized separate-target PostgreSQL backup/restore drill behind real sink history; witness, delayed effects, receipt/cleanup, activation and current-use denial, plus exact protected reconciliation and failure stops. Prove the separate existing-HMAC recovery rule above. |
 
-[TICKET-00060](../tickets/00060-TICKET.md) supplies real enrolled holder/destination/key and ordered sink,
+[TICKET-00060](../tickets/archive/00060-TICKET.md) supplies real enrolled holder/destination/key and ordered sink,
 worker delivery, receipt recovery and maintenance/cleanup controls; its [TASK-00241](https://github.com/johnnickell/fight-agent-os/blob/bfea2d9e3b41c6cebeed6d567ce60592f86b5f8b/planning/tasks/00241-TASK.md)
-final composition follows restoration work. [TICKET-00061](../tickets/00061-TICKET.md) supplies actual signed
+final composition follows restoration work. [TICKET-00061](../tickets/archive/00061-TICKET.md) supplies actual signed
 request/replay protection, exact activation, current broker use and protected MCP entries; successful
 cryptographic authentication alone grants no continuing use. Keep the runtime `UNAVAILABLE` until both sets,
 all writers and the actual restore composition have independent evidence. No primitive depends on the final
@@ -390,11 +390,11 @@ session insertion, one-time grant succession, deterministic latest-generation re
 digest detection, and rollback with the caller's Unit of Work. Required email or other provider effects must also
 survive a process failure after business commit but before immediate dispatch.
 
-This decision specializes [EPIC-00003](../epics/00003-EPIC.md), the closed
-[WF-004 decision](../wayfinder/tickets/WF-004-define-application-foundation-architecture.md),
-[TICKET-00009](../tickets/00009-TICKET.md), and the ownership boundary in
+This decision specializes [EPIC-00003](../epics/archive/00003-EPIC.md), the closed
+[WF-004 decision](../wayfinder/tickets/archive/WF-004-define-application-foundation-architecture.md),
+[TICKET-00009](../tickets/archive/00009-TICKET.md), and the ownership boundary in
 [ADR 0001](0001-application-ownership-and-orchestration.md). It gates schema and adapter work beginning with
-[TASK-00012](../tasks/00012-TASK.md).
+[TASK-00012](../tasks/archive/00012-TASK.md).
 
 The locked package does not yet expose a viable durable-intent integration. `InvitePendingUserHandler` owns and
 commits the user, activation grant, encrypted delivery state, and audit transaction, then emits `UserInvited` only
@@ -663,13 +663,13 @@ is durable at-least-once attempts with stable idempotency identity.
 
 | Rule | Enforcement owner |
 |---|---|
-| Guarded PostgreSQL lifecycle, migrations, shared connection, compatibility binding, permission/role mappings and reference fences | [TASK-00012](../tasks/00012-TASK.md) |
-| User, email-claim, assignment, refresh-session, authentication-authority, and coupled session contracts | [TASK-00013](../tasks/00013-TASK.md) |
-| Activation-grant generations, encrypted delivery state, complete-state comparison, and succession races | [TASK-00014](../tasks/00014-TASK.md) |
-| Purpose-separated password-reset generations, terminal append, comparison, and succession races | [TASK-00015](../tasks/00015-TASK.md) |
-| Audit evidence plus qualified `v0.3.0` cross-family due-work/claim/outcome persistence integration after the tagged package prerequisite is locked | [TASK-00016](../tasks/00016-TASK.md) |
-| Provider adapters, direct package-handler composition, scheduled discovery, recovery operation, observability, and redaction after the same prerequisite | [TICKET-00011](../tickets/00011-TICKET.md) |
-| PostgreSQL suite and complete quality-gate enforcement | [TICKET-00013](../tickets/00013-TICKET.md) |
+| Guarded PostgreSQL lifecycle, migrations, shared connection, compatibility binding, permission/role mappings and reference fences | [TASK-00012](../tasks/archive/00012-TASK.md) |
+| User, email-claim, assignment, refresh-session, authentication-authority, and coupled session contracts | [TASK-00013](../tasks/archive/00013-TASK.md) |
+| Activation-grant generations, encrypted delivery state, complete-state comparison, and succession races | [TASK-00014](../tasks/archive/00014-TASK.md) |
+| Purpose-separated password-reset generations, terminal append, comparison, and succession races | [TASK-00015](../tasks/archive/00015-TASK.md) |
+| Audit evidence plus qualified `v0.3.0` cross-family due-work/claim/outcome persistence integration after the tagged package prerequisite is locked | [TASK-00016](../tasks/archive/00016-TASK.md) |
+| Provider adapters, direct package-handler composition, scheduled discovery, recovery operation, observability, and redaction after the same prerequisite | [TICKET-00011](../tickets/archive/00011-TICKET.md) |
+| PostgreSQL suite and complete quality-gate enforcement | [TICKET-00013](../tickets/archive/00013-TICKET.md) |
 
 Every implementing TASK must test migrations from zero, exact round trips and absence behavior, known constraint
 translation, rollback, and each selected competing-write strategy. Concurrency tests use controlled independent
@@ -693,8 +693,8 @@ policy remain deferred until a provider requirement demonstrates a separate dura
 
 ## Evidence reviewed
 
-- [EPIC-00003](../epics/00003-EPIC.md), [WF-004](../wayfinder/tickets/WF-004-define-application-foundation-architecture.md),
-  [TICKET-00009](../tickets/00009-TICKET.md), and [ADR 0001](0001-application-ownership-and-orchestration.md).
+- [EPIC-00003](../epics/archive/00003-EPIC.md), [WF-004](../wayfinder/tickets/archive/WF-004-define-application-foundation-architecture.md),
+  [TICKET-00009](../tickets/archive/00009-TICKET.md), and [ADR 0001](0001-application-ownership-and-orchestration.md).
 - Locked Fight Access Control `v0.2.0` repository contracts and entities for permissions, roles, users, refresh
   sessions, activation grants, password-reset grants, and audit evidence, including package in-memory contract
   fixtures used to clarify complete-state, fence, rollback, and latest-generation behavior.
@@ -707,8 +707,8 @@ policy remain deferred until a provider requirement demonstrates a separate dura
   `DoctrineTransactionalUnitOfWork`, and deprecated `DoctrineUnitOfWork`.
 - Current `config/common/persistence.php`, which already constructs one DBAL connection and EntityManager but uses
   SQLite and has no production repository mappings; TASK-00012 owns replacing that scaffold under this decision.
-- [TASK-00012](../tasks/00012-TASK.md) through [TASK-00016](../tasks/00016-TASK.md) and
-  [TICKET-00011](../tickets/00011-TICKET.md), used to assign implementation and verification ownership.
+- [TASK-00012](../tasks/archive/00012-TASK.md) through [TASK-00016](../tasks/archive/00016-TASK.md) and
+  [TICKET-00011](../tickets/archive/00011-TICKET.md), used to assign implementation and verification ownership.
 
 ## Acceptance
 

@@ -93,7 +93,7 @@ a status read does not invent a clock-driven transition. A successfully recorded
 
 See the [issuance flow and source trace](invitation-api/README.md).
 
-Issuance retains [TASK-00037](../../planning/tasks/00037-TASK.md)'s sequencing. InvitePendingUser and AssignRoleToUser
+Issuance retains [TASK-00037](../../planning/tasks/archive/00037-TASK.md)'s sequencing. InvitePendingUser and AssignRoleToUser
 traverse configured buses and own independent transactions/events. Pending identity, seven-day hashed grant,
 encrypted recoverable delivery and user.invited audit commit first; delivery can start before assignment.
 A later failure retains the invitation and possibly sent mail. Separate confirmation audit records safe actor,
