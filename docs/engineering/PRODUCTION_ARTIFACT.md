@@ -5,7 +5,7 @@
 
 ## Build and identify
 
-Use Docker Buildx on an authorized build host. The build downloads pinned base images, locked Composer/npm
+Use Docker Buildx with the containerd image store on an authorized build host. The build downloads pinned base images, locked Composer/npm
 packages and Debian runtime updates. It needs no application secrets. The streamed Git archive is the only
 source context; no checkout mounts, ignored files, local dependencies or `.runs/` are sent. Build stages
 install tools, compile the browser bundle and run the existing OpenAPI and validation exporters. Only runtime
@@ -13,15 +13,15 @@ packages and generated application inputs reach the final image.
 
 ```sh
 ./bin/production-build "$commit" "$version" "$new_metadata_file"
-image=$(jq -r '."containerimage.config.digest"' "$new_metadata_file")
+image=$(jq -er '."image.name"' "$new_metadata_file")
 docker image inspect "$image"
 ```
 
 Use application CalVer `YYYY.MM.DD`, `.2` and up for additional releases on the same UTC date, and optional
 `-rc.N`. The convention for separately authorized Git release branches is `release/<version>`; this build
 neither requires nor creates a release branch or tag. Use a new metadata file outside the source context.
-Record the commit, target platform, the Buildx metadata (including the image manifest and config digests),
-and the image inspected by config ID. A Docker tag or branch tip is not that identity. Retain/transfer the
+Record the commit, target platform and Buildx metadata. Keep the manifest/index and config digests from
+Buildx's exporter output and inspect the loaded image by its digest. A Docker tag or branch tip is not that identity. Retain/transfer the
 same artifact for promotion; never rebind an accepted identifier to a rebuild. Base pins are in the Dockerfile;
 `/usr/share/fight/` holds the locked npm inputs, lock hashes, Composer license inventory and resolved Debian
 package versions. Debian package resolution can change between builds. The bundled font and browser third-party

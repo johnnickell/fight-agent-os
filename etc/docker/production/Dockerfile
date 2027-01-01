@@ -35,7 +35,8 @@ RUN apt-get update \
     && apt-get purge --yes --auto-remove $PHPIZE_DEPS \
     && rm -rf /var/lib/apt/lists/* /var/www/html/* \
     && mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
-    && rm "$PHP_INI_DIR/php.ini-development"
+    && rm "$PHP_INI_DIR/php.ini-development" \
+    && install -d -m 0755 /etc/fight
 COPY --from=dependencies /usr/local/lib/php/extensions/ /usr/local/lib/php/extensions/
 COPY --from=dependencies /usr/local/etc/php/conf.d/docker-php-ext-pdo_pgsql.ini /usr/local/etc/php/conf.d/
 COPY --chmod=0644 etc/docker/php/runtime-secrets.php /usr/local/etc/php/
