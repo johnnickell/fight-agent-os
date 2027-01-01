@@ -13,10 +13,9 @@ try {
         $origin = (string) getenv('APP_BROWSER_ORIGIN');
         // Validate against the same grammar before interpolating into NGINX configuration.
         new CanonicalCredentialLink($origin, '/activate');
-        $authority = substr($origin, strlen('https://'));
-        [$host, $port] = explode(':', $authority, 2) + [1 => '443'];
+        [$host, $port] = explode(':', substr($origin, strlen('https://')), 2) + [1 => '443'];
         echo strtr(file_get_contents('/etc/fight/nginx.conf'), [
-            '@AUTHORITY@' => $authority,
+            '@AUTHORITY@' => $port === '443' ? $host : $host.':'.$port,
             '@HOST@'      => $host,
             '@PORT@'      => $port
         ]);

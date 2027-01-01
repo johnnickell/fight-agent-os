@@ -42,8 +42,9 @@ cache. FPM master and application diagnostics go to stderr; NGINX does not log r
   checks packaged inputs and exits nonzero if they fail. Neither role sends mail or mutates schema on startup.
 - **NGINX:** supply only `APP_BROWSER_ORIGIN` (exact canonical HTTPS origin, same as FPM), and readable,
   read-only `/run/secrets/tls.crt` and `/run/secrets/tls.key`. Use a certificate for that origin. NGINX listens
-  on 8443 and must receive real TLS; the owner maps the origin port to that listener. It rejects wrong Host
-  and passes canonical HTTPS metadata and the transport peer to PHP, not forwarded-header assertions. Serve
+  on 8443 and must receive real TLS; the owner maps the origin port to that listener. Host must match the
+  canonical authority: omit HTTPS port 443, include any nondefault port. NGINX passes that authority, the
+  effective origin port and the transport peer to PHP, not forwarded-header assertions. Serve
   only the HTTPS listener, never FastCGI. Confirm readiness through HTTPS root and the same-origin CSRF API;
   a running process alone is not an application check.
 
@@ -60,14 +61,25 @@ secrets. See [browser request security](BROWSER_AUTH_REQUESTS.md), [tokens](ACCE
 fixed Resend HTTPS endpoint; startup does not contact it. Host/project checkout observation and local suppliers
 such as Mailpit are not requirements for hosted boot.
 
-Prepare the installation explicitly from the same image before serving requests. With the selected private
-network and app secret mount, use `--entrypoint php` for each authorized one-off operation:
+Prepare the installation explicitly from the same image on the selected private network. Use `--entrypoint php`
+for each authorized one-off, with a separate protected configuration for that command:
 
-- Database owner: `vendor/bin/doctrine-migrations migrate --no-interaction`.
-- Installation authority owner: `scripts/managed_policy.php preview --internal`, then
+- **Database owner:** run `vendor/bin/doctrine-migrations migrate --no-interaction` with only `DATABASE_URL`.
+  Mount a read-only `/run/secrets/application` JSON string map containing just that key, with a DSN for a
+  dedicated migration login. Give it schema creation/change access and ownership of the migration-managed
+  objects in the target database, not cluster-wide privileges. The database owner also grants the separate
+  app login access to the required tables and sequences, including objects created by future migrations.
+  Do not mount the FPM map or override its DSN in place; the loader still reads the rest.
+- **Installation authority owner:** run `scripts/managed_policy.php preview --internal`, then
   `scripts/managed_policy.php apply --internal` after inspecting the [managed catalog plan](MANAGED_POLICY.md).
-  Protected endpoints need the reconciled permissions; the application does not seed them at boot.
-- Application operator: `scripts/console.php` for [authorized console operations](CONSOLE_INVITATIONS.md).
+  Use a separate config with `DATABASE_URL` for catalog access, plus `APP_BROWSER_ORIGIN`,
+  `APP_ACCESS_TOKEN_CONFIG` and `APP_CSRF_MAC_KEY` for the existing composition checks. Do not supply
+  migration credentials or mail delivery secrets. Protected endpoints need the reconciled catalog;
+  the application does not seed it at boot.
+- **Application operator:** choose the exact `scripts/console.php` subcommand from the
+  [console](CONSOLE_INVITATIONS.md) or [credential recovery](CREDENTIAL_RECOVERY.md) runbook. Give that
+  command only the database permissions, settings and secrets it needs; provide provider credentials only
+  for an operation authorized to attempt delivery. Do not use the migration or FPM secret mount.
 
 These are separate invocations, not startup options. The image does not provision PostgreSQL, storage, email, DNS, front-door TLS or backups.
 Local artifact qualification is not hosted delivery, deployment or live provider verification.
