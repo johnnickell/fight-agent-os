@@ -168,8 +168,8 @@ try {
     }
     $runCommand(['php', 'scripts/guarded_test_database.php', 'check']);
     foreach ($selected === 'all' ? $scenarios : [$selected] as $scenario) {
-        $reset = true;
         $runCommand(['php', 'scripts/guarded_test_database.php', 'reset']);
+        $reset = true;
         $runCommand(['php', 'vendor/bin/doctrine-migrations', 'migrate', '--no-interaction']);
         $runCommand(['php', 'scripts/browser_smoke_seed.php']);
         // Real FPM executes public/index.php behind the separately prepared owning
