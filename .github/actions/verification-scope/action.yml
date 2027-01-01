@@ -11,6 +11,9 @@ outputs:
   smoke:
     description: Whether Frontend must also run the HTTPS journeys
     value: ${{ steps.scope.outputs.smoke }}
+  planning_only:
+    description: Whether the comparison is limited to offline Planning and whitespace
+    value: ${{ steps.scope.outputs.planning_only }}
 runs:
   using: composite
   steps:
@@ -147,13 +150,17 @@ runs:
           else error("Invalid selector report") end
         ' <<< "$report")
         IFS=$'\t' read -r selected smoke fallback planning_only <<< "$result"
-        printf 'selected=%s\nsmoke=%s\n' "$selected" "$smoke" >> "$GITHUB_OUTPUT"
+        printf 'selected=%s\nsmoke=%s\nplanning_only=%s\n' "$selected" "$smoke" "$planning_only" >> "$GITHUB_OUTPUT"
+        label=$PASS
+        if [[ "$PASS" == frontend ]]; then
+          label='Frontend native checks'
+        fi
         if [[ "$selected" == false ]]; then
-          echo "$PASS: not affected; no pass tools or checks ran."
+          echo "$label: not affected; skipping setup and checks."
         elif [[ "$fallback" == true ]]; then
-          echo "$PASS: unknown scope; running conservatively."
+          echo "$label: unknown scope; running conservatively."
         elif [[ "$PASS:$planning_only" == planning:true ]]; then
           echo 'Planning-only whitespace passed; running the owning Planning validation.'
         else
-          echo "$PASS: affected; running the owning checks."
+          echo "$label: affected; running the owning checks."
         fi

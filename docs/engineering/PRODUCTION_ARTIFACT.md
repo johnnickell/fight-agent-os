@@ -32,9 +32,10 @@ notices accompany the hashed assets; password corpus license and integrity metad
 
 The existing **Frontend pass** builds the actual production image after selected checks and fixture cleanup.
 It packages smoke-affected changes on `develop`/`main` pushes and PRs targeting those branches, and also
-packages same-repository `release/<CalVer>` PRs into those branches even when smoke is unaffected. The shared
-selector must first verify the event checkout. For PRs the source is the checked-out synthetic merge, not the
-release branch tip. Release PRs use the branch CalVer; other runs use a provisional UTC date and run ID.
+packages same-repository `release/<CalVer>` PRs into those branches even when smoke is unaffected, unless the
+shared selector marks the change planning-only. The selector must first verify the event checkout. For PRs the
+source is the checked-out synthetic merge, not the release branch tip. Only eligible release PRs with a valid
+CalVer use the branch version; the ordinary smoke-driven path uses a provisional UTC date and run ID.
 Record the run and attempt alongside CalVer and the digests. No version is accepted for promotion by building it.
 
 CI exercises the same image for both runtime roles with disposable PostgreSQL, synthetic settings and private

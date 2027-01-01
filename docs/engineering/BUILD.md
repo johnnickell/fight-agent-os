@@ -178,8 +178,9 @@ The hosted verification workflows report [**PHP pass**](../../.github/workflows/
 [**Frontend pass**](../../.github/workflows/client-checks.yml), and
 [**Planning pass**](../../.github/workflows/planning-pass.yml). GitHub’s live target-branch rules determine
 which checks are required.
-An affected job must pass its checks. An unaffected job reports `not affected` and completes successfully,
-without running the pass. A failed or missing required check blocks merge. The name and reporting app must
+Affected checks must pass. An unaffected selection reports `not affected` without running its checks.
+Frontend reports native selection separately from production packaging. A failed or missing required check blocks
+merge. The name and reporting app must
 match the requirement; a result on a different commit does not prove the candidate passed.
 
 Each job checks out GitHub's event commit with full history. A pull request must supply valid base and source SHAs,
@@ -202,7 +203,9 @@ Other PR edits also request checks.
 There is no path filter, including for drafts and PRs into temporary qualification bases.
 
 **Frontend pass** owns the only hosted smoke invocation, even when both PHP and frontend inputs change.
-Only the smoke prerequisites add native PHP/FPM, PostgreSQL, Nginx, and Mailpit to that job. The old hosted
+Only the smoke prerequisites add native PHP/FPM, PostgreSQL, Nginx, and Mailpit to that job. On approved targets,
+a same-repository `release/<CalVer>` PR can select [production packaging](PRODUCTION_ARTIFACT.md#ci-candidate-handoff)
+even if native checks are unaffected. Recognized planning-only changes never select it. The old hosted
 **Build / build** may still appear as a non-required job until retirement reaches the branch. See
 [TASK-00620](../../planning/tasks/archive/00620-TASK.md) for pilot evidence and
 [TASK-00621](../../planning/tasks/archive/00621-TASK.md) for the cutover and its verification status.
