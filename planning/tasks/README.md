@@ -39,7 +39,7 @@
 | [TASK-00426](00426-TASK.md) | Deliver the durable creation receipt and Dashboard handoff | ready-for-agent | [TICKET-00103](../tickets/00103-TICKET.md) |
 | [TASK-00445](00445-TASK.md) | Record independent managed Reviews | ready-for-agent | [TICKET-00083](../tickets/00083-TICKET.md) |
 | [TASK-00498](00498-TASK.md) | Grant and revoke Project access for Users | ready-for-agent | [TICKET-00024](../tickets/00024-TICKET.md) |
-| [TASK-00522](00522-TASK.md) | Package a runnable immutable production application | needs-info | [TICKET-00121](../tickets/00121-TICKET.md) |
+| [TASK-00522](00522-TASK.md) | Package a runnable immutable production application | done | [TICKET-00121](../tickets/00121-TICKET.md) |
 | [TASK-00523](00523-TASK.md) | Build and deliver the exact production candidate through GitHub CI | ready-for-agent | [TICKET-00121](../tickets/00121-TICKET.md) |
 | [TASK-00524](00524-TASK.md) | Run the staging application behind real HTTPS | ready-for-agent | [TICKET-00122](../tickets/00122-TICKET.md) |
 | [TASK-00525](00525-TASK.md) | Operate staging's protected services and diagnosis | ready-for-agent | [TICKET-00122](../tickets/00122-TICKET.md) |

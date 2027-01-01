@@ -9,6 +9,7 @@
 | 8 | [TASK-00086](00086-TASK.md) | Complete Wayfinder decisions and handoff readiness | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
 | 9 | [TASK-00088](00088-TASK.md) | Create and revise EPIC and TICKET artifacts | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
 | 12 | [TASK-00498](00498-TASK.md) | Grant and revoke Project access for Users | [TICKET-00024 — Register Projects and designated checkouts](../tickets/00024-TICKET.md) | ready-for-agent | — | — |
+| 21 | [TASK-00523](00523-TASK.md) | Build and deliver the exact production candidate through GitHub CI | [TICKET-00121 — Build an immutable production application artifact](../tickets/00121-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00368](00368-TASK.md) | Enroll and inspect the installation Runner | [TICKET-00093 — Operate the enrolled Runner and bounded dispatch](../tickets/00093-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00401](00401-TASK.md) | Administer the scoped starter catalog | [TICKET-00099 — Manage trusted immutable starter releases](../tickets/00099-TICKET.md) | ready-for-agent | — | — |
 
@@ -17,7 +18,6 @@
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
 | 15 | [TASK-00089](00089-TASK.md) | Create and revise implementation TASK artifacts | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | [TASK-00088](00088-TASK.md) | — |
-| 21 | [TASK-00523](00523-TASK.md) | Build and deliver the exact production candidate through GitHub CI | [TICKET-00121 — Build an immutable production application artifact](../tickets/00121-TICKET.md) | ready-for-agent | [TASK-00522](00522-TASK.md) | — |
 | 22 | [TASK-00524](00524-TASK.md) | Run the staging application behind real HTTPS | [TICKET-00122 — Operate isolated staging and production environments](../tickets/00122-TICKET.md) | ready-for-agent | [TASK-00523](00523-TASK.md) | — |
 | 23 | [TASK-00525](00525-TASK.md) | Operate staging's protected services and diagnosis | [TICKET-00122 — Operate isolated staging and production environments](../tickets/00122-TICKET.md) | ready-for-agent | [TASK-00524](00524-TASK.md) | — |
 | 25 | [TASK-00529](00529-TASK.md) | Back up and restore coherent staging state | [TICKET-00124 — Back up and restore coherent application state](../tickets/00124-TICKET.md) | ready-for-agent | [TASK-00525](00525-TASK.md), [TASK-00093](00093-TASK.md) | — |
@@ -63,7 +63,6 @@
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | Needed input or evidence | PR |
 |---|---|---|---|---|---|---|---|
-| 20 | [TASK-00522](00522-TASK.md) | Package a runnable immutable production application | [TICKET-00121 — Build an immutable production application artifact](../tickets/00121-TICKET.md) | needs-info | — | Qualify the existing real mail provider and production-safe startup composition before proving the checkout-free production artifact | — |
 | — | [TASK-00402](00402-TASK.md) | Install verified immutable starter snapshots | [TICKET-00099 — Manage trusted immutable starter releases](../tickets/00099-TICKET.md) | needs-info | [TASK-00401](00401-TASK.md) | Use the five released v1.0.0 starter templates and their immutable manifests. | — |
 <!-- /planning:board -->
 

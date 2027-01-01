@@ -97,7 +97,7 @@ owners retain their behavior; missing capabilities return to those owners rather
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00522](../tasks/00522-TASK.md) | Package a runnable immutable production application | needs-info |
+| [TASK-00522](../tasks/00522-TASK.md) | Package a runnable immutable production application | done |
 | [TASK-00523](../tasks/00523-TASK.md) | Build and deliver the exact production candidate through GitHub CI | ready-for-agent |
 <!-- /planning:children -->
 
@@ -107,7 +107,7 @@ John approved this as slice A of EPIC-00021's five-TICKET split. Source decision
 [approved map handoff](../wayfinder/archive/maps/private-production-rollout-map.md#approved-first-production-planning-handoff).
 Follow [ADR 0001](../adr/0001-application-ownership-and-orchestration.md) and
 [ADR 0004](../adr/0004-client-authority-and-runtime-state.md). At requirement approval, TASK decomposition remained
-pending; the separately approved split below now completes it. Implementation and operational acceptance remain incomplete. No build, purchase, publication or runtime effect is
+pending; the separately approved split below completes it. At the time of that decision, implementation and operational acceptance were incomplete. No build, purchase, publication or runtime effect is
 authorized by this record. EPIC-00020's priority and all existing supplier holds remain.
 
 John subsequently accepted application CalVer and `release/<version>` branches without a retained Git-tag
@@ -118,7 +118,7 @@ branch/tag, build, CI or publication operation.
 
 | Slice | Accepted TASK | Blockers | Delivered outcome |
 |---|---|---|---|
-| A | [TASK-00522 — Package a runnable immutable production application](../tasks/00522-TASK.md) | Real-mail production-startup qualification under TASK-00284 | Complete NGINX/PHP-FPM artifact, required assets/exports/corpus/licenses, exact identity, runtime configuration/state contract and real checkout-free packaged behavior |
+| A | [TASK-00522 — Package a runnable immutable production application](../tasks/00522-TASK.md) | None; real-mail startup composition qualified locally | Complete NGINX/PHP-FPM artifact, required assets/exports/corpus/licenses, exact identity, runtime configuration/state contract and real checkout-free packaged behavior |
 | B | [TASK-00523 — Build and deliver the exact production candidate through GitHub CI](../tasks/00523-TASK.md) | TASK-00522 | Existing GitHub Build integration, canonical gate and packaged probes, safe delivery, exact provenance and independently verified retrieval without rebuilding or deployment |
 
 A reuses completed frontend, corpus, validation/OpenAPI and security owners; it does not wait for TASK-00072's
@@ -127,9 +127,9 @@ push/PR filters and protects build/publication credentials; naming `release/<ver
 CalVer and exact release-to-commit/digest records require no retained Git tag. Public/private artifact visibility,
 retrieval and retention remain explicit; no new registry/account purchase or publication permission is implied.
 
-Both are unranked `chore` TASKs. TASK-00522 is now `needs-info` for the existing real-mail production-startup
-qualification; TASK-00523 remains `ready-for-agent` behind TASK-00522. Artifact construction need not wait for
-production deployment, but runnable production acceptance cannot bypass the real-provider guard. Each includes
+Both are unranked `chore` TASKs. TASK-00522 has independent local acceptance of the package and its real-provider
+startup composition. TASK-00523 remains open and owns hosted candidate build and delivery. Local acceptance is
+not deployment, public TLS or live-provider qualification. Each includes
 its direct owning-tool validation, relevant application behavior checks, full build and independent Review/QA; no standalone
 certification TASK or product-suite tests of Docker/CI/wrappers are added. Actual hosted evidence is required for
 B but does not block A's local work. TICKET-00122 and TICKET-00125 consume early artifact/runtime/identity seams;
@@ -139,7 +139,7 @@ Before allocation, checked live/archive TASK filenames across seventeen local/ca
 worktrees, including untracked files; highest observed was TASK-00521. TASK-00522/00523 are local allocations,
 not a global reservation. No existing TASK metadata, priority or qualification hold changes accompany this split.
 
-This TICKET's accepted requirements are fully decomposed, not implemented. The selected map's TASK phase is now
+At the decomposition checkpoint, this TICKET's requirements were fully decomposed but not implemented. The selected map's TASK phase is now
 complete after TICKET-00122's TASK-00524–00526, TICKET-00123's TASK-00527/00528, TICKET-00124's TASK-00529/00530 and
 TICKET-00125's subsequently accepted TASK-00532/00533; TICKET-00089's
 lifecycle/settings additions are already accepted. Work remains
