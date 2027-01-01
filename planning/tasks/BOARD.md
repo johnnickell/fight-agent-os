@@ -66,7 +66,9 @@
 | 15 | [TASK-00089](00089-TASK.md) | Create and revise implementation TASK artifacts | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | [TASK-00088](00088-TASK.md) | — |
 | 22 | [TASK-00524](00524-TASK.md) | Run the staging application behind real HTTPS | [TICKET-00122 — Operate isolated staging and production environments](../tickets/00122-TICKET.md) | ready-for-agent | [TASK-00523](00523-TASK.md) | — |
 | 23 | [TASK-00525](00525-TASK.md) | Operate staging's protected services and diagnosis | [TICKET-00122 — Operate isolated staging and production environments](../tickets/00122-TICKET.md) | ready-for-agent | [TASK-00524](00524-TASK.md) | — |
-| 25 | [TASK-00529](00529-TASK.md) | Back up and restore coherent staging state | [TICKET-00124 — Back up and restore coherent application state](../tickets/00124-TICKET.md) | ready-for-agent | [TASK-00525](00525-TASK.md), [TASK-00093](00093-TASK.md) | — |
+| 24 | [TASK-00529](00529-TASK.md) | Back up and restore coherent staging state | [TICKET-00124 — Back up and restore coherent application state](../tickets/00124-TICKET.md) | ready-for-agent | [TASK-00525](00525-TASK.md) | — |
+| 25 | [TASK-00532](00532-TASK.md) | Stage and recover an exact release candidate | [TICKET-00125 — Promote and recover an explicitly approved release](../tickets/00125-TICKET.md) | ready-for-agent | [TASK-00529](00529-TASK.md) | — |
+| 26 | [TASK-00900](00900-TASK.md) | Launch private Fight Agent OS at fight-agent.dev | [TICKET-00125 — Promote and recover an explicitly approved release](../tickets/00125-TICKET.md) | ready-for-agent | [TASK-00532](00532-TASK.md) | — |
 | 27 | [TASK-00726](00726-TASK.md) | Choose a unique project prefix in web setup | [TICKET-00029 — Deliver the registered Planning Dashboard](../tickets/00029-TICKET.md) | ready-for-agent | [TASK-00107](00107-TASK.md) | — |
 | 28 | [TASK-00727](00727-TASK.md) | Allocate project task keys and resolve them across the harness | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | [TASK-00088](00088-TASK.md), [TASK-00089](00089-TASK.md), [TASK-00726](00726-TASK.md) | — |
 | 40 | [TASK-00139](00139-TASK.md) | Start and inspect an authorized TASK from the project board | [TICKET-00032 — Start and recover TASK execution in an isolated local workspace](../tickets/00032-TICKET.md) | ready-for-agent | [TASK-00498](00498-TASK.md), [TASK-00089](00089-TASK.md) | — |
@@ -96,7 +98,6 @@
 | — | [TASK-00424](00424-TASK.md) | Register and link the exact generated checkout | [TICKET-00103 — Register the created checkout and complete the handoff](../tickets/00103-TICKET.md) | ready-for-agent | [TASK-00408](00408-TASK.md) | — |
 | — | [TASK-00426](00426-TASK.md) | Deliver the durable creation receipt and Dashboard handoff | [TICKET-00103 — Register the created checkout and complete the handoff](../tickets/00103-TICKET.md) | ready-for-agent | [TASK-00425](00425-TASK.md), [TASK-00107](00107-TASK.md) | — |
 | — | [TASK-00445](00445-TASK.md) | Record independent managed Reviews | [TICKET-00083 — Deliver managed review through verified PR handoff](../tickets/00083-TICKET.md) | ready-for-agent | [TASK-00371](00371-TASK.md) | — |
-| — | [TASK-00532](00532-TASK.md) | Stage and recover an exact release candidate | [TICKET-00125 — Promote and recover an explicitly approved release](../tickets/00125-TICKET.md) | ready-for-agent | [TASK-00529](00529-TASK.md) | — |
 
 ## Supplier contract/release needed
 
