@@ -73,12 +73,14 @@ if ! listener=$(docker port "$nginx" 8443/tcp) || [[ ! $listener =~ ^127\.0\.0\.
 fi
 request=(curl -q --noproxy '*' --silent --show-error --fail --max-time 5 --cacert "$tmp/tls.crt"
     --connect-to "candidate.test:443:$listener")
-if ! "${request[@]}" --retry 15 --retry-delay 1 --retry-connrefused "$origin/" > "$tmp/root.html"; then
-    printf 'Packaged HTTPS did not become ready (FPM=%s, NGINX=%s).\n' \
+# Retry TLS startup errors only for the readiness GET; curl resets partial output with --output.
+"${request[@]}" --retry 15 --retry-delay 1 --retry-max-time 15 --retry-all-errors \
+    --output "$tmp/root.html" "$origin/" || {
+    printf 'Packaged HTTPS did not become ready (curl exit %s, FPM=%s, NGINX=%s).\n' "$?" \
         "$(docker inspect --format '{{.State.Status}}:{{.State.ExitCode}}' "$fpm")" \
         "$(docker inspect --format '{{.State.Status}}:{{.State.ExitCode}}' "$nginx")" >&2
     exit 1
-fi
+}
 grep -q 'id="runtime-config"' "$tmp/root.html"
 asset=$(grep -Eo 'type="module" src="/build/[A-Za-z0-9._/-]+\.js"' "$tmp/root.html")
 asset=${asset#*src=\"}
