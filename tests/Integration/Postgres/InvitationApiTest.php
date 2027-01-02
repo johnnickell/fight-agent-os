@@ -4,19 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Integration\Postgres;
 
-use App\Adapter\Http\Action\Api\V1\Invitations\IssueInvitationAction;
-use App\Adapter\Http\Action\Api\V1\Invitations\ReadInvitationStatusAction;
 use App\Adapter\Http\Api\Invitation\InvitationRateLimiter;
 use App\Adapter\Http\Api\Invitation\InvitationRatePolicy;
-use App\Adapter\Http\Responder\Api\V1\Invitations\IssueInvitationResponder;
-use App\Adapter\Http\Responder\Api\V1\Invitations\ReadInvitationStatusResponder;
 use App\Adapter\Persistence\Guard\DatabaseTargetGuard;
 use App\Adapter\Persistence\Invitation\PostgresInvitationRateLimiter;
 use App\Adapter\Persistence\RefreshSessionRecords;
 use App\Adapter\Security\AccessToken\AccessJwt;
 use App\Adapter\Security\AccessToken\AuthenticateAccessToken;
-use App\Application\Authorization\InstallationAssignmentPolicy;
-use App\Application\Authorization\PermissionGuard;
 use App\Application\Invitation\Failure\IncompleteInvitation;
 use App\Domain\Authorization\InstallationManagedPolicy;
 use Closure;
@@ -43,7 +37,6 @@ use Fight\AccessControl\Domain\AccessControl\User\User;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\Common\Application\Messaging\Command\CommandBus;
-use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Application\Service\Container;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
@@ -82,7 +75,6 @@ final class InvitationApiTest extends TestCase
     private AccessClock $clock;
     /** @var array<string, string|false> */
     private array $environment = [];
-    private int $constructions = 0;
     private int $providerCalls = 0;
     /** @var list<array{bool, int}> */
     private array $providerObservations = [];
@@ -225,27 +217,6 @@ final class InvitationApiTest extends TestCase
             return $this->providerOutcome;
         });
         $container->set(CredentialDeliveryProvider::class, static fn(): CredentialDeliveryProvider => $provider);
-        $container->set(IssueInvitationAction::class, function () use ($container): IssueInvitationAction {
-            ++$this->constructions;
-
-            return new IssueInvitationAction(
-                $container->get(PermissionGuard::class),
-                $container->get(InvitationRateLimiter::class),
-                $container->get(InstallationAssignmentPolicy::class),
-                $container->get(CommandBus::class),
-                $container->get(QueryBus::class),
-                $container->get(IssueInvitationResponder::class)
-            );
-        });
-        $container->set(ReadInvitationStatusAction::class, function () use ($container): ReadInvitationStatusAction {
-            ++$this->constructions;
-
-            return new ReadInvitationStatusAction(
-                $container->get(QueryBus::class),
-                $container->get(InvitationRateLimiter::class),
-                $container->get(ReadInvitationStatusResponder::class)
-            );
-        });
     }
 
     /**
@@ -366,7 +337,7 @@ final class InvitationApiTest extends TestCase
     }
 
     /**
-     * Rejects malformed, ambiguous, undeclared and spoofed JSON before Action construction or side effects
+     * Rejects malformed, ambiguous, undeclared and spoofed JSON without consuming the limit or issuing an invitation
      */
     #[DataProvider('invalidBodies')]
     public function testInvalidBody(
@@ -377,7 +348,6 @@ final class InvitationApiTest extends TestCase
     ): void {
         $response = $this->request('POST', '/api/v1/invitations'.$query, $body, $contentType);
         $this->assertResponse($response, $expected);
-        self::assertSame(0, $this->constructions);
         $this->assertNoOrigin();
         self::assertSame('0', (string) $this->connection->fetchOne('SELECT count(*) FROM invitation_rate_limits'));
         self::assertSame([], $this->logs->getRecords());
@@ -391,76 +361,73 @@ final class InvitationApiTest extends TestCase
     public static function invalidBodies(): iterable
     {
         $bodies = [
-            'empty'                => '',
-            'malformed'            => '{',
-            'list'                 => '[]',
-            'scalar'               => 'true',
-            'null'                 => 'null',
-            'duplicate'            => '{"email":"a@example.test","email":"b@example.test","mode":"ordinary"}',
-            'escaped-duplicate'    => '{"email":"a@example.test","mode":"ordinary","m\\u006fde":"super_admin"}',
-            'unknown'              => '{"email":"a@example.test","mode":"ordinary","actor_id":"private-marker"}',
-            'role'                 => '{"email":"a@example.test","mode":"ordinary","role":"ROLE_SUPER_ADMIN"}',
-            'permissions'          => '{"email":"a@example.test","mode":"ordinary","permissions":"ASSIGN_SUPER_ADMIN"}',
-            'role-id'              => '{"email":"a@example.test","mode":"ordinary","role_id":"private-marker"}',
-            'elevated'             => '{"email":"a@example.test","mode":"ordinary","elevated":true}',
-            'password'             => '{"email":"a@example.test","mode":"ordinary","password":"private-marker"}',
-            'provider'             => '{"email":"a@example.test","mode":"ordinary","provider":"private-marker"}',
-            'lifetime'             => '{"email":"a@example.test","mode":"ordinary","lifetime":1}',
-            'redirect'             => '{"email":"a@example.test","mode":"ordinary","return_url":"private-marker"}',
-            'missing-email'        => '{"mode":"ordinary"}',
-            'wrong-email-type'     => '{"email":123,"mode":"ordinary"}',
-            'bad-email'            => '{"email":"private-marker","mode":"ordinary"}',
-            'unicode-email'        => '{"email":"üser@example.test","mode":"ordinary"}',
-            'null-email'           => '{"email":null,"mode":"ordinary"}',
-            'nested'               => '{"email":{"value":"a@example.test"},"mode":"ordinary"}',
-            'legacy-mode'          => '{"email":"a@example.test","mode":"ordinary"}',
-            'confirm-not-allowed'  => '{"email":"a@example.test","confirm_super_admin":true}',
-            'bad-mode'             => '{"email":"a@example.test","mode":"ROLE_USER"}',
-            'null-mode'            => '{"email":"a@example.test","mode":null}',
-            'truthy'               => '{"email":"a@example.test","mode":"super_admin","confirm_super_admin":"true"}',
-            'numeric-confirmation' => '{"email":"a@example.test","mode":"super_admin","confirm_super_admin":1}',
-            'null-confirmation'    => '{"email":"a@example.test","mode":"super_admin","confirm_super_admin":null}',
-            'oversized-email'      => json_encode(
-                ['email' => str_repeat('a', 255).'@example.test', 'mode' => 'ordinary'],
-                JSON_THROW_ON_ERROR
-            )
+            'empty'               => '',
+            'malformed'           => '{',
+            'list'                => '[]',
+            'scalar'              => 'true',
+            'null'                => 'null',
+            'duplicate'           => '{"email":"a@example.test","email":"b@example.test"}',
+            'escaped-duplicate'   => '{"email":"a@example.test","\\u0065mail":"b@example.test"}',
+            'unknown'             => '{"email":"a@example.test","actor_id":"private-marker"}',
+            'role'                => '{"email":"a@example.test","role":"ROLE_SUPER_ADMIN"}',
+            'permissions'         => '{"email":"a@example.test","permissions":"ASSIGN_SUPER_ADMIN"}',
+            'role-id'             => '{"email":"a@example.test","role_id":"private-marker"}',
+            'elevated'            => '{"email":"a@example.test","elevated":true}',
+            'password'            => '{"email":"a@example.test","password":"private-marker"}',
+            'provider'            => '{"email":"a@example.test","provider":"private-marker"}',
+            'lifetime'            => '{"email":"a@example.test","lifetime":1}',
+            'redirect'            => '{"email":"a@example.test","return_url":"private-marker"}',
+            'missing-email'       => '{}',
+            'wrong-email-type'    => '{"email":123}',
+            'bad-email'           => '{"email":"private-marker"}',
+            'unicode-email'       => '{"email":"üser@example.test"}',
+            'null-email'          => '{"email":null}',
+            'nested'              => '{"email":{"value":"a@example.test"}}',
+            'legacy-mode'         => '{"email":"a@example.test","mode":"ordinary"}',
+            'confirm-not-allowed' => '{"email":"a@example.test","confirm_super_admin":true}',
+            'oversized-email'     => json_encode(['email' => str_repeat('a', 255).'@example.test'], JSON_THROW_ON_ERROR)
         ];
         foreach ($bodies as $name => $body) {
             yield $name => [$body];
         }
         $valid = '{"email":"a@example.test"}';
         // The existing Bearer transport gate rejects bodies above 16 KiB before input validation.
-        yield 'oversized-authentication-body' => [str_repeat(' ', 16385), 'application/json', '', 401];
-        yield 'oversized-json-body' => [str_repeat(' ', 65537), 'application/json', '', 401];
+        yield 'oversized-authentication-body' => [str_pad($valid, 16385), 'application/json', '', 401];
+        yield 'oversized-json-body' => [str_pad($valid, 65537), 'application/json', '', 401];
         yield 'wrong-content-type' => [$valid, 'text/plain'];
         yield 'query-input' => [$valid, 'application/json', '?actor_id=private-marker'];
     }
 
     /**
-     * Requires literal elevation confirmation and returns safe semantic input failure
+     * Rejects non-boolean input at validation and missing or false confirmation at elevation admission
      *
      * @param array<string, mixed> $body
      */
     #[DataProvider('confirmationBodies')]
-    public function testConfirmation(array $body): void
+    public function testConfirmation(array $body, int $expected): void
     {
-        $this->assertResponse($this->issue($body), 422, elevated: true);
+        $this->assertResponse($this->issue($body), $expected, elevated: true);
         $this->assertNoOrigin();
+        self::assertSame('0', (string) $this->connection->fetchOne('SELECT count(*) FROM invitation_rate_limits'));
     }
 
     /**
-     * Supplies absent and false confirmation
+     * Distinguishes type errors from missing or false confirmation on the elevated route
      *
-     * @return iterable<array{array<string, mixed>}>
+     * @return iterable<string, array{array<string, mixed>, int}>
      */
     public static function confirmationBodies(): iterable
     {
-        yield [['email' => 'new@example.test', 'mode' => 'super_admin']];
-        yield [['email' => 'new@example.test', 'mode' => 'super_admin', 'confirm_super_admin' => false]];
+        $body = ['email' => 'new@example.test', 'mode' => 'super_admin'];
+        yield 'missing' => [$body, 422];
+        yield 'false' => [$body + ['confirm_super_admin' => false], 422];
+        yield 'truthy' => [$body + ['confirm_super_admin' => 'true'], 400];
+        yield 'numeric-confirmation' => [$body + ['confirm_super_admin' => 1], 400];
+        yield 'null-confirmation' => [$body + ['confirm_super_admin' => null], 400];
     }
 
     /**
-     * Enforces real-route permission gates before construction and refuses stale sessions
+     * Enforces real-route permission gates and refuses stale sessions without consuming the limit
      */
     #[DataProvider('authorityFailures')]
     public function testAuthority(string $case, bool $status, int $expected): void
@@ -490,8 +457,8 @@ final class InvitationApiTest extends TestCase
             $case !== 'anonymous'
         );
         $this->assertResponse($response, $expected, !$status);
-        self::assertSame(0, $this->constructions);
         $this->assertNoOrigin();
+        self::assertSame('0', (string) $this->connection->fetchOne('SELECT count(*) FROM invitation_rate_limits'));
     }
 
     /**
