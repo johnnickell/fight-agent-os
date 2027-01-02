@@ -42,11 +42,12 @@ From the app root, run `bash scripts/production_probe.sh OCI_INDEX_DIGEST COMMIT
 The shared probe checks its revision and version labels and compares the packaged Composer and npm lock hashes
 with the checkout before starting disposable PostgreSQL and both runtime roles. It checks the HTTPS browser
 shell and compiled script, CSRF, login validation, the packaged password corpus and Argon2id. It sends no mail.
-After the probe passes, the **Build and probe the exact production candidate** job step logs the run
-and attempt, event ref, checked-out commit, CalVer, Buildx version, OCI index, runnable manifest and platform,
-and the verified SHA-256 identities of the packaged Composer and npm lockfiles. The Buildx exporter logs the
-config digest. Use those logs and the shared selector's event evidence to verify all required results on the
-same event commit. Public CI does not publish the image, upload an archive or have access to the private package.
+Before building, **Build and probe the exact production candidate** logs the run and attempt, event and ref,
+checked-out commit, CalVer and Buildx version. After the probe passes, it logs the verified OCI index,
+runnable manifest, platform and SHA-256 identities of the packaged Composer and npm lockfiles, and reports
+probe success. The Buildx exporter logs the config digest. Use those logs and the shared selector's event
+evidence to verify all required results on the same event commit. Public CI does not publish the image,
+upload an archive or have access to the private package.
 
 ### Private publication
 

@@ -94,6 +94,11 @@ jobs:
         run: |
           commit=$(git rev-parse HEAD)
           test "$commit" = "$GITHUB_SHA"
+          printf 'Production build: %s/actions/runs/%s/attempts/%s; event=%s; ref=%s; source=%s; CalVer=%s\n' \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+            "$GITHUB_EVENT_NAME" "$GITHUB_REF" "$commit" "$VERSION"
+          docker buildx version
+
           directory=$(mktemp -d "$RUNNER_TEMP/fight-candidate.XXXXXXXX")
           trap 'rm -rf -- "$directory"' EXIT
           ./bin/production-build "$commit" "$VERSION" "$directory/buildx.json"
@@ -104,10 +109,6 @@ jobs:
           [[ "$index" = "$loaded_index" && "$manifest" =~ ^sha256:[0-9a-f]{64}$ && "$manifest" != "$index" ]]
           bash scripts/production_probe.sh "$index" "$commit" "$VERSION"
 
-          printf 'Production build: %s/actions/runs/%s/attempts/%s; event=%s; ref=%s; source=%s; CalVer=%s\n' \
-            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
-            "$GITHUB_EVENT_NAME" "$GITHUB_REF" "$commit" "$VERSION"
-          docker buildx version
           printf 'Loaded OCI index=%s; platform=%s; runnable manifest=%s\n' "$index" "$platform" "$manifest"
           printf 'Verified packaged locks (SHA-256):\n'
           sha256sum composer.lock client/package-lock.json

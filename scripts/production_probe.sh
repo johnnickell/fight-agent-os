@@ -24,7 +24,8 @@ if ! composer_lock=$(sha256sum 2>/dev/null < composer.lock) ||
 fi
 expected_locks=$(printf '%s  composer.lock\n%s  /usr/share/fight/client/package-lock.json' \
     "${composer_lock%% *}" "${client_lock%% *}")
-if ! packaged_locks=$(docker run --rm --pull never --platform "$platform" --network none --entrypoint cat \
+if ! packaged_locks=$(docker run --rm --pull never --platform "$platform" --network none \
+    --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint cat \
     "$image" /usr/share/fight/locks.sha256 2>/dev/null) || [[ $packaged_locks != "$expected_locks" ]]; then
     echo 'Candidate lock hashes are unreadable or do not match. Check the build and source checkout.' >&2
     exit 1
