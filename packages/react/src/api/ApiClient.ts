@@ -1,5 +1,5 @@
 import { apiFailure, type ApiResult } from './ApiResult.js';
-import { decodeResponse, type ResponseDecoder } from './decodeResponse.js';
+import { decodeResponse, hasExactKeys, type ResponseDecoder } from './decodeResponse.js';
 
 import type { ApiConfiguration } from '../ApiConfiguration.js';
 
@@ -183,6 +183,12 @@ export class ApiClient {
       headers.set('Content-Type', 'application/json');
       if (mutation.csrfProof) headers.set('X-CSRF-Proof', mutation.csrfProof);
     }
+    const ordinaryInvitation =
+      mutation?.method === 'POST' &&
+      path === '/invitations' &&
+      mutation.body !== null &&
+      (mutation.body.mode === 'ordinary' ||
+        (hasExactKeys(mutation.body, ['email']) && typeof mutation.body.email === 'string'));
     let response: Response;
     try {
       const init: RequestInit = {
@@ -233,7 +239,8 @@ export class ApiClient {
         envelope,
         decode,
         correlationId,
-        mutation?.successStatus ?? 200
+        mutation?.successStatus ?? 200,
+        ordinaryInvitation
       );
     } catch {
       // JSON/parser/codec exceptions can contain credentials or entire response bodies.

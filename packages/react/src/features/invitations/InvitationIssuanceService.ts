@@ -107,7 +107,7 @@ export class InvitationIssuanceService {
         // but never adopt its payload as a user/status View or automatically replay creation.
         const userId = result.ok
           ? result.value.userId
-          : (result.error.partialInvitation?.userId ?? null);
+          : (result.error.partialInvitation?.userId ?? result.error.invitationUserId ?? null);
         this.#lifecycle.invalidated(userId);
         this.#pending = false;
         if (!scope.isCurrent() || generation !== this.#generation) return { kind: 'cancelled' };

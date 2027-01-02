@@ -145,7 +145,8 @@ export function decodeResponse<T>(
   envelope: unknown,
   decode: ResponseDecoder<T>,
   correlationId: string | null,
-  successStatus: 200 | 201 = 200
+  successStatus: 200 | 201 = 200,
+  ordinaryInvitation = false
 ): ApiResult<T> {
   if (hasExactKeys(envelope, ['status', 'data'])) {
     if (status === successStatus && envelope.status === 'success') {
@@ -180,14 +181,24 @@ export function decodeResponse<T>(
   if (
     status === 503 &&
     hasExactKeys(envelope, ['status', 'message', 'data']) &&
-    envelope.status === 'error' &&
-    envelope.message ===
-      'Invitation completion is unconfirmed. Read invitation status before another operation.'
+    envelope.status === 'error'
   ) {
-    const partial = decodeInvitationPartial(envelope.data);
-    return partial
-      ? apiFailure('uncertain', correlationId, undefined, partial)
-      : apiFailure('protocol', correlationId);
+    if (
+      ordinaryInvitation &&
+      typeof envelope.message === 'string' &&
+      envelope.message.length > 0 &&
+      hasExactKeys(envelope.data, ['user_id']) &&
+      uuid(envelope.data.user_id)
+    ) {
+      return apiFailure('uncertain', correlationId, undefined, undefined, envelope.data.user_id);
+    }
+    if (
+      envelope.message ===
+      'Invitation completion is unconfirmed. Read invitation status before another operation.'
+    ) {
+      const partial = decodeInvitationPartial(envelope.data);
+      if (partial) return apiFailure('uncertain', correlationId, undefined, partial);
+    }
   }
   if (hasExactKeys(envelope, ['status', 'message']) && envelope.status === 'error') {
     if (status === 503 && envelope.message === 'Service unavailable.') {
