@@ -14,8 +14,8 @@ packages and generated application inputs reach the final image.
 
 ```sh
 ./bin/production-build "$commit" "$version" "$new_metadata_file"
-image=$(jq -er '."image.name"' "$new_metadata_file")
-docker image inspect "$image"
+index=$(jq -er '."containerimage.digest"' "$new_metadata_file")
+docker image inspect "$index"
 ```
 
 Use application CalVer `YYYY.MM.DD`, `.2` and up for additional releases on the same UTC date, and optional
@@ -38,9 +38,11 @@ source is the checked-out synthetic merge, not the release branch tip. Only elig
 CalVer use the branch version; the ordinary smoke-driven path uses a provisional UTC date and run ID.
 Record the run and attempt alongside CalVer and the digests. No version is accepted for promotion by building it.
 
-CI exercises the same image for both runtime roles with disposable PostgreSQL, synthetic settings and private
-TLS. It checks the HTTPS browser shell and compiled script, CSRF, login validation, the packaged password corpus
-and Argon2id. It sends no mail. The **Build and probe the exact production candidate** job step logs the run
+From the app root, run `bash scripts/production_probe.sh OCI_INDEX_DIGEST COMMIT CALVER` on the loaded image.
+The shared probe checks its revision and version labels and compares the packaged Composer and npm lock hashes
+with the checkout before starting disposable PostgreSQL and both runtime roles. It checks the HTTPS browser
+shell and compiled script, CSRF, login validation, the packaged password corpus and Argon2id. It sends no mail.
+After the probe passes, the **Build and probe the exact production candidate** job step logs the run
 and attempt, event ref, checked-out commit, CalVer, Buildx version, OCI index, runnable manifest and platform,
 and the verified SHA-256 identities of the packaged Composer and npm lockfiles. The Buildx exporter logs the
 config digest. Use those logs and the shared selector's event evidence to verify all required results on the
@@ -48,13 +50,10 @@ same event commit. Public CI does not publish the image, upload an archive or ha
 
 ### Private publication
 
-`johnnickell/fight-deployments` owns the manually dispatched publication workflow. It checks out the exact
-approved app SHA, calls `bin/production-build COMMIT VERSION METADATA_FILE`, and runs
-`bash scripts/production_probe.sh IMAGE` against the loaded image named by `image.name` in the Buildx metadata.
-Only after the probes pass does it publish that same image to private GHCR using the private repository's
-`GITHUB_TOKEN`. Do not grant the public app repository package access. Public CI qualifies its own build; a
-separate private build, even from the same source, is not evidence of identical bytes. The private run records
-its source, CalVer, locks, run/attempt and tested/published OCI identities separately.
+`johnnickell/fight-deployments` owns manual publication of the exact privately probed image to private GHCR.
+It records its source, CalVer, locks, run/attempt and tested/published OCI identities separately. Public CI
+qualifies its own build and has no package access. A separate build from the same source need not produce
+identical bytes.
 
 Before publication, confirm the intended private readers, retention through handoff and redistribution of the
 exact image. Review its `/usr/share/fight/` Composer and Debian inventories, `/usr/share/doc/` notices, PHP

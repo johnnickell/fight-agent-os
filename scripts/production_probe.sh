@@ -1,7 +1,35 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-image=${1:?Provide the loaded production image digest}
+if [[ $# != 3 || ! $1 =~ ^sha256:[0-9a-f]{64}$ ]]; then
+    printf 'Usage (from the app root): %s OCI_INDEX_DIGEST COMMIT CALVER\n' "$0" >&2
+    exit 2
+fi
+image=$1 commit=$2 version=$3
+if ! platform=$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image" 2>/dev/null) ||
+    ! labels=$(docker image inspect --platform "$platform" \
+        --format '{{index .Config.Labels "org.opencontainers.image.revision"}} {{index .Config.Labels "org.opencontainers.image.version"}}' \
+        "$image" 2>/dev/null); then
+    echo 'Cannot inspect the candidate by OCI index. Load the build into the local containerd image store.' >&2
+    exit 1
+fi
+if [[ $labels != "$commit $version" ]]; then
+    echo 'Candidate revision or version label does not match. Check the commit and CalVer used to build it.' >&2
+    exit 1
+fi
+if ! composer_lock=$(sha256sum 2>/dev/null < composer.lock) ||
+    ! client_lock=$(sha256sum 2>/dev/null < client/package-lock.json); then
+    echo 'Cannot hash the source locks. Run from the app root with sha256sum installed.' >&2
+    exit 1
+fi
+expected_locks=$(printf '%s  composer.lock\n%s  /usr/share/fight/client/package-lock.json' \
+    "${composer_lock%% *}" "${client_lock%% *}")
+if ! packaged_locks=$(docker run --rm --pull never --platform "$platform" --network none --entrypoint cat \
+    "$image" /usr/share/fight/locks.sha256 2>/dev/null) || [[ $packaged_locks != "$expected_locks" ]]; then
+    echo 'Candidate lock hashes are unreadable or do not match. Check the build and source checkout.' >&2
+    exit 1
+fi
+
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/fight-package.XXXXXXXX")
 network='' postgres='' fpm='' nginx=''
 cleanup() {
@@ -56,7 +84,8 @@ for ((attempt=0; attempt<40; attempt++)); do
 done
 if [[ $ready != true ]]; then echo 'Candidate PostgreSQL did not become ready.' >&2; exit 1; fi
 
-runtime=(--read-only --tmpfs '/tmp:rw,nosuid,nodev,size=64m' --cap-drop ALL --security-opt no-new-privileges --memory 512m --cpus 2)
+runtime=(--pull never --platform "$platform" --read-only --tmpfs '/tmp:rw,nosuid,nodev,size=64m'
+    --cap-drop ALL --security-opt no-new-privileges --memory 512m --cpus 2)
 if ! docker run --rm "${runtime[@]}" --network "$network" --env-file "$tmp/migration.env" \
     --entrypoint php "$image" vendor/bin/doctrine-migrations migrate --no-interaction > "$tmp/migrations.log" 2>&1; then
     echo 'Packaged database migrations failed.' >&2
