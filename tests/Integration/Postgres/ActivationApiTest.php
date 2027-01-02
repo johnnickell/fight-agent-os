@@ -16,6 +16,8 @@ use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\Cre
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryOutcome;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryProvider;
 use Fight\AccessControl\Application\AccessControl\PasswordResetGrant\Service\PasswordResetCredentialGenerator;
+use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\Command\ReconcileManagedPolicy;
+use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy;
 use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\Command\RequestPasswordReset;
 use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetCredential;
 use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetGrantRepository;
@@ -99,8 +101,10 @@ final class ActivationApiTest extends TestCase
         $container->set(CredentialDeliveryProvider::class, static fn(): CredentialDeliveryProvider => $provider);
         $this->logs = new TestHandler();
         $container->get('http.failure.logger')->setHandlers([$this->logs]);
+        $commandBus = $container->get(CommandBus::class);
+        $commandBus->execute(new ReconcileManagedPolicy($container->get(ManagedPolicy::class)));
         $this->target = UserId::generate();
-        $container->get(CommandBus::class)->execute(new InvitePendingUser(
+        $commandBus->execute(new InvitePendingUser(
             UserId::generate(),
             $this->target,
             EmailAddress::fromString('activation@example.test')

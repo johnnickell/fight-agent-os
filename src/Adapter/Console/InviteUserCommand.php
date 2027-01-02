@@ -6,10 +6,8 @@ namespace App\Adapter\Console;
 
 use App\Application\Authorization\IncompleteMembership;
 use App\Domain\Authorization\InstallationManagedPolicy;
-use App\Domain\Authorization\MembershipProgress;
-use App\Domain\Authorization\OperatorMembershipEvidence;
+use App\Domain\Authorization\MembershipState;
 use App\Domain\Invitation\Command\InviteOrdinaryUser;
-use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Domain\Value\Identifier\Uuid;
@@ -37,10 +35,8 @@ final class InviteUserCommand extends Command
     /**
      * Constructs InviteUserCommand
      */
-    public function __construct(
-        private readonly CommandBus $commandBus,
-        private readonly MembershipProgress $membershipProgress
-    ) {
+    public function __construct(private readonly CommandBus $commandBus)
+    {
         parent::__construct();
     }
 
@@ -72,19 +68,9 @@ final class InviteUserCommand extends Command
             return self::INVALID;
         }
 
+        $userId = UserId::generate();
         try {
-            $userId = UserId::generate();
-            $invocationId = Uuid::comb();
-            $this->commandBus->execute(new InviteOrdinaryUser($operator, $email, $userId, $invocationId));
-            $state = $this->membershipProgress->inspect(OperatorMembershipEvidence::membershipConfirmed(
-                $operator,
-                $userId,
-                RoleId::fromString(InstallationManagedPolicy::USER_ROLE_ID),
-                $invocationId
-            ), $email);
-            if (!$state->isComplete()) {
-                throw new IncompleteMembership($state);
-            }
+            $this->commandBus->execute(new InviteOrdinaryUser($operator, $email, $userId, Uuid::comb()));
             $output->writeln(json_encode([
                 'email'   => $email->toString(),
                 'user_id' => $userId->toString(),
@@ -92,18 +78,15 @@ final class InviteUserCommand extends Command
             ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES), OutputInterface::OUTPUT_RAW);
 
             return self::SUCCESS;
-        } catch (IncompleteMembership $failure) {
+        } catch (Throwable $failure) {
             ConsoleUserOutput::failure(
                 $error,
-                $failure->state(),
+                $failure instanceof IncompleteMembership ? $failure->state() : new MembershipState($userId),
                 $operator->operatorId()->toString(),
                 InstallationManagedPolicy::USER_ROLE_ID,
-                self::FAILURE_MESSAGE
+                self::FAILURE_MESSAGE,
+                suggestCorrection: false
             );
-
-            return self::FAILURE;
-        } catch (Throwable) {
-            $error->writeln(self::FAILURE_MESSAGE, OutputInterface::OUTPUT_RAW | OutputInterface::VERBOSITY_QUIET);
 
             return self::FAILURE;
         }

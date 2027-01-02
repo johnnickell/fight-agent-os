@@ -4,19 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Integration\Postgres;
 
-use App\Adapter\Http\Action\Api\V1\Invitations\IssueInvitationAction;
-use App\Adapter\Http\Action\Api\V1\Invitations\ReadInvitationStatusAction;
 use App\Adapter\Http\Api\Invitation\InvitationRateLimiter;
 use App\Adapter\Http\Api\Invitation\InvitationRatePolicy;
-use App\Adapter\Http\Responder\Api\V1\Invitations\IssueInvitationResponder;
-use App\Adapter\Http\Responder\Api\V1\Invitations\ReadInvitationStatusResponder;
 use App\Adapter\Persistence\Guard\DatabaseTargetGuard;
 use App\Adapter\Persistence\Invitation\PostgresInvitationRateLimiter;
 use App\Adapter\Persistence\RefreshSessionRecords;
 use App\Adapter\Security\AccessToken\AccessJwt;
 use App\Adapter\Security\AccessToken\AuthenticateAccessToken;
-use App\Application\Authorization\InstallationAssignmentPolicy;
-use App\Application\Authorization\PermissionGuard;
 use App\Application\Invitation\Failure\IncompleteInvitation;
 use App\Domain\Authorization\InstallationManagedPolicy;
 use Closure;
@@ -38,14 +32,16 @@ use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionRepository;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleRepository;
+use Fight\AccessControl\Domain\AccessControl\User\Command\InvitePendingUser;
 use Fight\AccessControl\Domain\AccessControl\User\PasswordHash;
 use Fight\AccessControl\Domain\AccessControl\User\User;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\Common\Application\Messaging\Command\CommandBus;
-use Fight\Common\Application\Messaging\Query\QueryBus;
+use Fight\Common\Application\Messaging\Command\CommandFilter;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Application\Service\Container;
+use Fight\Common\Domain\Messaging\Command\CommandMessage;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use League\OpenAPIValidation\PSR7\OperationAddress;
 use League\OpenAPIValidation\PSR7\ValidatorBuilder;
@@ -82,7 +78,6 @@ final class InvitationApiTest extends TestCase
     private AccessClock $clock;
     /** @var array<string, string|false> */
     private array $environment = [];
-    private int $constructions = 0;
     private int $providerCalls = 0;
     /** @var list<array{bool, int}> */
     private array $providerObservations = [];
@@ -225,27 +220,6 @@ final class InvitationApiTest extends TestCase
             return $this->providerOutcome;
         });
         $container->set(CredentialDeliveryProvider::class, static fn(): CredentialDeliveryProvider => $provider);
-        $container->set(IssueInvitationAction::class, function () use ($container): IssueInvitationAction {
-            ++$this->constructions;
-
-            return new IssueInvitationAction(
-                $container->get(PermissionGuard::class),
-                $container->get(InvitationRateLimiter::class),
-                $container->get(InstallationAssignmentPolicy::class),
-                $container->get(CommandBus::class),
-                $container->get(QueryBus::class),
-                $container->get(IssueInvitationResponder::class)
-            );
-        });
-        $container->set(ReadInvitationStatusAction::class, function () use ($container): ReadInvitationStatusAction {
-            ++$this->constructions;
-
-            return new ReadInvitationStatusAction(
-                $container->get(QueryBus::class),
-                $container->get(InvitationRateLimiter::class),
-                $container->get(ReadInvitationStatusResponder::class)
-            );
-        });
     }
 
     /**
@@ -267,19 +241,56 @@ final class InvitationApiTest extends TestCase
     /**
      * Confirms exact managed origin and independently committed delivery without credential exposure
      */
-    #[DataProvider('successfulModes')]
-    public function testIssuance(string $mode, string $roleId): void
+    public function testEmailOnlyInvitationIsRecorded(): void
+    {
+        $response = $this->request(
+            'POST',
+            '/api/v1/invitations',
+            '{"email":"atomic@example.test"}',
+            'application/json'
+        );
+
+        $data = $this->assertResponse($response, 201)['data'];
+        self::assertSame('recorded', $data['status']);
+        $userId = $data['user_id'];
+        self::assertSame('pending_activation', $this->connection->fetchOne('SELECT state FROM users WHERE id = ?', [
+            $userId
+        ]));
+        self::assertSame([InstallationManagedPolicy::USER_ROLE_ID], $this->connection->fetchFirstColumn(
+            'SELECT role_id FROM user_role_assignments WHERE user_id = ?',
+            [$userId]
+        ));
+        self::assertSame([[false, 1]], $this->providerObservations);
+        self::assertSame(1, (int) $this->connection->fetchOne(
+            "SELECT count(*) FROM audit_evidence WHERE subject_id = ? AND action = 'user.invited'",
+            [$userId]
+        ));
+        self::assertSame(0, (int) $this->connection->fetchOne(
+            "SELECT count(*) FROM audit_evidence WHERE subject_id = ? AND action = 'user.invitation_role_confirmed'",
+            [$userId]
+        ));
+        $status = $this->assertResponse($this->request('GET', '/api/v1/invitations/'.$userId), 200, false)['data'];
+        self::assertSame($userId, $status['user_id']);
+        self::assertSame('retry_pending', $status['status']);
+    }
+
+    /**
+     * Confirms the two managed Roles and independently committed elevation evidence
+     */
+    public function testElevatedIssuance(): void
     {
         $response = $this->issue([
             'email'               => 'NEW.User@EXAMPLE.test',
-            'mode'                => $mode,
+            'mode'                => 'super_admin',
             'confirm_super_admin' => true
         ]);
-        $data = $this->assertResponse($response, 201)['data'];
+        $data = $this->assertResponse($response, 201, elevated: true)['data'];
         self::assertSame('confirmed', $data['assignment']);
         self::assertSame('confirmed', $data['audit']);
         self::assertSame('retry_pending', $data['delivery']['status']);
-        self::assertSame([$roleId], $this->connection->fetchFirstColumn(
+        self::assertEqualsCanonicalizing([
+            InstallationManagedPolicy::USER_ROLE_ID, InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID
+        ], $this->connection->fetchFirstColumn(
             'SELECT role_id FROM user_role_assignments WHERE user_id = ?',
             [$data['user_id']]
         ));
@@ -303,7 +314,7 @@ final class InvitationApiTest extends TestCase
         ));
         $duration = (new DateTimeImmutable($grant['expires_at']))->getTimestamp() - $created->getTimestamp();
         self::assertSame(7 * 86400, $duration);
-        self::assertSame([[false, 0]], $this->providerObservations);
+        self::assertSame([[false, 1]], $this->providerObservations);
         $audit = $this->connection->fetchAllAssociative(
             'SELECT actor_id, subject_id, action, context FROM audit_evidence WHERE subject_id = ? ORDER BY action',
             [$data['user_id']]
@@ -329,18 +340,7 @@ final class InvitationApiTest extends TestCase
     }
 
     /**
-     * Supplies only the two approved managed destinations
-     *
-     * @return iterable<array{string, string}>
-     */
-    public static function successfulModes(): iterable
-    {
-        yield ['ordinary', InstallationManagedPolicy::USER_ROLE_ID];
-        yield ['super_admin', InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID];
-    }
-
-    /**
-     * Rejects malformed, ambiguous, undeclared and spoofed JSON before Action construction or side effects
+     * Rejects malformed, ambiguous, undeclared and spoofed JSON without consuming the limit or issuing an invitation
      */
     #[DataProvider('invalidBodies')]
     public function testInvalidBody(
@@ -351,7 +351,6 @@ final class InvitationApiTest extends TestCase
     ): void {
         $response = $this->request('POST', '/api/v1/invitations'.$query, $body, $contentType);
         $this->assertResponse($response, $expected);
-        self::assertSame(0, $this->constructions);
         $this->assertNoOrigin();
         self::assertSame('0', (string) $this->connection->fetchOne('SELECT count(*) FROM invitation_rate_limits'));
         self::assertSame([], $this->logs->getRecords());
@@ -365,74 +364,73 @@ final class InvitationApiTest extends TestCase
     public static function invalidBodies(): iterable
     {
         $bodies = [
-            'empty'                => '',
-            'malformed'            => '{',
-            'list'                 => '[]',
-            'scalar'               => 'true',
-            'null'                 => 'null',
-            'duplicate'            => '{"email":"a@example.test","email":"b@example.test","mode":"ordinary"}',
-            'escaped-duplicate'    => '{"email":"a@example.test","mode":"ordinary","m\\u006fde":"super_admin"}',
-            'unknown'              => '{"email":"a@example.test","mode":"ordinary","actor_id":"private-marker"}',
-            'role'                 => '{"email":"a@example.test","mode":"ordinary","role":"ROLE_SUPER_ADMIN"}',
-            'permissions'          => '{"email":"a@example.test","mode":"ordinary","permissions":"ASSIGN_SUPER_ADMIN"}',
-            'role-id'              => '{"email":"a@example.test","mode":"ordinary","role_id":"private-marker"}',
-            'elevated'             => '{"email":"a@example.test","mode":"ordinary","elevated":true}',
-            'password'             => '{"email":"a@example.test","mode":"ordinary","password":"private-marker"}',
-            'provider'             => '{"email":"a@example.test","mode":"ordinary","provider":"private-marker"}',
-            'lifetime'             => '{"email":"a@example.test","mode":"ordinary","lifetime":1}',
-            'redirect'             => '{"email":"a@example.test","mode":"ordinary","return_url":"private-marker"}',
-            'missing-email'        => '{"mode":"ordinary"}',
-            'wrong-email-type'     => '{"email":123,"mode":"ordinary"}',
-            'bad-email'            => '{"email":"private-marker","mode":"ordinary"}',
-            'unicode-email'        => '{"email":"üser@example.test","mode":"ordinary"}',
-            'null-email'           => '{"email":null,"mode":"ordinary"}',
-            'nested'               => '{"email":{"value":"a@example.test"},"mode":"ordinary"}',
-            'bad-mode'             => '{"email":"a@example.test","mode":"ROLE_USER"}',
-            'null-mode'            => '{"email":"a@example.test","mode":null}',
-            'truthy'               => '{"email":"a@example.test","mode":"super_admin","confirm_super_admin":"true"}',
-            'numeric-confirmation' => '{"email":"a@example.test","mode":"super_admin","confirm_super_admin":1}',
-            'null-confirmation'    => '{"email":"a@example.test","mode":"super_admin","confirm_super_admin":null}',
-            'oversized-email'      => json_encode(
-                ['email' => str_repeat('a', 255).'@example.test', 'mode' => 'ordinary'],
-                JSON_THROW_ON_ERROR
-            )
+            'empty'               => '',
+            'malformed'           => '{',
+            'list'                => '[]',
+            'scalar'              => 'true',
+            'null'                => 'null',
+            'duplicate'           => '{"email":"a@example.test","email":"b@example.test"}',
+            'escaped-duplicate'   => '{"email":"a@example.test","\\u0065mail":"b@example.test"}',
+            'unknown'             => '{"email":"a@example.test","actor_id":"private-marker"}',
+            'role'                => '{"email":"a@example.test","role":"ROLE_SUPER_ADMIN"}',
+            'permissions'         => '{"email":"a@example.test","permissions":"ASSIGN_SUPER_ADMIN"}',
+            'role-id'             => '{"email":"a@example.test","role_id":"private-marker"}',
+            'elevated'            => '{"email":"a@example.test","elevated":true}',
+            'password'            => '{"email":"a@example.test","password":"private-marker"}',
+            'provider'            => '{"email":"a@example.test","provider":"private-marker"}',
+            'lifetime'            => '{"email":"a@example.test","lifetime":1}',
+            'redirect'            => '{"email":"a@example.test","return_url":"private-marker"}',
+            'missing-email'       => '{}',
+            'wrong-email-type'    => '{"email":123}',
+            'bad-email'           => '{"email":"private-marker"}',
+            'unicode-email'       => '{"email":"üser@example.test"}',
+            'null-email'          => '{"email":null}',
+            'nested'              => '{"email":{"value":"a@example.test"}}',
+            'legacy-mode'         => '{"email":"a@example.test","mode":"ordinary"}',
+            'confirm-not-allowed' => '{"email":"a@example.test","confirm_super_admin":true}',
+            'oversized-email'     => json_encode(['email' => str_repeat('a', 255).'@example.test'], JSON_THROW_ON_ERROR)
         ];
         foreach ($bodies as $name => $body) {
             yield $name => [$body];
         }
-        $valid = '{"email":"a@example.test","mode":"ordinary"}';
+        $valid = '{"email":"a@example.test"}';
         // The existing Bearer transport gate rejects bodies above 16 KiB before input validation.
-        yield 'oversized-authentication-body' => [str_repeat(' ', 16385), 'application/json', '', 401];
-        yield 'oversized-json-body' => [str_repeat(' ', 65537), 'application/json', '', 401];
+        yield 'oversized-authentication-body' => [str_pad($valid, 16385), 'application/json', '', 401];
+        yield 'oversized-json-body' => [str_pad($valid, 65537), 'application/json', '', 401];
         yield 'wrong-content-type' => [$valid, 'text/plain'];
         yield 'query-input' => [$valid, 'application/json', '?actor_id=private-marker'];
     }
 
     /**
-     * Requires literal elevation confirmation and returns safe semantic input failure
+     * Rejects non-boolean input at validation and missing or false confirmation at elevation admission
      *
      * @param array<string, mixed> $body
      */
     #[DataProvider('confirmationBodies')]
-    public function testConfirmation(array $body): void
+    public function testConfirmation(array $body, int $expected): void
     {
-        $this->assertResponse($this->issue($body), 422);
+        $this->assertResponse($this->issue($body), $expected, elevated: true);
         $this->assertNoOrigin();
+        self::assertSame('0', (string) $this->connection->fetchOne('SELECT count(*) FROM invitation_rate_limits'));
     }
 
     /**
-     * Supplies absent and false confirmation
+     * Distinguishes type errors from missing or false confirmation on the elevated route
      *
-     * @return iterable<array{array<string, mixed>}>
+     * @return iterable<string, array{array<string, mixed>, int}>
      */
     public static function confirmationBodies(): iterable
     {
-        yield [['email' => 'new@example.test', 'mode' => 'super_admin']];
-        yield [['email' => 'new@example.test', 'mode' => 'super_admin', 'confirm_super_admin' => false]];
+        $body = ['email' => 'new@example.test', 'mode' => 'super_admin'];
+        yield 'missing' => [$body, 422];
+        yield 'false' => [$body + ['confirm_super_admin' => false], 422];
+        yield 'truthy' => [$body + ['confirm_super_admin' => 'true'], 400];
+        yield 'numeric-confirmation' => [$body + ['confirm_super_admin' => 1], 400];
+        yield 'null-confirmation' => [$body + ['confirm_super_admin' => null], 400];
     }
 
     /**
-     * Enforces real-route permission gates before construction and refuses stale sessions
+     * Enforces real-route permission gates and refuses stale sessions without consuming the limit
      */
     #[DataProvider('authorityFailures')]
     public function testAuthority(string $case, bool $status, int $expected): void
@@ -457,13 +455,13 @@ final class InvitationApiTest extends TestCase
         $response = $this->request(
             $status ? 'GET' : 'POST',
             $status ? '/api/v1/invitations/'.UserId::generate() : '/api/v1/invitations',
-            $status ? null : '{"email":"new@example.test","mode":"ordinary"}',
+            $status ? null : '{"email":"new@example.test"}',
             $status ? null : 'application/json',
             $case !== 'anonymous'
         );
         $this->assertResponse($response, $expected, !$status);
-        self::assertSame(0, $this->constructions);
         $this->assertNoOrigin();
+        self::assertSame('0', (string) $this->connection->fetchOne('SELECT count(*) FROM invitation_rate_limits'));
     }
 
     /**
@@ -481,7 +479,7 @@ final class InvitationApiTest extends TestCase
     }
 
     /**
-     * Refuses missing issuance permission and reports managed-policy drift without partial success
+     * Keeps issuance independent of permissions for reading and managing invitations
      */
     #[DataProvider('ordinaryPermissionCombinations')]
     public function testOrdinaryPermissionCombinations(bool $invite, bool $read, bool $manage): void
@@ -496,9 +494,7 @@ final class InvitationApiTest extends TestCase
             }
         }
         $response = $this->issue(['email' => 'ordinary@example.test', 'mode' => 'ordinary']);
-        // These protected permissions currently belong only to the exact managed Super Admin role.
-        // Removing a managed membership is policy drift, not a newly supported custom delegation.
-        $status = !$invite ? 403 : ((!$read || !$manage) ? 409 : 201);
+        $status = $invite ? 201 : 403;
         $data = $this->assertResponse($response, $status)['data'];
         if ($status !== 201) {
             $this->assertNoOrigin();
@@ -549,7 +545,7 @@ final class InvitationApiTest extends TestCase
         $response = $this->issue([
             'email' => 'elevated@example.test', 'mode' => 'super_admin', 'confirm_super_admin' => true
         ]);
-        $this->assertResponse($response, $invite && $assign ? 201 : 403);
+        $this->assertResponse($response, $invite && $assign ? 201 : 403, elevated: true);
         if (!$invite || !$assign) {
             $this->assertNoOrigin();
             self::assertSame(0, (int) $this->connection->fetchOne('SELECT count(*) FROM invitation_rate_limits'));
@@ -583,7 +579,7 @@ final class InvitationApiTest extends TestCase
             'email'               => 'new@example.test',
             'mode'                => 'super_admin',
             'confirm_super_admin' => true
-        ]), 403);
+        ]), 403, elevated: true);
         $this->assertNoOrigin();
         self::assertSame('0', (string) $this->connection->fetchOne('SELECT count(*) FROM invitation_rate_limits'));
     }
@@ -592,15 +588,15 @@ final class InvitationApiTest extends TestCase
      * Preserves invitation after assignment rollback and preserves membership after separate audit rollback
      */
     #[DataProvider('partialFailures')]
-    public function testPartialFailure(string $table, string $condition, string $assignment, string $mode): void
+    public function testPartialFailure(string $table, string $condition, string $assignment): void
     {
         $this->connection->executeStatement(
             'ALTER TABLE '.$table.' ADD CONSTRAINT invitation_api_abort CHECK ('.$condition.') NOT VALID'
         );
         $response = $this->issue([
-            'email' => 'new@example.test', 'mode' => $mode, 'confirm_super_admin' => true
+            'email' => 'new@example.test', 'mode' => 'super_admin', 'confirm_super_admin' => true
         ]);
-        $data = $this->assertResponse($response, 503)['data'];
+        $data = $this->assertResponse($response, 503, elevated: true)['data'];
         self::assertIsString($data['user_id']);
         self::assertSame($assignment, $data['assignment']);
         self::assertSame('unconfirmed', $data['audit']);
@@ -622,23 +618,20 @@ final class InvitationApiTest extends TestCase
     {
         $this->connection->executeStatement(
             "ALTER TABLE audit_evidence ADD CONSTRAINT invitation_api_abort
-                CHECK (action <> 'user.invitation_role_confirmed') NOT VALID"
+                CHECK (action <> 'user.invited') NOT VALID"
         );
         $this->loseRollbackAcknowledgement = true;
         $response = $this->issue(['email' => 'new@example.test', 'mode' => 'ordinary']);
         $data = $this->assertResponse($response, 503)['data'];
         self::assertTrue($this->container->get(TransactionalUnitOfWork::class)->isClosed());
-        self::assertSame([
-            'user_id'    => null,
-            'assignment' => 'unknown',
-            'audit'      => 'unconfirmed',
-            'delivery'   => null
-        ], $data);
-        self::assertSame(1, $this->providerCalls);
-        self::assertSame(1, (int) $this->connection->fetchOne('SELECT count(*) FROM activation_grants'));
-        self::assertSame([InstallationManagedPolicy::USER_ROLE_ID], $this->connection->fetchFirstColumn(
-            'SELECT ur.role_id FROM user_role_assignments ur JOIN users u ON u.id = ur.user_id WHERE u.email = ?',
-            ['new@example.test']
+        self::assertIsString($data['user_id']);
+        self::assertSame('unknown', $data['assignment']);
+        self::assertSame('unconfirmed', $data['audit']);
+        self::assertNull($data['delivery']);
+        $this->assertNoOrigin();
+        self::assertSame(0, (int) $this->connection->fetchOne(
+            'SELECT count(*) FROM user_role_assignments WHERE user_id = ?',
+            [$data['user_id']]
         ));
         self::assertSame(0, (int) $this->connection->fetchOne(
             "SELECT count(*) FROM audit_evidence WHERE action = 'user.invitation_role_confirmed'"
@@ -652,16 +645,50 @@ final class InvitationApiTest extends TestCase
     }
 
     /**
+     * Allows exact-ID inspection when an invitation committed but dispatch did not acknowledge success
+     */
+    public function testUncertainCommitCanBeInspectedByOriginalId(): void
+    {
+        $attempts = [];
+        $filter = $this->createStub(CommandFilter::class);
+        $filter->method('process')->willReturnCallback(static function (
+            CommandMessage $message,
+            callable $next
+        ) use (&$attempts): void {
+            $command = $message->payload();
+            if ($command instanceof InvitePendingUser) {
+                $attempts[] = $command->getUserId()->toString();
+                $next($message);
+                throw new RuntimeException('private-marker: dispatch acknowledgement lost');
+            }
+            $next($message);
+        });
+        $this->container->get('messaging.command.bus')->addFilter($filter);
+        $result = $this->assertResponse($this->issue(['email' => 'retained@example.test']), 503)['data'];
+        $id = $result['user_id'];
+        self::assertSame([$id], $attempts);
+        self::assertSame('unknown', $result['assignment']);
+        self::assertNull($result['delivery']);
+
+        $status = $this->assertResponse($this->request('GET', '/api/v1/invitations/'.$id), 200, false)['data'];
+        self::assertSame($id, $status['user_id']);
+        self::assertSame('retry_pending', $status['status']);
+        self::assertSame(1, $this->providerCalls);
+    }
+
+    /**
      * Supplies independently failing assignment and mandatory confirmation audit transactions
      *
-     * @return iterable<array{string, string, string, string}>
+     * @return iterable<array{string, string, string}>
      */
     public static function partialFailures(): iterable
     {
-        foreach (['ordinary', 'super_admin'] as $mode) {
-            yield ['user_role_assignments', 'false', 'unconfirmed', $mode];
-            yield ['audit_evidence', "action <> 'user.invitation_role_confirmed'", 'confirmed', $mode];
-        }
+        yield [
+            'user_role_assignments',
+            "role_id <> '".InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID."'",
+            'unconfirmed'
+        ];
+        yield ['audit_evidence', "action <> 'user.invitation_role_confirmed'", 'confirmed'];
     }
 
     /**
@@ -673,7 +700,9 @@ final class InvitationApiTest extends TestCase
         $this->providerOutcome = $outcome;
         $this->providerThrows = $throws;
         $data = $this->assertResponse($this->issue(['email' => 'new@example.test', 'mode' => 'ordinary']), 201)['data'];
-        self::assertSame($status, $data['delivery']['status']);
+        self::assertSame('recorded', $data['status']);
+        $statusResponse = $this->request('GET', '/api/v1/invitations/'.$data['user_id']);
+        self::assertSame($status, $this->assertResponse($statusResponse, 200, false)['data']['status']);
         self::assertSame(1, $this->providerCalls);
         self::assertSame([], $this->logs->getRecords());
     }
@@ -697,9 +726,7 @@ final class InvitationApiTest extends TestCase
     {
         $this->revokeDuringDelivery = true;
         $data = $this->assertResponse($this->issue(['email' => 'new@example.test', 'mode' => 'ordinary']), 201)['data'];
-        self::assertSame('confirmed', $data['assignment']);
-        self::assertSame('confirmed', $data['audit']);
-        self::assertSame('private_invitation', $data['delivery']['origin']);
+        self::assertSame('recorded', $data['status']);
         $this->assertResponse($this->issue(['email' => 'other@example.test', 'mode' => 'ordinary']), 401);
     }
 
@@ -714,7 +741,7 @@ final class InvitationApiTest extends TestCase
             "UPDATE roles SET name = 'ROLE_DRIFTED' WHERE id = ?",
             [InstallationManagedPolicy::USER_ROLE_ID]
         );
-        $this->assertResponse($this->issue(['email' => 'other@example.test', 'mode' => 'ordinary']), 409);
+        $this->assertResponse($this->issue(['email' => 'other@example.test', 'mode' => 'ordinary']), 503);
         self::assertSame(1, (int) $this->connection->fetchOne('SELECT count(*) FROM activation_grants'));
     }
 
@@ -736,7 +763,7 @@ final class InvitationApiTest extends TestCase
         $path = '/api/v1/invitations/'.$data['user_id'];
         $this->assertResponse($this->request('GET', $path.'?user_id=private-marker'), 400, false);
         $this->assertResponse($this->request('GET', $path, '{}', 'application/json'), 400, false);
-        $this->assertResponse($this->request('GET', $path), 200, false);
+        $status = $this->assertResponse($this->request('GET', $path), 200, false)['data'];
         $this->assertThrottled($this->request('GET', $path), 60, false);
         self::assertSame($effects, $this->invitationEffects());
 
@@ -752,7 +779,7 @@ final class InvitationApiTest extends TestCase
             201
         )['data'];
         self::assertSame(
-            $data['delivery'],
+            $status,
             $this->assertResponse($this->request('GET', $path), 200, false)['data']
         );
         self::assertSame($this->clock->now()->modify('+7 days')->getTimestamp(), (new DateTimeImmutable(
@@ -780,10 +807,9 @@ final class InvitationApiTest extends TestCase
     }
 
     /**
-     * Resolves concurrent canonical requests through separate processes after both preflight checks
+     * Resolves concurrent canonical requests released at the package command boundary
      */
-    #[DataProvider('successfulModes')]
-    public function testConcurrentCanonicalInvitations(string $mode, string $roleId): void
+    public function testConcurrentCanonicalInvitations(): void
     {
         $children = [];
         $completed = false;
@@ -805,11 +831,7 @@ final class InvitationApiTest extends TestCase
                     'operation' => 'issue',
                     'token'     => $this->token,
                     'now'       => $this->clock->now()->format(DATE_ATOM),
-                    'body'      => [
-                        'email'               => $email,
-                        'mode'                => $mode,
-                        'confirm_super_admin' => $mode === 'super_admin'
-                    ]
+                    'body'      => ['email' => $email]
                 ], JSON_THROW_ON_ERROR)."\n");
                 fflush($pipes[0]);
             }
@@ -842,7 +864,7 @@ final class InvitationApiTest extends TestCase
                 'SELECT id FROM users WHERE email = ?',
                 ['race@example.test']
             ));
-            self::assertSame([$roleId], $this->connection->fetchFirstColumn(
+            self::assertSame([InstallationManagedPolicy::USER_ROLE_ID], $this->connection->fetchFirstColumn(
                 'SELECT role_id FROM user_role_assignments WHERE user_id = ?',
                 [$issued['user_id']]
             ));
@@ -850,7 +872,7 @@ final class InvitationApiTest extends TestCase
             self::assertSame(1, (int) $this->connection->fetchOne(
                 "SELECT count(*) FROM users WHERE email = 'race@example.test'"
             ));
-            self::assertSame(1, (int) $this->connection->fetchOne(
+            self::assertSame(0, (int) $this->connection->fetchOne(
                 "SELECT count(*) FROM audit_evidence WHERE action = 'user.invitation_role_confirmed'"
             ));
             self::assertSame(1, (int) $this->connection->fetchOne(
@@ -904,9 +926,12 @@ final class InvitationApiTest extends TestCase
      */
     private function issue(array $body): ResponseInterface
     {
+        $elevated = ($body['mode'] ?? null) === 'super_admin';
+        unset($body['mode']);
+
         return $this->request(
             'POST',
-            '/api/v1/invitations',
+            $elevated ? '/api/v1/invitations/super-admin' : '/api/v1/invitations',
             json_encode($body, JSON_THROW_ON_ERROR),
             'application/json'
         );
@@ -944,8 +969,12 @@ final class InvitationApiTest extends TestCase
      *
      * @return array<string, mixed>
      */
-    private function assertResponse(ResponseInterface $response, int $status, bool $issue = true): array
-    {
+    private function assertResponse(
+        ResponseInterface $response,
+        int $status,
+        bool $issue = true,
+        bool $elevated = false
+    ): array {
         self::assertSame($status, $response->getStatusCode(), (string) $response->getBody());
         self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
         self::assertMatchesRegularExpression('/\A[a-f0-9]{32}\z/', $response->getHeaderLine('X-Correlation-ID'));
@@ -955,7 +984,11 @@ final class InvitationApiTest extends TestCase
         $openApiJson ??= Document::generate();
         (new ValidatorBuilder())->fromJson($openApiJson)->getResponseValidator()->validate(
             new OperationAddress(
-                $issue ? '/api/v1/invitations' : '/api/v1/invitations/{user_id}',
+                match (true) {
+                    $elevated => '/api/v1/invitations/super-admin',
+                    $issue => '/api/v1/invitations',
+                    default => '/api/v1/invitations/{user_id}'
+                },
                 $issue ? 'post' : 'get'
             ),
             $response

@@ -20,6 +20,8 @@ use App\Domain\Authorization\MembershipState;
 use App\Domain\Authorization\OperatorMembershipEvidence;
 use App\Domain\Authorization\TrustedOperator;
 use App\Domain\Invitation\Command\InviteOrdinaryUser;
+use App\Domain\Invitation\InvitationAttributionRepository;
+use App\Domain\Invitation\OperatorInvitationAttribution;
 use DateTimeImmutable;
 use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPermissionPlanItem;
@@ -71,7 +73,7 @@ use Tests\Support\InstallationCatalogFixture;
 final class OrdinaryInvitationTest extends TestCase
 {
     private ?UserView $user = null;
-    /** @var list<OperatorMembershipEvidence> */
+    /** @var list<OperatorMembershipEvidence|OperatorInvitationAttribution> */
     private array $evidence = [];
     /** @var list<Command> */
     private array $effects = [];
@@ -81,17 +83,23 @@ final class OrdinaryInvitationTest extends TestCase
      */
     public function testInvitation(): void
     {
-        $operation = $this->operation();
+        $operation = $this->operation(queryResult: static function ($query, $normal) {
+            self::assertInstanceOf(PreviewManagedPolicy::class, $query);
+
+            return $normal;
+        });
         $message = $this->invitation();
         $operation->execute($message);
-        self::assertCount(2, $this->effects);
+        self::assertCount(1, $this->effects);
         self::assertInstanceOf(InvitePendingUser::class, $this->effects[0]);
-        self::assertInstanceOf(AssignRoleToUser::class, $this->effects[1]);
         self::assertInstanceOf(SystemId::class, $this->effects[0]->getActorId());
-        self::assertInstanceOf(SystemId::class, $this->effects[1]->getActorId());
+        self::assertEquals($message->getUserId(), $this->effects[0]->getUserId());
+        self::assertEquals($message->getEmail(), $this->effects[0]->getEmail());
+        self::assertCount(1, $this->evidence);
+        self::assertInstanceOf(OperatorInvitationAttribution::class, $this->evidence[0]);
         self::assertSame('console:'.$message->getOperator()->operatorId(), $this->evidence[0]->actorId());
         self::assertTrue($this->evidence[0]->userId()->equals($message->getUserId()));
-        self::assertTrue($this->evidence[0]->roleId()->equals($this->effects[1]->getRoleId()));
+        self::assertSame($message->getInvocationId(), $this->evidence[0]->invocationId());
         self::assertSame($message->toArray(), InviteOrdinaryUser::fromArray($message->toArray())->toArray());
     }
 
@@ -169,21 +177,37 @@ final class OrdinaryInvitationTest extends TestCase
     }
 
     /**
-     * Inspects retained invitation state after second-step failure and supports a fresh corrective invocation
+     * Retains the original ID without inferring success after a failed package response
      */
-    public function testPartialFailureAndCorrection(): void
+    public function testUncertainInvitation(): void
     {
-        $operation = $this->operation(static function (Command $command): void {
-            if ($command instanceof AssignRoleToUser) {
-                throw new RuntimeException('SQL password=private-marker');
-            }
+        $attempts = [];
+        $operation = $this->operation(static function (Command $command) use (&$attempts): never {
+            $attempts[] = $command;
+            throw new RuntimeException('SQL password=private-marker');
+        }, queryResult: static function ($query, $normal) {
+            self::assertInstanceOf(PreviewManagedPolicy::class, $query);
+
+            return $normal;
         });
         $message = $this->invitation();
         $outcome = $this->failure($operation, $message);
+        self::assertCount(1, $attempts);
+        self::assertInstanceOf(InvitePendingUser::class, $attempts[0]);
+        self::assertSame($attempts[0]->getUserId(), $outcome->knownUserId());
         self::assertSame($message->getUserId(), $outcome->knownUserId());
-        self::assertSame('missing', $outcome->assignment());
+        self::assertSame('unknown', $outcome->assignment());
         self::assertSame('unconfirmed', $outcome->audit());
         self::assertSame([], $this->evidence);
+    }
+
+    /**
+     * Retains the independent additive role operation and its message contract
+     */
+    public function testAdditiveRoleMessage(): void
+    {
+        $message = $this->invitation();
+        $this->user = $this->view($message->getUserId());
         $invocationId = Uuid::comb();
         $role = new AddUserRole(
             $message->getOperator(),
@@ -222,8 +246,9 @@ final class OrdinaryInvitationTest extends TestCase
         $operation = $this->operation(static function (): never {
             throw new RuntimeException('private-marker');
         }, inspection: $inspection, eventDispatcher: $eventDispatcher);
-        $outcome = $this->failure($operation, $this->invitation());
-        self::assertNull($outcome->knownUserId());
+        $invitation = $this->invitation();
+        $outcome = $this->failure($operation, $invitation);
+        self::assertEquals($invitation->getUserId(), $outcome->knownUserId());
         self::assertSame('unknown', $outcome->assignment());
         $target = UserId::generate();
         $this->user = $this->view($target);
@@ -239,13 +264,16 @@ final class OrdinaryInvitationTest extends TestCase
     }
 
     /**
-     * Confirms completion from current evidence if acknowledgement of the audit commit is lost
+     * Does not infer invitation success from audit after acknowledgement is lost
      */
     public function testAuditAcknowledgementLost(): void
     {
         $commandBus = $this->operation(loseAuditAcknowledgement: true);
         $invitation = $this->invitation();
-        $commandBus->execute($invitation);
+        $outcome = $this->failure($commandBus, $invitation);
+        self::assertEquals($invitation->getUserId(), $outcome->knownUserId());
+        self::assertSame('confirmed', $outcome->assignment());
+        self::assertSame('unconfirmed', $outcome->audit());
         $commandBus->execute($this->roleAddition($invitation->getUserId()));
         self::assertCount(2, $this->evidence);
     }
@@ -269,9 +297,8 @@ final class OrdinaryInvitationTest extends TestCase
         $invite = new InviteOrdinaryUserHandler(
             $commandBus,
             $policy,
-            $inspection,
             $transactionalUnitOfWork,
-            $membershipEvidenceRepository,
+            $this->createStub(InvitationAttributionRepository::class),
             $eventDispatcher
         );
         $addRole = new AddUserRoleHandler(
@@ -379,40 +406,6 @@ final class OrdinaryInvitationTest extends TestCase
     }
 
     /**
-     * Refuses absent, transformed, active and elevated invitation outcomes
-     */
-    #[DataProvider('wrongOutcomes')]
-    public function testWrongOutcome(string $defect): void
-    {
-        $message = $this->invitation();
-        $view = $defect === 'absent' ? null : $this->view(
-            $defect === 'target' ? UserId::generate() : $message->getUserId(),
-            $defect === 'email' ? 'other@example.test' : 'new.user@example.test',
-            $defect === 'state' ? UserState::ACTIVE : UserState::PENDING_ACTIVATION,
-            $defect === 'role' ? [] : [RoleId::fromString(InstallationManagedPolicy::USER_ROLE_ID)]
-        );
-        $reads = 0;
-        $commandBus = $this->operation(null, static function ($query, $normal) use ($view, &$reads) {
-            return $query instanceof GetUserById && ++$reads === 2 ? $view : $normal;
-        });
-        $this->failure($commandBus, $message);
-        self::assertCount(2, $this->effects);
-        self::assertSame([], $this->evidence);
-    }
-
-    /**
-     * Supplies incomplete or changed outcomes
-     *
-     * @return iterable<array{string}>
-     */
-    public static function wrongOutcomes(): iterable
-    {
-        foreach (['absent', 'target', 'email', 'state', 'role'] as $defect) {
-            yield [$defect];
-        }
-    }
-
-    /**
      * Withholds confirmation evidence when the target disappears or existing membership is lost
      */
     #[DataProvider('incompleteMembership')]
@@ -493,14 +486,18 @@ final class OrdinaryInvitationTest extends TestCase
             throw new RuntimeException('SQL password=private-programmatic-marker');
         });
         $invite = new CommandTester(
-            new InviteUserCommand($operation, $this->inspection())
+            new InviteUserCommand($operation)
         );
         self::assertSame(1, $invite->execute([
             '--internal' => true,
             '--operator' => $operator,
             '--email'    => 'user@example.test'
         ]));
-        self::assertSame(InviteUserCommand::FAILURE_MESSAGE."\n", $invite->getDisplay());
+        $invitation = json_decode($invite->getDisplay(), true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame('partial_or_uncertain', $invitation['status']);
+        self::assertIsString($invitation['user_id']);
+        self::assertArrayNotHasKey('correction', $invitation);
+        self::assertStringNotContainsString('private-programmatic-marker', $invite->getDisplay());
         $this->user = $this->view($user);
         $correction = new CommandTester(
             new AddUserRoleCommand($operation, $this->inspection())
@@ -541,9 +538,8 @@ final class OrdinaryInvitationTest extends TestCase
         });
         $application = new SafeConsoleApplication();
         $application->setAutoExit(false);
-        $application->addCommand(new InviteUserCommand($commandBus, $inspection));
         $application->addCommand(new AddUserRoleCommand($commandBus, $inspection));
-        $requested = $name === 'user:invite' ? ['--email=user@example.test'] : [
+        $requested = [
             '--user='.$target->toString(), '--role='.InstallationManagedPolicy::USER_ROLE_ID
         ];
         $input = new ArgvInput(['console', $name, '--internal', '--operator='.UserId::generate(), ...$requested]);
@@ -551,11 +547,7 @@ final class OrdinaryInvitationTest extends TestCase
         self::assertSame($outcome === 'confirmed' ? 0 : 1, $application->run($input, $output));
         $text = $output->fetch();
         if ($outcome === 'unavailable') {
-            $diagnostic = match ($name) {
-                'user:invite' => InviteUserCommand::FAILURE_MESSAGE,
-                default       => AddUserRoleCommand::FAILURE_MESSAGE
-            };
-            self::assertSame($diagnostic."\n", $text);
+            self::assertSame(AddUserRoleCommand::FAILURE_MESSAGE."\n", $text);
         } else {
             $status = $outcome === 'confirmed' ? 'role_present' : 'partial_or_uncertain';
             self::assertSame($status, json_decode($text, true, flags: JSON_THROW_ON_ERROR)['status']);
@@ -572,8 +564,6 @@ final class OrdinaryInvitationTest extends TestCase
         yield ['user:role:add', 'confirmed'];
         yield ['user:role:add', 'missing'];
         yield ['user:role:add', 'unavailable'];
-        yield ['user:invite', 'missing'];
-        yield ['user:invite', 'unavailable'];
     }
 
     /**
@@ -635,6 +625,12 @@ final class OrdinaryInvitationTest extends TestCase
         )->willReturnCallback(function (OperatorMembershipEvidence $evidence): void {
             $this->evidence[] = $evidence;
         });
+        $invitationAttributionRepository = $this->createStub(InvitationAttributionRepository::class);
+        $invitationAttributionRepository->method('add')->willReturnCallback(
+            function (OperatorInvitationAttribution $evidence): void {
+                $this->evidence[] = $evidence;
+            }
+        );
         $policy = new InstallationAssignmentPolicy($queryBus, new InstallationCatalogFixture());
         $synchronousCommandBus = $this->createStub(SynchronousCommandBus::class);
         $commandBus = new CommandPipeline($synchronousCommandBus);
@@ -643,9 +639,8 @@ final class OrdinaryInvitationTest extends TestCase
         $invite = new InviteOrdinaryUserHandler(
             $commandBus,
             $policy,
-            $inspection,
             $transactionalUnitOfWork,
-            $membershipEvidenceRepository,
+            $invitationAttributionRepository,
             $eventDispatcher
         );
         $addRole = new AddUserRoleHandler(
@@ -678,7 +673,7 @@ final class OrdinaryInvitationTest extends TestCase
             }
             $this->effects[] = $command;
             if ($command instanceof InvitePendingUser) {
-                $this->user = $this->view($command->getUserId(), $command->getEmail()->toString(), roles: []);
+                $this->user = $this->view($command->getUserId(), $command->getEmail()->toString());
             } elseif ($command instanceof AssignRoleToUser) {
                 $this->user = $this->view($command->getTargetUserId(), $this->user->getEmail()->toString());
             }
@@ -701,7 +696,8 @@ final class OrdinaryInvitationTest extends TestCase
             }
             $confirmed = false;
             foreach ($this->evidence as $record) {
-                $confirmed = $confirmed || $record->invocationId()->toString() === $fact->invocationId()->toString();
+                $confirmed = $confirmed || ($record instanceof OperatorMembershipEvidence
+                    && $record->invocationId()->toString() === $fact->invocationId()->toString());
             }
 
             return new MembershipState(
@@ -739,7 +735,7 @@ final class OrdinaryInvitationTest extends TestCase
         $application = new SafeConsoleApplication();
         $application->setAutoExit(false);
         $inspection = $this->inspection();
-        $application->addCommand(new InviteUserCommand($commandBus, $inspection));
+        $application->addCommand(new InviteUserCommand($commandBus));
         $application->addCommand(new AddUserRoleCommand($commandBus, $inspection));
         $output = new BufferedOutput();
         $exit = $application->run(new ArgvInput(['console', $name, ...$arguments]), $output);
@@ -791,7 +787,6 @@ final class OrdinaryInvitationTest extends TestCase
     private function view(
         UserId $target,
         string $email = 'new.user@example.test',
-        UserState $state = UserState::PENDING_ACTIVATION,
         ?array $roles = null
     ): UserView {
         $now = new DateTimeImmutable('2026-10-14T12:00:00Z');
@@ -799,7 +794,7 @@ final class OrdinaryInvitationTest extends TestCase
         return new UserView(
             $target,
             EmailAddress::fromString($email),
-            $state,
+            UserState::PENDING_ACTIVATION,
             $roles ?? [RoleId::fromString(InstallationManagedPolicy::USER_ROLE_ID)],
             $now,
             $now

@@ -387,14 +387,14 @@ and returns an empty acknowledgement, never user/status data. Outcomes trigger a
 local directory/detail generations without adopting form/response identity. Cancel-first confirmations,
 volatile correction values, stale-response fences and no automatic mutation replay remain. No new endpoint
 or command is introduced. `InvitationIssuanceService.submit()` and `/admin/invite` now issue only canonical email plus fixed
-`mode: ordinary` through the existing API, using exact INVITE_USERS and the same sole graph. Strict issuance
+no mode field through the ordinary API, using exact INVITE_USERS and the same sole graph. Strict issuance
 validation projects only a safe target ID; partial/system/network/protocol outcomes remain unconfirmed and
 are never automatically retried. Every completion retires directory/status generations, including late work.
 Status links additionally require exact READ_USERS. See [ordinary invitations](../docs/engineering/ORDINARY_INVITATIONS.md).
 TASK-00062 mounts the separate [confirmed elevated invitation](../docs/engineering/ELEVATED_INVITATIONS.md)
 route at `/admin/invite-super-admin`, requiring both exact INVITE_USERS and ASSIGN_SUPER_ADMIN.
 The shared issuance service's explicit `submitElevated()` requires canonical-target confirmation, sends
-only fixed elevated mode/boolean confirmation and retains the same bounded uncertainty/invalidation contract.
+only email and literal boolean confirmation and retains the same bounded uncertainty/invalidation contract.
 Cancel-first warning/confirmation, terminal operator investigation and READ_USERS-only continuation add no
 browser assignment repair or standalone promotion. Independent technical Review and behavioral QA
 accepted the ordinary journey; TASK-00061 records its evidence and remaining platform limits.

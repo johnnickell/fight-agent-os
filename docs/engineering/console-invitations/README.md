@@ -2,10 +2,12 @@
 
 ![Trusted Console command flow and PostgreSQL commit boundaries](command-flow.png)
 
-[Editable diagram](command-flow.py). This view describes the existing implementation at
+[Editable diagram](command-flow.py). This historical view describes the implementation at
 `8582ddb056eb3ce8c14c4768e6027ff2599c9e71`. It shows dispatch and commit boundaries. The
 arrows trace calls and data visibility in source. Bus filters, failure output, ordinary progress
-inspection, delivery claims and exact-invitation recovery are outside the diagram.
+inspection, delivery claims and exact-invitation recovery are outside the diagram. Since TASK-00899,
+ordinary console issuance no longer performs a separate Role assignment or progress read; the
+[current runbook](../CONSOLE_INVITATIONS.md) describes its atomic package and separate attribution writes.
 
 | Step | Source trace |
 |---|---|

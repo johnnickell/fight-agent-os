@@ -838,6 +838,7 @@ final class ApiActionSecurityTest extends TestCase
             ['GET', '/documentation/openapi', 'READ_SWAGGER'],
             ['POST', '/auth/password/change', null],
             ['POST', '/invitations', 'INVITE_USERS'],
+            ['POST', '/invitations/super-admin', 'INVITE_USERS'],
             ['POST', '/invitations/{user}/retry', 'MANAGE_USER_INVITATIONS'],
             ['POST', '/invitations/{user}/resend', 'MANAGE_USER_INVITATIONS'],
             ['PATCH', '/invitations/{user}/email', 'MANAGE_USER_INVITATIONS'],

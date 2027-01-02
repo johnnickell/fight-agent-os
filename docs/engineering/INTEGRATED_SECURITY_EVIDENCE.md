@@ -8,7 +8,7 @@ coverage from filenames or aggregate suite counts. No production behavior or sup
 
 ## Common negative dimensions
 
-`ApiActionSecurityTest` challenges **all 31 protected operations** with 14 authentication profiles:
+`ApiActionSecurityTest` covers the protected operations with 14 authentication profiles:
 anonymous, cookie-only, invalid signature, revoked session, stale authentication version, pending/disabled/deleted
 user, idle/absolute expiry, missing authoritative role, wrong subject/session owner, missing session and prohibited
 JWT role/permission snapshots. Each challenge requires exact safe 401, no cookie/CORS grant, zero query dispatch,
@@ -18,8 +18,8 @@ ROLE_SUPER_ADMIN, and invitation/elevation/read/manage combinations. The **803**
 requests require exact safe 403 before dispatch/write; the **434** authentication requests do not substitute
 for the positive assertions below. Permissionless `/me` and password change correctly have no permission 403.
 
-The route inventory has **39 operations**: 31 protected and eight public. The two documentation transport
-operations are intentionally absent from generated OpenAPI paths; all other 37 reconcile. Parameters below are
+The route inventory has **40 operations**: 32 protected and eight public. The two documentation transport
+operations are intentionally absent from generated OpenAPI paths. Parameters below are
 package-generated IDs, paths relative to `/api/v1`. READ/WRITE permission names are exact, not role labels.
 
 ## Protected-operation positive matrix
@@ -30,8 +30,9 @@ package-generated IDs, paths relative to `/api/v1`. READ/WRITE permission names 
 | GET `/documentation/openapi` | READ_SWAGGER and eligible exact environment | Same method: 200 exact private document; ineligible environment 404 without contents |
 | GET `/me` | No dashboard permission | `ApiActionSecurityTest::testSafeCurrentPrincipal`: safe current identity/roles/permissions, not token snapshots |
 | POST `/auth/password/change` | Principal ownership and current proof | `PasswordChangeApiTest::testSuccessAndAllSessionInvalidation`: 200 changed, actual hash/version replacement and all sessions unusable |
-| POST `/invitations` | INVITE_USERS; elevated mode also ASSIGN_SUPER_ADMIN and confirmation | `InvitationApiTest::testIssuance`: 201 pending canonical identity, seven-day grant and exact ordinary/elevated role; independent assignment/audit result fields |
-| GET `/invitations/{user_id}` | READ_USERS | `InvitationApiTest::testIssuance`: 200 delivery matches issuance's safe projection; `InvitationRecoveryApiTest::testStatusReadPermission`: read/manage independence |
+| POST `/invitations` | INVITE_USERS | `InvitationApiTest::testEmailOnlyInvitationIsRecorded`: 201 original ID and recorded status; pending User and managed ROLE_USER |
+| POST `/invitations/super-admin` | INVITE_USERS, ASSIGN_SUPER_ADMIN, literal confirmation | `InvitationApiTest::testElevatedIssuance`: 201 pending User, both managed Roles and separate elevation evidence |
+| GET `/invitations/{user_id}` | READ_USERS | `InvitationApiTest::testElevatedIssuance`: 200 delivery matches elevation's safe projection; `InvitationRecoveryApiTest::testStatusReadPermission`: read/manage independence |
 | POST `/invitations/{user_id}/retry` | MANAGE_USER_INVITATIONS | `InvitationRecoveryApiTest::testRetry`: 200 null data, same grant/delivery/digest/expiry, revision advances; `testManageOnlyRetryWithoutDisclosure` |
 | POST `/invitations/{user_id}/resend` | MANAGE_USER_INVITATIONS | `testReplacement` resend dataset: 200 null data, fresh successor, predecessor revoked/ciphertext destroyed, assignments retained |
 | PATCH `/invitations/{user_id}/email` | MANAGE_USER_INVITATIONS | `testReplacement` email dataset: 200 null data, canonical corrected address and successor atomically committed; `testManageOnlyWriteWithoutDisclosure` |

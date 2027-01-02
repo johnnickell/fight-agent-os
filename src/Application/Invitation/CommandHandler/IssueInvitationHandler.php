@@ -6,14 +6,15 @@ namespace App\Application\Invitation\CommandHandler;
 
 use App\Application\Invitation\Failure\IncompleteInvitation;
 use App\Application\Invitation\View\InvitationIssuanceView;
+use App\Domain\Authorization\InstallationManagedPolicy;
 use App\Domain\Authorization\MembershipEvidenceRepository;
 use App\Domain\Invitation\Command\IssueInvitation;
-use App\Domain\Invitation\InvitationMode;
 use App\Domain\Invitation\InvitationRoleEvidence;
 use App\Domain\Messaging\RedactedCommandAttempt;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Query\FindInvitationDeliveryStatus;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Query\InvitationDeliveryStatusView;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\Query\CredentialDeliveryAbsent;
+use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\User\Command\AssignRoleToUser;
 use Fight\AccessControl\Domain\AccessControl\User\Command\InvitePendingUser;
 use Fight\AccessControl\Domain\AccessControl\User\Exception\DuplicateEmailException;
@@ -74,9 +75,8 @@ final readonly class IssueInvitationHandler implements CommandHandler
         $actorId = $command->getActorId();
         $userId = $command->getUserId();
         $email = $command->getEmail();
-        $mode = $command->getMode();
         try {
-            $this->issue($actorId, $userId, $email, $mode);
+            $this->issue($actorId, $userId, $email);
         } catch (Throwable $failure) {
             try {
                 $this->eventDispatcher->trigger(new CommandFailedEvent(
@@ -93,7 +93,7 @@ final readonly class IssueInvitationHandler implements CommandHandler
     /**
      * Issues the invitation and preserves the separate required membership evidence
      */
-    private function issue(UserId $actorId, UserId $userId, EmailAddress $email, InvitationMode $mode): void
+    private function issue(UserId $actorId, UserId $userId, EmailAddress $email): void
     {
         try {
             $this->commandBus->execute(new InvitePendingUser($actorId, $userId, $email));
@@ -101,32 +101,36 @@ final readonly class IssueInvitationHandler implements CommandHandler
             if ($failure instanceof StateConflict && $failure->getPrevious() instanceof DuplicateEmailException) {
                 throw new StateConflict();
             }
-            throw new IncompleteInvitation($this->inspect($userId, $email, $mode));
+            throw new IncompleteInvitation($this->inspect($userId, $email));
         }
         try {
-            $this->commandBus->execute(new AssignRoleToUser($actorId, $userId, $mode->roleId()));
+            $this->commandBus->execute(new AssignRoleToUser(
+                $actorId,
+                $userId,
+                RoleId::fromString(InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID)
+            ));
             $user = $this->findTarget($userId, $email);
             if (
                 $user === null
                 || $user->getState() !== UserState::PENDING_ACTIVATION
-                || !$this->hasExpectedMembership($user, $mode)
+                || !$this->hasExpectedMembership($user)
             ) {
                 throw new LogicException('Invitation membership is unconfirmed.');
             }
-            $evidence = InvitationRoleEvidence::confirmed($actorId, $userId, $mode);
+            $evidence = InvitationRoleEvidence::confirmed($actorId, $userId);
             $this->transactionalUnitOfWork->commitTransactional(fn() => $this->membershipEvidenceRepository->add(
                 $evidence
             ));
         } catch (Throwable) {
             // Earlier package commits can survive. Never retry or compensate an uncertain mutation.
-            throw new IncompleteInvitation($this->inspect($userId, $email, $mode));
+            throw new IncompleteInvitation($this->inspect($userId, $email));
         }
     }
 
     /**
      * Reads retained origin only when the shared transaction boundary remains usable
      */
-    private function inspect(UserId $userId, EmailAddress $email, InvitationMode $mode): InvitationIssuanceView
+    private function inspect(UserId $userId, EmailAddress $email): InvitationIssuanceView
     {
         if ($this->transactionalUnitOfWork->isClosed()) {
             return new InvitationIssuanceView(null, 'unknown', false, null);
@@ -153,7 +157,7 @@ final readonly class IssueInvitationHandler implements CommandHandler
 
         return new InvitationIssuanceView(
             $userId,
-            $this->hasExpectedMembership($user, $mode) ? 'confirmed' : 'unconfirmed',
+            $this->hasExpectedMembership($user) ? 'confirmed' : 'unconfirmed',
             false,
             $delivery
         );
@@ -173,10 +177,12 @@ final readonly class IssueInvitationHandler implements CommandHandler
     /**
      * Checks that the separate assignment established the intended exact membership
      */
-    private function hasExpectedMembership(UserView $user, InvitationMode $mode): bool
+    private function hasExpectedMembership(UserView $user): bool
     {
-        $roles = $user->getRoleIds();
+        $roles = array_map(static fn(RoleId $roleId): string => $roleId->toString(), $user->getRoleIds());
 
-        return count($roles) === 1 && $roles[0]->equals($mode->roleId());
+        return count($roles) === 2
+            && in_array(InstallationManagedPolicy::USER_ROLE_ID, $roles, true)
+            && in_array(InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID, $roles, true);
     }
 }

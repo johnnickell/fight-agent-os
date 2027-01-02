@@ -12,7 +12,6 @@ use App\Domain\Authorization\TrustedOperator;
 use App\Domain\Installation\Query\GetInstallationCapabilities;
 use App\Domain\Invitation\Command\InviteOrdinaryUser;
 use App\Domain\Invitation\Command\IssueInvitation;
-use App\Domain\Invitation\InvitationMode;
 use App\Domain\Invitation\Query\IsInvitationEmailInUse;
 use App\Domain\Messaging\RedactedCommandAttempt;
 use App\Domain\Planning\PlanningActor;
@@ -118,13 +117,12 @@ final class MessageContractTest extends TestCase
                 'invocation_id' => $invocationId->toString()
             ]
         ];
-        yield 'issue invitation' => [
-            CommandMessage::create(new IssueInvitation($operatorId, $userId, $email, InvitationMode::SUPER_ADMIN)),
+        yield 'issue elevated invitation' => [
+            CommandMessage::create(new IssueInvitation($operatorId, $userId, $email)),
             [
                 'actor_id' => $operatorId->toString(),
                 'user_id'  => $userId->toString(),
-                'email'    => 'person@example.test',
-                'mode'     => 'super_admin'
+                'email'    => 'person@example.test'
             ]
         ];
         yield 'invitation lookup' => [

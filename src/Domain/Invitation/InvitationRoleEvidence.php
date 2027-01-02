@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Invitation;
 
+use App\Domain\Authorization\InstallationManagedPolicy;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 
@@ -26,9 +27,9 @@ final readonly class InvitationRoleEvidence
     /**
      * Records current membership without claiming atomic assignment and audit
      */
-    public static function confirmed(UserId $actor, UserId $target, InvitationMode $mode): self
+    public static function confirmed(UserId $actor, UserId $target): self
     {
-        return new self($actor, $target, $mode->roleId());
+        return new self($actor, $target, RoleId::fromString(InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID));
     }
 
     /**

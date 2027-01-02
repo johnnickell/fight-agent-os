@@ -59,7 +59,7 @@ function Example({ scenario = 'ready', dark = false }: { scenario?: Scenario; da
               503
             )
           );
-        return Promise.resolve(issuanceResponse());
+        return Promise.resolve(issuanceResponse(issuanceData()));
       },
       scenario === 'forbidden'
         ? ['INVITE_USERS']

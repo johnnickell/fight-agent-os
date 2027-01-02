@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Adapter\Http\Action\Api\V1\Invitations\CorrectInvitationAction;
 use App\Adapter\Http\Action\Api\V1\Invitations\IssueInvitationAction;
+use App\Adapter\Http\Action\Api\V1\Invitations\IssueOrdinaryInvitationAction;
 use App\Adapter\Http\Action\Api\V1\Invitations\ReadInvitationStatusAction;
 use App\Adapter\Http\Action\Api\V1\Invitations\ResendInvitationAction;
 use App\Adapter\Http\Action\Api\V1\Invitations\RetryInvitationAction;
@@ -11,6 +12,7 @@ use App\Adapter\Http\Api\Invitation\InvitationRateLimiter;
 use App\Adapter\Http\Api\Invitation\InvitationRatePolicy;
 use App\Adapter\Http\Responder\Api\V1\Invitations\InvitationMutationResponder;
 use App\Adapter\Http\Responder\Api\V1\Invitations\IssueInvitationResponder;
+use App\Adapter\Http\Responder\Api\V1\Invitations\IssueOrdinaryInvitationResponder;
 use App\Adapter\Http\Responder\Api\V1\Invitations\ReadInvitationStatusResponder;
 use App\Adapter\Persistence\Invitation\PostgresInvitationRateLimiter;
 use App\Application\Authorization\InstallationAssignmentPolicy;
@@ -104,6 +106,14 @@ return static function (Container $container): void {
             $container->get(CommandBus::class),
             $container->get(QueryBus::class),
             $container->get(IssueInvitationResponder::class)
+        ));
+    $container->set(IssueOrdinaryInvitationResponder::class, static fn(Container $container) =>
+        new IssueOrdinaryInvitationResponder($container->get(JSendResponseFactory::class)));
+    $container->set(IssueOrdinaryInvitationAction::class, static fn(Container $container) =>
+        new IssueOrdinaryInvitationAction(
+            $container->get(InvitationRateLimiter::class),
+            $container->get(CommandBus::class),
+            $container->get(IssueOrdinaryInvitationResponder::class)
         ));
     $container->set(ReadInvitationStatusAction::class, static fn(Container $container): ReadInvitationStatusAction =>
         new ReadInvitationStatusAction(

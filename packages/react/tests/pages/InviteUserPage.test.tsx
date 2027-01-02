@@ -20,9 +20,9 @@ async function setup(
   const cache = authenticatedCache({ ...principal, permissions });
   caches.push(cache);
   await cache.load();
-  const submit = vi.fn<(value: string) => Promise<OrdinaryInvitationOutcome>>(() =>
-    Promise.resolve(outcome)
-  );
+  const submit = vi.fn<
+    (value: string, onLateId?: (userId: string) => void) => Promise<OrdinaryInvitationOutcome>
+  >(() => Promise.resolve(outcome));
   const page = <InviteUserPage service={{ submit }} cache={cache} />;
   const rendered = render(
     resolve ? <AccountLinksProvider resolve={resolve}>{page}</AccountLinksProvider> : page
@@ -44,7 +44,7 @@ describe('InviteUserPage', () => {
     expect(emailInput()).toHaveAttribute('maxlength', '254');
     expect(screen.getAllByRole('textbox')).toHaveLength(1);
     await submitEmail();
-    expect(d.submit).toHaveBeenCalledWith('person@example.test');
+    expect(d.submit).toHaveBeenCalledWith('person@example.test', expect.any(Function));
     expect(await screen.findByRole('heading', { name: 'Invitation accepted' })).toHaveFocus();
     expect(screen.getByText(/not proof of inbox/)).toBeVisible();
     expect(screen.getByRole('link', { name: 'View invitation status' })).toHaveAttribute(
@@ -58,7 +58,10 @@ describe('InviteUserPage', () => {
   it('submits a supported address literal by paste and keyboard for server admission', async () => {
     const d = await setup();
     await submitEmail(' Person@[IPv6:2001:db8::1] ');
-    expect(d.submit).toHaveBeenCalledExactlyOnceWith('person@[ipv6:2001:db8::1]');
+    expect(d.submit).toHaveBeenCalledExactlyOnceWith(
+      'person@[ipv6:2001:db8::1]',
+      expect.any(Function)
+    );
     expect(await screen.findByRole('heading', { name: 'Invitation accepted' })).toHaveFocus();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -141,11 +144,28 @@ describe('InviteUserPage', () => {
     expect(
       await screen.findByRole('heading', { name: 'Invitation outcome unconfirmed' })
     ).toHaveFocus();
-    expect(screen.getByText(/Some work may have committed/)).toBeVisible();
+    expect(screen.getByText(/No User ID was received/)).toBeVisible();
     expect(screen.queryByRole('link', { name: 'View invitation status' })).not.toBeInTheDocument();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Invite another user' })).not.toBeInTheDocument();
   });
+  it.each([false, true])(
+    'retains the uncertain ID and respects READ_USERS (%s)',
+    async (canRead) => {
+      const userId = crypto.randomUUID();
+      await setup(canRead ? ['INVITE_USERS', 'READ_USERS'] : ['INVITE_USERS'], {
+        kind: 'unconfirmed',
+        userId
+      });
+      await submitEmail();
+      await screen.findByRole('heading', { name: 'Invitation outcome unconfirmed' });
+      expect(screen.getByText(userId)).toBeVisible();
+      const link = screen.queryByRole('link', { name: 'View invitation status' });
+      if (canRead) expect(link).toHaveAttribute('href', expect.stringContaining(userId));
+      else expect(link).not.toBeInTheDocument();
+      expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    }
+  );
   it('suppresses duplicate submit while pending and makes email read-only', async () => {
     const pending = deferred<OrdinaryInvitationOutcome>();
     const d = await setup();

@@ -2,7 +2,7 @@
 
 `/admin/invite-super-admin` is a separate pending-invitation journey. Its complete route metadata,
 frontend authority checks and shared issuance service require **both exact INVITE_USERS and
-ASSIGN_SUPER_ADMIN**. The existing `POST /api/v1/invitations` independently resolves current server
+ASSIGN_SUPER_ADMIN**. `POST /api/v1/invitations/super-admin` independently resolves current server
 principal authority. Role names, HTML/JWT/client claims and one permission alone grant nothing.
 
 ## Confirmation and transport
@@ -15,13 +15,12 @@ installation-wide consequences, invite-only seven-day activation, actor accounta
 commits. Nothing is preselected or submitted by opening it. Cancel/Escape returns focus to Review;
 Tab stays within the dialog. Editing the target or losing authority retires that confirmation.
 
-Only a deliberate Confirm sends exactly `{email, mode: "super_admin", confirm_super_admin: true}`.
+Only a deliberate Confirm sends exactly `{email, confirm_super_admin: true}` to the separate endpoint.
 The typed service checks confirmation against the current canonical target before dispatch and checks
 fresh authority again. Missing/false/wrong-type/mismatched confirmation is not dispatched. The server
 requires literal boolean true; duplicate JSON keys are rejected. Pending duplicates are suppressed.
 There is no arbitrary actor, target ID, role/permission selection, password, provider, lifetime or
-bootstrap input. Ordinary `submit()` still sends only fixed ordinary mode; hidden fields cannot select
-elevation. `InvitationIssuanceService` owns the shared bounded transport, strict existing response
+bootstrap input. Ordinary `submit()` sends email only to `/invitations`; hidden fields cannot select elevation. `InvitationIssuanceService` owns the shared bounded transport, strict existing response
 codec and invalidation for both explicit operations; the former ordinary-only service is removed.
 
 ## Outcomes and investigation
@@ -56,15 +55,15 @@ form data; only classified safe status paths may contain the known UUID.
 
 ## Consumed backend and limits
 
-The [current API](INVITATION_API.md) uses Access Control v0.11.0
-(`6258682512e2c8d76a3fa655dd633167bd8f55b6`) and Common v1.5.1. HTTP checks both permissions,
+The [current API](INVITATION_API.md) uses Access Control v0.14.0. HTTP checks both permissions,
 explicit confirmation, the issuance budget and the shared installation assignment policy before dispatching
 an owned invitation command with a new user ID. The handler does not repeat entry authorization. An
 admitted request may finish after a concurrent revocation; the next request checks authority afresh.
 
-Origin (identity, seven-day grant, recoverable encrypted delivery and `user.invited` audit), managed role
-assignment and confirmation audit commit independently. Delivery can start before assignment. A later
-failure can leave an invitation, sent mail or membership without complete audit. An exception does not
+Origin includes the pending User, managed `ROLE_USER`, seven-day grant, recoverable encrypted delivery
+and `user.invited` audit. The separate additive assignment keeps `ROLE_USER` and adds `ROLE_SUPER_ADMIN`.
+Elevation confirmation audit commits separately. Delivery can start before elevation. A later failure can
+leave an ordinary invitation, attempted mail or membership without complete elevation evidence. An exception does not
 mean rollback. This is creation of a newly invited pending identity, **not** standalone active-user
 promotion, arbitrary role administration, demotion or bootstrap bypass.
 

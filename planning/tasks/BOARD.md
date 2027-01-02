@@ -106,7 +106,6 @@
 |---|---|---|---|---|---|---|---|
 | — | [TASK-00425](00425-TASK.md) | Initialize configuration and resolve the first database context | [TICKET-00103 — Register the created checkout and complete the handoff](../tickets/00103-TICKET.md) | needs-info | [TASK-00424](00424-TASK.md) | Choose the initial project database configuration during creation. Existing repository migration is separate. | — |
 | — | [TASK-00782](00782-TASK.md) | Patch the Agent OS standalone host PHP CLI to 8.5.14 or later | — (standalone chore) | needs-info | — | StaticPHP has yet to publish a verified patched PHP 8.5 CLI archive for Intel Macs. | [PR #673](https://github.com/johnnickell/fight-agent-os/pull/673) |
-| — | [TASK-00899](00899-TASK.md) | Adopt atomic ordinary invitations in Agent OS | [TICKET-00016 — Deliver the invitation and activation lifecycle](../tickets/archive/00016-TICKET.md) | needs-info | — | Needs a tagged, adoptable Fight AccessControl release containing PR #412; v0.13.0 does not contain it. | [PR #700](https://github.com/johnnickell/fight-agent-os/pull/700) |
 
 ## Engineering qualification needed
 

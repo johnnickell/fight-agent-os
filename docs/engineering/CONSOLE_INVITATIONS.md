@@ -1,16 +1,16 @@
 # Trusted console invitations and role correction
 
-Ordinary invitation uses two independent package business steps and a separate operator confirmation audit.
+Ordinary invitation uses one atomic package command and a separate operator attribution record.
 The existing corrective command adds an eligible role to a known user without issuing another invitation.
 Console owns local admission, input parsing and output; registered handlers own the use cases. No public
 HTTP or browser role-administration entry, permission or additional atomicity is introduced.
-See the [command flow](console-invitations/README.md) for the ownership and commit boundaries.
+The [historical command flow](console-invitations/README.md) predates atomic ordinary membership.
 
 Under the [TASK-00573 cutover](../../planning/tasks/archive/00573-TASK.md#approved-access-control-v0110-adoption),
 `user:invite` and `user:role:add` use the canonical nil `SystemId` for package commands. Package `user.invited`
-and `user.role_assigned` facts identify the system, not the shell operator. Agent OS records the operator
-separately in `user.console_role_assigned`. Shell trust and atomic invitation audit still apply; historical
-rows keep their original attribution.
+and `user.role_assigned` facts identify the system, not the shell operator. Agent OS separately attributes
+invitation in `user.console_invitation_recorded` and additive role confirmation in `user.console_role_assigned`.
+Historical rows keep their original attribution.
 
 ## Prepare the intended installation
 
@@ -41,15 +41,13 @@ Email is at most 254 ASCII bytes, contains no spaces/control characters and pass
 lowercased before dispatch. Case-equivalent identities conflict without replacing grants or resending. There is no
 role, permission, user-ID, password, provider or credential selector on invitation.
 
-Application dispatches public `InvitePendingUser`, then public `AssignRoleToUser` for the stable installed
-`ROLE_USER`. Each normal package handler owns its independent canonical DBAL transaction and normal postcommit
-events. The first commit atomically records the pending/passwordless identity, email claim, seven-day activation
-grant, encrypted recoverable delivery state and `user.invited` audit. Its delivery subscriber may attempt email
-**before assignment**. The second business commit adds `ROLE_USER` with its package audit; it cannot roll back
-the first.
+Application checks installation policy and dispatches `InvitePendingUser` once. Access Control atomically
+records the pending User, managed `ROLE_USER`, email claim, seven-day activation grant, queued delivery and
+required `user.invited` audit. After commit the delivery subscriber can attempt email. Agent OS records who
+invoked the invitation in a separate attribution transaction; it does not assign or read back the Role.
 
-Success stdout is one JSON line: canonical `email`, safe `user_id`, and `status: "invited"`. It means both business
-steps, ordinary pending-state verification and separate role evidence completed, not email arrival or activation.
+Success stdout is one JSON line: canonical `email`, safe `user_id`, and `status: "invited"`. It confirms recorded
+invitation and operator attribution, not email arrival or activation.
 Provider retryable/permanent outcomes are safe persisted state; provider exceptions are classified by the package.
 
 ## Correct existing membership without reinvitation
@@ -76,26 +74,19 @@ safe repeat: it confirms observed membership, not that this invocation necessari
 
 | Exit | Meaning |
 |---|---|
-| `0` | Requested state verified and this invocation's role confirmation audit committed |
+| `0` | Invitation and operator attribution recorded, or existing-role confirmation and its audit completed |
 | `1` | Rejection, execution failure or uncertain completion; never proof of rollback |
 | `2` | Invalid input, with fixed usage/parser diagnostic and no operation dispatch |
 
-Failure stdout is empty. If Application can inspect the intended target safely after failure, stderr is a JSON
-line with `status: "partial_or_uncertain"`, `user_id`, `role_id`, `assignment` (`"confirmed"`, `"missing"` or
-`"unknown"`), and `audit` (`"confirmed"` or `"unconfirmed"`). A failed invitation also includes an exact `correction` command for that
-known target and managed ROLE_USER. A failed correction reports state but does not recommend a rejected role.
-No target is asserted when the authoritative read fails, returns absent/wrong identity, or does not match the
-invited pending email/state: stderr instead uses a fixed failure/uncertainty diagnostic. Inspect trusted state in
-that case; absence of a target in output does **not** prove the invitation failed to commit.
+Failure stdout is empty. After admitted input, `user:invite` reports `partial_or_uncertain` with the original
+attempted `user_id` on stderr. An uncertain package outcome does not confirm membership or rollback. A later
+attribution failure can leave a fully recorded invitation without confirmed operator evidence. Keep the original
+ID and inspect it in a fresh trusted process; do not reinvite, regenerate credentials, or automatically assign
+another Role. A missing or unavailable read proves neither rollback nor success.
 
-A post-commit event exception can leave invitation or membership committed. A separate PostgreSQL connection
-reads a committed, read-only snapshot of the target, membership and exact invocation audit. This read does not
-need a usable write transaction. An exception never proves rollback. Assignment failure retains first-step audit,
-grant and delivery, even if mail was already offered. If the separate confirmation audit fails after assignment,
-membership remains. Preserve the safe output, inspect intended persisted state, correct reconciled authority if
-necessary through its owning operation, then use the existing target's corrective command in a **fresh process**.
-Never blindly reinvite, regenerate credentials or create a replacement identity. Neither a failed transaction
-nor a failed event supplies proof of the current state.
+`user:role:add` still reads its own committed target, membership and exact invocation audit on an independent
+connection. If it cannot establish retained state it returns the fixed failure diagnostic. This is not the
+invitation recovery path.
 
 Delivery recovery is independent of role correction. The package's bounded due-work runner finds the same durable
 generation after lost events, failed claims/outcomes or restart. Provider invocation occurs outside transactions.
@@ -104,14 +95,17 @@ is durable at-least-once attempts, not exactly once.
 
 ## Audit boundary and repeat semantics
 
-`user.invited` remains atomic with invitation/grant/delivery material in the first package transaction.
-The configured package handler writes `user.role_assigned` atomically with a real membership change and publishes
+`user.invited` commits with invitation, membership and delivery work. `user.console_invitation_recorded` uses
+actor `console:OPERATOR_UUID`, subject User ID and context `{invocation_id: INVOCATION_UUID}` to attribute the
+console operation. This is not a second membership confirmation. The invocation does not infer success from
+persisted audit rows after an exception.
+
+For `user:role:add`, the configured package handler writes `user.role_assigned` atomically with a real membership change and publishes
 `RoleAssignedToUser` after commit. Both use the system actor; an unchanged assignment writes neither. Agent OS
 verifies additive membership after the assignment returns, then uses a **separate audit transaction** to append
 `user.console_role_assigned`, with actor `console:OPERATOR_UUID`, subject target UUID and bounded context
 `{role_id: ROLE_UUID, result: "membership_confirmed", invocation_id: INVOCATION_UUID}`. This records an observed confirmation, not an atomic
-assignment/audit fact. Extra delivery claim/outcome bookkeeping transactions are separate too: “two steps” means
-two business transactions, not exactly two physical commits overall.
+assignment/audit fact.
 
 A crash or postcommit exception can leave membership and its package audit committed without the separate
 operator confirmation. Failed or uncertain confirmation is non-success; no automatic rollback, audit replay or
@@ -130,8 +124,8 @@ and [`AddUserRoleHandler`](../../src/Application/Authorization/CommandHandler/Ad
 the configured command bus and dispatch package commands through that same bus. The shared
 [`InstallationAssignmentPolicy`](../../src/Application/Authorization/InstallationAssignmentPolicy.php) checks current
 installation, user, role and permission references through the query bus. Console supplies typed intent, including
-the generated invitation user ID and a fresh audit invocation ID. It uses the committed snapshot to distinguish
-completed work from a dispatch that returned without executing. Package handlers retain their own transactions and
+the generated invitation User ID and a fresh audit invocation ID. The configured invitation pipeline is synchronous
+and has no silent-veto filters; do not introduce a filter that returns normally without executing invitation work. Package handlers retain their own transactions and
 events. No direct handler call, outer transaction or copy of package business policy is introduced.
 
 `config/services.php` loads all common/application modules, including lazy Console registrations, for both HTTP
@@ -145,8 +139,7 @@ intent/claim scope protects arbitrary filter rewrites. Membership confirmation r
 not proof that a void bus dispatch executed a mutation: an already-present role remains membership-idempotent.
 Throwing package dispatch failures remain non-success, including repeats. Missing new membership cannot be reported as
 success. Queries must still return matching identities and exact desired policy definitions, not merely an empty
-unchanged plan. No authenticated HTTP or Agent assignment endpoint exists; never forward raw messages
-from those entries. Trusted machine/process access remains the CLI boundary; future managed Agent CLI
+unchanged plan. Never forward raw messages from HTTP or Agent entries. Trusted machine/process access remains the CLI boundary; future managed Agent CLI
 exclusion is not implemented by service registration.
 
 The supported installation writer supplies only `InstallationManagedPolicy::create()` via the shipped
