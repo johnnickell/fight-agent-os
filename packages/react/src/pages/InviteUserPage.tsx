@@ -124,7 +124,8 @@ export default function InviteUserPage({
                       The invitation may have been recorded. Do not submit it again.{' '}
                       {target ? (
                         <>
-                          Ask an authorized operator to inspect User ID <code>{target}</code>.
+                          Ask an authorized operator to inspect User ID{' '}
+                          <code className="text-reset">{target}</code>.
                         </>
                       ) : (
                         <>
