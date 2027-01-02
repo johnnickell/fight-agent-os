@@ -51,6 +51,8 @@ export type ApiFailure = Readonly<{
     /** Untrusted bounded validation detail; only a feature with a matching public schema may display it */
     fields?: Readonly<Record<string, readonly string[]>>;
     partialInvitation?: InvitationPartial;
+    /** Original ID from an uncertain invitation; it grants no inspection or retry authority. */
+    invitationUserId?: string;
   }>;
 }>;
 
@@ -64,7 +66,8 @@ export function apiFailure(
   kind: ApiFailureKind,
   correlationId: string | null = null,
   fields?: Readonly<Record<string, readonly string[]>>,
-  partialInvitation?: InvitationPartial
+  partialInvitation?: InvitationPartial,
+  invitationUserId?: string
 ): ApiFailure {
   return Object.freeze({
     ok: false,
@@ -72,7 +75,8 @@ export function apiFailure(
       kind,
       correlationId,
       ...(fields ? { fields } : {}),
-      ...(partialInvitation ? { partialInvitation } : {})
+      ...(partialInvitation ? { partialInvitation } : {}),
+      ...(invitationUserId === undefined ? {} : { invitationUserId })
     })
   });
 }

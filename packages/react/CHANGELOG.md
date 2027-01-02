@@ -4,6 +4,8 @@
 
 - Activation confirms the account was activated and offers a Continue link to the host’s home destination.
   Sign-in and session restoration confirm the outcome without making claims about host features or permissions.
+- An uncertain ordinary invitation can return the original User ID as `error.invitationUserId` alongside
+  the correlation ID. Use the ID for authorized inspection; do not submit the invitation again.
 
 ## 0.4.0
 

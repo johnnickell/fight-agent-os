@@ -236,8 +236,10 @@ describe('InvitationIssuanceService', () => {
       userId: null
     });
   });
-  it('projects partial uncertainty to safe ID only, with no success or retry claim', async () => {
-    const data = { ...issuanceData(), assignment: 'unconfirmed', audit: 'unconfirmed' };
+  it.each([
+    { ...issuanceData(), assignment: 'unconfirmed', audit: 'unconfirmed' },
+    { user_id: crypto.randomUUID() }
+  ])('projects uncertainty to safe ID only, with no success or retry claim (%#)', async (data) => {
     const d = await setup(
       vi.fn(() =>
         Promise.resolve(

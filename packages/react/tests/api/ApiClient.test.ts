@@ -1,5 +1,9 @@
-import { apiFailure } from '@fight-systems/react-foundation/account';
-import { decodeCsrfProof } from '@fight-systems/react-foundation/account';
+import {
+  apiFailure,
+  createAccountSession,
+  decodeCsrfProof,
+  MemoryAccessToken
+} from '@fight-systems/react-foundation/account';
 import {
   configuration,
   correlationId,
@@ -9,13 +13,93 @@ import {
   jsonResponse
 } from '@fixtures/apiFixtures';
 import { ApiClient, type ApiTransport } from '@fixtures/transport';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
+
+import type { ApiFailure } from '@fight-systems/react-foundation/account';
 
 function setup(response = jsonResponse()) {
   const fetch = vi.fn<ApiTransport>().mockResolvedValue(response);
   const client = new ApiClient(configuration, { fetch });
   return { client, fetch };
 }
+
+describe('ordinary invitation transport', () => {
+  const symfonyError = (data: unknown) => ({
+    status: 'error',
+    message: 'The invitation outcome is uncertain. Inspect the original invitation.',
+    data
+  });
+
+  async function issue(path = '/invitations') {
+    vi.spyOn(MemoryAccessToken.prototype, 'getAccessToken').mockReturnValue('synthetic.token');
+    const { transport, coordinator, authority } = createAccountSession(configuration, () => ({
+      clear: vi.fn(),
+      dispose: vi.fn()
+    }));
+    try {
+      return await transport.mutate(
+        'POST',
+        path,
+        { email: 'invitee@example.test', mode: 'ordinary' },
+        () => null,
+        201
+      );
+    } finally {
+      coordinator.dispose();
+      authority.dispose();
+    }
+  }
+
+  it('retains the original ID from a Symfony 503 without retrying or disclosing the payload', async () => {
+    const userId = crypto.randomUUID();
+    const fetch = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(jsonResponse(symfonyError({ user_id: userId }), 503));
+
+    expectTypeOf<ApiFailure['error']['invitationUserId']>().toEqualTypeOf<string | undefined>();
+    expect(await issue()).toStrictEqual({
+      ok: false,
+      error: { kind: 'uncertain', correlationId, invitationUserId: userId }
+    });
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(
+      '/api/v1/invitations',
+      expect.objectContaining({ method: 'POST' })
+    );
+  });
+
+  it.each([
+    { name: 'an invalid ID', path: '/invitations', data: { user_id: 'not-a-uuid' } },
+    {
+      name: 'additional data',
+      path: '/invitations',
+      data: { user_id: crypto.randomUUID(), extra: 'not part of the contract' }
+    },
+    { name: 'an unrelated endpoint', path: '/roles', data: { user_id: crypto.randomUUID() } }
+  ])('returns no invitation ID for $name', async ({ path, data }) => {
+    const fetch = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(jsonResponse(symfonyError(data), 503));
+
+    expect(await issue(path)).toStrictEqual(apiFailure('protocol', correlationId));
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it('does not treat a generic 503 on the invitation endpoint as invitation uncertainty', async () => {
+    const fetch = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(jsonResponse({ status: 'error', message: 'Service unavailable.' }, 503));
+
+    expect(await issue()).toStrictEqual(apiFailure('unavailable', correlationId));
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it('returns no invitation ID when the response is missing', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('No response'));
+
+    expect(await issue()).toStrictEqual(apiFailure('network'));
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+});
 
 // Future protected operations below exercise the shared transport only, not a server endpoint.
 describe('shared API transport', () => {
