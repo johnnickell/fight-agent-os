@@ -1,12 +1,6 @@
 # TASK Board
 
 <!-- planning:board -->
-## Active Work
-
-| Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
-|---|---|---|---|---|---|---|
-| — | [TASK-00899](00899-TASK.md) | Adopt atomic ordinary invitations in Agent OS | [TICKET-00016 — Deliver the invitation and activation lifecycle](../tickets/archive/00016-TICKET.md) | in-progress | — | [PR #700](https://github.com/johnnickell/fight-agent-os/pull/700) |
-
 ## Ready Frontier
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
