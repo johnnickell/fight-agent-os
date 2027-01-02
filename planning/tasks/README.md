@@ -98,4 +98,6 @@
 | [TASK-00897](00897-TASK.md) | Share the known-policy invitation preview fixture | ready-for-agent | — |
 | [TASK-00898](00898-TASK.md) | Trim repeated descriptions from four test class docblocks | ready-for-agent | — |
 | [TASK-00899](00899-TASK.md) | Adopt atomic ordinary invitations in Agent OS | in-progress | [TICKET-00016](../tickets/archive/00016-TICKET.md) |
+| [TASK-00900](00900-TASK.md) | Launch private Fight Agent OS at fight-agent.dev | ready-for-agent | [TICKET-00125](../tickets/00125-TICKET.md) |
+| [TASK-00902](00902-TASK.md) | Preserve the original User ID on uncertain invitations in React Foundation | ready-for-agent | — |
 <!-- /planning:records -->
