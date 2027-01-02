@@ -50,7 +50,8 @@ async function mount(response?: Response | Promise<Response>) {
           permissions: ['INVITE_USERS', 'ASSIGN_SUPER_ADMIN', 'READ_USERS']
         })
       );
-    if (url.endsWith('/invitations')) return Promise.resolve(response ?? issuanceResponse(data));
+    if (url.endsWith('/invitations/super-admin'))
+      return Promise.resolve(response ?? issuanceResponse(data));
     if (url.includes('/users/')) return detail.promise;
     throw new Error('Unexpected application request');
   });
@@ -89,11 +90,10 @@ it('uses the sole graph and retires pending directory detail and known-target in
   expect(notified).toHaveBeenCalledOnce();
   d.detail.resolve(jsonResponse(directoryUser({ user_id: d.data.user_id })));
   expect(await stale).toMatchObject({ ok: false, error: { kind: 'cancelled' } });
-  const calls = d.fetch.mock.calls.filter(([url]) => url.endsWith('/invitations'));
+  const calls = d.fetch.mock.calls.filter(([url]) => url.endsWith('/invitations/super-admin'));
   expect(calls).toHaveLength(1);
   expect(JSON.parse(calls[0]![1]!.body as string)).toEqual({
     email: 'elevated@example.test',
-    mode: 'super_admin',
     confirm_super_admin: true
   });
   stop();
@@ -134,7 +134,9 @@ it.each(['late response', 'lost response'] as const)(
       screen.queryByRole('button', { name: /invitation|resend|retry/i })
     ).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Read invitation status' })).not.toBeInTheDocument();
-    expect(d.fetch.mock.calls.filter(([url]) => url.endsWith('/invitations'))).toHaveLength(1);
+    expect(
+      d.fetch.mock.calls.filter(([url]) => url.endsWith('/invitations/super-admin'))
+    ).toHaveLength(1);
   }
 );
 it('discards injected credential, provider, SQL and stack fields from uncertain browser state and never stores or logs input', async () => {
@@ -165,5 +167,7 @@ it('discards injected credential, provider, SQL and stack fields from uncertain 
     expect(document.body.textContent).not.toContain(marker);
   expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   for (const spy of [setItem, push, replace, log, warn, error]) expect(spy).not.toHaveBeenCalled();
-  expect(d.fetch.mock.calls.filter(([url]) => url.endsWith('/invitations'))).toHaveLength(1);
+  expect(
+    d.fetch.mock.calls.filter(([url]) => url.endsWith('/invitations/super-admin'))
+  ).toHaveLength(1);
 });

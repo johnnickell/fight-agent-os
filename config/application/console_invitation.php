@@ -29,6 +29,7 @@ use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Application\AccessControl\User\CommandHandler\InvitePendingUserHandler;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepository;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidenceRepository;
+use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionRepository;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleRepository;
 use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
@@ -50,7 +51,9 @@ return static function (Container $container): void {
             $container->get(InvitationDeliveryCipher::class),
             $container->get(Clock::class),
             $container->get(EventDispatcher::class),
-            $container->get(AuditEvidenceRepository::class)
+            $container->get(AuditEvidenceRepository::class),
+            $container->get(ManagedPolicy::class),
+            $container->get(RoleRepository::class)
         ));
     $container->set('authorization.inspection.connection', static fn(Container $container): Connection =>
         DriverManager::getConnection($container->get(Connection::class)->getParams()));
@@ -60,7 +63,6 @@ return static function (Container $container): void {
         new InviteOrdinaryUserHandler(
             $container->get(CommandBus::class),
             $container->get(InstallationAssignmentPolicy::class),
-            $container->get(MembershipProgress::class),
             $container->get(TransactionalUnitOfWork::class),
             $container->get(MembershipEvidenceRepository::class),
             $container->get(EventDispatcher::class)
@@ -95,7 +97,7 @@ return static function (Container $container): void {
         GetPermissionByIdHandler::queryRegistration() => GetPermissionByIdHandler::class
     ]);
     $container->set(InviteUserCommand::class, static fn(Container $container): InviteUserCommand =>
-        new InviteUserCommand($container->get(CommandBus::class), $container->get(MembershipProgress::class)));
+        new InviteUserCommand($container->get(CommandBus::class)));
     $container->set(AddUserRoleCommand::class, static fn(Container $container): AddUserRoleCommand =>
         new AddUserRoleCommand($container->get(CommandBus::class), $container->get(MembershipProgress::class)));
     $container->set(SafeConsoleApplication::class, static function (Container $container): SafeConsoleApplication {

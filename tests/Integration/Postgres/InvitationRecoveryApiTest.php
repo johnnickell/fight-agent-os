@@ -179,7 +179,7 @@ final class InvitationRecoveryApiTest extends TestCase
         $container->set(CredentialDeliveryProvider::class, static fn(): CredentialDeliveryProvider => $provider);
         $this->logs = new TestHandler();
         $container->get('http.failure.logger')->setHandlers([$this->logs]);
-        $issued = $this->request('POST', '/api/v1/invitations', '{"email":"pending@example.test","mode":"ordinary"}');
+        $issued = $this->request('POST', '/api/v1/invitations', '{"email":"pending@example.test"}');
         self::assertSame(201, $issued->getStatusCode(), (string) $issued->getBody());
         $data = json_decode((string) $issued->getBody(), true, flags: JSON_THROW_ON_ERROR)['data'];
         $this->target = UserId::fromString($data['user_id']);
@@ -826,7 +826,7 @@ SQL,
      */
     public function testEmailClaimRace(): void
     {
-        $issued = $this->request('POST', '/api/v1/invitations', '{"email":"second@example.test","mode":"ordinary"}');
+        $issued = $this->request('POST', '/api/v1/invitations', '{"email":"second@example.test"}');
         self::assertSame(201, $issued->getStatusCode());
         $data = json_decode((string) $issued->getBody(), true, flags: JSON_THROW_ON_ERROR)['data'];
         $other = UserId::fromString($data['user_id']);

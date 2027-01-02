@@ -116,21 +116,27 @@ export default function InviteUserPage({
                 >
                   {outcome.kind === 'accepted' ? (
                     <p>
-                      The server confirmed the invitation, ordinary role assignment and recorded
-                      audit steps. Delivery work may still be pending or failed; this is not proof
-                      of inbox receipt or activation.
+                      The invitation was recorded. Delivery work may still be pending or failed;
+                      this is not proof of inbox receipt or activation.
                     </p>
                   ) : outcome.kind === 'unconfirmed' ? (
                     <p>
-                      Some work may have committed. Do not repeat this invitation automatically. Ask
-                      an authorized operator to inspect current users and invitation state before
-                      another attempt. Leaving this page cannot undo a submitted invitation.
+                      The invitation may have been recorded. Do not submit it again.{' '}
+                      {target ? (
+                        <>
+                          Ask an authorized operator to inspect User ID <code>{target}</code>.
+                        </>
+                      ) : (
+                        <>
+                          No User ID was received. Ask an authorized operator for help; do not
+                          guess.
+                        </>
+                      )}
                     </p>
                   ) : error === 'conflict' ? (
                     <p>
-                      This address may already be registered or reserved, or installation policy may
-                      need reconciliation. Check the address or ask an authorized operator to
-                      inspect current state. No partial success is claimed.
+                      This address is already registered or reserved. Check the address or ask an
+                      authorized operator to inspect current state.
                     </p>
                   ) : error === 'rate-limited' ? (
                     <p>Wait before another deliberate attempt. No automatic retry will be made.</p>
@@ -178,7 +184,11 @@ export default function InviteUserPage({
                   setPending(true);
                   setOutcome(null);
                   setEmail(canonical);
-                  void service.submit(canonical).then((result) => {
+                  const retainLateId = (userId: string) => {
+                    if (request === generation.current && scope.isCurrent())
+                      setOutcome({ kind: 'unconfirmed', userId });
+                  };
+                  void service.submit(canonical, retainLateId).then((result) => {
                     if (request !== generation.current || !scope.isCurrent()) return;
                     busy.current = false;
                     setPending(false);

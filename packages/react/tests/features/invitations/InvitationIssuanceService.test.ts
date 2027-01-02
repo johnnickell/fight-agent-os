@@ -3,7 +3,8 @@ import { deferred, jsonResponse } from '@fixtures/apiFixtures';
 import {
   issuanceData,
   issuanceResponse,
-  ordinaryInvitationDependencies
+  ordinaryInvitationDependencies,
+  recordedInvitationData
 } from '@fixtures/ordinaryInvitationFixtures';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -42,8 +43,11 @@ describe('InvitationIssuanceService', () => {
     ).toEqual({ kind: 'rejected', reason: 'authorization' });
     expect(d.fetch).not.toHaveBeenCalled();
   });
-  it('sends exactly typed elevated mode and boolean confirmation with both permissions, projecting only safe ID', async () => {
-    const d = await setup(undefined, ['INVITE_USERS', 'ASSIGN_SUPER_ADMIN']);
+  it('sends literal confirmation to the elevated route and projects only the safe ID', async () => {
+    const d = await setup(
+      vi.fn(() => Promise.resolve(issuanceResponse(issuanceData()))),
+      ['INVITE_USERS', 'ASSIGN_SUPER_ADMIN']
+    );
     expect(
       (
         await d.service.submitElevated(' Person@EXAMPLE.test ', {
@@ -52,9 +56,9 @@ describe('InvitationIssuanceService', () => {
         })
       ).kind
     ).toBe('accepted');
+    expect(d.fetch.mock.calls[0]![0]).toBe('/api/v1/invitations/super-admin');
     expect(JSON.parse(d.fetch.mock.calls[0]![1].body as string)).toEqual({
       email: 'person@example.test',
-      mode: 'super_admin',
       confirm_super_admin: true
     });
     await d.cache.signal('refresh-started');
@@ -111,8 +115,8 @@ describe('InvitationIssuanceService', () => {
     expect(d.lifecycle.invalidated.mock.calls).toEqual([[null], [data.user_id]]);
     expect(d.fetch).toHaveBeenCalledOnce();
   });
-  it('sends only canonical email and fixed ordinary mode through current Bearer transport, retaining only the safe ID', async () => {
-    const data = issuanceData();
+  it('sends only canonical email through current Bearer transport and retains the recorded ID', async () => {
+    const data = recordedInvitationData();
     const fetch = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(() =>
       Promise.resolve(issuanceResponse(data))
     );
@@ -126,8 +130,7 @@ describe('InvitationIssuanceService', () => {
     expect(url).toBe('/api/v1/invitations');
     expect(init.method).toBe('POST');
     expect(JSON.parse(init.body as string)).toEqual({
-      email: 'person@example.test',
-      mode: 'ordinary'
+      email: 'person@example.test'
     });
     expect(new Headers(init.headers).get('Authorization')).toBe('Bearer synthetic.memory.only');
     expect(init).toMatchObject({
@@ -137,7 +140,7 @@ describe('InvitationIssuanceService', () => {
     });
     expect(d.lifecycle.invalidated).toHaveBeenCalledWith(data.user_id);
   });
-  it('dispatches a supported address literal as canonical email with fixed ordinary mode', async () => {
+  it('dispatches a supported address literal as canonical email', async () => {
     const d = await setup();
     expect((await d.service.submit(' Person@[IPv6:2001:db8::1] ')).kind).toBe('accepted');
     expect(d.fetch).toHaveBeenCalledOnce();
@@ -145,8 +148,7 @@ describe('InvitationIssuanceService', () => {
     expect(url).toBe('/api/v1/invitations');
     expect(init.method).toBe('POST');
     expect(JSON.parse(init.body as string)).toEqual({
-      email: 'person@[ipv6:2001:db8::1]',
-      mode: 'ordinary'
+      email: 'person@[ipv6:2001:db8::1]'
     });
   });
   it.each(
@@ -229,7 +231,9 @@ describe('InvitationIssuanceService', () => {
     'audit_internal'
   ])('rejects extra %s markers rather than retaining them', async (key) => {
     const d = await setup(
-      vi.fn(() => Promise.resolve(issuanceResponse({ ...issuanceData(), [key]: 'private-marker' })))
+      vi.fn(() =>
+        Promise.resolve(issuanceResponse({ ...recordedInvitationData(), [key]: 'private-marker' }))
+      )
     );
     expect(await d.service.submit('person@example.test')).toEqual({
       kind: 'unconfirmed',
@@ -237,7 +241,12 @@ describe('InvitationIssuanceService', () => {
     });
   });
   it('projects partial uncertainty to safe ID only, with no success or retry claim', async () => {
-    const data = { ...issuanceData(), assignment: 'unconfirmed', audit: 'unconfirmed' };
+    const data = {
+      user_id: crypto.randomUUID(),
+      assignment: 'unknown',
+      audit: 'unconfirmed',
+      delivery: null
+    };
     const d = await setup(
       vi.fn(() =>
         Promise.resolve(
@@ -260,12 +269,10 @@ describe('InvitationIssuanceService', () => {
     expect(d.fetch).toHaveBeenCalledOnce();
   });
   it.each([
-    { ...issuanceData(), user_id: null, delivery: null },
-    { ...issuanceData(), delivery: null },
-    { ...issuanceData(), assignment: 'unknown' },
-    { ...issuanceData(), audit: 'unconfirmed' },
-    { ...issuanceData(), user_id: 'private-marker' },
-    { ...issuanceData(), delivery: { ...issuanceData().delivery, provider: 'private-marker' } }
+    { ...recordedInvitationData(), user_id: null },
+    { ...recordedInvitationData(), status: 'delivered' },
+    { ...recordedInvitationData(), user_id: 'private-marker' },
+    issuanceData()
   ])('treats inconsistent or incomplete 201 as unconfirmed, not accepted', async (data) => {
     const d = await setup(vi.fn(() => Promise.resolve(issuanceResponse(data))));
     expect(await d.service.submit('person@example.test')).toEqual({
@@ -293,15 +300,17 @@ describe('InvitationIssuanceService', () => {
     vi.useFakeTimers();
     const pending = deferred<Response>();
     const d = await setup(vi.fn(() => pending.promise));
-    const first = d.service.submit('person@example.test');
+    const retainLateId = vi.fn();
+    const first = d.service.submit('person@example.test', retainLateId);
     expect(await d.service.submit('person@example.test')).toEqual({ kind: 'cancelled' });
     await vi.advanceTimersByTimeAsync(8_000);
     expect(await first).toEqual({ kind: 'unconfirmed', userId: null });
     expect(await d.service.submit('person@example.test')).toEqual({ kind: 'cancelled' });
-    const data = issuanceData();
+    const data = recordedInvitationData();
     pending.resolve(issuanceResponse(data));
     await vi.advanceTimersByTimeAsync(0);
     expect(d.lifecycle.invalidated.mock.calls).toEqual([[null], [data.user_id]]);
+    expect(retainLateId).toHaveBeenCalledExactlyOnceWith(data.user_id);
     expect(d.fetch).toHaveBeenCalledOnce();
   });
   it.each([201, 403])(

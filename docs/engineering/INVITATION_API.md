@@ -1,11 +1,12 @@
 # Authorized invitation API
 
-TASK-00041 issuance/status and TASK-00042 recovery expose five Bearer-protected operations, not public registration.
+Invitation issuance, status and recovery are Bearer-protected; none is public registration.
 TASK-00060's maintainer revision separates writes from reads and uses TASK-00118's safe user detail.
 
 | Operation | Input | Exact current permission |
 |---|---|---|
-| `POST /api/v1/invitations` | JSON `email`, `mode`, optional boolean `confirm_super_admin` | `INVITE_USERS`; `super_admin` also needs `ASSIGN_SUPER_ADMIN` |
+| `POST /api/v1/invitations` | JSON `email` only | `INVITE_USERS` |
+| `POST /api/v1/invitations/super-admin` | JSON `email` and `confirm_super_admin: true` | `INVITE_USERS` and `ASSIGN_SUPER_ADMIN` |
 | `GET /api/v1/invitations/{user_id}` | User UUID path only; no query/body/Content-Type | `READ_USERS` |
 | `POST /api/v1/invitations/{user_id}/retry` | User UUID path only; no query/body/Content-Type | `MANAGE_USER_INVITATIONS` |
 | `POST /api/v1/invitations/{user_id}/resend` | User UUID path only; no query/body/Content-Type | `MANAGE_USER_INVITATIONS` |
@@ -13,8 +14,7 @@ TASK-00060's maintainer revision separates writes from reads and uses TASK-00118
 
 READ_USERS governs **every** user/status/page read. Manage-only actors may mutate but receive no identity or
 status payload and cannot read users, detail or invitation status. READ-only actors cannot mutate. Page management
-needs both permissions because the page reads. No role-name bypass, new permission, endpoint or package upgrade
-is introduced. The [scoped ownership amendment](../../planning/adr/0001-application-ownership-and-orchestration.md#task-00060-invitation-admission-amendment--2026-11-03)
+needs both permissions because the page reads. Issuance grants no read or recovery authority. The [scoped ownership amendment](../../planning/adr/0001-application-ownership-and-orchestration.md#task-00060-invitation-admission-amendment--2026-11-03)
 supersedes earlier requirements for data-returning mutations and redundant Application recovery admission.
 
 ## Admission and setup
@@ -43,11 +43,11 @@ Unicode local parts are rejected, not transformed. Actor, permission, role, gene
 lifecycle input is never accepted. Bearer extraction rejects non-seekable or over-16,384-byte bodies with 401;
 the input middleware's separate 65,536-byte ceiling does not override that narrower boundary.
 
-`mode` is `ordinary` or `super_admin`, mapped only to the corresponding stable managed Role. Elevated issuance
-requires literal boolean `true` confirmation (missing/false: 422; wrong type: 400) and ASSIGN_SUPER_ADMIN.
-The HTTP entry checks installation policy and uses `IsInvitationEmailInUse` to check the canonical address.
-It generates the target User ID and dispatches the admitted intent to `IssueInvitationHandler`, which does
-not recheck request permission during assignment. Status and recovery Actions use the package's `GetUserById`
+Ordinary issuance rejects `mode` and confirmation fields. The Action generates a User ID and dispatches
+`InvitePendingUser` once with no email preflight, membership follow-up or status readback. The distinct
+Super Admin endpoint requires literal boolean `true` (missing/false: 422; wrong type: 400). It retains
+installation and canonical-address admission, then dispatches the owned elevation coordination without
+rechecking caller permission during assignment. Status and recovery Actions use the package's `GetUserById`
 query for target admission. This is an internal admission check, not authority to return user details.
 See the [invitation read ownership diagram](invitation-api/README.md) for the registered read paths.
 
@@ -63,9 +63,11 @@ OpenAPI attributes are authoritative; exports remain private under `var/`.
   No user/delivery/ID payload, repository postcondition query, inferred winner or provider receipt. The caller
   must deliberately read authoritative outcomes under READ_USERS. A manage-only integration needs a separately
   authorized reader/operator to inspect outcomes, never an automatic retry.
-- **Issuance:** 201 data remains `user_id` (nullable for uncertainty), `assignment`
-  (`confirmed`, `unconfirmed`, `unknown`), `audit` (`confirmed`, `unconfirmed`) and nullable package `delivery`.
-  These fields describe separately observed steps, not a new delivery lifecycle.
+- **Ordinary issuance:** 201 data is `{"user_id":"<uuid>","status":"recorded"}`. This confirms that the invitation
+  was recorded, not that mail arrived. On an uncertain 503, `user_id` is the original attempted ID, `assignment`
+  is `unknown`, `audit` is `unconfirmed` and `delivery` is null, without any recovery read.
+- **Elevated issuance:** the existing `user_id`, `assignment`, `audit` and `delivery` fields describe separately
+  observed steps. Successful elevation confirms both managed Roles and its separate elevation evidence.
 
 This is a deliberate breaking application contract: update callers and regenerate OpenAPI/validation exports;
 there is no old-response compatibility mode. Success does not prove inbox receipt or identify a concurrent winner.
@@ -91,22 +93,18 @@ a status read does not invent a clock-driven transition. A successfully recorded
 
 ## Independent issuance commits
 
-See the [issuance flow and source trace](invitation-api/README.md).
+Access Control v0.14.0 commits the pending User, exact managed `ROLE_USER` membership, email claim, seven-day
+hashed grant, queued delivery and `user.invited` audit on the same PostgreSQL transaction and connection.
+Delivery can begin only after commit. A failed delivery does not undo issuance.
 
-Issuance retains [TASK-00037](../../planning/tasks/archive/00037-TASK.md)'s sequencing. InvitePendingUser and AssignRoleToUser
-traverse configured buses and own independent transactions/events. Pending identity, seven-day hashed grant,
-encrypted recoverable delivery and user.invited audit commit first; delivery can start before assignment.
-A later failure retains the invitation and possibly sent mail. Separate confirmation audit records safe actor,
-target, Role ID and membership_confirmed result. Crash/acknowledgement loss can leave committed membership without
-confirmed audit. An exception is not proof of rollback; no compensation, transparent retry or all-step atomicity
-is promised. If an uncertain write closes the [shared DBAL boundary](TRANSACTIONS.md), issuance does not read
-back through the write connection: it returns `assignment: unknown`, `audit: unconfirmed`, and no user ID or
-delivery status. Confirmed rollback leaves the boundary usable for the existing partial-result readback.
+The Super Admin path keeps that first commit, then adds `ROLE_SUPER_ADMIN` and records separate elevation
+confirmation. This yields both Roles; a later failure can leave the ordinary invitation, attempted mail or
+both Roles without confirmed elevation evidence. Never compensate or replay either issuance operation.
 
-The [shared safe-error contract](SAFE_HTTP_ERRORS.md) owns exact category messages, headers, diagnostics and
-strict client decoding. For 503 issuance, retain correlation/known ID and stop automatic issuance. A trusted operator inspects identity,
-roles, audit and package delivery. Eligible ordinary membership can use the separately authorized console path;
-elevated or unknown-state repair needs investigation. Recovery below does not resume issuance assignment.
+Keep the original ID and correlation from a 503. A reader with `READ_USERS` may explicitly inspect that exact
+ID. Otherwise ask a trusted operator to inspect identity, Roles, audit and delivery. A fully lost response may
+leave no ID in the browser; ask for authorized help, do not guess or submit again. Unavailable or missing status
+is not proof of rollback. See [safe errors](SAFE_HTTP_ERRORS.md) for diagnostic and response rules.
 
 ## Atomic recovery and failure mapping
 
@@ -139,8 +137,7 @@ normal package discovery and the internal runner find its durable generation. No
 attempts can duplicate effects after provider success/outcome-commit uncertainty. Neither retry nor resend is
 request-idempotent or exactly once; another deliberate resend can create another successor.
 
-TASK-00577 uses the existing lock: Access Control **v0.11.0** at `6258682512e2c8d76a3fa655dd633167bd8f55b6`
-and Common **v1.5.1** at `c73690164a9f112dbf14d774c56a7c01519b88aa`.
+The current supplier pin is in [Composer's lock](../../composer.lock).
 
 ## Browser convergence and privacy
 
@@ -149,8 +146,8 @@ uses both exact INVITE_USERS and ASSIGN_SUPER_ADMIN and explicit canonical-targe
 this existing API. Unconfirmed work stops issuance and directs operator investigation; no browser
 assignment repair, reinvitation or inference of audit completion from a status read is offered.
 
-The [ordinary issuance form](ORDINARY_INVITATIONS.md) at `/admin/invite` sends only canonical email and
-fixed ordinary mode under INVITE_USERS. It retains only a strictly decoded safe target ID, distinguishes
+The [ordinary issuance form](ORDINARY_INVITATIONS.md) at `/admin/invite` sends only canonical email under
+INVITE_USERS. It retains only a strictly decoded safe target ID, distinguishes
 accepted/rejected/unconfirmed work and offers status only with READ_USERS. It never retries issuance after an
 uncertain outcome.
 

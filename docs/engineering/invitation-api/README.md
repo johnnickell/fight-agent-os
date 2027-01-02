@@ -8,7 +8,7 @@
 
 | Read | Source and responsibility |
 | --- | --- |
-| Canonical email occupancy | [`IssueInvitationAction::handle`](../../../src/Adapter/Http/Action/Api/V1/Invitations/IssueInvitationAction.php) fetches `IsInvitationEmailInUse` before issuance. The [registered handler](../../../src/Application/Invitation/QueryHandler/IsInvitationEmailInUseHandler.php) calls `UserRepository::getByEmail` and returns only whether the address is in use. The package still owns write-time uniqueness. |
+| Canonical email occupancy (elevated issuance only since TASK-00899) | [`IssueInvitationAction::handle`](../../../src/Adapter/Http/Action/Api/V1/Invitations/IssueInvitationAction.php) fetches `IsInvitationEmailInUse` before issuance. The [registered handler](../../../src/Application/Invitation/QueryHandler/IsInvitationEmailInUseHandler.php) calls `UserRepository::getByEmail` and returns only whether the address is in use. The package still owns write-time uniqueness. |
 | Required User lookup | [Status](../../../src/Adapter/Http/Action/Api/V1/Invitations/ReadInvitationStatusAction.php), [retry](../../../src/Adapter/Http/Action/Api/V1/Invitations/RetryInvitationAction.php), [resend](../../../src/Adapter/Http/Action/Api/V1/Invitations/ResendInvitationAction.php) and [correction](../../../src/Adapter/Http/Action/Api/V1/Invitations/CorrectInvitationAction.php) fetch public package `GetUserById`. A missing User means 404 for status and 403 for mutations. The internal check returns no data to a mutation caller. |
 | Exact-generation routing | [`InvitationMailProvider::deliver`](../../../src/Adapter/CredentialDelivery/InvitationMailProvider.php) fetches the package's `FindCredentialDeliveryStatus` by purpose and delivery ID. It consumes only the matching generation's User ID for the link. Missing, mismatched or unavailable routing is retryable. |
 
@@ -22,7 +22,9 @@ runtime observation or independent verdict.
 
 The [editable issuance diagram](issuance-flow.py) shows the separate commit boundaries at
 `84cccc11496000a355421265ccbe4af61203ec80`. Its view omits rate budgets, delivery reads, failures and recovery.
-The invitation read refactor does not change the order of these commits.
+This flow now applies only to confirmed elevation, which keeps the `ROLE_USER` membership committed by
+`InvitePendingUser` and adds `ROLE_SUPER_ADMIN`. Ordinary issuance now dispatches the package command once,
+with no preflight or completion read; see the [current API](../INVITATION_API.md).
 
 ![Historical HTTP invitation issuance flow](issuance-flow.png)
 

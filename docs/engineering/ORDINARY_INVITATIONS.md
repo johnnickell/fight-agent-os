@@ -17,28 +17,28 @@ validator: semantic email/conflict policy remains server/package-owned. Unsuppor
 controlled rejection, never an invented identity.
 Input remains volatile; it never enters history, storage, diagnostics or analytics.
 
-`InvitationIssuanceService.submit()` sends exactly `POST /api/v1/invitations` with JSON `email` and fixed
-`mode: ordinary`, using current memory-only Bearer transport. There is no role, actor, elevation, permission,
+`InvitationIssuanceService.submit()` sends exactly `POST /api/v1/invitations` with JSON `email` only,
+using current memory-only Bearer transport. There is no role, actor, elevation, permission,
 password, provider, lifetime, template, confirmation or redirect input. The server chooses stable managed
 `ROLE_USER`; UI copy is explanatory, not assignment authority. [Elevated issuance](ELEVATED_INVITATIONS.md) has a separate confirmed route and explicit typed operation
 owned by TASK-00062; the ordinary operation has no elevation input.
 
-The strict existing issuance codec checks exact keys, UUIDs, assignment/audit categories and nullable package
-delivery fields. A 201 is accepted only with known safe target ID, confirmed assignment/audit and a valid
-delivery observation. The feature then retains **only the safe target ID**, discarding all step/delivery
-metadata. Structured server validation prose is not displayed. No grant, digest, ciphertext, credential URL,
+A 201 is accepted only with the exact recorded status and a safe target ID. The feature retains **only that
+ID**. Delivery is read separately with `READ_USERS`, never required for issuance success. Structured server validation prose is not displayed. No grant, digest, ciphertext, credential URL,
 provider payload or audit internals enter feature state.
 
-- **Accepted:** authoritative invitation/ordinary assignment/audit observations were confirmed. Delivery work
+- **Accepted:** the invitation and managed `ROLE_USER` membership were recorded. Delivery work
   may still be pending or failed; no provider delivery, recipient receipt or activation is claimed.
-- **Rejected:** controlled validation, conflict/policy drift, throttle or authority feedback permits deliberate
+- **Rejected:** controlled validation, a known email conflict, throttle or authority feedback permits deliberate
   correction/retry. No partial success is claimed. No mutation is replayed automatically.
 - **Unconfirmed:** partial 503, network/system/protocol/unavailable response or the eight-second local deadline
   may follow committed work. The input is cleared and resubmission is not offered in that result. Inspect
-  current users/status with an authorized reader/operator before another attempt; leaving cannot undo work.
+  the exact ID with an authorized reader/operator. If no ID came back, ask for authorized help; do not guess
+  or resubmit. Leaving cannot undo work.
 - **Retired:** authority-context changes, unmount and request generations suppress obsolete successes and
   failures. A submitted mutation continues independently; the local deadline is not server cancellation.
-  A late transport completion still invalidates affected reads without changing the displayed outcome.
+  A late completion still invalidates affected reads. If the same visit and authority are current, its safe ID
+  can be added to the unconfirmed outcome for inspection.
 
 Every completed network attempt invalidates user-directory/detail generations; a known target also retires
 outstanding/adopted invitation status through the existing status service. The deadline invalidates directory
@@ -49,19 +49,13 @@ shown. Recovery remains separately governed by `MANAGE_USER_INVITATIONS` and TAS
 
 ## Current backend contract
 
-The Composer lock supplies Access Control **v0.11.0** and Common **v1.5.1**. The HTTP entry checks current
-`INVITE_USERS`, the issuance budget, the installation policy and the canonical email before dispatching the
-invitation with a new user ID. There is no second blanket permission check in the handler. An admitted request
-may finish after revocation; the next request checks authority again.
+The HTTP entry checks `INVITE_USERS`, the issuance budget and input before directly dispatching the Access
+Control v0.14.0 command with a new User ID. There is no email preflight or post-dispatch success read.
+An admitted request may finish after revocation; the next request checks authority again.
 
-The handler coordinates separate invitation, role assignment and confirmation audit commits. Delivery can start
-before assignment. Concurrent requests for the same canonical email can produce only one invitation; the other
-request receives a safe conflict. A partial or uncertain response does not mean rollback: inspect the current
-state before trying again. See [the API contract](INVITATION_API.md) for response details and package versions.
-The currently protected invitation/read/manage permissions belong to the exact managed Super Admin role;
-removing managed memberships causes policy drift. HTTP permission combinations therefore return 403 for
-missing INVITE_USERS, or controlled 409 for drift after admission, not newly supported custom delegation.
-Frontend fixtures independently exercise invite-only, reader, manager and misleading-role presentation.
+The package atomically records the pending User, `ROLE_USER`, activation grant, queued delivery and required
+invitation audit. Delivery can start after that commit, not before. A claimed canonical email returns a safe
+conflict without new work. See [the API contract](INVITATION_API.md) for wire outcomes and recovery.
 
 ## Historical TASK-00061 browser verification
 

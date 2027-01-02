@@ -7,7 +7,7 @@ namespace Tests\Unit\Persistence;
 use App\Adapter\Persistence\Repository\PostgresAuditEvidenceRepository;
 use App\Domain\Authorization\OperatorMembershipEvidence;
 use App\Domain\Authorization\TrustedOperator;
-use App\Domain\Invitation\InvitationMode;
+use App\Domain\Authorization\InstallationManagedPolicy;
 use App\Domain\Invitation\InvitationRoleEvidence;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
@@ -103,11 +103,10 @@ final class AuditRecordProjectionTest extends TestCase
                 'invocation_id' => $invocationId->toString()
             ]
         ];
-        $mode = InvitationMode::ORDINARY;
         yield 'invitation' => [
-            InvitationRoleEvidence::confirmed($operator, $target, $mode),
+            InvitationRoleEvidence::confirmed($operator, $target),
             $id, 'user.invitation_role_confirmed', $target,
-            ['role_id' => $mode->roleId()->toString(), 'result' => 'membership_confirmed']
+            ['role_id' => InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID, 'result' => 'membership_confirmed']
         ];
     }
 

@@ -6,7 +6,7 @@ import { ApplicationView } from '@/routes/ApplicationJourney';
 
 import { jsonResponse } from '../activationFixtures';
 import { deferred } from '../apiFixtures';
-import { issuanceData, issuanceResponse } from '../ordinaryInvitationFixtures';
+import { issuanceResponse, recordedInvitationData } from '../ordinaryInvitationFixtures';
 import { directoryUser } from '../userDirectoryFixtures';
 
 const owners: ReturnType<typeof createApplicationSession>[] = [];
@@ -21,7 +21,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 async function mount() {
-  const data = issuanceData();
+  const data = recordedInvitationData();
   const identity = crypto.randomUUID();
   let permissions = ['INVITE_USERS', 'READ_USERS'];
   const detail = deferred<Response>();

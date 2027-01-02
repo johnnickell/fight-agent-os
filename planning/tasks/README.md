@@ -97,5 +97,5 @@
 | [TASK-00896](00896-TASK.md) | Resolve routing failure schemas at their contract check | ready-for-agent | — |
 | [TASK-00897](00897-TASK.md) | Share the known-policy invitation preview fixture | ready-for-agent | — |
 | [TASK-00898](00898-TASK.md) | Trim repeated descriptions from four test class docblocks | ready-for-agent | — |
-| [TASK-00899](00899-TASK.md) | Adopt atomic ordinary invitations in Agent OS | needs-info | [TICKET-00016](../tickets/archive/00016-TICKET.md) |
+| [TASK-00899](00899-TASK.md) | Adopt atomic ordinary invitations in Agent OS | in-progress | [TICKET-00016](../tickets/archive/00016-TICKET.md) |
 <!-- /planning:records -->

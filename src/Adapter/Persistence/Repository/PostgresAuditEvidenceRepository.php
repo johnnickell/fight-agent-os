@@ -56,7 +56,7 @@ final readonly class PostgresAuditEvidenceRepository implements AuditEvidenceRep
             ];
         } else {
             $actorId = $evidence->actorId();
-            $action = 'user.console_role_assigned';
+            $action = $evidence->action();
             $subjectType = 'user';
             $subjectId = $evidence->userId()->toString();
             $context = [

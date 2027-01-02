@@ -16,7 +16,6 @@ use App\Application\Invitation\Failure\InvitationConfirmationRequired;
 use App\Application\Invitation\View\InvitationIssuanceView;
 use App\Domain\Authorization\InstallationPolicyRequiresReconciliation;
 use App\Domain\Invitation\Command\IssueInvitation;
-use App\Domain\Invitation\InvitationMode;
 use App\Domain\Invitation\Query\IsInvitationEmailInUse;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthenticationContext;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\SecurityContext;
@@ -30,7 +29,6 @@ use Fight\Common\Application\Error\Exception\AuthenticationRequired;
 use Fight\Common\Application\Error\Exception\StateConflict;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Query\QueryBus;
-use Fight\Common\Domain\Exception\ValidationException;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use OpenApi\Attributes as OA;
 use Psr\Http\Message\ResponseInterface;
@@ -63,26 +61,27 @@ final readonly class IssueInvitationAction
      * Issues one invitation without accepting actor or arbitrary authority fields
      */
     #[OA\Post(
-        path: '/api/v1/invitations',
-        operationId: 'issueInvitation',
-        summary: 'Issue an ordinary or explicitly confirmed Super Admin invitation',
+        path: '/api/v1/invitations/super-admin',
+        operationId: 'issueSuperAdminInvitation',
+        summary: 'Issue an explicitly confirmed Super Admin invitation',
         description: <<<'TEXT'
-            Requires exact INVITE_USERS; super_admin additionally requires ASSIGN_SUPER_ADMIN and true confirmation.
-            Invitation, assignment and audit commit separately; delivery can begin before assignment.
+            Requires INVITE_USERS, ASSIGN_SUPER_ADMIN and literal true confirmation.
+            The invitation records ROLE_USER before additive ROLE_SUPER_ADMIN assignment and separate elevation evidence.
+            Delivery can begin before elevation.
             201 confirms origin and membership evidence, not email receipt.
             A 503 fail retains inspected partial/uncertain state: never retry automatically.
             Actor/action fixed-window limits default to 10 issuances per 60 seconds; configurable server-side.
             TEXT,
         security: [['AccessBearer' => []]],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(
-            required: ['email', 'mode'],
+            required: ['email', 'confirm_super_admin'],
             properties: [
                 new OA\Property(property: 'email', type: 'string', format: 'email', maxLength: 254, minLength: 3),
-                new OA\Property(property: 'mode', type: 'string', enum: ['ordinary', 'super_admin']),
                 new OA\Property(
                     property: 'confirm_super_admin',
                     type: 'boolean',
-                    description: 'Must be literal true for super_admin; absent means false'
+                    enum: [true],
+                    description: 'Must be literal true'
                 )
             ],
             type: 'object',
@@ -126,7 +125,6 @@ final readonly class IssueInvitationAction
             'label' => 'Email',
             'rules' => 'required|type[string]|min_length[3]|max_length[254]|email'
         ],
-        ['field' => 'mode', 'label' => 'Mode', 'rules' => 'required|type[string]|in_list[ordinary,super_admin]'],
         ['field' => 'confirm_super_admin', 'label' => 'Confirmation', 'rules' => 'type[bool]']
     ])]
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -136,16 +134,11 @@ final readonly class IssueInvitationAction
         if (!$authentication instanceof AuthenticationContext || !$security instanceof SecurityContext) {
             throw new AuthenticationRequired();
         }
-        /** @var array{email: string, mode: string, confirm_super_admin?: bool} $input */
+        /** @var array{email: string, confirm_super_admin?: bool} $input */
         $input = $request->getAttribute(JsonBody::class);
-        $mode = InvitationMode::from($input['mode']);
-        if ($mode === InvitationMode::SUPER_ADMIN) {
-            $this->permissionGuard->assertAllowed($security, [PermissionName::fromString('ASSIGN_SUPER_ADMIN')]);
-        }
-        try {
-            $mode->requireConfirmation($input['confirm_super_admin'] ?? false);
-        } catch (ValidationException $failure) {
-            throw new InvitationConfirmationRequired(previous: $failure);
+        $this->permissionGuard->assertAllowed($security, [PermissionName::fromString('ASSIGN_SUPER_ADMIN')]);
+        if (($input['confirm_super_admin'] ?? false) !== true) {
+            throw new InvitationConfirmationRequired();
         }
         $actorId = $authentication->getUserId();
         $this->invitationRateLimiter->consume($actorId, InvitationOperation::ISSUE);
@@ -164,7 +157,7 @@ final readonly class IssueInvitationAction
         }
 
         $userId = UserId::generate();
-        $this->commandBus->execute(new IssueInvitation($actorId, $userId, $email, $mode));
+        $this->commandBus->execute(new IssueInvitation($actorId, $userId, $email));
         try {
             /** @var InvitationDeliveryStatusView|CredentialDeliveryAbsent $status */
             $status = $this->queryBus->fetch(new FindInvitationDeliveryStatus($userId));

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Integration\Postgres;
 
-use App\Adapter\Console\InviteUserCommand;
 use App\Adapter\Console\SafeConsoleApplication;
 use App\Adapter\CredentialDelivery\CanonicalCredentialLink;
 use App\Adapter\CredentialDelivery\InvitationMailProvider;
@@ -179,12 +178,12 @@ SQL
             'SELECT actor_id, action, subject_id, context FROM audit_evidence ORDER BY action'
         );
         self::assertSame([
-            'user.console_role_assigned', 'user.invitation_delivery.failed', 'user.invited', 'user.role_assigned'
+            'user.console_invitation_recorded', 'user.invitation_delivery.failed', 'user.invited'
         ], array_column($audit, 'action'));
         foreach ($audit as $row) {
             self::assertSame($result['user_id'], $row['subject_id']);
             $context = json_decode($row['context'], true, flags: JSON_THROW_ON_ERROR);
-            if ($row['action'] === 'user.console_role_assigned') {
+            if ($row['action'] === 'user.console_invitation_recorded') {
                 self::assertSame('console:'.$this->operator, $row['actor_id']);
                 self::assertSame('membership_confirmed', $context['result']);
                 self::assertSame(InstallationManagedPolicy::USER_ROLE_ID, $context['role_id']);
@@ -193,8 +192,8 @@ SQL
             self::assertInstanceOf(SystemId::class, AuditEvidence::fromArray($context)->actorId());
             self::assertSame(SystemId::generate()->toString(), $row['actor_id']);
         }
-        self::assertSame([[0, 0, false]], $this->providerStates);
-        self::assertCount(2, $this->events);
+        self::assertSame([[1, 0, false]], $this->providerStates);
+        self::assertCount(1, $this->events);
         foreach ($this->events as $event) {
             self::assertSame('system', $event['actor_kind']);
             self::assertSame(SystemId::generate()->toString(), $event['actor_id']);
@@ -314,7 +313,7 @@ SQL
         $auditCount = $this->connection->fetchOne('SELECT count(*) FROM audit_evidence');
         self::assertSame(1, $this->runConsole('USER@EXAMPLE.TEST'));
         self::assertSame('', $this->output);
-        self::assertSame(InviteUserCommand::FAILURE_MESSAGE."\n", $this->error);
+        $this->assertUncertainInvitation();
         self::assertSame($before, $this->connection->fetchAllAssociative('SELECT * FROM activation_grants'));
         self::assertSame($auditCount, $this->connection->fetchOne('SELECT count(*) FROM audit_evidence'));
         self::assertSame(1, (int) $this->connection->fetchOne('SELECT count(*) FROM users'));
@@ -355,29 +354,30 @@ SQL
             'ALTER TABLE '.$table.' ADD CONSTRAINT invitation_test_abort CHECK ('.$check.')'
         );
         self::assertSame(1, $this->runConsole());
-        self::assertSame(InviteUserCommand::FAILURE_MESSAGE."\n", $this->error);
+        $this->assertUncertainInvitation();
         self::assertSame('', $this->output);
         $this->assertNoInvitation();
         self::assertSame([], $this->events);
     }
 
     /**
-     * Retains the committed invitation when the independent assignment transaction fails
+     * Retains the atomic invitation when independent operator attribution fails
      */
-    public function testSecondStepFailureRetainsInvitation(): void
+    public function testAttributionFailureRetainsInvitation(): void
     {
         $this->container->get(EventDispatcher::class)->unregister(
             $this->container->get(InvitationDeliverySubscriber::class)
         );
         $this->connection->executeStatement(
-            'ALTER TABLE user_role_assignments ADD CONSTRAINT invitation_test_abort CHECK (FALSE)'
+            "ALTER TABLE audit_evidence ADD CONSTRAINT invitation_test_abort
+                CHECK (action <> 'user.console_invitation_recorded')"
         );
         self::assertSame(1, $this->runConsole());
         self::assertSame(1, (int) $this->connection->fetchOne('SELECT count(*) FROM users'));
         self::assertSame(1, (int) $this->connection->fetchOne('SELECT count(*) FROM activation_grants'));
-        self::assertSame(0, (int) $this->connection->fetchOne('SELECT count(*) FROM user_role_assignments'));
+        self::assertSame(1, (int) $this->connection->fetchOne('SELECT count(*) FROM user_role_assignments'));
         self::assertSame(['user.invited'], $this->connection->fetchFirstColumn('SELECT action FROM audit_evidence'));
-        self::assertStringContainsString('user:role:add', $this->error);
+        $this->assertUncertainInvitation('confirmed', retained: true);
         self::assertFalse($this->connection->isTransactionActive());
     }
 
@@ -407,7 +407,7 @@ CREATE CONSTRAINT TRIGGER invitation_test_commit_abort AFTER INSERT ON users
 DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION invitation_test_commit_abort()
 SQL);
         self::assertSame(1, $this->runConsole());
-        self::assertSame(InviteUserCommand::FAILURE_MESSAGE."\n", $this->error);
+        $this->assertUncertainInvitation();
         $this->assertNoInvitation();
         self::assertSame([], $this->events);
     }
@@ -426,8 +426,8 @@ SQL);
         );
         self::assertSame(1, $this->runConsole());
         self::assertSame(1, (int) $this->connection->fetchOne('SELECT count(*) FROM users'));
-        self::assertSame(0, (int) $this->connection->fetchOne('SELECT count(*) FROM user_role_assignments'));
-        $this->assertPartial('missing');
+        self::assertSame(1, (int) $this->connection->fetchOne('SELECT count(*) FROM user_role_assignments'));
+        $this->assertUncertainInvitation(retained: true);
         self::assertSame('', $this->output);
         // Dispatcher attempts other subscribers even if one fails; durable state remains authoritative.
         self::assertContains($this->grant()['delivery_status'], ['pending', 'retry_pending']);
@@ -443,12 +443,12 @@ SQL);
             'ALTER TABLE activation_grants ADD CONSTRAINT invitation_test_abort CHECK ('.$check.')'
         );
         self::assertSame(1, $this->runConsole());
-        $this->assertPartial('missing');
+        $this->assertUncertainInvitation(retained: true);
         self::assertSame('', $this->output);
         self::assertSame($status, $this->grant()['delivery_status']);
         self::assertSame($calls, $this->providerCalls);
         self::assertSame(1, (int) $this->connection->fetchOne('SELECT count(*) FROM users'));
-        self::assertSame(0, (int) $this->connection->fetchOne('SELECT count(*) FROM user_role_assignments'));
+        self::assertSame(1, (int) $this->connection->fetchOne('SELECT count(*) FROM user_role_assignments'));
         self::assertSame(1, (int) $this->connection->fetchOne('SELECT count(*) FROM audit_evidence'));
         $this->connection->executeStatement('ALTER TABLE activation_grants DROP CONSTRAINT invitation_test_abort');
         $this->clock->time = $this->clock->now()->modify('+6 minutes');
@@ -502,7 +502,7 @@ SQL);
         );
         $this->container->set($capability, static fn() => $failure);
         self::assertSame(1, $this->runConsole());
-        self::assertSame(InviteUserCommand::FAILURE_MESSAGE."\n", $this->error);
+        $this->assertUncertainInvitation();
         $this->assertNoInvitation();
         self::assertSame([], $this->events);
     }
@@ -543,24 +543,22 @@ SQL);
     }
 
     /**
-     * Rejects a role removed after invitation commit without undoing the independently committed identity
+     * Rejects a stale Role snapshot at the existing guarded User-store boundary
      */
     public function testStaleRoleReference(): void
     {
-        $this->container->get(EventDispatcher::class)->addHandler(
-            ClassName::underscore(UserInvited::class),
-            function (): void {
-                $this->connection->delete('roles', ['id' => InstallationManagedPolicy::USER_ROLE_ID]);
-            }
-        );
-        self::assertSame(1, $this->runConsole());
-        $this->assertPartial('missing');
-        self::assertSame(1, (int) $this->connection->fetchOne('SELECT count(*) FROM activation_grants'));
-        self::assertSame(0, (int) $this->connection->fetchOne('SELECT count(*) FROM user_role_assignments'));
-        self::assertSame(0, (int) $this->connection->fetchOne(
-            'SELECT count(*) FROM roles WHERE id = ?',
-            [InstallationManagedPolicy::USER_ROLE_ID]
-        ));
+        $roleId = RoleId::fromString(InstallationManagedPolicy::USER_ROLE_ID);
+        $role = $this->container->get(RoleRepository::class)->getById($roleId);
+        self::assertInstanceOf(Role::class, $role);
+        $this->connection->delete('roles', ['id' => $roleId->toString()]);
+        $user = User::invite(UserId::generate(), EmailAddress::fromString('stale@example.test'), $this->clock->now());
+        $user->assignRole($roleId, $this->clock->now());
+        $repository = $this->container->get(UserRepository::class);
+        self::assertFalse($this->connection->transactional(fn(): bool => $repository->addWithRoleAssignments(
+            $user,
+            [$role]
+        )));
+        $this->assertNoInvitation();
     }
 
     /**
@@ -585,55 +583,39 @@ SQL);
     }
 
     /**
-     * Honors throwing and silent filter vetoes with truthful independent-step outcomes
+     * Propagates throwing filters without inventing an invitation or operator record
      */
     #[DataProvider('filterVetoes')]
-    public function testFilterVeto(string $commandClass, bool $throw): void
+    public function testFilterVeto(string $commandClass): void
     {
         $filter = $this->createStub(CommandFilter::class);
         $filter->method('process')->willReturnCallback(static function (
             CommandMessage $message,
             callable $next
-        ) use (
-            $commandClass,
-            $throw
-        ): void {
+        ) use ($commandClass): void {
             if ($message->payload() instanceof $commandClass) {
-                if ($throw) {
-                    throw new RuntimeException('private-filter-marker SQL password=secret');
-                }
-
-                return;
+                throw new RuntimeException('private-filter-marker SQL password=secret');
             }
             $next($message);
         });
         $this->container->get('messaging.command.bus')->addFilter($filter);
         self::assertSame(1, $this->runConsole());
         self::assertSame('', $this->output);
-        if ($commandClass === AssignRoleToUser::class) {
-            $this->assertPartial('missing');
-            self::assertSame(1, (int) $this->connection->fetchOne('SELECT count(*) FROM users'));
-            self::assertSame(0, (int) $this->connection->fetchOne('SELECT count(*) FROM user_role_assignments'));
-            self::assertCount(1, $this->events);
-        } else {
-            self::assertSame(InviteUserCommand::FAILURE_MESSAGE."\n", $this->error);
-            $this->assertNoInvitation();
-            self::assertSame([], $this->events);
-        }
+        $this->assertUncertainInvitation();
+        $this->assertNoInvitation();
+        self::assertSame([], $this->events);
         self::assertFalse($this->connection->isTransactionActive());
     }
 
     /**
      * Supplies outer and nested command vetoes
      *
-     * @return iterable<array{class-string, bool}>
+     * @return iterable<array{class-string}>
      */
     public static function filterVetoes(): iterable
     {
-        foreach ([InviteOrdinaryUser::class, InvitePendingUser::class, AssignRoleToUser::class] as $command) {
-            yield [$command, true];
-            yield [$command, false];
-        }
+        yield [InviteOrdinaryUser::class];
+        yield [InvitePendingUser::class];
     }
 
     /**
@@ -661,7 +643,7 @@ SQL);
         self::assertCount(1, $vetoed);
         self::assertInstanceOf(PreviewManagedPolicy::class, $vetoed[0]);
         self::assertSame('', $this->output);
-        self::assertSame(InviteUserCommand::FAILURE_MESSAGE."\n", $this->error);
+        $this->assertUncertainInvitation();
         $this->assertNoInvitation();
         self::assertSame([], $this->events);
         self::assertFalse($this->connection->isTransactionActive());
@@ -677,45 +659,36 @@ SQL);
         );
         self::assertSame(0, $this->runConsole('first@example.test'));
         self::assertSame(0, $this->runConsole('second@example.test'));
-        self::assertCount(4, $this->events);
+        self::assertCount(2, $this->events);
         self::assertSame(2, (int) $this->connection->fetchOne('SELECT count(*) FROM users'));
         self::assertSame(2, (int) $this->connection->fetchOne('SELECT count(*) FROM activation_grants'));
         self::assertSame(2, (int) $this->connection->fetchOne('SELECT count(*) FROM user_role_assignments'));
         $audit = $this->connection->fetchAllAssociative(
             'SELECT subject_id, action FROM audit_evidence ORDER BY subject_id, action'
         );
-        self::assertCount(6, $audit);
+        self::assertCount(4, $audit);
         foreach ($this->connection->fetchFirstColumn('SELECT id FROM users ORDER BY id') as $index => $userId) {
             self::assertSame([
-                ['subject_id' => $userId, 'action' => 'user.console_role_assigned'],
-                ['subject_id' => $userId, 'action' => 'user.invited'],
-                ['subject_id' => $userId, 'action' => 'user.role_assigned']
-            ], array_slice($audit, $index * 3, 3));
+                ['subject_id' => $userId, 'action' => 'user.console_invitation_recorded'],
+                ['subject_id' => $userId, 'action' => 'user.invited']
+            ], array_slice($audit, $index * 2, 2));
         }
         self::assertFalse($this->connection->isTransactionActive());
         self::assertSame(0, $this->providerCalls);
     }
 
     /**
-     * Retains first-step state and corrects membership through the usable shared DBAL boundary
+     * Leaves no invitation when the atomic membership insert is rolled back
      */
-    public function testConfirmedRollbackAllowsSharedBoundaryCorrection(): void
+    public function testMembershipRollbackLeavesNoInvitation(): void
     {
         $this->connection->executeStatement(
             'ALTER TABLE user_role_assignments ADD CONSTRAINT invitation_test_abort CHECK (FALSE)'
         );
         self::assertSame(1, $this->runConsole('failed@example.test'));
-        $target = $this->connection->fetchOne('SELECT id FROM users');
-        $grants = $this->connection->fetchAllAssociative('SELECT * FROM activation_grants');
-        $this->assertPartial('missing');
-        self::assertCount(1, $this->events);
-        self::assertFalse($this->connection->isTransactionActive());
-        $this->connection->executeStatement('ALTER TABLE user_role_assignments DROP CONSTRAINT invitation_test_abort');
-        self::assertSame(0, $this->runRole($target, InstallationManagedPolicy::USER_ROLE_ID));
-        self::assertSame($grants, $this->connection->fetchAllAssociative('SELECT * FROM activation_grants'));
-        self::assertSame(1, (int) $this->connection->fetchOne('SELECT count(*) FROM users'));
-        self::assertSame(1, (int) $this->connection->fetchOne('SELECT count(*) FROM user_role_assignments'));
-        self::assertSame(1, $this->providerCalls);
+        $this->assertUncertainInvitation();
+        $this->assertNoInvitation();
+        self::assertSame([], $this->events);
         self::assertFalse($this->connection->isTransactionActive());
     }
 
@@ -1040,7 +1013,7 @@ SQL);
             $this->providerStates[] = [
                 (int) $this->connection->fetchOne('SELECT count(*) FROM user_role_assignments'),
                 (int) $this->connection->fetchOne(
-                    "SELECT count(*) FROM audit_evidence WHERE action = 'user.console_role_assigned'"
+                    "SELECT count(*) FROM audit_evidence WHERE action = 'user.console_invitation_recorded'"
                 ),
                 $this->connection->isTransactionActive()
             ];
@@ -1099,6 +1072,22 @@ SQL);
         $this->error = $error->fetch();
 
         return $exit;
+    }
+
+    /**
+     * Verifies safe invitation uncertainty without a suggested mutation
+     */
+    private function assertUncertainInvitation(string $assignment = 'unknown', bool $retained = false): void
+    {
+        $result = json_decode($this->error, true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame('partial_or_uncertain', $result['status']);
+        self::assertSame($assignment, $result['assignment']);
+        self::assertSame('unconfirmed', $result['audit']);
+        self::assertIsString($result['user_id']);
+        self::assertArrayNotHasKey('correction', $result);
+        if ($retained) {
+            self::assertSame($this->connection->fetchOne('SELECT id FROM users'), $result['user_id']);
+        }
     }
 
     /**

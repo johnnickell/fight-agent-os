@@ -79,6 +79,15 @@ const uuid = (value: unknown): value is string =>
   typeof value === 'string' &&
   /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(value);
 
+/** Accepts only the ID and recorded status for ordinary issuance. */
+export function decodeRecordedInvitation(value: unknown): { readonly userId: string } | null {
+  return hasExactKeys(value, ['user_id', 'status']) &&
+    uuid(value.user_id) &&
+    value.status === 'recorded'
+    ? Object.freeze({ userId: value.user_id })
+    : null;
+}
+
 /** Retains only the closed, secretless partial-outcome contract, never retry authority. */
 export function decodeInvitationPartial(value: unknown): InvitationPartial | null {
   if (

@@ -18,7 +18,6 @@ use App\Application\Invitation\Failure\InvitationConfirmationRequired;
 use App\Domain\Authorization\InstallationManagedPolicy;
 use App\Domain\Authorization\MembershipEvidenceRepository;
 use App\Domain\Invitation\Command\IssueInvitation;
-use App\Domain\Invitation\InvitationMode;
 use App\Domain\Invitation\InvitationRoleEvidence;
 use App\Domain\Invitation\Query\IsInvitationEmailInUse;
 use Closure;
@@ -116,7 +115,6 @@ final class InvitationApiTest extends TestCase
             $issuer(
                 $this->authentication,
                 EmailAddress::fromString('new@example.test'),
-                InvitationMode::ORDINARY,
                 false,
                 $missingContext
             );
@@ -141,7 +139,7 @@ final class InvitationApiTest extends TestCase
      * Enforces each exact permission combination independently of role name and HTTP metadata
      */
     #[DataProvider('permissions')]
-    public function testPermissionMatrix(int $mask, InvitationMode $mode): void
+    public function testPermissionMatrix(int $mask): void
     {
         $names = [];
         foreach (['INVITE_USERS', 'ASSIGN_SUPER_ADMIN', 'MANAGE_USER_INVITATIONS'] as $bit => $name) {
@@ -150,18 +148,19 @@ final class InvitationApiTest extends TestCase
             }
         }
         $issuer = $this->issuer($names);
-        $allowed = ($mask & 1) !== 0 && ($mode === InvitationMode::ORDINARY || ($mask & 2) !== 0);
+        $allowed = ($mask & 3) === 3;
+        $roleId = RoleId::fromString(InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID);
         try {
-            $response = $issuer($this->authentication, EmailAddress::fromString('NEW@EXAMPLE.test'), $mode, true);
+            $response = $issuer($this->authentication, EmailAddress::fromString('NEW@EXAMPLE.test'), true);
             self::assertTrue($allowed);
             self::assertSame(201, $response->getStatusCode());
-            self::assertTrue($mode->roleId()->equals($this->audits[0]->getRoleId()));
+            self::assertTrue($roleId->equals($this->audits[0]->getRoleId()));
             self::assertTrue($this->actor->getId()->equals($this->audits[0]->getActorId()));
             self::assertInstanceOf(InvitePendingUser::class, $this->effects[0]);
             self::assertTrue($this->effects[0]->getUserId()->equals($this->audits[0]->getUserId()));
             self::assertSame('new@example.test', $this->effects[0]->getEmail()->toString());
             self::assertInstanceOf(AssignRoleToUser::class, $this->effects[1]);
-            self::assertEquals($mode->roleId(), $this->effects[1]->getRoleId());
+            self::assertEquals($roleId, $this->effects[1]->getRoleId());
         } catch (PermissionDenied) {
             self::assertFalse($allowed);
             self::assertSame([], $this->effects);
@@ -170,16 +169,14 @@ final class InvitationApiTest extends TestCase
     }
 
     /**
-     * Supplies all permission subsets for both managed modes
+     * Supplies all permission subsets for elevation
      *
-     * @return iterable<array{int, InvitationMode}>
+     * @return iterable<array{int}>
      */
     public static function permissions(): iterable
     {
         foreach (range(0, 7) as $mask) {
-            foreach (InvitationMode::cases() as $mode) {
-                yield [$mask, $mode];
-            }
+            yield [$mask];
         }
     }
 
@@ -193,7 +190,6 @@ final class InvitationApiTest extends TestCase
             $issuer(
                 $this->authentication,
                 EmailAddress::fromString('new@example.test'),
-                InvitationMode::SUPER_ADMIN,
                 false
             );
             self::fail('Missing confirmation was accepted.');
@@ -214,8 +210,7 @@ final class InvitationApiTest extends TestCase
         $issuer(
             $this->authentication,
             EmailAddress::fromString('new@example.test'),
-            InvitationMode::ORDINARY,
-            false
+            true
         );
     }
 
@@ -223,7 +218,7 @@ final class InvitationApiTest extends TestCase
      * Preserves committed-step uncertainty without retries or arbitrary private exception output
      */
     #[DataProvider('failures')]
-    public function testRetainedOutcomes(string $fault, string $assignment, bool $known, InvitationMode $mode): void
+    public function testRetainedOutcomes(string $fault, string $assignment, bool $known): void
     {
         $this->fault = $fault;
         $issuer = $this->issuer();
@@ -231,7 +226,6 @@ final class InvitationApiTest extends TestCase
             $issuer(
                 $this->authentication,
                 EmailAddress::fromString('new@example.test'),
-                $mode,
                 true
             );
             self::fail('Incomplete issuance was reported as complete.');
@@ -255,8 +249,7 @@ final class InvitationApiTest extends TestCase
             $issuer(
                 $this->authentication,
                 EmailAddress::fromString('new@example.test'),
-                InvitationMode::ORDINARY,
-                false
+                true
             );
             self::fail('Incomplete issuance was reported as complete.');
         } catch (IncompleteInvitation $failure) {
@@ -274,7 +267,7 @@ final class InvitationApiTest extends TestCase
     /**
      * Supplies precommit, postcommit and inspection uncertainty boundaries
      *
-     * @return iterable<string, array{string, string, bool, InvitationMode}>
+     * @return iterable<string, array{string, string, bool}>
      */
     public static function failures(): iterable
     {
@@ -289,9 +282,7 @@ final class InvitationApiTest extends TestCase
             ['veto-assignment', 'unconfirmed', true]
             ] as $case
         ) {
-            foreach ([InvitationMode::ORDINARY, InvitationMode::SUPER_ADMIN] as $mode) {
-                yield $case[0].$mode->value => [...$case, $mode];
-            }
+            yield $case[0] => $case;
         }
     }
 
@@ -310,8 +301,7 @@ final class InvitationApiTest extends TestCase
             $issuer(
                 $this->authentication,
                 EmailAddress::fromString('new@example.test'),
-                InvitationMode::ORDINARY,
-                false
+                true
             );
         } finally {
             self::assertSame([], $this->effects);
@@ -345,8 +335,7 @@ final class InvitationApiTest extends TestCase
         $issuer(
             $this->authentication,
             EmailAddress::fromString('new@example.test'),
-            InvitationMode::ORDINARY,
-            false
+            true
         );
     }
 
@@ -370,10 +359,10 @@ final class InvitationApiTest extends TestCase
         $this->fault = 'revoke';
         $issuer = $this->issuer();
         $email = EmailAddress::fromString('new@example.test');
-        self::assertSame(201, $issuer($this->authentication, $email, InvitationMode::ORDINARY, false)->getStatusCode());
+        self::assertSame(201, $issuer($this->authentication, $email, true)->getStatusCode());
         self::assertCount(1, $this->audits);
         $this->expectException(PermissionDenied::class);
-        $issuer($this->authentication, $email, InvitationMode::ORDINARY, false);
+        $issuer($this->authentication, $email, true);
     }
 
     /**
@@ -384,8 +373,7 @@ final class InvitationApiTest extends TestCase
         $intent = new IssueInvitation(
             UserId::generate(),
             UserId::generate(),
-            EmailAddress::fromString('new@example.test'),
-            InvitationMode::ORDINARY
+            EmailAddress::fromString('new@example.test')
         );
         $commandBus = $this->createMock(CommandBus::class);
         $commandBus->expects(self::once())->method('execute')
@@ -455,8 +443,7 @@ final class InvitationApiTest extends TestCase
         $intent = new IssueInvitation(
             UserId::generate(),
             UserId::generate(),
-            EmailAddress::fromString('new@example.test'),
-            InvitationMode::ORDINARY
+            EmailAddress::fromString('new@example.test')
         );
         $input = $intent->toArray();
         unset($input['user_id']);
@@ -639,7 +626,10 @@ final class InvitationApiTest extends TestCase
                         UserState::ACTIVE,
                     default => UserState::PENDING_ACTIVATION,
                 },
-                $command instanceof AssignRoleToUser ? [$command->getRoleId()] : [],
+                [
+                    RoleId::fromString(InstallationManagedPolicy::USER_ROLE_ID),
+                    ...($command instanceof AssignRoleToUser ? [$command->getRoleId()] : [])
+                ],
                 $now,
                 $now
             );
@@ -698,7 +688,6 @@ final class InvitationApiTest extends TestCase
         return static function (
             AuthenticationContext $authentication,
             EmailAddress $email,
-            InvitationMode $mode,
             bool $confirmed,
             ?string $missingContext = null
         ) use (
@@ -713,11 +702,11 @@ final class InvitationApiTest extends TestCase
             }
             $guard->assertAllowed($security, [PermissionName::fromString('INVITE_USERS')]);
 
-            $request = (new ServerRequest('POST', '/api/v1/invitations'))
+            $request = (new ServerRequest('POST', '/api/v1/invitations/super-admin'))
                 ->withAttribute(AuthenticationContext::class, $authentication)
                 ->withAttribute(SecurityContext::class, $security)
                 ->withAttribute(JsonBody::class, [
-                    'email' => $email->toString(), 'mode' => $mode->value, 'confirm_super_admin' => $confirmed
+                    'email' => $email->toString(), 'confirm_super_admin' => $confirmed
                 ]);
 
             return $action->handle($missingContext === null ? $request : $request->withoutAttribute($missingContext));

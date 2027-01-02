@@ -19,7 +19,10 @@ export function issuanceData() {
     }
   };
 }
-export function issuanceResponse(data: unknown = issuanceData(), status = 201) {
+export function recordedInvitationData() {
+  return { user_id: crypto.randomUUID(), status: 'recorded' as const };
+}
+export function issuanceResponse(data: unknown = recordedInvitationData(), status = 201) {
   return jsonResponse({ status: 'success', data }, status);
 }
 export function ordinaryInvitationDependencies(

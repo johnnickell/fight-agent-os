@@ -23,6 +23,7 @@ use App\Adapter\Http\Action\Api\V1\Authority\RevokeRolePermissionAction;
 use App\Adapter\Http\Action\Api\V1\Installation\GetInstallationCapabilitiesAction;
 use App\Adapter\Http\Action\Api\V1\Invitations\CorrectInvitationAction;
 use App\Adapter\Http\Action\Api\V1\Invitations\IssueInvitationAction;
+use App\Adapter\Http\Action\Api\V1\Invitations\IssueOrdinaryInvitationAction;
 use App\Adapter\Http\Action\Api\V1\Invitations\ReadInvitationStatusAction;
 use App\Adapter\Http\Action\Api\V1\Invitations\ResendInvitationAction;
 use App\Adapter\Http\Action\Api\V1\Invitations\RetryInvitationAction;
@@ -108,7 +109,9 @@ $app->group('/api/v1', function (RouteCollectorProxy $api): void {
         ->add(ActivationAdmission::class)
         ->add(BrowserMutationGuard::class)
         ->setName('api.v1.auth.activate');
-    $api->post('/invitations', IssueInvitationAction::class.':handle')->setName('api.v1.invitations.issue');
+    $api->post('/invitations', IssueOrdinaryInvitationAction::class.':handle')->setName('api.v1.invitations.issue');
+    $api->post('/invitations/super-admin', IssueInvitationAction::class.':handle')
+        ->setName('api.v1.invitations.issue-super-admin');
     $api->post('/invitations/{user_id}/retry', RetryInvitationAction::class.':handle')
         ->setName('api.v1.invitations.retry');
     $api->post('/invitations/{user_id}/resend', ResendInvitationAction::class.':handle')

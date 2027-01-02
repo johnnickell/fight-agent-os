@@ -1,4 +1,4 @@
-import { decodeInvitationPartial } from '../../api/decodeResponse.js';
+import { decodeInvitationPartial, decodeRecordedInvitation } from '../../api/decodeResponse.js';
 import { evaluateAccess } from '../authority/evaluateAccess.js';
 
 import type { ApiClient } from '../../api/ApiClient.js';
@@ -53,8 +53,11 @@ export class InvitationIssuanceService {
     this.#lifecycle = lifecycle;
   }
 
-  async submit(value: string): Promise<InvitationIssuanceOutcome> {
-    return this.#issue(value, 'ordinary');
+  async submit(
+    value: string,
+    onLateId?: (userId: string) => void
+  ): Promise<InvitationIssuanceOutcome> {
+    return this.#issue(value, 'ordinary', onLateId);
   }
 
   async submitElevated(
@@ -69,7 +72,8 @@ export class InvitationIssuanceService {
 
   async #issue(
     value: string,
-    mode: 'ordinary' | 'super_admin'
+    mode: 'ordinary' | 'super_admin',
+    onLateId?: (userId: string) => void
   ): Promise<InvitationIssuanceOutcome> {
     const scope = this.#authority.captureScope();
     if (
@@ -86,12 +90,14 @@ export class InvitationIssuanceService {
     this.#pending = true;
     const generation = ++this.#generation;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let timedOut = false;
     const work = this.#api
       .mutate(
         'POST',
-        '/invitations',
-        mode === 'ordinary' ? { email, mode } : { email, mode, confirm_super_admin: true },
+        mode === 'ordinary' ? '/invitations' : '/invitations/super-admin',
+        mode === 'ordinary' ? { email } : { email, confirm_super_admin: true },
         (data) => {
+          if (mode === 'ordinary') return decodeRecordedInvitation(data);
           const issuance = decodeInvitationPartial(data);
           return issuance?.assignment === 'confirmed' &&
             issuance.audit === 'confirmed' &&
@@ -111,6 +117,7 @@ export class InvitationIssuanceService {
         this.#lifecycle.invalidated(userId);
         this.#pending = false;
         if (!scope.isCurrent() || generation !== this.#generation) return { kind: 'cancelled' };
+        if (timedOut && userId) onLateId?.(userId);
         if (result.ok) return { kind: 'accepted', userId: result.value.userId };
         const reason = result.error.kind;
         if (reason === 'authentication') this.#lifecycle.accessRejected();
@@ -123,6 +130,7 @@ export class InvitationIssuanceService {
       work,
       new Promise<InvitationIssuanceOutcome>((resolve) => {
         timer = setTimeout(() => {
+          timedOut = true;
           this.#lifecycle.invalidated(null);
           resolve({ kind: 'unconfirmed', userId: null });
         }, 8_000);
