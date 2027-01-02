@@ -10,15 +10,12 @@ use App\Adapter\CredentialDelivery\InvitationMailProvider;
 use App\Adapter\CredentialDelivery\SodiumCredentialDeliveryCipher;
 use App\Adapter\Mail\MailDelivery;
 use App\Adapter\Mail\MailMessage;
-use App\Adapter\Persistence\AccessControl\Role\PostgresRoleRepository;
 use App\Adapter\Persistence\Guard\DatabaseTargetGuard;
-use App\Adapter\Persistence\Locking\AuthorizationReferenceFences;
 use App\Domain\Authorization\InstallationManagedPolicy;
 use App\Domain\Invitation\Command\InviteOrdinaryUser;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
-use Doctrine\DBAL\Exception\DriverException;
 use Doctrine\DBAL\Tools\DsnParser;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\EventSubscriber\InvitationDeliverySubscriber;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\Service\ActivationCredentialGenerator;
@@ -237,6 +234,10 @@ SQL
                 'id'                  => $message->idempotencyId,
                 'transaction_active'  => $this->connection->isTransactionActive(),
                 'user_count'          => (int) $observer->fetchOne('SELECT count(*) FROM users'),
+                'role_ids'            => $observer->fetchFirstColumn(
+                    'SELECT role_id FROM user_role_assignments WHERE user_id = ?',
+                    [$row['user_id'] ?? null]
+                ),
                 'origin_audit_count'  => (int) $observer->fetchOne(
                     "SELECT count(*) FROM audit_evidence WHERE action = 'user.invited'"
                 ),
@@ -290,6 +291,7 @@ SQL
                 self::assertSame($grant['delivery_id'], $observation['id']);
                 self::assertFalse($observation['transaction_active']);
                 self::assertSame(1, $observation['user_count']);
+                self::assertSame([InstallationManagedPolicy::USER_ROLE_ID], $observation['role_ids']);
                 self::assertSame(1, $observation['origin_audit_count']);
                 foreach (
                     ['claim_visible', 'destination_matches', 'text_link_matches', 'html_link_matches',
@@ -550,7 +552,7 @@ SQL);
         $roleId = RoleId::fromString(InstallationManagedPolicy::USER_ROLE_ID);
         $role = $this->container->get(RoleRepository::class)->getById($roleId);
         self::assertInstanceOf(Role::class, $role);
-        $this->connection->delete('roles', ['id' => $roleId->toString()]);
+        $this->connection->update('roles', ['name' => 'ROLE_DRIFTED'], ['id' => $roleId->toString()]);
         $user = User::invite(UserId::generate(), EmailAddress::fromString('stale@example.test'), $this->clock->now());
         $user->assignRole($roleId, $this->clock->now());
         $repository = $this->container->get(UserRepository::class);
@@ -741,23 +743,20 @@ SQL);
     }
 
     /**
-     * Inspects committed membership after a package postcommit event failure without claiming missing role audit
+     * Reports a committed corrective assignment without claiming missing operator evidence
      */
-    public function testAssignmentPostcommitFailure(): void
+    public function testCorrectionPostcommitFailure(): void
     {
+        [$user, $role] = $this->existingUserAndRole();
         $this->container->get(EventDispatcher::class)->addHandler(
             ClassName::underscore(RoleAssignedToUser::class),
             static function (): never {
                 throw new RuntimeException('private-assignment-marker SQL token=https://private/credential');
             }
         );
-        self::assertSame(1, $this->runConsole());
-        $this->assertPartial('confirmed');
-        self::assertSame(1, (int) $this->connection->fetchOne('SELECT count(*) FROM user_role_assignments'));
-        self::assertSame(0, (int) $this->connection->fetchOne(
-            "SELECT count(*) FROM audit_evidence WHERE action = 'user.console_role_assigned'"
-        ));
-        $this->assertRedacted($this->grant(), $this->connection->fetchAllAssociative('SELECT * FROM audit_evidence'));
+        self::assertSame(1, $this->runRole($user, $role));
+        $this->assertCorrectionWithoutEvidence($user, $role);
+        self::assertStringNotContainsString('private-assignment-marker', $this->error);
     }
 
     /**
@@ -824,27 +823,26 @@ SQL);
     }
 
     /**
-     * Retains committed membership on separate audit failure and repairs evidence by safe repeat
+     * Lets a safe corrective repeat record attribution after the separate operator write fails
      */
-    public function testRoleAuditFailureAndSharedBoundaryCorrection(): void
+    public function testCorrectionAuditFailureAndRepeat(): void
     {
+        [$user, $role] = $this->existingUserAndRole();
         $constraint = 'ALTER TABLE audit_evidence ADD CONSTRAINT invitation_test_abort ';
         $this->connection->executeStatement($constraint."CHECK (action <> 'user.console_role_assigned')");
-        self::assertSame(1, $this->runConsole());
-        $this->assertPartial('confirmed');
-        $user = $this->connection->fetchOne('SELECT id FROM users');
-        $grants = $this->connection->fetchAllAssociative('SELECT * FROM activation_grants');
-        self::assertSame(0, (int) $this->connection->fetchOne(
-            "SELECT count(*) FROM audit_evidence WHERE action = 'user.console_role_assigned'"
-        ));
+        self::assertSame(1, $this->runRole($user, $role));
+        $this->assertCorrectionWithoutEvidence($user, $role);
         $this->connection->executeStatement('ALTER TABLE audit_evidence DROP CONSTRAINT invitation_test_abort');
         self::assertFalse($this->connection->isTransactionActive());
-        self::assertSame(0, $this->runRole($user, InstallationManagedPolicy::USER_ROLE_ID));
-        self::assertSame($grants, $this->connection->fetchAllAssociative('SELECT * FROM activation_grants'));
-        self::assertSame(1, (int) $this->connection->fetchOne(
-            "SELECT count(*) FROM audit_evidence WHERE action = 'user.console_role_assigned'"
+        self::assertSame(0, $this->runRole($user, $role));
+        self::assertSame([$role], $this->connection->fetchFirstColumn('SELECT role_id FROM user_role_assignments'));
+        self::assertSame([
+            ['actor_id' => 'console:'.$this->operator, 'subject_id' => $user]
+        ], $this->connection->fetchAllAssociative(
+            "SELECT actor_id, subject_id FROM audit_evidence WHERE action = 'user.console_role_assigned'"
         ));
-        self::assertSame(1, $this->providerCalls);
+        self::assertSame(0, (int) $this->connection->fetchOne('SELECT count(*) FROM activation_grants'));
+        self::assertSame(0, $this->providerCalls);
     }
 
     /**
@@ -1091,18 +1089,28 @@ SQL);
     }
 
     /**
-     * Verifies truthful safe partial output and an executable correction for the known target
+     * Verifies the exact persisted corrective assignment and the unconfirmed operator write
      */
-    private function assertPartial(string $assignment): void
+    private function assertCorrectionWithoutEvidence(string $user, string $role): void
     {
-        $result = json_decode($this->error, true, flags: JSON_THROW_ON_ERROR);
-        self::assertSame('partial_or_uncertain', $result['status']);
-        self::assertSame($assignment, $result['assignment']);
-        self::assertSame('unconfirmed', $result['audit']);
-        self::assertSame($this->connection->fetchOne('SELECT id FROM users LIMIT 1'), $result['user_id']);
-        $correction = './bin/console user:role:add --internal --operator='.$this->operator;
-        $correction .= ' --user='.$result['user_id'].' --role='.InstallationManagedPolicy::USER_ROLE_ID;
-        self::assertSame($correction, $result['correction']);
+        self::assertSame('', $this->output);
+        self::assertSame([
+            'status'     => 'partial_or_uncertain',
+            'user_id'    => $user,
+            'role_id'    => $role,
+            'assignment' => 'confirmed',
+            'audit'      => 'unconfirmed'
+        ], json_decode($this->error, true, flags: JSON_THROW_ON_ERROR));
+        self::assertSame([$role], $this->connection->fetchFirstColumn(
+            'SELECT role_id FROM user_role_assignments WHERE user_id = ?',
+            [$user]
+        ));
+        self::assertSame(['user.role_assigned'], $this->connection->fetchFirstColumn(
+            'SELECT action FROM audit_evidence WHERE subject_id = ?',
+            [$user]
+        ));
+        self::assertSame(0, (int) $this->connection->fetchOne('SELECT count(*) FROM activation_grants'));
+        self::assertSame(0, $this->providerCalls);
     }
 
     /**

@@ -57,8 +57,13 @@ final readonly class IssueOrdinaryInvitationAction
         security: [['AccessBearer' => []]],
         requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(
             required: ['email'],
-            properties: [new OA\Property(property: 'email', type: 'string', format: 'email', maxLength: 254,
-                minLength: 3)],
+            properties: [new OA\Property(
+                property: 'email',
+                type: 'string',
+                format: 'email',
+                maxLength: 254,
+                minLength: 3
+            )],
             type: 'object',
             additionalProperties: false
         )),

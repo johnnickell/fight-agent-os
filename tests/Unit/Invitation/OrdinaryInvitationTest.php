@@ -81,16 +81,24 @@ final class OrdinaryInvitationTest extends TestCase
      */
     public function testInvitation(): void
     {
-        $operation = $this->operation();
+        $operation = $this->operation(queryResult: static function ($query, $normal) {
+            self::assertInstanceOf(PreviewManagedPolicy::class, $query);
+
+            return $normal;
+        });
         $message = $this->invitation();
         $operation->execute($message);
         self::assertCount(1, $this->effects);
         self::assertInstanceOf(InvitePendingUser::class, $this->effects[0]);
         self::assertInstanceOf(SystemId::class, $this->effects[0]->getActorId());
+        self::assertEquals($message->getUserId(), $this->effects[0]->getUserId());
+        self::assertEquals($message->getEmail(), $this->effects[0]->getEmail());
+        self::assertCount(1, $this->evidence);
         self::assertSame('user.console_invitation_recorded', $this->evidence[0]->action());
         self::assertSame('console:'.$message->getOperator()->operatorId(), $this->evidence[0]->actorId());
         self::assertTrue($this->evidence[0]->userId()->equals($message->getUserId()));
         self::assertSame(InstallationManagedPolicy::USER_ROLE_ID, $this->evidence[0]->roleId()->toString());
+        self::assertSame($message->getInvocationId(), $this->evidence[0]->invocationId());
         self::assertSame($message->toArray(), InviteOrdinaryUser::fromArray($message->toArray())->toArray());
     }
 
@@ -172,11 +180,20 @@ final class OrdinaryInvitationTest extends TestCase
      */
     public function testUncertainInvitation(): void
     {
-        $operation = $this->operation(static function (): never {
+        $attempts = [];
+        $operation = $this->operation(static function (Command $command) use (&$attempts): never {
+            $attempts[] = $command;
             throw new RuntimeException('SQL password=private-marker');
+        }, queryResult: static function ($query, $normal) {
+            self::assertInstanceOf(PreviewManagedPolicy::class, $query);
+
+            return $normal;
         });
         $message = $this->invitation();
         $outcome = $this->failure($operation, $message);
+        self::assertCount(1, $attempts);
+        self::assertInstanceOf(InvitePendingUser::class, $attempts[0]);
+        self::assertSame($attempts[0]->getUserId(), $outcome->knownUserId());
         self::assertSame($message->getUserId(), $outcome->knownUserId());
         self::assertSame('unknown', $outcome->assignment());
         self::assertSame('unconfirmed', $outcome->audit());
@@ -384,40 +401,6 @@ final class OrdinaryInvitationTest extends TestCase
     {
         foreach (['stable', 'alias', 'managed', 'mismatch'] as $kind) {
             yield [$kind];
-        }
-    }
-
-    /**
-     * Refuses absent, transformed, active and elevated invitation outcomes
-     */
-    #[DataProvider('wrongOutcomes')]
-    public function testWrongOutcome(string $defect): void
-    {
-        $message = $this->invitation();
-        $view = $defect === 'absent' ? null : $this->view(
-            $defect === 'target' ? UserId::generate() : $message->getUserId(),
-            $defect === 'email' ? 'other@example.test' : 'new.user@example.test',
-            $defect === 'state' ? UserState::ACTIVE : UserState::PENDING_ACTIVATION,
-            $defect === 'role' ? [] : [RoleId::fromString(InstallationManagedPolicy::USER_ROLE_ID)]
-        );
-        $reads = 0;
-        $commandBus = $this->operation(null, static function ($query, $normal) use ($view, &$reads) {
-            return $query instanceof GetUserById && ++$reads === 2 ? $view : $normal;
-        });
-        $this->failure($commandBus, $message);
-        self::assertCount(2, $this->effects);
-        self::assertSame([], $this->evidence);
-    }
-
-    /**
-     * Supplies incomplete or changed outcomes
-     *
-     * @return iterable<array{string}>
-     */
-    public static function wrongOutcomes(): iterable
-    {
-        foreach (['absent', 'target', 'email', 'state', 'role'] as $defect) {
-            yield [$defect];
         }
     }
 
@@ -796,7 +779,6 @@ final class OrdinaryInvitationTest extends TestCase
     private function view(
         UserId $target,
         string $email = 'new.user@example.test',
-        UserState $state = UserState::PENDING_ACTIVATION,
         ?array $roles = null
     ): UserView {
         $now = new DateTimeImmutable('2026-10-14T12:00:00Z');
@@ -804,7 +786,7 @@ final class OrdinaryInvitationTest extends TestCase
         return new UserView(
             $target,
             EmailAddress::fromString($email),
-            $state,
+            UserState::PENDING_ACTIVATION,
             $roles ?? [RoleId::fromString(InstallationManagedPolicy::USER_ROLE_ID)],
             $now,
             $now

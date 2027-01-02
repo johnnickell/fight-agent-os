@@ -42,7 +42,7 @@ final readonly class OperatorMembershipEvidence
     }
 
     /**
-     * Attributes an ordinary invitation to its trusted operator
+     * Records trusted operator attribution for an ordinary invitation
      */
     public static function invitationRecorded(TrustedOperator $operator, UserId $userId, Uuid $invocationId): self
     {

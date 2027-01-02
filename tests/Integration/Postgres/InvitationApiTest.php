@@ -32,13 +32,16 @@ use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionRepository;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleRepository;
+use Fight\AccessControl\Domain\AccessControl\User\Command\InvitePendingUser;
 use Fight\AccessControl\Domain\AccessControl\User\PasswordHash;
 use Fight\AccessControl\Domain\AccessControl\User\User;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\Common\Application\Messaging\Command\CommandBus;
+use Fight\Common\Application\Messaging\Command\CommandFilter;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Application\Service\Container;
+use Fight\Common\Domain\Messaging\Command\CommandMessage;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use League\OpenAPIValidation\PSR7\OperationAddress;
 use League\OpenAPIValidation\PSR7\ValidatorBuilder;
@@ -639,6 +642,38 @@ final class InvitationApiTest extends TestCase
             ['http_status' => 503, 'exception_type' => IncompleteInvitation::class],
             $this->logs->getRecords()[0]->context
         );
+    }
+
+    /**
+     * Allows exact-ID inspection when an invitation committed but dispatch did not acknowledge success
+     */
+    public function testUncertainCommitCanBeInspectedByOriginalId(): void
+    {
+        $attempts = [];
+        $filter = $this->createStub(CommandFilter::class);
+        $filter->method('process')->willReturnCallback(static function (
+            CommandMessage $message,
+            callable $next
+        ) use (&$attempts): void {
+            $command = $message->payload();
+            if ($command instanceof InvitePendingUser) {
+                $attempts[] = $command->getUserId()->toString();
+                $next($message);
+                throw new RuntimeException('private-marker: dispatch acknowledgement lost');
+            }
+            $next($message);
+        });
+        $this->container->get('messaging.command.bus')->addFilter($filter);
+        $result = $this->assertResponse($this->issue(['email' => 'retained@example.test']), 503)['data'];
+        $id = $result['user_id'];
+        self::assertSame([$id], $attempts);
+        self::assertSame('unknown', $result['assignment']);
+        self::assertNull($result['delivery']);
+
+        $status = $this->assertResponse($this->request('GET', '/api/v1/invitations/'.$id), 200, false)['data'];
+        self::assertSame($id, $status['user_id']);
+        self::assertSame('retry_pending', $status['status']);
+        self::assertSame(1, $this->providerCalls);
     }
 
     /**

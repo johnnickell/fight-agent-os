@@ -44,10 +44,10 @@ retains `ROLE_USER` and separately adds `ROLE_SUPER_ADMIN` and its elevation evi
 [trusted console handler](../../../src/Application/Invitation/CommandHandler/InviteOrdinaryUserHandler.php) also uses
 `InvitePendingUser`, then commits separate operator attribution, not another ordinary membership write.
 
-The routes, bindings and handler order are source-inspected; transaction and delivery behavior is inferred from that
-source, not observed on the host. This view omits admission middleware details, provider behavior and recovery.
-[Host verification](../../../planning/tasks/00899-TASK.md#verification-and-evidence) remains held: no routed HTTP,
-PostgreSQL commit, fence, rollback, provider or live HTTPS observation is claimed here.
+The pinned source still describes this flow after the Work verification repair: the PHP source changes there
+only reformat OpenAPI attributes and revise documentation, not issuance, transaction or delivery behavior.
+The diagram does not show admission middleware details, provider behavior or recovery. See the
+[TASK Work notes](../../../planning/tasks/00899-TASK.md#completion-notes) for separate host observations and limits.
 
 ## Earlier issuance commit flow
 

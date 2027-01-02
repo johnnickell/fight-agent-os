@@ -66,7 +66,7 @@ final readonly class IssueInvitationAction
         summary: 'Issue an explicitly confirmed Super Admin invitation',
         description: <<<'TEXT'
             Requires INVITE_USERS, ASSIGN_SUPER_ADMIN and literal true confirmation.
-            The invitation records ROLE_USER before additive ROLE_SUPER_ADMIN assignment and separate elevation evidence.
+            Invitations record ROLE_USER before additive ROLE_SUPER_ADMIN assignment and separate elevation evidence.
             Delivery can begin before elevation.
             201 confirms origin and membership evidence, not email receipt.
             A 503 fail retains inspected partial/uncertain state: never retry automatically.

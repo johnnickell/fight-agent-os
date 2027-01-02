@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Tests\Unit\Persistence;
 
 use App\Adapter\Persistence\Repository\PostgresAuditEvidenceRepository;
+use App\Domain\Authorization\InstallationManagedPolicy;
 use App\Domain\Authorization\OperatorMembershipEvidence;
 use App\Domain\Authorization\TrustedOperator;
-use App\Domain\Authorization\InstallationManagedPolicy;
 use App\Domain\Invitation\InvitationRoleEvidence;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
