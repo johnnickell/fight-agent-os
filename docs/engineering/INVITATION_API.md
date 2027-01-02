@@ -95,7 +95,8 @@ a status read does not invent a clock-driven transition. A successfully recorded
 
 Access Control v0.14.0 commits the pending User, exact managed `ROLE_USER` membership, email claim, seven-day
 hashed grant, queued delivery and `user.invited` audit on the same PostgreSQL transaction and connection.
-Delivery can begin only after commit. A failed delivery does not undo issuance.
+Delivery can begin only after commit. A failed delivery does not undo issuance. See the
+[ordinary issuance flow and source traces](invitation-api/README.md#ordinary-http-issuance-flow).
 
 The Super Admin path keeps that first commit, then adds `ROLE_SUPER_ADMIN` and records separate elevation
 confirmation. This yields both Roles; a later failure can leave the ordinary invitation, attempted mail or
