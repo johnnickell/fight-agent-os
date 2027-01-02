@@ -8,7 +8,6 @@ use App\Domain\Authorization\MembershipProgress;
 use App\Domain\Authorization\MembershipState;
 use App\Domain\Authorization\OperatorMembershipEvidence;
 use Doctrine\DBAL\Connection;
-use Fight\Common\Domain\Value\Internet\EmailAddress;
 
 /**
  * Class PostgresMembershipProgress
@@ -27,39 +26,30 @@ final readonly class PostgresMembershipProgress implements MembershipProgress
     /**
      * @inheritDoc
      */
-    public function inspect(OperatorMembershipEvidence $evidence, ?EmailAddress $pendingEmail = null): MembershipState
+    public function inspect(OperatorMembershipEvidence $evidence): MembershipState
     {
-        return $this->inspection->transactional(function () use ($evidence, $pendingEmail): MembershipState {
+        return $this->inspection->transactional(function () use ($evidence): MembershipState {
             $this->inspection->executeStatement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
 
-            return $this->inspectSnapshot($evidence, $pendingEmail);
+            return $this->inspectSnapshot($evidence);
         });
     }
 
     /**
      * Reads target, current membership and evidence from one committed snapshot
      */
-    private function inspectSnapshot(OperatorMembershipEvidence $evidence, ?EmailAddress $pendingEmail): MembershipState
+    private function inspectSnapshot(OperatorMembershipEvidence $evidence): MembershipState
     {
         $memberId = $evidence->userId();
         $userId = $memberId->toString();
         $roleId = $evidence->roleId()->toString();
-        $user = $this->inspection->fetchAssociative('SELECT email, state FROM users WHERE id = ?', [$userId]);
-        if (
-            $user === false || ($pendingEmail !== null && (
-                $user['email'] !== $pendingEmail->toString() || $user['state'] !== 'pending_activation'
-            ))
-        ) {
+        if ($this->inspection->fetchAssociative('SELECT id FROM users WHERE id = ?', [$userId]) === false) {
             return new MembershipState();
         }
         $roles = $this->inspection->fetchFirstColumn('SELECT role_id FROM user_role_assignments WHERE user_id = ?', [
             $userId
         ]);
-        $assignment = match (true) {
-            !in_array($roleId, $roles, true) => 'missing',
-            $pendingEmail !== null && $roles !== [$roleId] => 'unknown',
-            default => 'confirmed'
-        };
+        $assignment = in_array($roleId, $roles, true) ? 'confirmed' : 'missing';
         $audit = $this->inspection->fetchOne(
             <<<'SQL'
 SELECT 1 FROM audit_evidence

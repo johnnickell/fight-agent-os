@@ -19,6 +19,7 @@ use App\Application\Invitation\CommandHandler\InviteOrdinaryUserHandler;
 use App\Domain\Authorization\ManagedPolicyCatalog;
 use App\Domain\Authorization\MembershipEvidenceRepository;
 use App\Domain\Authorization\MembershipProgress;
+use App\Domain\Invitation\InvitationAttributionRepository;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\Service\ActivationCredentialGenerator;
@@ -64,7 +65,7 @@ return static function (Container $container): void {
             $container->get(CommandBus::class),
             $container->get(InstallationAssignmentPolicy::class),
             $container->get(TransactionalUnitOfWork::class),
-            $container->get(MembershipEvidenceRepository::class),
+            $container->get(InvitationAttributionRepository::class),
             $container->get(EventDispatcher::class)
         ));
     $container->set(AddUserRoleHandler::class, static fn(Container $container): AddUserRoleHandler =>

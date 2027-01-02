@@ -96,8 +96,9 @@ is durable at-least-once attempts, not exactly once.
 ## Audit boundary and repeat semantics
 
 `user.invited` commits with invitation, membership and delivery work. `user.console_invitation_recorded` uses
-actor `console:OPERATOR_UUID`, subject User ID and its own invocation ID to attribute the console operation.
-The invocation does not infer success from persisted audit rows after an exception.
+actor `console:OPERATOR_UUID`, subject User ID and context `{invocation_id: INVOCATION_UUID}` to attribute the
+console operation. This is not a second membership confirmation. The invocation does not infer success from
+persisted audit rows after an exception.
 
 For `user:role:add`, the configured package handler writes `user.role_assigned` atomically with a real membership change and publishes
 `RoleAssignedToUser` after commit. Both use the system actor; an unchanged assignment writes neither. Agent OS

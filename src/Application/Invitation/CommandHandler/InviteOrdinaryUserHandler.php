@@ -6,11 +6,11 @@ namespace App\Application\Invitation\CommandHandler;
 
 use App\Application\Authorization\IncompleteMembership;
 use App\Application\Authorization\InstallationAssignmentPolicy;
-use App\Domain\Authorization\MembershipEvidenceRepository;
 use App\Domain\Authorization\MembershipState;
-use App\Domain\Authorization\OperatorMembershipEvidence;
 use App\Domain\Authorization\TrustedOperator;
 use App\Domain\Invitation\Command\InviteOrdinaryUser;
+use App\Domain\Invitation\InvitationAttributionRepository;
+use App\Domain\Invitation\OperatorInvitationAttribution;
 use App\Domain\Messaging\RedactedCommandAttempt;
 use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
 use Fight\AccessControl\Domain\AccessControl\User\Command\InvitePendingUser;
@@ -40,7 +40,7 @@ final readonly class InviteOrdinaryUserHandler implements CommandHandler
         private CommandBus $commandBus,
         private InstallationAssignmentPolicy $assignmentPolicy,
         private TransactionalUnitOfWork $transactionalUnitOfWork,
-        private MembershipEvidenceRepository $membershipEvidenceRepository,
+        private InvitationAttributionRepository $invitationAttributionRepository,
         private EventDispatcher $eventDispatcher
     ) {
     }
@@ -88,7 +88,7 @@ final readonly class InviteOrdinaryUserHandler implements CommandHandler
     private function invite(UserId $userId, EmailAddress $email, TrustedOperator $operator, Uuid $invocationId): void
     {
         $systemId = SystemId::generate();
-        $evidence = OperatorMembershipEvidence::invitationRecorded($operator, $userId, $invocationId);
+        $attribution = new OperatorInvitationAttribution($operator, $userId, $invocationId);
         $this->assignmentPolicy->requireInstallation();
         try {
             $this->commandBus->execute(new InvitePendingUser($systemId, $userId, $email));
@@ -97,7 +97,7 @@ final readonly class InviteOrdinaryUserHandler implements CommandHandler
         }
         try {
             $this->transactionalUnitOfWork->commitTransactional(
-                fn() => $this->membershipEvidenceRepository->add($evidence)
+                fn() => $this->invitationAttributionRepository->add($attribution)
             );
         } catch (Throwable) {
             throw new IncompleteMembership(new MembershipState($userId, 'confirmed'));

@@ -42,10 +42,12 @@ maps to 409; other dispatch failures return 503 with the original ID and no read
 Outside this flow, [confirmed elevation](../../../src/Application/Invitation/CommandHandler/IssueInvitationHandler.php)
 retains `ROLE_USER` and separately adds `ROLE_SUPER_ADMIN` and its elevation evidence. The
 [trusted console handler](../../../src/Application/Invitation/CommandHandler/InviteOrdinaryUserHandler.php) also uses
-`InvitePendingUser`, then commits separate operator attribution, not another ordinary membership write.
+`InvitePendingUser`, then commits separate operator attribution (actor, User subject and invocation ID), not
+another ordinary membership write or audit.
 
-The pinned source still describes this flow after the Work verification repair: the PHP source changes there
-only reformat OpenAPI attributes and revise documentation, not issuance, transaction or delivery behavior.
+The pinned source still describes this HTTP flow. The audit adapter now projects trusted console attribution
+separately, but its package `AuditEvidence` projection and shared connection are unchanged. Corrective
+`user:role:add` readback is outside the diagram; no arrow, transaction boundary or delivery dispatch changed.
 The diagram does not show admission middleware details, provider behavior or recovery. See the
 [TASK Work notes](../../../planning/tasks/00899-TASK.md#completion-notes) for separate host observations and limits.
 

@@ -6,7 +6,9 @@ namespace App\Adapter\Persistence\Repository;
 
 use App\Domain\Authorization\MembershipEvidenceRepository;
 use App\Domain\Authorization\OperatorMembershipEvidence;
+use App\Domain\Invitation\InvitationAttributionRepository;
 use App\Domain\Invitation\InvitationRoleEvidence;
+use App\Domain\Invitation\OperatorInvitationAttribution;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidence;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidenceRepository;
@@ -18,7 +20,10 @@ use LogicException;
  *
  * Appends canonical evidence on the same connection as the audited mutation
  */
-final readonly class PostgresAuditEvidenceRepository implements AuditEvidenceRepository, MembershipEvidenceRepository
+final readonly class PostgresAuditEvidenceRepository implements
+    AuditEvidenceRepository,
+    InvitationAttributionRepository,
+    MembershipEvidenceRepository
 {
     /**
      * Constructs PostgresAuditEvidenceRepository
@@ -31,7 +36,7 @@ final readonly class PostgresAuditEvidenceRepository implements AuditEvidenceRep
      * @inheritDoc
      */
     public function add(
-        AuditEvidence|OperatorMembershipEvidence|InvitationRoleEvidence $evidence
+        AuditEvidence|OperatorMembershipEvidence|InvitationRoleEvidence|OperatorInvitationAttribution $evidence
     ): void {
         if (!$this->connection->isTransactionActive()) {
             throw new LogicException('Audit evidence requires an enclosing transaction.');
@@ -54,9 +59,15 @@ final readonly class PostgresAuditEvidenceRepository implements AuditEvidenceRep
                 'role_id' => $evidence->getRoleId()->toString(),
                 'result'  => 'membership_confirmed'
             ];
+        } elseif ($evidence instanceof OperatorInvitationAttribution) {
+            $actorId = $evidence->actorId();
+            $action = 'user.console_invitation_recorded';
+            $subjectType = 'user';
+            $subjectId = $evidence->userId()->toString();
+            $context = ['invocation_id' => $evidence->invocationId()->toString()];
         } else {
             $actorId = $evidence->actorId();
-            $action = $evidence->action();
+            $action = 'user.console_role_assigned';
             $subjectType = 'user';
             $subjectId = $evidence->userId()->toString();
             $context = [

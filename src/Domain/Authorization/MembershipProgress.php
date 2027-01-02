@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Domain\Authorization;
 
-use Fight\Common\Domain\Value\Internet\EmailAddress;
-
 /**
  * Interface MembershipProgress
  *
@@ -14,7 +12,7 @@ use Fight\Common\Domain\Value\Internet\EmailAddress;
 interface MembershipProgress
 {
     /**
-     * Reads only the supplied target; invitation inspection requires its exact pending identity
+     * Reads only the supplied corrective invocation and exact target
      */
-    public function inspect(OperatorMembershipEvidence $evidence, ?EmailAddress $pendingEmail = null): MembershipState;
+    public function inspect(OperatorMembershipEvidence $evidence): MembershipState;
 }

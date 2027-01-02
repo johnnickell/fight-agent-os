@@ -9,6 +9,7 @@ use App\Domain\Authorization\InstallationManagedPolicy;
 use App\Domain\Authorization\OperatorMembershipEvidence;
 use App\Domain\Authorization\TrustedOperator;
 use App\Domain\Invitation\InvitationRoleEvidence;
+use App\Domain\Invitation\OperatorInvitationAttribution;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Domain\AccessControl\Agent\AgentId;
@@ -67,7 +68,7 @@ final class AuditRecordProjectionTest extends TestCase
      */
     #[DataProvider('ownedEvidence')]
     public function testOwnedEvidencePreservesHistoryShape(
-        OperatorMembershipEvidence|InvitationRoleEvidence $evidence,
+        OperatorMembershipEvidence|InvitationRoleEvidence|OperatorInvitationAttribution $evidence,
         string $actor,
         string $action,
         UserId $target,
@@ -79,8 +80,8 @@ final class AuditRecordProjectionTest extends TestCase
     /**
      * Supplies the distinct owned audit outcomes
      *
-     * @return iterable<string, array{OperatorMembershipEvidence|InvitationRoleEvidence, string,
-     *     string, UserId, array<string, mixed>}>
+     * @return iterable<string, array{OperatorMembershipEvidence|InvitationRoleEvidence|OperatorInvitationAttribution,
+     *     string, string, UserId, array<string, mixed>}>
      */
     public static function ownedEvidence(): iterable
     {
@@ -89,7 +90,12 @@ final class AuditRecordProjectionTest extends TestCase
         $target = UserId::generate();
         $role = RoleId::generate();
         $invocationId = Uuid::comb();
-        yield 'console' => [
+        yield 'console invitation attribution' => [
+            new OperatorInvitationAttribution(new TrustedOperator($operator, 'console:'.$id), $target, $invocationId),
+            'console:'.$id, 'user.console_invitation_recorded', $target,
+            ['invocation_id' => $invocationId->toString()]
+        ];
+        yield 'corrective role confirmation' => [
             OperatorMembershipEvidence::membershipConfirmed(
                 new TrustedOperator($operator, 'console:'.$id),
                 $target,
@@ -103,7 +109,7 @@ final class AuditRecordProjectionTest extends TestCase
                 'invocation_id' => $invocationId->toString()
             ]
         ];
-        yield 'invitation' => [
+        yield 'elevated role confirmation' => [
             InvitationRoleEvidence::confirmed($operator, $target),
             $id, 'user.invitation_role_confirmed', $target,
             ['role_id' => InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID, 'result' => 'membership_confirmed']
@@ -142,7 +148,7 @@ final class AuditRecordProjectionTest extends TestCase
      * @phpstan-param array<string, mixed> $facts
      */
     private function assertAppend(
-        AuditEvidence|OperatorMembershipEvidence|InvitationRoleEvidence $evidence,
+        AuditEvidence|OperatorMembershipEvidence|InvitationRoleEvidence|OperatorInvitationAttribution $evidence,
         string $actor,
         string $action,
         string $subjectType,

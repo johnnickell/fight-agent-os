@@ -17,6 +17,7 @@ use App\Adapter\Persistence\PostgresManagedPolicyUnitOfWork;
 use App\Adapter\Persistence\Repository\PostgresAuditEvidenceRepository;
 use App\Adapter\Persistence\Repository\PostgresRefreshSessionRepository;
 use App\Domain\Authorization\MembershipEvidenceRepository;
+use App\Domain\Invitation\InvitationAttributionRepository;
 use App\Domain\Security\Session\BrowserSessionOwnership;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Application\AccessControl\ManagedPolicy\ManagedPolicyUnitOfWork;
@@ -106,6 +107,11 @@ return static function (Container $container): void {
         new PostgresAuditEvidenceRepository($container->get(Connection::class)));
     $container->set(AuditEvidenceRepository::class, static fn(Container $container): AuditEvidenceRepository =>
         $container->get(PostgresAuditEvidenceRepository::class));
+    $container->set(
+        InvitationAttributionRepository::class,
+        static fn(Container $container): InvitationAttributionRepository =>
+            $container->get(PostgresAuditEvidenceRepository::class)
+    );
     $container->set(MembershipEvidenceRepository::class, static fn(Container $container) =>
         $container->get(PostgresAuditEvidenceRepository::class));
     $container->set(ManagedPolicyUnitOfWork::class, static fn(Container $container) =>

@@ -59,6 +59,7 @@ use Fight\Common\Domain\Messaging\Event\CommandFailedEvent;
 use Fight\Common\Domain\Messaging\Event\EventMessage;
 use Fight\Common\Domain\Messaging\Query\QueryMessage;
 use Fight\Common\Domain\Utility\ClassName;
+use Fight\Common\Domain\Value\Identifier\Uuid;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -172,7 +173,7 @@ SQL
         self::assertSame(1, (int) $grant['delivery_attempt_count']);
         self::assertSame(1, $this->providerCalls);
         $audit = $this->connection->fetchAllAssociative(
-            'SELECT actor_id, action, subject_id, context FROM audit_evidence ORDER BY action'
+            'SELECT actor_id, action, subject_type, subject_id, context FROM audit_evidence ORDER BY action'
         );
         self::assertSame([
             'user.console_invitation_recorded', 'user.invitation_delivery.failed', 'user.invited'
@@ -182,8 +183,9 @@ SQL
             $context = json_decode($row['context'], true, flags: JSON_THROW_ON_ERROR);
             if ($row['action'] === 'user.console_invitation_recorded') {
                 self::assertSame('console:'.$this->operator, $row['actor_id']);
-                self::assertSame('membership_confirmed', $context['result']);
-                self::assertSame(InstallationManagedPolicy::USER_ROLE_ID, $context['role_id']);
+                self::assertSame('user', $row['subject_type']);
+                self::assertSame(['invocation_id'], array_keys($context));
+                self::assertSame($context['invocation_id'], Uuid::fromString($context['invocation_id'])->toString());
                 continue;
             }
             self::assertInstanceOf(SystemId::class, AuditEvidence::fromArray($context)->actorId());
@@ -712,17 +714,27 @@ SQL);
             'user.console_role_assigned', 'user.console_role_assigned', 'user.console_role_assigned',
             'user.role_assigned', 'user.role_assigned'
         ], array_column($audit, 'action'));
+        $confirmedRoles = [];
+        $invocations = [];
         foreach ($audit as $row) {
             self::assertSame($user, $row['subject_id']);
             $context = json_decode($row['context'], true, flags: JSON_THROW_ON_ERROR);
             if ($row['action'] === 'user.console_role_assigned') {
                 self::assertSame('console:'.$this->operator, $row['actor_id']);
                 self::assertSame('membership_confirmed', $context['result']);
+                self::assertSame('user', $row['subject_type']);
+                $confirmedRoles[] = $context['role_id'];
+                $invocations[] = Uuid::fromString($context['invocation_id'])->toString();
             } else {
                 self::assertInstanceOf(SystemId::class, AuditEvidence::fromArray($context)->actorId());
                 self::assertSame(SystemId::generate()->toString(), $row['actor_id']);
             }
         }
+        $expectedConfirmations = [$custom, $custom, InstallationManagedPolicy::USER_ROLE_ID];
+        sort($expectedConfirmations);
+        sort($confirmedRoles);
+        self::assertSame($expectedConfirmations, $confirmedRoles);
+        self::assertCount(3, array_unique($invocations));
         self::assertSame(0, (int) $this->connection->fetchOne('SELECT count(*) FROM activation_grants'));
         self::assertSame(0, $this->providerCalls);
     }

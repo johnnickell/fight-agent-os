@@ -24,8 +24,7 @@ final readonly class OperatorMembershipEvidence
         private string $actorId,
         private UserId $userId,
         private RoleId $roleId,
-        private Uuid $invocationId,
-        private string $action
+        private Uuid $invocationId
     ) {
     }
 
@@ -38,29 +37,7 @@ final readonly class OperatorMembershipEvidence
         RoleId $roleId,
         Uuid $invocationId
     ): self {
-        return new self($operator->auditActorId(), $userId, $roleId, $invocationId, 'user.console_role_assigned');
-    }
-
-    /**
-     * Records trusted operator attribution for an ordinary invitation
-     */
-    public static function invitationRecorded(TrustedOperator $operator, UserId $userId, Uuid $invocationId): self
-    {
-        return new self(
-            $operator->auditActorId(),
-            $userId,
-            RoleId::fromString(InstallationManagedPolicy::USER_ROLE_ID),
-            $invocationId,
-            'user.console_invitation_recorded'
-        );
-    }
-
-    /**
-     * Returns the operator action recorded by this evidence
-     */
-    public function action(): string
-    {
-        return $this->action;
+        return new self($operator->auditActorId(), $userId, $roleId, $invocationId);
     }
 
     /**

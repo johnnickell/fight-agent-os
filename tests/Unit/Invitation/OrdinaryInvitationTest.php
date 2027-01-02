@@ -20,6 +20,8 @@ use App\Domain\Authorization\MembershipState;
 use App\Domain\Authorization\OperatorMembershipEvidence;
 use App\Domain\Authorization\TrustedOperator;
 use App\Domain\Invitation\Command\InviteOrdinaryUser;
+use App\Domain\Invitation\InvitationAttributionRepository;
+use App\Domain\Invitation\OperatorInvitationAttribution;
 use DateTimeImmutable;
 use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPermissionPlanItem;
@@ -71,7 +73,7 @@ use Tests\Support\InstallationCatalogFixture;
 final class OrdinaryInvitationTest extends TestCase
 {
     private ?UserView $user = null;
-    /** @var list<OperatorMembershipEvidence> */
+    /** @var list<OperatorMembershipEvidence|OperatorInvitationAttribution> */
     private array $evidence = [];
     /** @var list<Command> */
     private array $effects = [];
@@ -94,10 +96,9 @@ final class OrdinaryInvitationTest extends TestCase
         self::assertEquals($message->getUserId(), $this->effects[0]->getUserId());
         self::assertEquals($message->getEmail(), $this->effects[0]->getEmail());
         self::assertCount(1, $this->evidence);
-        self::assertSame('user.console_invitation_recorded', $this->evidence[0]->action());
+        self::assertInstanceOf(OperatorInvitationAttribution::class, $this->evidence[0]);
         self::assertSame('console:'.$message->getOperator()->operatorId(), $this->evidence[0]->actorId());
         self::assertTrue($this->evidence[0]->userId()->equals($message->getUserId()));
-        self::assertSame(InstallationManagedPolicy::USER_ROLE_ID, $this->evidence[0]->roleId()->toString());
         self::assertSame($message->getInvocationId(), $this->evidence[0]->invocationId());
         self::assertSame($message->toArray(), InviteOrdinaryUser::fromArray($message->toArray())->toArray());
     }
@@ -297,7 +298,7 @@ final class OrdinaryInvitationTest extends TestCase
             $commandBus,
             $policy,
             $transactionalUnitOfWork,
-            $membershipEvidenceRepository,
+            $this->createStub(InvitationAttributionRepository::class),
             $eventDispatcher
         );
         $addRole = new AddUserRoleHandler(
@@ -624,6 +625,12 @@ final class OrdinaryInvitationTest extends TestCase
         )->willReturnCallback(function (OperatorMembershipEvidence $evidence): void {
             $this->evidence[] = $evidence;
         });
+        $invitationAttributionRepository = $this->createStub(InvitationAttributionRepository::class);
+        $invitationAttributionRepository->method('add')->willReturnCallback(
+            function (OperatorInvitationAttribution $evidence): void {
+                $this->evidence[] = $evidence;
+            }
+        );
         $policy = new InstallationAssignmentPolicy($queryBus, new InstallationCatalogFixture());
         $synchronousCommandBus = $this->createStub(SynchronousCommandBus::class);
         $commandBus = new CommandPipeline($synchronousCommandBus);
@@ -633,7 +640,7 @@ final class OrdinaryInvitationTest extends TestCase
             $commandBus,
             $policy,
             $transactionalUnitOfWork,
-            $membershipEvidenceRepository,
+            $invitationAttributionRepository,
             $eventDispatcher
         );
         $addRole = new AddUserRoleHandler(
@@ -689,7 +696,8 @@ final class OrdinaryInvitationTest extends TestCase
             }
             $confirmed = false;
             foreach ($this->evidence as $record) {
-                $confirmed = $confirmed || $record->invocationId()->toString() === $fact->invocationId()->toString();
+                $confirmed = $confirmed || ($record instanceof OperatorMembershipEvidence
+                    && $record->invocationId()->toString() === $fact->invocationId()->toString());
             }
 
             return new MembershipState(
