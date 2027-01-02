@@ -1,5 +1,5 @@
 import { apiFailure, type ApiResult } from './ApiResult.js';
-import { decodeResponse, type ResponseDecoder } from './decodeResponse.js';
+import { decodeResponse, hasExactKeys, type ResponseDecoder } from './decodeResponse.js';
 
 import type { ApiConfiguration } from '../ApiConfiguration.js';
 
@@ -184,7 +184,11 @@ export class ApiClient {
       if (mutation.csrfProof) headers.set('X-CSRF-Proof', mutation.csrfProof);
     }
     const ordinaryInvitation =
-      mutation?.method === 'POST' && path === '/invitations' && mutation.body?.mode === 'ordinary';
+      mutation?.method === 'POST' &&
+      path === '/invitations' &&
+      mutation.body !== null &&
+      (mutation.body.mode === 'ordinary' ||
+        (hasExactKeys(mutation.body, ['email']) && typeof mutation.body.email === 'string'));
     let response: Response;
     try {
       const init: RequestInit = {

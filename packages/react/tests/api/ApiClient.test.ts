@@ -24,46 +24,45 @@ function setup(response = jsonResponse()) {
 }
 
 describe('ordinary invitation transport', () => {
+  const emailOnly = { email: 'invitee@example.test' };
   const symfonyError = (data: unknown) => ({
     status: 'error',
-    message: 'The invitation outcome is uncertain. Inspect the original invitation.',
+    message:
+      'Invitation may have been recorded. Use the original User ID for authorized inspection.',
     data
   });
 
-  async function issue(path = '/invitations') {
+  async function issue(path = '/invitations', body: Readonly<Record<string, unknown>> = emailOnly) {
     vi.spyOn(MemoryAccessToken.prototype, 'getAccessToken').mockReturnValue('synthetic.token');
     const { transport, coordinator, authority } = createAccountSession(configuration, () => ({
       clear: vi.fn(),
       dispose: vi.fn()
     }));
     try {
-      return await transport.mutate(
-        'POST',
-        path,
-        { email: 'invitee@example.test', mode: 'ordinary' },
-        () => null,
-        201
-      );
+      return await transport.mutate('POST', path, body, () => null, 201);
     } finally {
       coordinator.dispose();
       authority.dispose();
     }
   }
 
-  it('retains the original ID from a Symfony 503 without retrying or disclosing the payload', async () => {
+  it.each([
+    { name: 'Symfony email-only', body: emailOnly },
+    { name: 'explicit ordinary', body: { ...emailOnly, mode: 'ordinary' } }
+  ])('retains the original ID from a 503 for $name issuance without retrying', async ({ body }) => {
     const userId = crypto.randomUUID();
     const fetch = vi
       .spyOn(globalThis, 'fetch')
       .mockResolvedValue(jsonResponse(symfonyError({ user_id: userId }), 503));
 
     expectTypeOf<ApiFailure['error']['invitationUserId']>().toEqualTypeOf<string | undefined>();
-    expect(await issue()).toStrictEqual({
+    expect(await issue('/invitations', body)).toStrictEqual({
       ok: false,
       error: { kind: 'uncertain', correlationId, invitationUserId: userId }
     });
     expect(fetch).toHaveBeenCalledExactlyOnceWith(
       '/api/v1/invitations',
-      expect.objectContaining({ method: 'POST' })
+      expect.objectContaining({ method: 'POST', body: JSON.stringify(body) })
     );
   });
 
@@ -74,13 +73,19 @@ describe('ordinary invitation transport', () => {
       path: '/invitations',
       data: { user_id: crypto.randomUUID(), extra: 'not part of the contract' }
     },
-    { name: 'an unrelated endpoint', path: '/roles', data: { user_id: crypto.randomUUID() } }
-  ])('returns no invitation ID for $name', async ({ path, data }) => {
+    { name: 'an unrelated endpoint', path: '/roles', data: { user_id: crypto.randomUUID() } },
+    {
+      name: 'elevated issuance',
+      path: '/invitations',
+      body: { ...emailOnly, mode: 'super_admin', confirm_super_admin: true },
+      data: { user_id: crypto.randomUUID() }
+    }
+  ])('returns no invitation ID for $name', async ({ path, body, data }) => {
     const fetch = vi
       .spyOn(globalThis, 'fetch')
       .mockResolvedValue(jsonResponse(symfonyError(data), 503));
 
-    expect(await issue(path)).toStrictEqual(apiFailure('protocol', correlationId));
+    expect(await issue(path, body)).toStrictEqual(apiFailure('protocol', correlationId));
     expect(fetch).toHaveBeenCalledOnce();
   });
 
