@@ -58,3 +58,58 @@ jobs:
             .runs/build/reports/client/
             .runs/build/reports/browser-smoke/summary.json
             var/client/check/production/
+      - name: Select the production candidate version
+        id: production
+        if: >-
+          steps.scope.outputs.planning_only == 'false' &&
+          (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main' ||
+          github.base_ref == 'develop' || github.base_ref == 'main')
+        shell: bash
+        env:
+          SMOKE: ${{ steps.scope.outputs.smoke }}
+          RELEASE_REF: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref || '' }}
+        run: |
+          version=${RELEASE_REF#release/}
+          # Match the CalVer accepted by bin/production-build before preparing Docker.
+          if [[ "$RELEASE_REF" == release/* && "$version" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}(\.([2-9]|[1-9][0-9]+))?(-rc\.[1-9][0-9]*)?$ ]]; then
+            printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
+          elif [[ "$SMOKE" == true ]]; then
+            printf 'version=%s-rc.%s\n' "$(date -u +%Y.%m.%d)" "$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Report unselected packaged checks
+        if: steps.production.outputs.version == ''
+        run: echo 'Packaged runtime checks not selected.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Prepare the production image store
+        id: production_docker
+        if: steps.production.outputs.version != ''
+        uses: docker/setup-docker-action@e43656e248c0bd0647d3f5c195d116aacf6fcaf4 # v4
+        with:
+          version: v29.10.2
+          daemon-config: '{"features":{"containerd-snapshotter":true}}'
+      - name: Build and probe the exact production candidate
+        if: steps.production_docker.outcome == 'success'
+        shell: bash
+        env:
+          VERSION: ${{ steps.production.outputs.version }}
+        run: |
+          commit=$(git rev-parse HEAD)
+          test "$commit" = "$GITHUB_SHA"
+          printf 'Production build: %s/actions/runs/%s/attempts/%s; event=%s; ref=%s; source=%s; CalVer=%s\n' \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+            "$GITHUB_EVENT_NAME" "$GITHUB_REF" "$commit" "$VERSION"
+          docker buildx version
+
+          directory=$(mktemp -d "$RUNNER_TEMP/fight-candidate.XXXXXXXX")
+          trap 'rm -rf -- "$directory"' EXIT
+          ./bin/production-build "$commit" "$VERSION" "$directory/buildx.json"
+          index=$(jq -er '."containerimage.digest" | select(test("^sha256:[0-9a-f]{64}$"))' "$directory/buildx.json")
+          loaded=$(docker image inspect --format '{{.Descriptor.Digest}} {{.Os}}/{{.Architecture}}' "$index")
+          read -r loaded_index platform <<< "$loaded"
+          manifest=$(docker image inspect --platform "$platform" --format '{{.Descriptor.Digest}}' "$index")
+          [[ "$index" = "$loaded_index" && "$manifest" =~ ^sha256:[0-9a-f]{64}$ && "$manifest" != "$index" ]]
+          bash scripts/production_probe.sh "$index" "$commit" "$VERSION"
+
+          printf 'Loaded OCI index=%s; platform=%s; runnable manifest=%s\n' "$index" "$platform" "$manifest"
+          printf 'Verified packaged locks (SHA-256):\n'
+          sha256sum composer.lock client/package-lock.json
+          echo 'Packaged runtime probes passed. Public CI does not publish the image.' | tee -a "$GITHUB_STEP_SUMMARY"

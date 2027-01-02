@@ -14,8 +14,8 @@ packages and generated application inputs reach the final image.
 
 ```sh
 ./bin/production-build "$commit" "$version" "$new_metadata_file"
-image=$(jq -er '."image.name"' "$new_metadata_file")
-docker image inspect "$image"
+index=$(jq -er '."containerimage.digest"' "$new_metadata_file")
+docker image inspect "$index"
 ```
 
 Use application CalVer `YYYY.MM.DD`, `.2` and up for additional releases on the same UTC date, and optional
@@ -27,6 +27,47 @@ same artifact for promotion; never rebind an accepted identifier to a rebuild. B
 `/usr/share/fight/` holds the locked npm inputs, lock hashes, Composer license inventory and resolved Debian
 package versions. Debian package resolution can change between builds. The bundled font and browser third-party
 notices accompany the hashed assets; password corpus license and integrity metadata are in `/app/resources/passwords`.
+
+## CI candidate handoff
+
+The existing **Frontend pass** builds the actual production image after selected checks and fixture cleanup.
+It packages smoke-affected changes on `develop`/`main` pushes and PRs targeting those branches, and also
+packages same-repository `release/<CalVer>` PRs into those branches even when smoke is unaffected, unless the
+shared selector marks the change planning-only. The selector must first verify the event checkout. For PRs the
+source is the checked-out synthetic merge, not the release branch tip. Only eligible release PRs with a valid
+CalVer use the branch version; the ordinary smoke-driven path uses a provisional UTC date and run ID.
+Record the run and attempt alongside CalVer and the digests. No version is accepted for promotion by building it.
+
+From the app root, run `bash scripts/production_probe.sh OCI_INDEX_DIGEST COMMIT CALVER` on the loaded image.
+The shared probe checks its revision and version labels and compares the packaged Composer and npm lock hashes
+with the checkout before starting disposable PostgreSQL and both runtime roles. It checks the HTTPS browser
+shell and compiled script, CSRF, login validation, the packaged password corpus and Argon2id. It sends no mail.
+Before building, **Build and probe the exact production candidate** logs the run and attempt, event and ref,
+checked-out commit, CalVer and Buildx version. After the probe passes, it logs the verified OCI index,
+runnable manifest, platform and SHA-256 identities of the packaged Composer and npm lockfiles, and reports
+probe success. The Buildx exporter logs the config digest. Use those logs and the shared selector's event
+evidence to verify all required results on the same event commit. Public CI does not publish the image,
+upload an archive or have access to the private package.
+
+### Private publication
+
+`johnnickell/fight-deployments` owns manual publication of the exact privately probed image to private GHCR.
+It records its source, CalVer, locks, run/attempt and tested/published OCI identities separately. Public CI
+qualifies its own build and has no package access. A separate build from the same source need not produce
+identical bytes.
+
+Before publication, confirm the intended private readers, retention through handoff and redistribution of the
+exact image. Review its `/usr/share/fight/` Composer and Debian inventories, `/usr/share/doc/` notices, PHP
+licenses, browser and font notices, the password corpus's CC BY-SA terms, and the private exports. A package
+license label is not clearance for the whole image. Keep credentials and private inventories out of public logs.
+
+An authorized reader retrieves by immutable digest and compares the registry manifest and runtime identities with
+the private producer record without rebuilding or deploying. Missing, partial or unavailable publication stays
+unverified. If the intended app SHA is only available to the private workflow after merge, record private
+publication/retrieval as pending; do not substitute an unmerged SHA. Independent hosted QA of the exact final
+public draft is still required before readiness. [TASK-00524](../../planning/tasks/00524-TASK.md) owns staging,
+its package access and deploy/promotion operations; use the runtime contract below. Promote the same privately
+published bytes under separate authority, never by rebinding an accepted CalVer to a rebuild.
 
 ## Runtime contract
 

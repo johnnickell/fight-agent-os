@@ -135,6 +135,11 @@ certification TASK or product-suite tests of Docker/CI/wrappers are added. Actua
 B but does not block A's local work. TICKET-00122 and TICKET-00125 consume early artifact/runtime/identity seams;
 completed target delivery never reverse-blocks packaging.
 
+John amended TASK-00523's delivery split: public app CI qualifies the package and logs safe provenance without
+package access. Private `johnnickell/fight-deployments` manually builds and probes an approved app SHA and
+publishes the tested image to private GHCR. Exact final-draft public hosted QA is required before readiness;
+private publication and retrieval stay pending when the approved SHA is only available after merge.
+
 Before allocation, checked live/archive TASK filenames across seventeen local/cached refs and nine registered
 worktrees, including untracked files; highest observed was TASK-00521. TASK-00522/00523 are local allocations,
 not a global reservation. No existing TASK metadata, priority or qualification hold changes accompany this split.
